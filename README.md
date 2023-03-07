@@ -27,6 +27,7 @@ source ./env/bin/activate
 pip install --upgrade pip
 pip install fastapi[all] uvicorn
 pip install mangum
+pip install zeep
 ```
 
 If you're unaccustomed to virtual environments,
@@ -46,10 +47,23 @@ You can do this via VS Code, or run this:
 ```
 
 ## Start the App
+The app currently relies on 4 environment variables
+to ping our premium finance partner:
+
+- `STETSON_LOGIN`
+- `STETSON_KEY`
+- `STETSON_NAME`
+- `STETSON_EMAIL`
+
+It's recommended you get the `.env` file that defines these,
+and place it in your `phoenix` folder.
+Then you can set them all by running the first line below.
+
 To start the `fastapi` app, run this from the terminal
 (with the virtual environment activated; see above):
 
 ```bash
+source .env
 uvicorn app.main-local:app --reload
 ```
 
@@ -94,6 +108,11 @@ To push this prototype into production the first time:
 - Create a lambda with a Python 3.9 runtime environment.
 - On the Code tab, click to upload from S3, and paste in the URL.
 - Under Runtime Settings, click Edit, and change `lambda_function.lambda_handler` to `app.main.handler`.
+
+To set any environment variables:
+
+- From the lambda in AWS, go to the Configuration tab, and to Environment variables along the left. Click Edit.
+- Add the environment variables from `.env` (not included here, for obvious reasons), and click Save.
 
 To test:
 
@@ -145,6 +164,7 @@ Then to deploy changes manually:
 
 - Download `phoenix.zip` and upload it to the S3 bucket you created. Click on the object and copy its [object URL](s3-object).
 - Navigate to the lambda you created. Click the Code tab. Click Upload from S3, and paste in the URL.
+- Remember to set any environment variables you may have changed.
 
 That's it!
 

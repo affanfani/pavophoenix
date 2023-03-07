@@ -1,0 +1,13 @@
+from fastapi import APIRouter
+from ....util.dais import DaisApplication
+from ....partners.stetson import call_stetson, stetson_dais_test
+
+router = APIRouter()
+
+
+@router.get("/")
+async def ping_finance_pro():
+    # for now we use a hard-coded sample request from Stetson
+    application = DaisApplication(**stetson_dais_test).application()
+    response = call_stetson(stetson_application=application)
+    return response

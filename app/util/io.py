@@ -1,0 +1,47 @@
+import re
+from json import JSONEncoder
+from decimal import Decimal
+from datetime import datetime
+from zeep import Plugin
+from lxml import etree
+
+
+class FixJSON(JSONEncoder):
+    # not currently used anywhere in production code
+    def default(self, obj):
+        if isinstance(obj, Decimal):
+            # OK for now
+            return float(obj)
+        if isinstance(obj, datetime):
+            # consider other ways to render date as a string (and whether to include time zones, etc.)
+            # this will do for now
+            return str(obj)
+        return JSONEncoder.default(self, obj)
+
+
+class PatchXml(Plugin):
+    """Workaround: Skip elements that *say* they're skipped, but really just say "SkipValue" as a literal string."""
+
+    # https://github.com/mvantellingen/python-zeep/issues/826#issuecomment-421286979
+    def egress(self, envelope, http_headers, operation, binding_options):
+        request_message = etree.tostring(envelope).decode("utf-8")
+
+        # SKIP THIS PATTERN:
+        # any number of whitespace characters, optionally
+        # and then SkipValue, surrounded by matching XML tags
+        # the XML tags can have an auto-generated "nsx" namespace, where x is a single digit
+        # and they can even define that namespace (which sometimes happens automatically) with xmlns=...
+        not_skipped = re.compile(
+            r'(?:\s+)?<(?:(?P<namespace>ns\d):)?(?P<tagname>\b\w+\b)(?: xmlns:(?P=namespace)="(?P<href>[^"]+)")?>SkipValue</(?:(?P=namespace):)?(?P=tagname)>'
+        )
+
+        # check whether envelope contains incorrect XML:
+        if re.search(not_skipped, request_message):
+            request_message = re.subn(not_skipped, "", request_message)[0]
+            parser = etree.XMLParser()
+            new_envelope = etree.XML(request_message, parser=parser)
+            return new_envelope, http_headers
+        # if no patching required, return unmodified envelope:
+        else:
+            return envelope, http_headers
+
