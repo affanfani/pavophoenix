@@ -7,5 +7,5 @@ router = APIRouter()
 
 @router.post("/")
 async def post_application(application: model.Application):
-    response = call_stetson(application)
+    response = await call_stetson(application)
     return response

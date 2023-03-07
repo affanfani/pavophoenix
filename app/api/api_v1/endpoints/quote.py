@@ -9,5 +9,5 @@ router = APIRouter()
 @router.post("/")
 async def get_quotes(daisApplication: DaisApplication):
     application = daisApplication.application()
-    response = call_stetson(application)
+    response = await call_stetson(application)
     return response

@@ -9,5 +9,5 @@ router = APIRouter()
 async def ping_finance_pro():
     # for now we use a hard-coded sample request from Stetson
     application = DaisApplication(**stetson_dais_test).application()
-    response = call_stetson(stetson_application=application)
+    response = await call_stetson(stetson_application=application)
     return response

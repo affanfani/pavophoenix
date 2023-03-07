@@ -1,5 +1,15 @@
-from . import model
+import zeep
+from typing import Optional
+from . import model, io
 from zeep.xsd import SkipValue
+
+
+async def get_fp_service(wsdl_url: str = "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl", patch: Optional[io.PatchXml] = None) -> zeep.AsyncClient:
+    if patch is None:
+        patch = io.PatchXml()
+    client = zeep.AsyncClient(wsdl=wsdl_url, plugins=[patch])
+    service = client.bind("QuoteService", "QuoteServiceSoap12")
+    return service
 
 
 def get_soap_headers(login, key) -> dict:

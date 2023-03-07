@@ -1,28 +1,17 @@
 import os, zeep
 from ..util import model
-from ..util.fp import get_soap_headers, get_quote_request
-from ..util.io import PatchXml
-
-# set the WSDL URL; this is the schema for all FinancePro requests and responses
-wsdl_url = "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl"
+from ..util.fp import get_soap_headers, get_quote_request, get_fp_service
 
 
-def call_stetson(stetson_application: model.Application) -> dict:
-    # initialize zeep client and service
-    xml_patch = PatchXml()
-    client = zeep.Client(wsdl=wsdl_url, plugins=[xml_patch])
-    service = client.bind("QuoteService", "QuoteServiceSoap12")
-
-    # get the soap headers
+async def call_stetson(stetson_application: model.Application) -> dict:
     soap_headers = get_soap_headers(
         os.environ.get("STETSON_LOGIN"), os.environ.get("STETSON_KEY")
     )
-
-    # format the request and send it
     quote_request = get_quote_request(
         application=stetson_application, soap_headers=soap_headers, pf_partner="Stetson"
     )
-    quote_response = service.SubmitQuote(**quote_request)
+    service = await get_fp_service()
+    quote_response = await service.SubmitQuote(**quote_request)
     response = zeep.helpers.serialize_object(quote_response)
 
     # send the GetQuoteAgreementURL SOAP request
@@ -30,7 +19,7 @@ def call_stetson(stetson_application: model.Application) -> dict:
         "quoteID": quote_response["QuoteID"],
         "_soapheaders": soap_headers,
     }
-    url_response = service.GetQuoteAgreementURL(**url_request)
+    url_response = await service.GetQuoteAgreementURL(**url_request)
 
     # add the quote agreement URL into the original quote response for now
     # (split this out later into a separate endpoint, maybe)
