@@ -1,7 +1,7 @@
 from typing import Optional, Annotated, Union
 from datetime import datetime, date
 from pydantic import BaseModel, Field
-from . import model
+from . import model, address
 
 
 class Answer(BaseModel):
@@ -139,11 +139,11 @@ class DaisApplication(BaseModel):
     effectiveDate: date
 
     def application(self) -> model.Application:
-        insuredBusinessAddress = model.Address(
+        insuredBusinessAddress = address.Address(
             address1=self.intake.client_address1.answer,
             address2=self.intake.client_address2.answer,
             city=self.intake.client_city.answer,
-            state=model.GeoState(self.intake.client_state.answer),
+            state=address.GeoState(self.intake.client_state.answer),
             zip=self.intake.client_zipcode.answer,
         )
         if self.intake.riskAddressSameAsBusinessAddress.answer == "YES":
@@ -152,11 +152,11 @@ class DaisApplication(BaseModel):
                 riskMatchesBusinessAddress=True,
             )
         else:
-            insuredRiskAddress = model.Address(
+            insuredRiskAddress = address.Address(
                 address1=self.intake.insuredStreetAddress.answer,
                 address2=self.intake.insuredStreetAddress_Line2.answer,
                 city=self.intake.insuredCity.answer,
-                state=model.GeoState(self.intake.insuredState.answer),
+                state=address.GeoState(self.intake.insuredState.answer),
                 zip=self.intake.insuredZip.answer,
             )
             insuredAddresses = model.InsuredAddresses(
@@ -173,11 +173,11 @@ class DaisApplication(BaseModel):
             email=self.intake.NamedInsured_Emailaddress.answer,
             # TODO: when refactoring, consider how to add SearchCode
         )
-        agencyAddress = model.Address(
+        agencyAddress = address.Address(
             address1=self.intake.Location_PhysicalAddress_LineOne_A.answer,
             address2=self.intake.Location_PhysicalAddress_LineTwo_A.answer,
             city=self.intake.agentCity.answer,
-            state=model.GeoState(self.intake.agencyState.answer),
+            state=address.GeoState(self.intake.agencyState.answer),
             zip=self.intake.agencyZipCode.answer,
         )
         daisAgency = model.Agency(
@@ -236,10 +236,10 @@ def insurer_helper(insurer: str) -> Optional[model.Entity]:
         return model.Entity(
             name="HARTFORD INS CO (CT)",
             addresses=model.EntityAddresses(
-                business=model.Address(
+                business=address.Address(
                     address1="PO Box 660916",
                     city="Dallas",
-                    state=model.GeoState("TX"),
+                    state=address.GeoState("TX"),
                     zip="75266",
                 )
             ),
@@ -248,10 +248,10 @@ def insurer_helper(insurer: str) -> Optional[model.Entity]:
         return model.Entity(
             name="Chubb",
             addresses=model.EntityAddresses(
-                business=model.Address(
+                business=address.Address(
                     address1="PO Box 3556",
                     city="Orlando",
-                    state=model.GeoState("FL"),
+                    state=address.GeoState("FL"),
                     zip="32882",
                 )
             ),
@@ -260,10 +260,10 @@ def insurer_helper(insurer: str) -> Optional[model.Entity]:
         return model.Entity(
             name="Markel Insurance Company",
             addresses=model.EntityAddresses(
-                business=model.Address(
+                business=address.Address(
                     address1="7500 Dallas Parkway, Suite 400",
                     city="Plano",
-                    state=model.GeoState("TX"),
+                    state=address.GeoState("TX"),
                     zip="75024",
                 )
             ),
@@ -272,11 +272,11 @@ def insurer_helper(insurer: str) -> Optional[model.Entity]:
         return model.Entity(
             name="Evergreen National Indemnity Company",
             addresses=model.EntityAddresses(
-                business=model.Address(
+                business=address.Address(
                     address1="6140 Parkland Blvd",
                     address2="Suite 321",
                     city="Mayfield Heights",
-                    state=model.GeoState("OH"),
+                    state=address.GeoState("OH"),
                     zip="44124",
                 )
             ),
@@ -297,10 +297,10 @@ def ga_helper(generalAgency: str) -> Optional[model.Entity]:
         return model.Entity(
             name="Amwins Insurance Brokerage, LLC",
             addresses=model.EntityAddresses(
-                business=model.Address(
+                business=address.Address(
                     address1="725 S FIGUEROA STREET 19th floor",
                     city="LOS ANGELES",
-                    state=model.GeoState("CA"),
+                    state=address.GeoState("CA"),
                     zip="90017",
                 )
             ),
@@ -309,11 +309,11 @@ def ga_helper(generalAgency: str) -> Optional[model.Entity]:
         return model.Entity(
             name="AON Affinity",
             addresses=model.EntityAddresses(
-                business=model.Address(
+                business=address.Address(
                     address1="PO BOX 9633",
                     address2="300 JERICHO QUADRANGLE",
                     city="Garden City",
-                    state=model.GeoState("NY"),
+                    state=address.GeoState("NY"),
                     zip="11530-4829",
                 )
             ),
@@ -322,11 +322,11 @@ def ga_helper(generalAgency: str) -> Optional[model.Entity]:
         return model.Entity(
             name="5 Star Specialty Programs (Belle Harbor NY)/CRC Crump",
             addresses=model.EntityAddresses(
-                business=model.Address(
+                business=address.Address(
                     address1="709 S. Harbor City Boulevard",
                     address2="Ste 400",
                     city="Melbourne",
-                    state=model.GeoState("FL"),
+                    state=address.GeoState("FL"),
                     zip="32901",
                 )
             ),

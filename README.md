@@ -1,7 +1,72 @@
 # Phoenix
 ## Development Environment
+### EC2, Amazon Linux 2, Python 3.9
 This code was written running Python 3.9 in an Amazon Linux 2 EC2 instance.
 If your instance doesn't have Python 3.9, follow [this tutorial](python3-9-amazon-linux-2) to add it.
+
+Be sure the EC2 instance has at least 4GB of memory for the sake of `libpostal` (see below).
+(The `t2.medium` size will do for this.)
+Using an EFS volume will ensure you have enough storage for the data files, but you also need RAM.
+And it's mildly annoying to change the instance size later.
+
+### Mounting an EFS Volume
+We're also using `libpostal` for address standardization.
+`libpostal` takes a couple gigs of space, so we're using an AWS elastic filesystem (EFS) for it.
+
+For a simple prototype dev environment, first set up the EFS volume from the AWS console.
+Then follow the steps in [this StackOverflow answer](so-efs-security) to set up the appropriate security groups.
+
+When it says to "select your EFS and choose Manage File System Access,"
+you'll now find that by going to **Network > Manage**.
+And when you finish setting those up, click "Attach" at the top
+and copy the bottom `sudo mount` command there (the one labeled "using the NFT client").
+
+The [AWS documentation](aws-efs-docs) walks through the rest of the EFS-EC2 setup with just 2 changes:
+
+- Here we've used `~/efs` instead of `~/efs-mount-point`
+- When you get to the statement that begins `sudo mount`,
+  copy-paste what you saved from the security settings step above,
+  only changing the `efs` at the end to wherever you're mounting the filesystem
+  (in our case, `~/efs`).
+
+The mounting should happen within seconds;
+if it doesn't, you'll probably get a timeout error.
+
+We have not even set up the `fstab` file to mount the volume automatically on reboot.
+So for convenience for now, here are the lines to run after a reboot:
+
+```bash
+sudo mount -t nfs4 -o nfsvers=4.1,rsize=1048576,wsize=1048576,hard,timeo=600,retrans=2,noresvport fs-087879a8148be4e6b.efs.us-west-1.amazonaws.com:/ ~/efs
+cd efs
+sudo chmod go+rw .
+```
+
+### libpostal
+As mentioned above, we use `libpostal` for address standardization.
+We **don't yet have an easy way to set this up in production**.
+For now, in the dev environment, we followed the instructions below
+from the [pypostal README](pypostal-readme).
+Note that we set `datadir` to a subdirectory of where we mounted our EFS volume above.
+
+```bash
+cd
+mkdir efs/data
+sudo yum install curl autoconf automake libtool python-devel pkgconfig
+git clone https://github.com/openvenues/libpostal
+cd libpostal
+./bootstrap.sh
+./configure --datadir=/home/ec2-user/efs/data
+make
+sudo make install
+sudo ldconfig
+```
+
+The `make` step can take quite some time
+and have a lot of notes (turquoise) and warnings (pink).
+That's still fine.
+If you have any false starts, I recommend trying `make distclean`
+and starting back at the `./bootstrap.sh` step above.
+(This helpful suggestion came from a [GitHub issue](make-distclean).)
 
 ## Git Repo
 Code below may assume this repo lives in the EC2 user's home folder:
@@ -28,6 +93,7 @@ pip install --upgrade pip
 pip install fastapi[all] uvicorn
 pip install mangum
 pip install zeep
+pip install postal
 ```
 
 If you're unaccustomed to virtual environments,
@@ -172,3 +238,7 @@ That's it!
 [fastapi-mangum]: https://www.deadbear.io/simple-serverless-fastapi-with-aws-lambda/#serverless-fastapi-with-aws-lambda
 [documentation]: http://127.0.0.1:8000/docs
 [s3-object]: https://pavo-fastapi-hello-world.s3.us-west-1.amazonaws.com/phoenix.zip
+[so-efs-security]: https://stackoverflow.com/a/43926710
+[aws-efs-docs]: https://docs.aws.amazon.com/efs/latest/ug/wt1-test.html
+[pypostal-readme]: https://github.com/openvenues/pypostal
+[make-distclean]: https://github.com/openvenues/libpostal/issues/447#issuecomment-580782009
