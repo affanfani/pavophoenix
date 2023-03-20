@@ -1,7 +1,8 @@
 from typing import Optional, Annotated, Union
 from datetime import datetime, date
 from pydantic import BaseModel, Field
-from . import model, address
+from psycopg.rows import dict_row
+from . import model, address, db
 
 
 class Answer(BaseModel):
@@ -138,7 +139,7 @@ class DaisApplication(BaseModel):
     intake: Intake
     effectiveDate: date
 
-    def application(self) -> model.Application:
+    def application(self) -> model.NewApplication:
         insuredBusinessAddress = address.Address(
             address1=self.intake.client_address1.answer,
             address2=self.intake.client_address2.answer,
@@ -147,7 +148,7 @@ class DaisApplication(BaseModel):
             zip=self.intake.client_zipcode.answer,
         )
         if self.intake.riskAddressSameAsBusinessAddress.answer == "YES":
-            insuredAddresses = model.InsuredAddresses(
+            insuredAddresses = address.InsuredAddresses(
                 business=insuredBusinessAddress,
                 riskMatchesBusinessAddress=True,
             )
@@ -159,7 +160,7 @@ class DaisApplication(BaseModel):
                 state=address.GeoState(self.intake.insuredState.answer),
                 zip=self.intake.insuredZip.answer,
             )
-            insuredAddresses = model.InsuredAddresses(
+            insuredAddresses = address.InsuredAddresses(
                 business=insuredBusinessAddress,
                 riskMatchesBusinessAddress=False,
                 risk=insuredRiskAddress,
@@ -168,10 +169,16 @@ class DaisApplication(BaseModel):
             name=self.intake.client_name.answer,
             dba=self.intake.client_DBA.answer,
             addresses=insuredAddresses,
-            phone=format_phone(self.intake.client_phoneNumber.answer),
-            fax=format_phone(self.intake.insuredFax.answer),
-            email=self.intake.NamedInsured_Emailaddress.answer,
-            # TODO: when refactoring, consider how to add SearchCode
+            contact=model.ReachableContact(
+                # TODO added a dumb name and email just to get it to work for the moment
+                # my previous Dais model didn't include these
+                name="Harry Potter",
+                phone=format_phone(self.intake.client_phoneNumber.answer),
+                fax=format_phone(self.intake.insuredFax.answer),
+                email=(
+                    self.intake.NamedInsured_Emailaddress.answer or "harry@hogwarts.edu"
+                ),
+            ),
         )
         agencyAddress = address.Address(
             address1=self.intake.Location_PhysicalAddress_LineOne_A.answer,
@@ -180,17 +187,17 @@ class DaisApplication(BaseModel):
             state=address.GeoState(self.intake.agencyState.answer),
             zip=self.intake.agencyZipCode.answer,
         )
-        daisAgency = model.Agency(
-            name=self.intake.agency_name.answer,
-            addresses=model.EntityAddresses(business=agencyAddress),
-            contact=model.RequiredContact(
-                name=self.intake.Producer_ContactPerson_FullName_A.answer,
-                phone=format_phone(self.intake.Producer_PhoneNumber_A.answer),
-                fax=format_phone(self.intake.agencyFax.answer),
-                email=self.intake.agentEmail.answer,
-            )
-            # TODO: when refactoring, consider how to add SearchCode
-        )
+        daisAgency = agency_helper()
+        # model.NewAgency(
+        #     name=self.intake.agency_name.answer,
+        #     addresses=model.EntityAddresses(business=agencyAddress),
+        #     contact=model.ReachableContact(
+        #         name=self.intake.Producer_ContactPerson_FullName_A.answer,
+        #         phone=format_phone(self.intake.Producer_PhoneNumber_A.answer),
+        #         fax=format_phone(self.intake.agencyFax.answer),
+        #         email=self.intake.agentEmail.answer,
+        #     )
+        # )
         policyLevelFees = [
             model.PolicyLevelFee(
                 type=model.PolicyLevelFeeType.POLICY_FEE,
@@ -201,143 +208,56 @@ class DaisApplication(BaseModel):
                 amount=self.intake.Surplus_ServiceFeeAmount_A.answer,
             ),
         ]
-        daisPolicy = model.Policy(
-            insurerSameAsApplication=True,
-            gaSameAsApplication=True,
+        daisPolicy = model.NewPolicy(
+            carrierSameAsApplication=True,
+            intermediariesSameAsApplication=True,
             policyNumber=self.intake.policyNumber.answer,
-            coverageType=self.intake.coverageType.answer,
+            lob=self.intake.coverageType.answer,
             inceptionDate=get_date(self.intake.PolicyInception.answer),
-            effectiveDate=get_date(self.intake.effectiveDate.answer),
             expirationDate=get_date(self.intake.expirationDate.answer),
             policyTermMonths=int(self.intake.policyTermMonths.answer),
             premium=self.intake.PolicyPremium.answer,
             minimumEarnedPercent=self.intake.minimumEarnedPercent.answer,
             fees=policyLevelFees,
             hasShortRateTerms=self.intake.shortRateTerms.answer == "YES",
-            pucFilings=self.intake.pucFilings.answer == "YES",
+            hasFilings=self.intake.pucFilings.answer == "YES",
         )
-        application = model.Application(
+        application = model.NewApplication(
             insured=daisInsured,
-            type="Commercial",  # TODO: question: request this from Dais?
-            isRenewal=self.intake.policyRenewal.answer == "YES",
+            type="Commercial",  # TODO question: request this from Dais?
             agency=daisAgency,
-            insurer=insurer_helper(self.intake.InsuranceCompany.answer),
-            generalAgency=ga_helper(self.intake.GeneralAgency.answer),
+            carrier=carrier_helper(),
+            intermediaries=[intermediary_helper()],
             policies=[daisPolicy],
             applicationDate=self.effectiveDate,
         )
         return application
 
 
-def insurer_helper(insurer: str) -> Optional[model.Entity]:
-    # first 3 are taken from Capital list
-    # last is from Stetson sample request
-    if insurer == "The Hartford":
-        return model.Entity(
-            name="HARTFORD INS CO (CT)",
-            addresses=model.EntityAddresses(
-                business=address.Address(
-                    address1="PO Box 660916",
-                    city="Dallas",
-                    state=address.GeoState("TX"),
-                    zip="75266",
-                )
-            ),
-        )
-    elif insurer == "Chubb":
-        return model.Entity(
-            name="Chubb",
-            addresses=model.EntityAddresses(
-                business=address.Address(
-                    address1="PO Box 3556",
-                    city="Orlando",
-                    state=address.GeoState("FL"),
-                    zip="32882",
-                )
-            ),
-        )
-    elif insurer == "Markel":
-        return model.Entity(
-            name="Markel Insurance Company",
-            addresses=model.EntityAddresses(
-                business=address.Address(
-                    address1="7500 Dallas Parkway, Suite 400",
-                    city="Plano",
-                    state=address.GeoState("TX"),
-                    zip="75024",
-                )
-            ),
-        )
-    elif insurer == "Evergreen":
-        return model.Entity(
-            name="Evergreen National Indemnity Company",
-            addresses=model.EntityAddresses(
-                business=address.Address(
-                    address1="6140 Parkland Blvd",
-                    address2="Suite 321",
-                    city="Mayfield Heights",
-                    state=address.GeoState("OH"),
-                    zip="44124",
-                )
-            ),
-            contact=model.Contact(
-                phone="440-229-3420",
-                fax="440-229-3421",
-                email="info@evergreenbonds.com",
-            ),
-        )
-    else:
-        return
+def agency_helper() -> model.KnownAgency:
+    # TODO for now literally just take the one agency that's in the DB
+    with db.pool.connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            agency = cur.execute("select * from reference.agency;").fetchone()
+    return model.KnownAgency(uid=agency["agency_uid"])
 
 
-def ga_helper(generalAgency: str) -> Optional[model.Entity]:
-    # first 2 are taken from Capital list
-    # last is from Stetson sample request
-    if generalAgency == "Amwins":
-        return model.Entity(
-            name="Amwins Insurance Brokerage, LLC",
-            addresses=model.EntityAddresses(
-                business=address.Address(
-                    address1="725 S FIGUEROA STREET 19th floor",
-                    city="LOS ANGELES",
-                    state=address.GeoState("CA"),
-                    zip="90017",
-                )
-            ),
-        )
-    elif generalAgency == "AON":
-        return model.Entity(
-            name="AON Affinity",
-            addresses=model.EntityAddresses(
-                business=address.Address(
-                    address1="PO BOX 9633",
-                    address2="300 JERICHO QUADRANGLE",
-                    city="Garden City",
-                    state=address.GeoState("NY"),
-                    zip="11530-4829",
-                )
-            ),
-        )
-    elif generalAgency == "5-Star Specialty":
-        return model.Entity(
-            name="5 Star Specialty Programs (Belle Harbor NY)/CRC Crump",
-            addresses=model.EntityAddresses(
-                business=address.Address(
-                    address1="709 S. Harbor City Boulevard",
-                    address2="Ste 400",
-                    city="Melbourne",
-                    state=address.GeoState("FL"),
-                    zip="32901",
-                )
-            ),
-            contact=model.Contact(
-                phone="718-634-2279",
-                fax="321-757-6147",
-                email="Alek.Turko@5StarSP.com",
-            ),
-        )
-    else:
-        return
+def carrier_helper() -> model.KnownCarrier:
+    # TODO for now literally just take the one carrier that's in the DB
+    with db.pool.connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            carrier = cur.execute("select * from reference.carrier;").fetchone()
+    return model.KnownCarrier(uid=carrier["carrier_uid"])
+
+
+def intermediary_helper() -> model.KnownIntermediary:
+    # TODO for now literally just take the one intermediary that's in the DB
+    with db.pool.connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            intermediary = cur.execute(
+                "select * from reference.intermediary;"
+            ).fetchone()
+    return model.KnownIntermediary(uid=intermediary["intermediary_uid"])
 
 
 def get_date(timestamp: Union[str, None]) -> str:

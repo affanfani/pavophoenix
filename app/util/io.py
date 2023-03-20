@@ -4,6 +4,20 @@ from decimal import Decimal
 from datetime import datetime
 from zeep import Plugin
 from lxml import etree
+from pydantic import BaseModel
+from typing import Any
+
+
+class PavoBase(BaseModel):
+    # see https://github.com/tiangolo/fastapi/issues/3314#issuecomment-1399164161
+    # decorator solution below didn't do the trick, perhaps because the models are so nested
+    # https://github.com/tiangolo/fastapi/issues/3314#issuecomment-1003083891
+    def dict(self, *args, **kwargs) -> dict[str, Any]:
+        """
+        Override the default dict method to exclude None values in the response
+        """
+        kwargs.pop("exclude_none", None)
+        return super().dict(*args, exclude_none=True, **kwargs)
 
 
 class FixJSON(JSONEncoder):
@@ -44,4 +58,3 @@ class PatchXml(Plugin):
         # if no patching required, return unmodified envelope:
         else:
             return envelope, http_headers
-

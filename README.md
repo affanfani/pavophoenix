@@ -1,4 +1,73 @@
 # Phoenix
+## Current State Notes
+The app in its current state doesn't work on the lambda.
+This is only because I don't have security properly set up from the lambda to our Postgres DB
+(see below for more on the DB setup).
+
+So technically nothing has been tested in the lambda environment since the DB was added.
+
+- I could probably clean up the environment variables; some may not be needed anymore.
+- I'll probably want to think about the best and most secure way to store partner credentials.
+- Soon I'll think about a dedicated response format, a split out PFA call, and a quoting engine.
+
+## Some Design Notes
+(For practical notes on setting up your environment, etc., skip this section and come back later.
+This is in progress anyway, just some notes off the top of my head.)
+
+- We're using a Python 3.9 runtime environment, with a virtual environment for development and dependency management.
+- We use black for formatting, and git/GitHub for version control.
+- We're using FastAPI to easily handle REST API I/O and OpenAPI 3.0 documentation.
+- FastAPI uses pydantic under the hood to declare objects/schemas, so we make use of that liberally.
+- We use libpostal to create canonical representations of addresses, for later string matching.
+- We use postgres on RDS for our production DB, and psycopg3 as the driver to connect to it.
+- We have sortable, Stripe-like IDs using Segment's KSUIDs, inspired by [this article](stripe-ksuids).
+
+When you start things up in your development environment you'll want to run these lines:
+
+```bash
+cd phoenix
+source ./env/bin/activate
+source .env
+python db/setup.py
+uvicorn app.main-local:app --reload
+```
+
+To stop the app, type control-C.
+
+To format all the Python files in the repo, run
+
+```bash
+black .
+```
+
+I went with __psycopg3__ because it offers fine-grained control over what exactly we're doing with the DB.
+SQLAlchemy was tempting, and it validated the idea of pairing DB R/W code with object initialization.
+To its credit, SQLAlchemy abstracts away a lot of boilerplate logic.
+But we may need to tinker with exactly that logic, and I wanted to leave that door open.
+
+The various __pydantic data models__ in `model.py` and `address.py` are a bit annoying,
+and will likely bear reworking a few times before we go live.
+But we're working out exactly what we want to receive and exactly what we want to return with each call.
+All of this, along with the documentation, is tightly coupled in FastAPI.
+(In this case, I'm taking the abstraction, because APIs aren't something I care to fiddle with.)
+
+UIDs are prefixed to indicate the object type, as mentioned above.
+Here are the prefixes we've used so far:
+
+| Prefix  | Object Type                                                                            |
+| ------- | -------------------------------------------------------------------------------------- |
+| `part_` | partner (e.g. Capital Finance)                                                         |
+| `chan_` | channel (e.g. Dais)                                                                    |
+| `lob_`  | line of business (e.g. BOP)                                                            |
+| `agcy_` | agency (e.g. Miller Insurance Agency on 31st Street)                                   |
+| `car_`  | carrier (e.g. The Hartford)                                                            |
+| `int_`  | intermediary (e.g. Amwins Los Angeles)                                                 |
+| `app_`  | Pavo _application_                                                                     |
+| `pol_`  | current or future _policy_ to be financed by the loan being applied for                |
+| `qrq_`  | quote request. ("we asked partner X for a quote on application Y, with Z parameters.") |
+
+See `db/ddl.sql` for more detail on how and where all these are stored in the database.
+
 ## Development Environment
 ### EC2, Amazon Linux 2, Python 3.9
 This code was written running Python 3.9 in an Amazon Linux 2 EC2 instance.
@@ -68,6 +137,17 @@ If you have any false starts, I recommend trying `make distclean`
 and starting back at the `./bootstrap.sh` step above.
 (This helpful suggestion came from a [GitHub issue](make-distclean).)
 
+### DB Access
+We use Amazon RDS for PostgreSQL.
+It's easy enough to set up an instance of this in the AWS console.
+Then connect it to your EC2 development instance:
+
+- Click on the database you created > Actions > Set up EC2 connection
+- Choose your EC2 instance and hit Continue
+- Click to confirm and set up
+
+AWS seems to have pretty thorough [documentation for it](rds-postgres-docs).
+
 ## Git Repo
 Code below may assume this repo lives in the EC2 user's home folder:
 
@@ -94,6 +174,9 @@ pip install fastapi[all] uvicorn
 pip install mangum
 pip install zeep
 pip install postal
+pip install svix-ksuid
+pip install psycopg[binary]
+pip install psycopg[pool]
 ```
 
 If you're unaccustomed to virtual environments,
@@ -112,24 +195,39 @@ You can do this via VS Code, or run this:
 ~/env/bin/python -m pip install -U black
 ```
 
-## Start the App
-The app currently relies on 4 environment variables
-to ping our premium finance partner:
+## Files Not in the Repo
+### Dot-Env
+The app currently relies on 7 environment variables
+to hit our DB and ping our premium finance partners:
 
 - `STETSON_LOGIN`
 - `STETSON_KEY`
 - `STETSON_NAME`
 - `STETSON_EMAIL`
+- `DB_USER`
+- `DB_PWORD`
+- `DB_HOST`
 
 It's recommended you get the `.env` file that defines these,
 and place it in your `phoenix` folder.
-Then you can set them all by running the first line below.
+
+### Partners JSON
+At the moment, there is also a `db/partners.json` file (not in repo).
+It is a series of key-value pairs.
+Eack key is the name of a partner;
+each value is a dictionary of FinancePro credentials.
+You'll want that if you run `db/setup.py`, as outlined below.
+
+## Start the App
+Set all the environment variables you need by running the first line below.
+Create the database from scratch by running the second.
 
 To start the `fastapi` app, run this from the terminal
 (with the virtual environment activated; see above):
 
 ```bash
 source .env
+python db/setup.py
 uvicorn app.main-local:app --reload
 ```
 
@@ -242,3 +340,5 @@ That's it!
 [aws-efs-docs]: https://docs.aws.amazon.com/efs/latest/ug/wt1-test.html
 [pypostal-readme]: https://github.com/openvenues/pypostal
 [make-distclean]: https://github.com/openvenues/libpostal/issues/447#issuecomment-580782009
+[rds-postgres-docs]: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_PostgreSQL.html
+[stripe-ksuids]: https://clerk.com/blog/generating-sortable-stripe-like-ids-with-segment-ksuids

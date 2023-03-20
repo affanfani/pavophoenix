@@ -1,0 +1,63 @@
+{
+    "Hartford Underwriters Insurance Company": {
+        "address": {
+            "address1": "One Hartford Plaza",
+            "city": "Hartford",
+            "state": "CT",
+            "zip": "06155"
+        },
+        "mapping": {
+            "Agile Premium Finance": {
+                "carrier_name": "Hartford Underwriters Insurance Company",
+                "addresses": {
+                    "business": {
+                        "address1": "One Hartford Plaza",
+                        "city": "Hartford",
+                        "state": "CT",
+                        "zip": "06155"
+                    }
+                },
+                "contact": {
+                    "phone": "(860) 547-5000"
+                },
+                "carrier_creds": {
+                    "SearchCode": "002232"
+                }
+            },
+            "Stetson Insurance Funding": {
+                "carrier_name": "Evergreen National Indemnity Company",
+                "addresses": {
+                    "business": {
+                        "address1": "6140 Parkland Blvd",
+                        "address2": "Suite 321",
+                        "city": "Mayfield Heights",
+                        "state": "OH",
+                        "zip": "44124"
+                    }
+                },
+                "contact": {
+                    "phone": "(440) 229-3420",
+                    "fax": "(440) 229-3421",
+                    "email": "info@evergreenbonds.com"
+                },
+                "carrier_creds": {
+                    "SearchCode": "002232"
+                }
+            },
+            "Capital Premium Financing": {
+                "carrier_name": "Hartford Underwriters Insurance Co",
+                "addresses": {
+                    "business": {
+                        "address1": "One Hartford Plaza",
+                        "city": "Hartford",
+                        "state": "CT",
+                        "zip": "06155"
+                    }
+                },
+                "carrier_creds": {
+                    "SearchCode": "C1510"
+                }
+            }
+        }
+    }
+}

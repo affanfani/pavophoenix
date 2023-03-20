@@ -1,10 +1,14 @@
 import zeep
 from typing import Optional
-from . import model, io
+from . import model, io, db
+from psycopg.rows import dict_row
 from zeep.xsd import SkipValue
 
 
-async def get_fp_service(wsdl_url: str = "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl", patch: Optional[io.PatchXml] = None) -> zeep.AsyncClient:
+async def get_fp_service(
+    wsdl_url: str = "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl",
+    patch: Optional[io.PatchXml] = None,
+) -> zeep.AsyncClient:
     if patch is None:
         patch = io.PatchXml()
     client = zeep.AsyncClient(wsdl=wsdl_url, plugins=[patch])
@@ -28,7 +32,7 @@ def get_soap_headers(login, key) -> dict:
 
 
 def get_quote_request(
-    application: model.Application, soap_headers: dict, pf_partner: str = "Stetson"
+    application: model.NewApplication, soap_headers: dict, pf_partner: str = "Stetson"
 ) -> dict:
     application_level_fees = {f: SkipValue for f in model.ApplicationLevelFeeType}
     for f in application.fees:
@@ -37,7 +41,7 @@ def get_quote_request(
         agency = {
             "TerritoryID": SkipValue,
             "Name": application.agency.name,
-            "SearchCode": application.agency.searchCode,
+            "SearchCode": SkipValue,  # application.agency.searchCode, ## for now we have no search code for Pavo
             "ContactName": application.agency.contact.name,
             "Phone": application.agency.contact.phone,
             "Fax": application.agency.contact.fax,
@@ -51,7 +55,9 @@ def get_quote_request(
             "AddIfNotFound": True,
         }
         insured = {
-            "SearchCode": application.insured.searchCode,
+            # TODO Russell actually says we "should" use searchCodes to identify insureds.
+            # should we consider using something there? maybe wait till we're matching them uniquely?
+            "SearchCode": SkipValue,  # application.insured.searchCode,
             "Name": application.insured.name,
             "Address1": application.insured.addresses.business.address1,
             "Address2": application.insured.addresses.business.address2,
@@ -59,9 +65,9 @@ def get_quote_request(
             "State": application.insured.addresses.business.state.value,
             "Country": "US",
             "Zip": application.insured.addresses.business.zip,
-            "Phone": application.insured.phone,
-            "Fax": application.insured.fax,
-            "Email": application.insured.email,
+            "Phone": application.insured.contact.phone,
+            "Fax": application.insured.contact.fax,
+            "Email": application.insured.contact.email,
             "YearsInBusiness": SkipValue,
             "DBAName": application.insured.dba,
             "InsuredExternalGuid": SkipValue,
@@ -78,7 +84,7 @@ def get_quote_request(
                     model.ApplicationLevelFeeType.SETUP_FEE
                 ],
                 "OverrideCalc": SkipValue,
-                "Renewal": application.isRenewal,  # TODO use SkipValue if removed from model
+                "Renewal": SkipValue,
                 "NumberOfPayments": SkipValue,
                 "NumPaymentsTowardsDown": SkipValue,
                 "AmountFinanced": SkipValue,
@@ -118,41 +124,99 @@ def get_quote_request(
 
 
 def get_policy_for_quote_request(
-    policy: model.Policy, partner: str = "Stetson"
+    policy: model.NewPolicy, partner: str = "Stetson"
 ) -> dict:
     policy_level_fees = {f: SkipValue for f in model.PolicyLevelFeeType}
     for f in policy.fees:
         policy_level_fees[f.type] = str(f.amount)
+    # NOTE per Capital, all carriers and intermediaries must have a company name and zip
+    # for others I'm allowing SkipValue below (for the moment)
+    with db.pool.connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            properties = cur.execute(
+                # TODO Stetson carrier is currently a dummy value
+                """
+                select pc.carrier_name  
+                    , pc.addresses     
+                    , pc.contact       
+                    , pc.carrier_creds 
+                from mapping.partner_carrier pc
+                    join reference.partner p
+                        on pc.partner_uid = p.partner_uid
+                where pc.carrier_uid = %(carrier_uid)s
+                    and p.partner_name like 'Stetson%%'
+                """,
+                {"carrier_uid": policy.carrier.uid},
+            ).fetchone()
+            address = properties.get("addresses").get("business")
+            contact = properties.get("contact", {})
+            search_code = properties.get("carrier_creds").get("searchCode")
     insurance_company = {
         "TerritoryID": SkipValue,
-        "Name": policy.insurer.name,
-        "SearchCode": policy.insurer.searchCode,
-        "ContactName": policy.insurer.contact.name,
-        "Phone": policy.insurer.contact.phone,
-        "Fax": policy.insurer.contact.fax,
-        "Email": policy.insurer.contact.email,
-        "Address1": policy.insurer.addresses.business.address1,
-        "Address2": policy.insurer.addresses.business.address2,
-        "City": policy.insurer.addresses.business.city,
-        "State": policy.insurer.addresses.business.state.value,
-        "Zip": policy.insurer.addresses.business.zip,
+        "Name": properties["carrier_name"],
+        "SearchCode": search_code,
+        "ContactName": contact.get("name", SkipValue),
+        "Phone": contact.get("phone", SkipValue),
+        "Fax": contact.get("fax", SkipValue),
+        "Email": contact.get("email", SkipValue),
+        "Address1": address.get("address1", SkipValue),
+        "Address2": address.get("address2", SkipValue),
+        "City": address.get("city", SkipValue),
+        "State": address.get("state", SkipValue),
+        "Zip": address.get("zip"),
         "ExternalCompanyGuid": SkipValue,
     }
+    # TODO not only is this entire section temporary till we do multi-quotes properly
+    # but in particular this section only adds one GA from the first intermediary (no broker handling)
+    with db.pool.connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            properties = cur.execute(
+                # TODO Stetson intermediary is currently a dummy value
+                """
+                select pi.intermediary_name  
+                    , pi.addresses     
+                    , pi.contact       
+                    , pi.intermediary_creds 
+                from mapping.partner_intermediary pi
+                    join reference.partner p
+                        on pi.partner_uid = p.partner_uid
+                where pi.intermediary_uid = %(intermediary_uid)s
+                    and p.partner_name like 'Stetson%%'
+                """,
+                {"intermediary_uid": policy.intermediaries[0].uid},
+            ).fetchone()
+            address = properties.get("addresses").get("business")
+            contact = properties.get("contact", {})
+            search_code = properties.get("intermediary_creds").get("searchCode")
     general_agency = {
         "TerritoryID": SkipValue,
-        "Name": policy.generalAgency.name,
-        "SearchCode": policy.generalAgency.searchCode,
-        "ContactName": policy.generalAgency.contact.name,
-        "Phone": policy.generalAgency.contact.phone,
-        "Fax": policy.generalAgency.contact.fax,
-        "Email": policy.generalAgency.contact.email,
-        "Address1": policy.generalAgency.addresses.business.address1,
-        "Address2": policy.generalAgency.addresses.business.address2,
-        "City": policy.generalAgency.addresses.business.city,
-        "State": policy.generalAgency.addresses.business.state.value,
-        "Zip": policy.generalAgency.addresses.business.zip,
+        "Name": properties["intermediary_name"],
+        "SearchCode": search_code,
+        "ContactName": contact.get("name", SkipValue),
+        "Phone": contact.get("phone", SkipValue),
+        "Fax": contact.get("fax", SkipValue),
+        "Email": contact.get("email", SkipValue),
+        "Address1": address.get("address1", SkipValue),
+        "Address2": address.get("address2", SkipValue),
+        "City": address.get("city", SkipValue),
+        "State": address.get("state", SkipValue),
+        "Zip": address.get("zip"),
         "ExternalCompanyGuid": SkipValue,
     }
+    with db.pool.connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            properties = cur.execute(
+                """
+                select pl.lob_alias 
+                from mapping.partner_lob pl
+                    join reference.partner p
+                        on pl.partner_uid = p.partner_uid
+                where pl.lob_uid = %(lob_uid)s
+                    and p.partner_name like 'Stetson%%'
+                """,
+                {"lob_uid": policy.lob_uid},
+            ).fetchone()
+            lob = properties.get("lob_alias")
     if partner == "Stetson":
         policy_dict = {
             "SiteID": SkipValue,
@@ -161,10 +225,9 @@ def get_policy_for_quote_request(
             "GeneralAgentID": SkipValue,
             "BrokerID": SkipValue,
             "InceptionDate": f"{policy.inceptionDate}T00:00:00",
-            # NOTE: EffectiveDate (policy.effectiveDate) is neither required nor returned by FP
             "ExpirationDate": f"{policy.expirationDate}T00:00:00",
             "PolicyNumber": policy.policyNumber,
-            "CoverageType": policy.coverageType,
+            "CoverageType": lob,
             "GrossPremium": str(policy.premium),
             "MinEarnedPercent": policy.minimumEarnedPercent or SkipValue,
             "MinDownPayPercent": SkipValue,
@@ -184,7 +247,7 @@ def get_policy_for_quote_request(
             "ShortRate": policy.hasShortRateTerms,
             "Auditable": SkipValue,
             "CancelTerms": SkipValue,
-            "PUCFilings": policy.pucFilings,
+            "PUCFilings": policy.hasFilings,
             "AccountPolicyID": SkipValue,
             "LastModifiedByUserID": SkipValue,
             "LastModifiedDate": SkipValue,

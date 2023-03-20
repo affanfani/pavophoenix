@@ -3,7 +3,7 @@ from ..util import model
 from ..util.fp import get_soap_headers, get_quote_request, get_fp_service
 
 
-async def call_stetson(stetson_application: model.Application) -> dict:
+async def call_stetson(stetson_application: model.NewApplication) -> dict:
     soap_headers = get_soap_headers(
         os.environ.get("STETSON_LOGIN"), os.environ.get("STETSON_KEY")
     )
@@ -177,7 +177,7 @@ stetson_dais_test = {
             "answer": "Evergreen",
         },
         "policyNumber": {"qid": "policyNumber", "type": "ANSWER", "answer": "TBD"},
-        "coverageType": {"qid": "coverageType", "type": "ANSWER", "answer": "Package"},
+        "coverageType": {"qid": "coverageType", "type": "ANSWER", "answer": "BOP"},
         "GeneralAgency": {
             "qid": "GeneralAgency",
             "type": "ANSWER",

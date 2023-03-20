@@ -1,0 +1,18 @@
+[
+    {
+        "agency_name": "Pavo Insurance Solutions Inc.",
+        "addresses": {
+            "business": {
+                "address1": "59 Iron Horse Trail",
+                "city": "Ladera Ranch",
+                "state": "CA",
+                "zip": "92694"
+            }
+        },
+        "contact": {
+            "name": "Katie Wexler",
+            "phone": "(949) 683-7050",
+            "email": "hello@pavoinsure.com"
+        }
+    }
+]

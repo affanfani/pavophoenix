@@ -1,6 +1,8 @@
 from enum import Enum
-from typing import Optional
-from pydantic import BaseModel, PrivateAttr
+from typing import Optional, Union
+from pydantic import PrivateAttr
+from .io import PavoBase
+from copy import deepcopy
 
 
 class GeoState(str, Enum):
@@ -68,13 +70,18 @@ class GeoState(str, Enum):
         return state_names[self.value]
 
 
-class Address(BaseModel):
+class BaseAddress(PavoBase):
     address1: str
     address2: Optional[str] = None
     city: str
     state: GeoState
     zip: str
-    _expanded: str = PrivateAttr()
+
+
+class Address(BaseAddress):
+    # when reading an address from the DB, we'll already have a canonical form
+    # from any other source, we'll create it (see below)
+    _canonical: str = PrivateAttr()
 
     def __init__(self, **data):
         super().__init__(**data)
@@ -91,7 +98,7 @@ class Address(BaseModel):
                 + ("" if self.address2 is None else f"{self.address2}, ")
                 + f"{self.city}, {self.state.full_name}, {self.zip}"
             )
-            self._expanded = expand_address(one_line)
+            self._canonical = expand_address(one_line)[0]
         except:
             # TODO: temporary workaround till we have libpostal in production
             one_line = (
@@ -99,15 +106,55 @@ class Address(BaseModel):
                 + ("" if self.address2 is None else f"{self.address2} ")
                 + f"{self.city} {self.state.full_name} {self.zip}"
             )
-            self.expanded = [one_line.replace(".", "").lower()]
+            self._canonical = [one_line.replace(".", "").lower()]
 
     @property
-    def expanded(self):
-        # list of possible expanded, standardized versions of this address
-        # we will always use the first, but *may* check postgres for the full list
-        # including zip against this advice: https://www.smarty.com/docs/addresses-have-unique-identifier
-        # if zip changes I think we may want an error :)
-        return self._expanded
+    def canonical(self):
+        # an expanded, normalized version of this address
+        # we simply use the first one returned by `libpostal`
+        # leaving zip out, on this advice: https://www.smarty.com/docs/addresses-have-unique-identifier
+        # and also because we will keep zip separately to use in matching logic
+        return self._canonical
+
+
+class KnownAddress(BaseAddress):
+    # when reading an address from the DB, we'll already have a canonical form
+    canonical: str
+
+
+class EntityAddresses(PavoBase):
+    # list the more specific class first: https://fastapi.tiangolo.com/tutorial/extra-models/#union-or-anyof
+    business: Union[KnownAddress, Address]
+    mailing: Union[KnownAddress, Address, None]
+
+
+class ResponseEntityAddresses(PavoBase):
+    # responses should not include canonical address strings in them
+    business: Address
+    mailing: Optional[Address]
+
+    @classmethod
+    def create_response(cls, obj):
+        return cls(
+            business=Address(**dict(obj.business)),
+            mailing=None if obj.mailing is None else Address(**dict(obj.mailing)),
+        )
+
+
+class InsuredAddresses(EntityAddresses):
+    riskMatchesBusinessAddress: bool
+    risk: Union[KnownAddress, Address, None]
+
+    def __init__(self, **data):
+        super().__init__(**data)
+        if not self.riskMatchesBusinessAddress and self.risk is None:
+            raise ValueError(
+                "if insured risk address does not match business address, risk address must be specified"
+            )
+        elif self.riskMatchesBusinessAddress:
+            self.risk = deepcopy(self.business)
+        # NOTE: if risk is same as business and risk is also specified, risk is written over
+        return
 
 
 state_names = {
