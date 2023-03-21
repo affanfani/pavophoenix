@@ -20,7 +20,7 @@ This is in progress anyway, just some notes off the top of my head.)
 - FastAPI uses pydantic under the hood to declare objects/schemas, so we make use of that liberally.
 - We use libpostal to create canonical representations of addresses, for later string matching.
 - We use postgres on RDS for our production DB, and psycopg3 as the driver to connect to it.
-- We have sortable, Stripe-like IDs using Segment's KSUIDs, inspired by [this article](stripe-ksuids).
+- We have sortable, Stripe-like IDs using Segment's KSUIDs, inspired by [this article][stripe-ksuids].
 
 When you start things up in your development environment you'll want to run these lines:
 
@@ -45,7 +45,7 @@ SQLAlchemy was tempting, and it validated the idea of pairing DB R/W code with o
 To its credit, SQLAlchemy abstracts away a lot of boilerplate logic.
 But we may need to tinker with exactly that logic, and I wanted to leave that door open.
 
-The various __pydantic data models__ in `model.py` and `address.py` are a bit annoying,
+The various __pydantic data models__ in [`model.py`](app/util/model.py) and [`address.py`](app/util/address.py) are a bit annoying,
 and will likely bear reworking a few times before we go live.
 But we're working out exactly what we want to receive and exactly what we want to return with each call.
 All of this, along with the documentation, is tightly coupled in FastAPI.
@@ -66,12 +66,12 @@ Here are the prefixes we've used so far:
 | `pol_`  | current or future _policy_ to be financed by the loan being applied for                |
 | `qrq_`  | quote request. ("we asked partner X for a quote on application Y, with Z parameters.") |
 
-See `db/ddl.sql` for more detail on how and where all these are stored in the database.
+See [`db/ddl.sql`](db/ddl.sql) for more detail on how and where all these are stored in the database.
 
 ## Development Environment
 ### EC2, Amazon Linux 2, Python 3.9
 This code was written running Python 3.9 in an Amazon Linux 2 EC2 instance.
-If your instance doesn't have Python 3.9, follow [this tutorial](python3-9-amazon-linux-2) to add it.
+If your instance doesn't have Python 3.9, follow [this tutorial][python3-9-amazon-linux-2] to add it.
 
 Be sure the EC2 instance has at least 4GB of memory for the sake of `libpostal` (see below).
 (The `t2.medium` size will do for this.)
@@ -83,14 +83,14 @@ We're also using `libpostal` for address standardization.
 `libpostal` takes a couple gigs of space, so we're using an AWS elastic filesystem (EFS) for it.
 
 For a simple prototype dev environment, first set up the EFS volume from the AWS console.
-Then follow the steps in [this StackOverflow answer](so-efs-security) to set up the appropriate security groups.
+Then follow the steps in [this StackOverflow answer][so-efs-security] to set up the appropriate security groups.
 
 When it says to "select your EFS and choose Manage File System Access,"
 you'll now find that by going to **Network > Manage**.
 And when you finish setting those up, click "Attach" at the top
 and copy the bottom `sudo mount` command there (the one labeled "using the NFT client").
 
-The [AWS documentation](aws-efs-docs) walks through the rest of the EFS-EC2 setup with just 2 changes:
+The [AWS documentation][aws-efs-docs] walks through the rest of the EFS-EC2 setup with just 2 changes:
 
 - Here we've used `~/efs` instead of `~/efs-mount-point`
 - When you get to the statement that begins `sudo mount`,
@@ -114,7 +114,7 @@ sudo chmod go+rw .
 As mentioned above, we use `libpostal` for address standardization.
 We **don't yet have an easy way to set this up in production**.
 For now, in the dev environment, we followed the instructions below
-from the [pypostal README](pypostal-readme).
+from the [pypostal README][pypostal-readme].
 Note that we set `datadir` to a subdirectory of where we mounted our EFS volume above.
 
 ```bash
@@ -135,7 +135,7 @@ and have a lot of notes (turquoise) and warnings (pink).
 That's still fine.
 If you have any false starts, I recommend trying `make distclean`
 and starting back at the `./bootstrap.sh` step above.
-(This helpful suggestion came from a [GitHub issue](make-distclean).)
+(This helpful suggestion came from a [GitHub issue][make-distclean].)
 
 ### DB Access
 We use Amazon RDS for PostgreSQL.
@@ -146,7 +146,7 @@ Then connect it to your EC2 development instance:
 - Choose your EC2 instance and hit Continue
 - Click to confirm and set up
 
-AWS seems to have pretty thorough [documentation for it](rds-postgres-docs).
+AWS seems to have pretty thorough [documentation for it][rds-postgres-docs].
 
 ## Git Repo
 Code below may assume this repo lives in the EC2 user's home folder:
@@ -162,7 +162,7 @@ We then create and activate a virtual environment and install our dependencies.
 
 `mangum` is only for temporary prototyping,
 until we have better production IaC coded up.
-See [this simple write-up](fastapi-mangum)
+See [this simple write-up][fastapi-mangum]
 (but note that we're using 3.9, not 3.7).
 See also **Temporary Prototype: Pushing to AWS** below.
 
@@ -216,7 +216,7 @@ At the moment, there is also a `db/partners.json` file (not in repo).
 It is a series of key-value pairs.
 Eack key is the name of a partner;
 each value is a dictionary of FinancePro credentials.
-You'll want that if you run `db/setup.py`, as outlined below.
+You'll want that if you run [`db/setup.py`](db/setup.py), as outlined below.
 
 ## Start the App
 Set all the environment variables you need by running the first line below.
@@ -231,7 +231,7 @@ python db/setup.py
 uvicorn app.main-local:app --reload
 ```
 
-The intention here is that the only difference between `main.py` and `main-local.py`
+The intention here is that the only difference between [`main.py`](app/main.py) and [`main-local.py`](app/main-local.py)
 is the use of `mangum` for prototype deployment (see below)
 and the `dev` staging environment in AWS.
 
@@ -240,7 +240,7 @@ In VS Code, you'll then be prompted to open the app in your browser:
 http://127.0.0.1:8000/
 
 That won't actually work; we put nothing at the root endpoint.
-Instead, pull up the [Swagger docs](documentation)
+Instead, pull up the [Swagger docs][documentation]
 and work from there.
 
 To stop the server in EC2, press Control+C.
@@ -326,7 +326,7 @@ zip -g phoenix.zip -r app
 
 Then to deploy changes manually:
 
-- Download `phoenix.zip` and upload it to the S3 bucket you created. Click on the object and copy its [object URL](s3-object).
+- Download `phoenix.zip` and upload it to the S3 bucket you created. Click on the object and copy its [object URL][s3-object].
 - Navigate to the lambda you created. Click the Code tab. Click Upload from S3, and paste in the URL.
 - Remember to set any environment variables you may have changed.
 
