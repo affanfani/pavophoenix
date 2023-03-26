@@ -202,6 +202,9 @@ to hit our DB and ping our premium finance partners:
 
 - `STETSON_LOGIN`
 - `STETSON_KEY`
+- `STETSON_GA_LOGIN`
+- `STETSON_GA_KEY`
+- `STETSON_GA_PASSWORD`
 - `STETSON_NAME`
 - `STETSON_EMAIL`
 - `DB_USER`

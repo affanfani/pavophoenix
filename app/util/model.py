@@ -1,4 +1,4 @@
-import decimal, re, json
+import decimal, re
 from copy import deepcopy
 from psycopg import Cursor
 from psycopg.rows import dict_row
@@ -43,7 +43,7 @@ class Contact(PavoBase):
 
     @validator("fax")
     def check_fax(cls, v):
-        return validate_phone(v)
+        return validate_phone(v, type="fax")
 
     @validator("email")
     def check_email(cls, v):
@@ -905,13 +905,18 @@ def validate_fee_types(
 re_phone = re.compile(r".*([2-9]\d{2}).*(\d{3}).*(\d{4})")
 
 
-def validate_phone(phone: Optional[str]) -> Optional[str]:
+def validate_phone(
+    phone: Optional[str], type: Optional[str] = "phone"
+) -> Optional[str]:
     if phone is None:
         return phone
 
     m = re_phone.match(phone)
     if m is None:
-        raise ValueError(f"phone # {phone} must have 10 digits grouped as 3-4-4")
+        # e.g. type can also be "fax"
+        raise ValueError(
+            f"{type} # {phone} must have 10 digits in groups of 3, 4, and 4, respectively, and cannot start with a zero or one"
+        )
 
     # this is a standard, legible format for US phone numbers
     return "({0}) {1}-{2}".format(*m.groups())

@@ -25,23 +25,20 @@
                 }
             },
             "Stetson Insurance Funding": {
-                "carrier_name": "Evergreen National Indemnity Company",
+                "carrier_name": "The Hartford",
                 "addresses": {
                     "business": {
-                        "address1": "6140 Parkland Blvd",
-                        "address2": "Suite 321",
-                        "city": "Mayfield Heights",
-                        "state": "OH",
-                        "zip": "44124"
+                        "address1": "One Hartford Plaza",
+                        "city": "Hartford",
+                        "state": "CT",
+                        "zip": "06155"
                     }
                 },
                 "contact": {
-                    "phone": "(440) 229-3420",
-                    "fax": "(440) 229-3421",
-                    "email": "info@evergreenbonds.com"
+                    "phone": "(860) 547-5000"
                 },
                 "carrier_creds": {
-                    "SearchCode": "002232"
+                    "SearchCode": "C74366"
                 }
             },
             "Capital Premium Financing": {

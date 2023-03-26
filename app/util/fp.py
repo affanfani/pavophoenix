@@ -1,30 +1,72 @@
 import zeep
-from typing import Optional
 from . import model, io, db
 from psycopg.rows import dict_row
 from zeep.xsd import SkipValue
+from lxml import etree
 
 
-async def get_fp_service(
-    wsdl_url: str = "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl",
-    patch: Optional[io.PatchXml] = None,
-) -> zeep.AsyncClient:
-    if patch is None:
-        patch = io.PatchXml()
-    client = zeep.AsyncClient(wsdl=wsdl_url, plugins=[patch])
-    service = client.bind("QuoteService", "QuoteServiceSoap12")
-    return service
+class FP:
+    def __init__(self):
+        self.url = "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl"
+        self.patch = io.PatchXml()
+        self.client = zeep.AsyncClient(wsdl=self.url, plugins=[self.patch])
+        self.service = self.client.bind("QuoteService", "QuoteServiceSoap12")
+        return
+
+    def get_quote_request_xml(self, quote_request: dict) -> str:
+        request_message = self.client.create_message(
+            self.service, "SubmitQuote", **quote_request
+        )
+        request_string = etree.tostring(
+            etree.ElementTree(request_message), pretty_print=True, encoding=str
+        )
+        return request_string
+
+    async def get_quote(self, quote_request: dict) -> dict:
+        response_message = await self.service.SubmitQuote(**quote_request)
+        response_dict = zeep.helpers.serialize_object(response_message)
+        return response_dict
+
+    def get_agreement_request_xml(self, quote_id: str, soap_headers: dict) -> str:
+        url_request = {
+            "quoteID": quote_id,  # e.g. QuoteID from quote response
+            "_soapheaders": soap_headers,
+        }
+        request_message = self.client.create_message(
+            self.service, "GetQuoteAgreementURL", **url_request
+        )
+        request_string = etree.tostring(
+            etree.ElementTree(request_message), pretty_print=True, encoding=str
+        )
+        return request_string
+
+    async def get_agreement(self, quote_id: str, soap_headers: dict) -> str:
+        url_request = {
+            "quoteID": quote_id,  # e.g. QuoteID from quote response
+            "_soapheaders": soap_headers,
+        }
+        response_message = await self.service.GetQuoteAgreementURL(**url_request)
+        response_str = zeep.helpers.serialize_object(response_message)
+        return response_str
 
 
-def get_soap_headers(login, key) -> dict:
+def get_soap_headers(
+    login: str, key: str, user_id: str = None, site_id: str = None, password: str = None
+) -> dict:
+    # when Zeep sends the request, it converts the two instances of SkipValue below
+    # into literal strings: "SkipValue"
+    # io.PatchXML fixes this
+    login_dict = {
+        "LoginName": login,
+        "UserID": user_id or SkipValue,
+    }
+    if password:
+        login_dict["LoginPassword"] = password
     response = {
         "AuthHeader": {
             "Key": key,
-            "Login": {
-                "LoginName": login,
-                "UserID": SkipValue,  # FIXED by .utils.PatchXML -- otherwise this comes in as SkipValue string literal
-            },
-            "SiteID": SkipValue,  # FIXED by .utils.PatchXML -- otherwise this comes in as SkipValue string literal
+            "Login": login_dict,
+            "SiteID": site_id or SkipValue,
             "LogImport": True,
         }
     }
@@ -134,7 +176,6 @@ def get_policy_for_quote_request(
     with db.pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             properties = cur.execute(
-                # TODO Stetson carrier is currently a dummy value
                 """
                 select pc.carrier_name  
                     , pc.addresses     
@@ -149,7 +190,7 @@ def get_policy_for_quote_request(
                 {"carrier_uid": policy.carrier.uid},
             ).fetchone()
             address = properties.get("addresses").get("business")
-            contact = properties.get("contact", {})
+            contact = properties.get("contact") or {}
             search_code = properties.get("carrier_creds").get("searchCode")
     insurance_company = {
         "TerritoryID": SkipValue,
@@ -171,7 +212,6 @@ def get_policy_for_quote_request(
     with db.pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             properties = cur.execute(
-                # TODO Stetson intermediary is currently a dummy value
                 """
                 select pi.intermediary_name  
                     , pi.addresses     
@@ -186,7 +226,7 @@ def get_policy_for_quote_request(
                 {"intermediary_uid": policy.intermediaries[0].uid},
             ).fetchone()
             address = properties.get("addresses").get("business")
-            contact = properties.get("contact", {})
+            contact = properties.get("contact") or {}
             search_code = properties.get("intermediary_creds").get("searchCode")
     general_agency = {
         "TerritoryID": SkipValue,

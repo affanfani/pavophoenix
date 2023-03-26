@@ -1,30 +1,34 @@
 import os, zeep
 from ..util import model
-from ..util.fp import get_soap_headers, get_quote_request, get_fp_service
+from ..util.fp import get_soap_headers, get_quote_request, FP
 
 
 async def call_stetson(stetson_application: model.NewApplication) -> dict:
     soap_headers = get_soap_headers(
-        os.environ.get("STETSON_LOGIN"), os.environ.get("STETSON_KEY")
+        login=os.environ.get("STETSON_GA_LOGIN"),
+        key=os.environ.get("STETSON_GA_KEY"),
+        password=os.environ.get("STETSON_GA_PASSWORD"),
     )
     quote_request = get_quote_request(
         application=stetson_application, soap_headers=soap_headers, pf_partner="Stetson"
     )
-    service = await get_fp_service()
-    quote_response = await service.SubmitQuote(**quote_request)
-    response = zeep.helpers.serialize_object(quote_response)
+    fp = FP()
+    # print(fp.get_quote_request_xml(quote_request))
+    response = await fp.get_quote(quote_request)
 
-    # send the GetQuoteAgreementURL SOAP request
-    url_request = {
-        "quoteID": quote_response["QuoteID"],
-        "_soapheaders": soap_headers,
-    }
-    url_response = await service.GetQuoteAgreementURL(**url_request)
+    # print(
+    #     fp.get_agreement_request_xml(
+    #         quote_id=response["QuoteID"], soap_headers=soap_headers
+    #     )
+    # )
+    agreement_response = await fp.get_agreement(
+        quote_id=response["QuoteID"], soap_headers=soap_headers
+    )
 
     # add the quote agreement URL into the original quote response for now
     # (split this out later into a separate endpoint, maybe)
     # and return the response
-    response["QuoteAgreementURL"] = zeep.helpers.serialize_object(url_response)
+    response["QuoteAgreementURL"] = agreement_response
     return response
 
 
