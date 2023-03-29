@@ -1,13 +1,13 @@
-import os, zeep
+import os
 from ..util import model
 from ..util.fp import get_soap_headers, get_quote_request, FP
 
 
 async def call_stetson(stetson_application: model.NewApplication) -> dict:
     soap_headers = get_soap_headers(
-        login=os.environ.get("STETSON_GA_LOGIN"),
-        key=os.environ.get("STETSON_GA_KEY"),
-        password=os.environ.get("STETSON_GA_PASSWORD"),
+        login=os.environ.get("PARTNER_STETSON_ALT_LOGIN"),
+        key=os.environ.get("PARTNER_STETSON_ALT_KEY"),
+        password=os.environ.get("PARTNER_STETSON_ALT_PASSWORD"),
     )
     quote_request = get_quote_request(
         application=stetson_application, soap_headers=soap_headers, pf_partner="Stetson"
@@ -157,7 +157,7 @@ stetson_dais_test = {
         "Producer_ContactPerson_FullName_A": {
             "qid": "Producer_ContactPerson_FullName_A",
             "type": "ANSWER",
-            "answer": os.environ.get("STETSON_NAME"),
+            "answer": os.environ.get("SAMPLE_STETSON_NAME"),
         },
         "Producer_PhoneNumber_A": {
             "qid": "Producer_PhoneNumber_A",
@@ -168,7 +168,7 @@ stetson_dais_test = {
         "agentEmail": {
             "qid": "agentEmail",
             "type": "ANSWER",
-            "answer": os.environ.get("STETSON_EMAIL"),
+            "answer": os.environ.get("SAMPLE_STETSON_EMAIL"),
         },
         "quoteProposalEmail": {
             "qid": "quoteProposalEmail",

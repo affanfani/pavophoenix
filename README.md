@@ -22,23 +22,6 @@ This is in progress anyway, just some notes off the top of my head.)
 - We use postgres on RDS for our production DB, and psycopg3 as the driver to connect to it.
 - We have sortable, Stripe-like IDs using Segment's KSUIDs, inspired by [this article][stripe-ksuids].
 
-When you start things up in your development environment you'll want to run these lines:
-
-```bash
-cd phoenix
-source ./env/bin/activate
-source .env
-python db/setup.py
-uvicorn app.main-local:app --reload
-```
-
-To stop the app, type control-C.
-
-To format all the Python files in the repo, run
-
-```bash
-black .
-```
 
 I went with __psycopg3__ because it offers fine-grained control over what exactly we're doing with the DB.
 SQLAlchemy was tempting, and it validated the idea of pairing DB R/W code with object initialization.
@@ -51,22 +34,54 @@ But we're working out exactly what we want to receive and exactly what we want t
 All of this, along with the documentation, is tightly coupled in FastAPI.
 (In this case, I'm taking the abstraction, because APIs aren't something I care to fiddle with.)
 
-UIDs are prefixed to indicate the object type, as mentioned above.
-Here are the prefixes we've used so far:
+## Use
+### Database Setup
+To (re-)create and populate the database this repo runs on,
+please see the `octans` repo of this same organization.
 
-| Prefix  | Object Type                                                                            |
-| ------- | -------------------------------------------------------------------------------------- |
-| `part_` | partner (e.g. Capital Finance)                                                         |
-| `chan_` | channel (e.g. Dais)                                                                    |
-| `lob_`  | line of business (e.g. BOP)                                                            |
-| `agcy_` | agency (e.g. Miller Insurance Agency on 31st Street)                                   |
-| `car_`  | carrier (e.g. The Hartford)                                                            |
-| `int_`  | intermediary (e.g. Amwins Los Angeles)                                                 |
-| `app_`  | Pavo _application_                                                                     |
-| `pol_`  | current or future _policy_ to be financed by the loan being applied for                |
-| `qrq_`  | quote request. ("we asked partner X for a quote on application Y, with Z parameters.") |
+### Run the App
+Otherwise, when you start things up in your development environment you'll want to run these lines:
 
-See [`db/ddl.sql`](db/ddl.sql) for more detail on how and where all these are stored in the database.
+```bash
+cd ~/phoenix
+source ./env/bin/activate
+source .env
+uvicorn app.main-local:app --reload
+```
+
+If by chance you get an error like this—
+
+```
+[Errno 98] Address already in use
+```
+
+—follow [this valuable advice][kill-uvicorn].
+Deactivate the environment and search for any straggling Python processes:
+
+```bash
+deactivate
+ps -fA | grep python
+```
+
+The first column of numbers that comes back is the IDs of Python processes.
+Pick one and try this:
+
+```bash
+kill 12345
+```
+
+(…where 12345 is the process ID.)
+
+Wash, rinse, and repeat as needed.
+Then run the 4 lines above again (or at leaset lines 2 and 4).
+
+To stop the app, type control-C.
+
+To format all the Python files in the repo, run
+
+```bash
+black .
+```
 
 ## Development Environment
 ### EC2, Amazon Linux 2, Python 3.9
@@ -187,6 +202,14 @@ source ./env/bin/activate
 deactivate
 ```
 
+There is also a [`requirements.txt`](requirements.txt), created by running
+
+```bash
+pip freeze >> requirements.txt
+```
+
+while in the virtual environment.
+
 ## Python Formatting
 We also use `black` for formatting.
 You can do this via VS Code, or run this:
@@ -196,30 +219,37 @@ You can do this via VS Code, or run this:
 ```
 
 ## Files Not in the Repo
-### Dot-Env
-The app currently relies on 7 environment variables
-to hit our DB and ping our premium finance partners:
+### .env
+The code currently relies on a `.env` file that looks like this:
 
-- `STETSON_LOGIN`
-- `STETSON_KEY`
-- `STETSON_GA_LOGIN`
-- `STETSON_GA_KEY`
-- `STETSON_GA_PASSWORD`
-- `STETSON_NAME`
-- `STETSON_EMAIL`
-- `DB_USER`
-- `DB_PWORD`
-- `DB_HOST`
+```
+DB_USER="(redacted)"
+DB_PWORD="(redacted)"
+DB_HOST="(redacted)"
+
+SAMPLE_STETSON_NAME="(redacted)"
+SAMPLE_STETSON_EMAIL="(redacted)"
+
+PARTNER_STETSON_ALT_LOGIN="(redacted)"
+PARTNER_STETSON_ALT_KEY="(redacted)"
+PARTNER_STETSON_ALT_PASSWORD="(redacted)"
+
+PARTNER_STETSON_LOGIN_NAME="(redacted)"
+PARTNER_STETSON_KEY="(redacted)"
+PARTNER_CAPITAL_LOGIN_NAME="(redacted)"
+PARTNER_CAPITAL_KEY="(redacted)"
+PARTNER_AGILE_LOGIN_NAME="(redacted)"
+PARTNER_AGILE_LOGIN_PASSWORD="(redacted)"
+PARTNER_AGILE_USER_ID="(redacted)"
+PARTNER_AGILE_KEY="(redacted)"
+```
+
+It has database connection info, partner credentials,
+and a few occasional elements like alternative credentials
+and sample contact info.
 
 It's recommended you get the `.env` file that defines these,
 and place it in your `phoenix` folder.
-
-### Partners JSON
-At the moment, there is also a `db/partners.json` file (not in repo).
-It is a series of key-value pairs.
-Eack key is the name of a partner;
-each value is a dictionary of FinancePro credentials.
-You'll want that if you run [`db/setup.py`](db/setup.py), as outlined below.
 
 ## Start the App
 Set all the environment variables you need by running the first line below.
@@ -230,7 +260,6 @@ To start the `fastapi` app, run this from the terminal
 
 ```bash
 source .env
-python db/setup.py
 uvicorn app.main-local:app --reload
 ```
 
@@ -345,3 +374,4 @@ That's it!
 [make-distclean]: https://github.com/openvenues/libpostal/issues/447#issuecomment-580782009
 [rds-postgres-docs]: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_PostgreSQL.html
 [stripe-ksuids]: https://clerk.com/blog/generating-sortable-stripe-like-ids-with-segment-ksuids
+[kill-uvicorn]: https://stackoverflow.com/a/37791675
