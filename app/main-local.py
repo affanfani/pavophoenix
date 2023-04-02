@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from app.api.api_v1.api import router as api_router
-from app.util.db import pool
+from app.utils.db import pool
 
 app = FastAPI()
 

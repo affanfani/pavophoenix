@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from ....util import models, dais
+from ....utils import models, dais
 
 router = APIRouter()
 

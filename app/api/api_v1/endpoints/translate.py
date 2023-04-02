@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from ....util.dais import DaisApplication
+from ....utils.dais import DaisApplication
 
 router = APIRouter()
 

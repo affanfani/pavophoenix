@@ -1,6 +1,6 @@
 import os
-from ..util import models
-from ..util.fp import get_soap_headers, get_quote_request, FP
+from ..utils import models
+from ..utils.fp import get_soap_headers, get_quote_request, FP
 
 
 async def call_stetson(stetson_application: models.NewApplication) -> dict:

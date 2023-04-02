@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from ....util import models
+from ....utils import models
 from ....providers.stetson import call_stetson
 
 router = APIRouter()
