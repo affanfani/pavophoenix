@@ -1,5 +1,5 @@
 import zeep
-from . import model, io, db
+from . import models, io, db
 from psycopg.rows import dict_row
 from zeep.xsd import SkipValue
 from lxml import etree
@@ -74,9 +74,9 @@ def get_soap_headers(
 
 
 def get_quote_request(
-    application: model.NewApplication, soap_headers: dict, pf_provider: str = "Stetson"
+    application: models.NewApplication, soap_headers: dict, pf_provider: str = "Stetson"
 ) -> dict:
-    application_level_fees = {f: SkipValue for f in model.ApplicationLevelFeeType}
+    application_level_fees = {f: SkipValue for f in models.ApplicationLevelFeeType}
     for f in application.fees:
         application_level_fees[f.type] = str(f.amount)
     if pf_provider == "Stetson":
@@ -123,7 +123,7 @@ def get_quote_request(
                 "PaymentFrequency": "Monthly",
                 "InsuredPaymentMethod": SkipValue,
                 "SetupFee": application_level_fees[
-                    model.ApplicationLevelFeeType.SETUP_FEE
+                    models.ApplicationLevelFeeType.SETUP_FEE
                 ],
                 "OverrideCalc": SkipValue,
                 "Renewal": SkipValue,
@@ -136,7 +136,7 @@ def get_quote_request(
                 "FirstPaymentDue": SkipValue,
                 "EffectiveAPR": SkipValue,
                 "DocStampFee": application_level_fees[
-                    model.ApplicationLevelFeeType.DOC_STAMP_FEE
+                    models.ApplicationLevelFeeType.DOC_STAMP_FEE
                 ],
                 "BaseInterestRate": SkipValue,
                 "ExternalQuoteGuid": SkipValue,
@@ -166,9 +166,9 @@ def get_quote_request(
 
 
 def get_policy_for_quote_request(
-    policy: model.NewPolicy, provider: str = "Stetson"
+    policy: models.NewPolicy, provider: str = "Stetson"
 ) -> dict:
-    policy_level_fees = {f: SkipValue for f in model.PolicyLevelFeeType}
+    policy_level_fees = {f: SkipValue for f in models.PolicyLevelFeeType}
     for f in policy.fees:
         policy_level_fees[f.type] = str(f.amount)
     # NOTE per Capital, all carriers and intermediaries must have a company name and zip
@@ -271,12 +271,12 @@ def get_policy_for_quote_request(
             "GrossPremium": str(policy.premium),
             "MinEarnedPercent": policy.minimumEarnedPercent or SkipValue,
             "MinDownPayPercent": SkipValue,
-            "PolicyFee": policy_level_fees[model.PolicyLevelFeeType.POLICY_FEE],
+            "PolicyFee": policy_level_fees[models.PolicyLevelFeeType.POLICY_FEE],
             "PolicyTerm": policy.policyTermMonths,
             "MinDownPayment": SkipValue,
-            "TaxStampFee": policy_level_fees[model.PolicyLevelFeeType.TAX_STAMP_FEE],
-            "BrokerFee": policy_level_fees[model.PolicyLevelFeeType.BPOKER_FEE],
-            "InspectionFee": policy_level_fees[model.PolicyLevelFeeType.INSPECTION_FEE],
+            "TaxStampFee": policy_level_fees[models.PolicyLevelFeeType.TAX_STAMP_FEE],
+            "BrokerFee": policy_level_fees[models.PolicyLevelFeeType.BPOKER_FEE],
+            "InspectionFee": policy_level_fees[models.PolicyLevelFeeType.INSPECTION_FEE],
             "UnearnedFees": SkipValue,
             "DownPayment": SkipValue,
             "AmountFinanced": SkipValue,

@@ -28,7 +28,7 @@ SQLAlchemy was tempting, and it validated the idea of pairing DB R/W code with o
 To its credit, SQLAlchemy abstracts away a lot of boilerplate logic.
 But we may need to tinker with exactly that logic, and I wanted to leave that door open.
 
-The various __pydantic data models__ in [`model.py`](app/util/model.py) and [`address.py`](app/util/address.py) are a bit annoying,
+The various __pydantic data models__ in [`models.py`](app/util/models.py) and [`address.py`](app/util/address.py) are a bit annoying,
 and will likely bear reworking a few times before we go live.
 But we're working out exactly what we want to receive and exactly what we want to return with each call.
 All of this, along with the documentation, is tightly coupled in FastAPI.

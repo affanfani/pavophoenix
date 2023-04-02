@@ -1,9 +1,9 @@
 from fastapi import APIRouter
-from ....util import model, dais
+from ....util import models, dais
 
 router = APIRouter()
 
 
 @router.post("/")
 async def translate_dais_to_pavo(application: dais.DaisApplication):
-    return model.ResponseApplication.create_response(application.application())
+    return models.ResponseApplication.create_response(application.application())

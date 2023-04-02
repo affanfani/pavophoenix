@@ -1,9 +1,9 @@
 import os
-from ..util import model
+from ..util import models
 from ..util.fp import get_soap_headers, get_quote_request, FP
 
 
-async def call_stetson(stetson_application: model.NewApplication) -> dict:
+async def call_stetson(stetson_application: models.NewApplication) -> dict:
     soap_headers = get_soap_headers(
         login=os.environ.get("PARTNER_STETSON_ALT_LOGIN"),
         key=os.environ.get("PARTNER_STETSON_ALT_KEY"),

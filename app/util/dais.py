@@ -2,7 +2,7 @@ from typing import Optional, Annotated, Union
 from datetime import datetime, date
 from pydantic import BaseModel, Field
 from psycopg.rows import dict_row
-from . import model, address, db
+from . import models, address, db
 
 
 class Answer(BaseModel):
@@ -139,7 +139,7 @@ class DaisApplication(BaseModel):
     intake: Intake
     effectiveDate: date
 
-    def application(self) -> model.NewApplication:
+    def application(self) -> models.NewApplication:
         insuredBusinessAddress = address.Address(
             address1=self.intake.client_address1.answer,
             address2=self.intake.client_address2.answer,
@@ -165,11 +165,11 @@ class DaisApplication(BaseModel):
                 riskMatchesBusinessAddress=False,
                 risk=insuredRiskAddress,
             )
-        daisInsured = model.Insured(
+        daisInsured = models.Insured(
             name=self.intake.client_name.answer,
             dba=self.intake.client_DBA.answer,
             addresses=insuredAddresses,
-            contact=model.ReachableContact(
+            contact=models.ReachableContact(
                 # TODO added a dumb name and email just to get it to work for the moment
                 # my previous Dais model didn't include these
                 name="Harry Potter",
@@ -188,10 +188,10 @@ class DaisApplication(BaseModel):
             zip=self.intake.agencyZipCode.answer,
         )
         daisAgency = agency_helper()
-        # model.NewAgency(
+        # models.NewAgency(
         #     name=self.intake.agency_name.answer,
-        #     addresses=model.EntityAddresses(business=agencyAddress),
-        #     contact=model.ReachableContact(
+        #     addresses=models.EntityAddresses(business=agencyAddress),
+        #     contact=models.ReachableContact(
         #         name=self.intake.Producer_ContactPerson_FullName_A.answer,
         #         phone=format_phone(self.intake.Producer_PhoneNumber_A.answer),
         #         fax=format_phone(self.intake.agencyFax.answer),
@@ -199,16 +199,16 @@ class DaisApplication(BaseModel):
         #     )
         # )
         policyLevelFees = [
-            model.PolicyLevelFee(
-                type=model.PolicyLevelFeeType.POLICY_FEE,
+            models.PolicyLevelFee(
+                type=models.PolicyLevelFeeType.POLICY_FEE,
                 amount=self.intake.Policy_ServiceFeeAmount_A.answer,
             ),
-            model.PolicyLevelFee(
-                type=model.PolicyLevelFeeType.TAX_STAMP_FEE,
+            models.PolicyLevelFee(
+                type=models.PolicyLevelFeeType.TAX_STAMP_FEE,
                 amount=self.intake.Surplus_ServiceFeeAmount_A.answer,
             ),
         ]
-        daisPolicy = model.NewPolicy(
+        daisPolicy = models.NewPolicy(
             carrierSameAsApplication=True,
             intermediariesSameAsApplication=True,
             policyNumber=self.intake.policyNumber.answer,
@@ -222,7 +222,7 @@ class DaisApplication(BaseModel):
             hasShortRateTerms=self.intake.shortRateTerms.answer == "YES",
             hasFilings=self.intake.pucFilings.answer == "YES",
         )
-        application = model.NewApplication(
+        application = models.NewApplication(
             insured=daisInsured,
             type="Commercial",  # TODO question: request this from Dais?
             agency=daisAgency,
@@ -234,30 +234,30 @@ class DaisApplication(BaseModel):
         return application
 
 
-def agency_helper() -> model.KnownAgency:
+def agency_helper() -> models.KnownAgency:
     # TODO for now literally just take the one agency that's in the DB
     with db.pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             agency = cur.execute("select * from reference.agency;").fetchone()
-    return model.KnownAgency(uid=agency["agency_uid"])
+    return models.KnownAgency(uid=agency["agency_uid"])
 
 
-def carrier_helper() -> model.KnownCarrier:
+def carrier_helper() -> models.KnownCarrier:
     # TODO for now literally just take the one carrier that's in the DB
     with db.pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             carrier = cur.execute("select * from reference.carrier;").fetchone()
-    return model.KnownCarrier(uid=carrier["carrier_uid"])
+    return models.KnownCarrier(uid=carrier["carrier_uid"])
 
 
-def intermediary_helper() -> model.KnownIntermediary:
+def intermediary_helper() -> models.KnownIntermediary:
     # TODO for now literally just take the one intermediary that's in the DB
     with db.pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             intermediary = cur.execute(
                 "select * from reference.intermediary;"
             ).fetchone()
-    return model.KnownIntermediary(uid=intermediary["intermediary_uid"])
+    return models.KnownIntermediary(uid=intermediary["intermediary_uid"])
 
 
 def get_date(timestamp: Union[str, None]) -> str:
