@@ -319,7 +319,7 @@ class NewPolicy(PavoBase):
 class KnownPolicy(PavoBase):
     # we prefer users use either their own external GUID for policies
     # or our UID, returned when the application is created
-    # this helps us Pavo and our partners track the same policies across any application updates
+    # this helps us Pavo and our providers track the same policies across any application updates
     # this becomes particularly important when there are multiple policies of the same LOB from the same carrier
     # TODO we do not check intermediaries, if we ever wanted to add that to the matching logic
 

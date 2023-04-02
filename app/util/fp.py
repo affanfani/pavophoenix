@@ -74,12 +74,12 @@ def get_soap_headers(
 
 
 def get_quote_request(
-    application: model.NewApplication, soap_headers: dict, pf_partner: str = "Stetson"
+    application: model.NewApplication, soap_headers: dict, pf_provider: str = "Stetson"
 ) -> dict:
     application_level_fees = {f: SkipValue for f in model.ApplicationLevelFeeType}
     for f in application.fees:
         application_level_fees[f.type] = str(f.amount)
-    if pf_partner == "Stetson":
+    if pf_provider == "Stetson":
         agency = {
             "TerritoryID": SkipValue,
             "Name": application.agency.name,
@@ -149,7 +149,7 @@ def get_quote_request(
                 "AgentCompensation": SkipValue,
                 "Policies": {
                     "Policy": [
-                        get_policy_for_quote_request(p, partner=pf_partner)
+                        get_policy_for_quote_request(p, provider=pf_provider)
                         for p in application.policies
                     ]
                 },
@@ -166,7 +166,7 @@ def get_quote_request(
 
 
 def get_policy_for_quote_request(
-    policy: model.NewPolicy, partner: str = "Stetson"
+    policy: model.NewPolicy, provider: str = "Stetson"
 ) -> dict:
     policy_level_fees = {f: SkipValue for f in model.PolicyLevelFeeType}
     for f in policy.fees:
@@ -181,11 +181,11 @@ def get_policy_for_quote_request(
                     , pc.addresses     
                     , pc.contact       
                     , pc.carrier_creds 
-                from mapping.partner_carrier pc
-                    join reference.partner p
-                        on pc.partner_uid = p.partner_uid
+                from mapping.provider_carrier pc
+                    join reference.provider p
+                        on pc.provider_uid = p.provider_uid
                 where pc.carrier_uid = %(carrier_uid)s
-                    and p.partner_name like 'Stetson%%'
+                    and p.provider_name like 'Stetson%%'
                 """,
                 {"carrier_uid": policy.carrier.uid},
             ).fetchone()
@@ -217,11 +217,11 @@ def get_policy_for_quote_request(
                     , pi.addresses     
                     , pi.contact       
                     , pi.intermediary_creds 
-                from mapping.partner_intermediary pi
-                    join reference.partner p
-                        on pi.partner_uid = p.partner_uid
+                from mapping.provider_intermediary pi
+                    join reference.provider p
+                        on pi.provider_uid = p.provider_uid
                 where pi.intermediary_uid = %(intermediary_uid)s
-                    and p.partner_name like 'Stetson%%'
+                    and p.provider_name like 'Stetson%%'
                 """,
                 {"intermediary_uid": policy.intermediaries[0].uid},
             ).fetchone()
@@ -248,16 +248,16 @@ def get_policy_for_quote_request(
             properties = cur.execute(
                 """
                 select pl.lob_alias 
-                from mapping.partner_lob pl
-                    join reference.partner p
-                        on pl.partner_uid = p.partner_uid
+                from mapping.provider_lob pl
+                    join reference.provider p
+                        on pl.provider_uid = p.provider_uid
                 where pl.lob_uid = %(lob_uid)s
-                    and p.partner_name like 'Stetson%%'
+                    and p.provider_name like 'Stetson%%'
                 """,
                 {"lob_uid": policy.lob_uid},
             ).fetchone()
             lob = properties.get("lob_alias")
-    if partner == "Stetson":
+    if provider == "Stetson":
         policy_dict = {
             "SiteID": SkipValue,
             "ID": SkipValue,

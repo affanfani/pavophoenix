@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from ....partners.stetson import stetson_dais_test
+from ....providers.stetson import stetson_dais_test
 
 router = APIRouter()
 

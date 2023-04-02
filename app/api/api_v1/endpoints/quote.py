@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 from ....util.dais import DaisApplication
-from ....partners.stetson import call_stetson
+from ....providers.stetson import call_stetson
 
 
 router = APIRouter()

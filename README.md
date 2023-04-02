@@ -7,7 +7,7 @@ This is only because I don't have security properly set up from the lambda to ou
 So technically nothing has been tested in the lambda environment since the DB was added.
 
 - I could probably clean up the environment variables; some may not be needed anymore.
-- I'll probably want to think about the best and most secure way to store partner credentials.
+- I'll probably want to think about the best and most secure way to store provider credentials.
 - Soon I'll think about a dedicated response format, a split out PFA call, and a quoting engine.
 
 ## Some Design Notes
@@ -244,7 +244,7 @@ PARTNER_AGILE_USER_ID="(redacted)"
 PARTNER_AGILE_KEY="(redacted)"
 ```
 
-It has database connection info, partner credentials,
+It has database connection info, provider credentials,
 and a few occasional elements like alternative credentials
 and sample contact info.
 

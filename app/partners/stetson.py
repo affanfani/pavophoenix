@@ -10,7 +10,7 @@ async def call_stetson(stetson_application: model.NewApplication) -> dict:
         password=os.environ.get("PARTNER_STETSON_ALT_PASSWORD"),
     )
     quote_request = get_quote_request(
-        application=stetson_application, soap_headers=soap_headers, pf_partner="Stetson"
+        application=stetson_application, soap_headers=soap_headers, pf_provider="Stetson"
     )
     fp = FP()
     # print(fp.get_quote_request_xml(quote_request))
