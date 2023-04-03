@@ -122,6 +122,7 @@ paths:
           allOf:
             - $ref: '#/components/schemas/PolicyUID'
             - minimum: 1
+            - maximum: 1
         description: Pavo's unique ID for the policy.
     get:
       tags:
@@ -192,6 +193,43 @@ paths:
                 $ref: '#/components/schemas/ResponseAgreement'
       requestBody:
         $ref: '#/components/requestBodies/SignedAgreement'
+  /insured/{uid}:
+    parameters:
+      - in: path
+        name: uid
+        required: true
+        schema:
+          allOf:
+            - $ref: '#/components/schemas/InsuredUID'
+            - minimum: 1
+            - maximum: 1
+        description: Pavo's unique ID for the insured.
+    get:
+      tags:
+        - entities
+      summary: Retrieve the information we have for an existing insured.
+      operationId: getInsured
+      responses:
+        '200':
+          description: successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseInsured'
+    patch:
+      tags:
+        - entities
+      summary: Update the insured on an existing Pavo application. Pavo will update all quotes on the application. Please wait for a response before requesting the updated quotes.
+      operationId: patchInsured
+      responses:
+        '200':
+          description: successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseInsured'
+      requestBody:
+        $ref: '#/components/requestBodies/PatchInsured'
   /agency:
     post:
       tags:
@@ -216,6 +254,7 @@ paths:
           allOf:
             - $ref: '#/components/schemas/AgencyUID'
             - minimum: 1
+            - maximum: 1
         description: Pavo's unique ID for the agency.
     get:
       tags:
@@ -253,6 +292,7 @@ paths:
           allOf:
             - $ref: '#/components/schemas/CarrierUID'
             - minimum: 1
+            - maximum: 1
         description: Pavo's unique ID for the carrier.
     get:
       tags:
@@ -290,6 +330,7 @@ paths:
           allOf:
             - $ref: '#/components/schemas/IntermediaryUID'
             - minimum: 1
+            - maximum: 1
         description: Pavo's unique ID for the intermediary.
     get:
       tags:
@@ -336,6 +377,13 @@ components:
             $ref: '#/components/schemas/SignedAgreement'
       description: Signed premium finance agreement to be submitted
       required: true
+    PatchInsured:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PatchInsured'
+      description: Insured to be updated
+      required: true
     NewAgency:
       content:
         application/json:
@@ -361,15 +409,17 @@ components:
     BaseApplication:
       type: object
       properties:
-        insured:
-          $ref: '#/components/schemas/Insured'
         type:
           type: string
           description: The type of loan. Only "commercial" for now.
           enum:
             - commercial
             - personal
-        # agencies, carrier, intermediaries, and policies are added in child schemas
+        existingInsured:
+          type: boolean
+          description: Has this insured been used in other applications? If true, Pavo will use the existing record instead of creating a new one.
+          default: false
+        # insureds, agencies, carrier, intermediaries, and policies are added in child schemas
         # omitting application-level fees for now
           # fees:
           #   type: array
@@ -393,6 +443,8 @@ components:
           - policies
           - partner
         - properties:
+            insured:
+              $ref: '#/components/schemas/RequestInsured'
             agency:
               $ref: '#/components/schemas/RequestAgency'
             carrier:
@@ -413,6 +465,8 @@ components:
         - properties:
             uid:
               $ref: '#/components/schemas/ApplicationUID'
+            insured:
+              $ref: '#/components/schemas/RequestInsured'
             agency:
               $ref: '#/components/schemas/RequestAgency'
             carrier:
@@ -437,6 +491,8 @@ components:
         - properties:
             uid:
               $ref: '#/components/schemas/ApplicationUID'
+            insured:
+              $ref: '#/components/schemas/ResponseInsured'
             agency:
               $ref: '#/components/schemas/ResponseAgency'
             carrier:
@@ -705,12 +761,8 @@ components:
               type: boolean
               description: Set to true to cancel an agreement already submitted. We will contact the loan provider on your behalf.
               example: false
-    Insured:
+    BaseInsured:
       type: object
-      required:
-        - name
-        - addresses
-        - contact
       properties:
         name:
           type: string
@@ -720,6 +772,32 @@ components:
           $ref: '#/components/schemas/InsuredAddresses'
         contact:
           $ref: '#/components/schemas/ReachableContact'
+    RequestInsured:
+      allOf:
+        - $ref: '#/components/schemas/BaseInsured'
+        - description: If UID is not supplied, the remaining fields are required.
+        - properties:
+            uid:
+              $ref: '#/components/schemas/InsuredUID'
+    PatchInsured:
+      allOf:
+        - $ref: '#/components/schemas/BaseInsured'
+        - required:
+          - uid
+        - properties:
+            uid:
+              $ref: '#/components/schemas/InsuredUID'
+    ResponseInsured:
+      allOf:
+        - $ref: '#/components/schemas/BaseInsured'
+        - required:
+          - uid
+          - name
+          - addresses
+          - contact
+        - properties:
+            uid:
+              $ref: '#/components/schemas/InsuredUID'
     BaseAgency:
       type: object
       description: The agency or brokerage selling the insurance policy and signing for the premium finance loan. See the `/agency` endpoint for adding an agency to the Pavo database before referring to it in applications.
@@ -1042,6 +1120,12 @@ components:
       minLength: 31
       maxLength: 31
       example: pol_2NkhCeOLd5ObU0qjxmEUdH5vEU5
+    InsuredUID:
+      type: string
+      description: Insured UIDs will be prefixed with insd_
+      minLength: 32
+      maxLength: 32
+      example: insd_2NvCxe1ziQN5iXsdc0U3rNZ8niT
     AgencyUID:
       type: string
       description: Agency UIDs will be prefixed with agcy_
