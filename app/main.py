@@ -12,7 +12,7 @@ logging.basicConfig(
     format="%(asctime)s - %(levelname)s - %(message)s", level=logging.INFO
 )
 
-app = FastAPI(root_path="/dev/")
+app = FastAPI()
 logging.info("FastAPI app initialized")
 
 
