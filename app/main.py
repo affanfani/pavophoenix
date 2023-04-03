@@ -6,7 +6,7 @@ from app.utils.db import pool
 # NOTE it looks like nothing special needs to be done
 # for mangum to handle the DB lifespan events: https://mangum.io/lifespan/
 
-app = FastAPI(root_path="/dev/")
+app = FastAPI()
 
 
 # NOTE using @app.on_event() even though some sources seem to suggest it's deprecated
@@ -16,13 +16,15 @@ app = FastAPI(root_path="/dev/")
 # because we haven't connected the lambda to the Postgres DB; see the readme
 @app.on_event("startup")
 def open_pool():
+    print("Running Startup event")
     pool.open()
 
 
 @app.on_event("shutdown")
 def close_pool():
+    print("Running shutdown event")
     pool.close()
 
 
 app.include_router(api_router, prefix="/api/v1")
-handler = Mangum(app)
+handler = Mangum(app, lifespan="off")
