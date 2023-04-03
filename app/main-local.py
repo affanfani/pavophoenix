@@ -28,7 +28,7 @@ def open_pool():
 def close_pool():
     db.pool.close()
     logging.info("Database pool closed")
-    db.destroy_pool(db.pool)
+    db.pool = None
     logging.info("Database pool destroyed")
 
 

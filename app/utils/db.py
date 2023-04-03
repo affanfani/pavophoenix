@@ -10,9 +10,4 @@ def create_pool() -> ConnectionPool:
     return pool
 
 
-def destroy_pool(pool: ConnectionPool) -> None:
-    pool = None
-    return
-
-
 pool = create_pool()
