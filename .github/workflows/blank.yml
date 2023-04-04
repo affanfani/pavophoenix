@@ -29,6 +29,12 @@ jobs:
       - name: Run a one-line script
         run: echo Hello, world!
 
+      - uses: convictional/trigger-workflow-and-wait@v1.6.1
+        with:
+          owner: PavoInsuranceSolutions
+          repo: grus
+          github_token: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+
       # Runs a set of commands using the runners shell
       - name: Run a multi-line script
         run: |
