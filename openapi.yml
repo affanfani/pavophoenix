@@ -26,13 +26,18 @@ tags:
     externalDocs:
       description: Find out more
       url: 'https://pavoinsure.com'
+  - name: insureds
+    description: The individuals and businesses insured by policies funded by Pavo premium finance loans. Each application has one and only one insured. Some insureds may have multiple applications over time.
+    externalDocs:
+      description: Find out more
+      url: 'https://pavoinsure.com'
   - name: agreements
     description: Premium finance agreements for verified quotes. You will need to sign these to get a loan!
     externalDocs:
       description: Find out more
       url: 'https://pavoinsure.com'
   - name: entities
-    description: The agencies, carriers, and intermediaries referred to in Pavo premium finance applications.
+    description: The general agencies, agencies, carriers, and intermediaries referred to in Pavo premium finance applications.
     externalDocs:
       description: Find out more
       url: 'https://pavoinsure.com'
@@ -79,7 +84,7 @@ paths:
     patch:
       tags:
         - applications
-      summary: Update, verify, or abandon a Pavo premium finance application. Returns the updated application along with updated quotes from providers.
+      summary: Update, verify, or abandon (cancel) a Pavo premium finance application. Returns the updated application along with updated quotes from providers.
       operationId: patchApplication
       responses:
         '200':
@@ -206,7 +211,7 @@ paths:
         description: Pavo's unique ID for the insured.
     get:
       tags:
-        - entities
+        - insureds
       summary: Retrieve the information we have for an existing insured.
       operationId: getInsured
       responses:
@@ -218,7 +223,7 @@ paths:
                 $ref: '#/components/schemas/ResponseInsured'
     patch:
       tags:
-        - entities
+        - insureds
       summary: Update the insured on an existing Pavo application. Pavo will update all quotes on the application. Please wait for a response before requesting the updated quotes.
       operationId: patchInsured
       responses:
@@ -230,6 +235,44 @@ paths:
                 $ref: '#/components/schemas/ResponseInsured'
       requestBody:
         $ref: '#/components/requestBodies/PatchInsured'
+  /generalAgency:
+    post:
+      tags:
+        - entities
+      summary: Submit a new general agency to use in future applications. (PATCH requests are not supported at this time.)
+      operationId: postGeneralAgency
+      responses:
+        '200':
+          description: successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseGeneralAgency'
+      requestBody:
+        $ref: '#/components/requestBodies/NewGeneralAgency'
+  /generalAgency/{uid}:
+    parameters:
+      - in: path
+        name: uid
+        required: true
+        schema:
+          allOf:
+            - $ref: '#/components/schemas/GeneralAgencyUID'
+            - minimum: 1
+            - maximum: 1
+        description: Pavo's unique ID for the general agency.
+    get:
+      tags:
+        - entities
+      summary: Retrieve the information we have for an existing general agency.
+      operationId: getGeneralAgency
+      responses:
+        '200':
+          description: successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseGeneralAgency'
   /agency:
     post:
       tags:
@@ -383,6 +426,13 @@ components:
           schema:
             $ref: '#/components/schemas/PatchInsured'
       description: Insured to be updated
+      required: true
+    NewGeneralAgency:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NewGeneralAgency'
+      description: New general agency to be used in future Pavo applications
       required: true
     NewAgency:
       content:
@@ -798,9 +848,48 @@ components:
         - properties:
             uid:
               $ref: '#/components/schemas/InsuredUID'
+    BaseGeneralAgency:
+      # under the hood, GAs are stored as intermediaries.
+      # they are simply given a separate linked UID.
+      type: object
+      description: A licensed entity with one or more agencies. Any of the GA's agencies can use Pavo; our primary relationship is with the GA itself. Be sure to add the agency via the `/agency` endpoint, and include yourself as the GA.
+      properties:
+        name:
+          type: string
+          description: Name of the general agency.
+          example: Sherman Insurance Group
+        addresses:
+          $ref: '#/components/schemas/Addresses'
+        contact:
+          $ref: '#/components/schemas/ReachableContact'
+    NewGeneralAgency:
+      allOf:
+        - $ref: '#/components/schemas/BaseGeneralAgency'
+        - required:
+            - name
+            - addresses
+            - contact
+    RequestGeneralAgency:
+      allOf:
+        - $ref: '#/components/schemas/BaseGeneralAgency'
+        - description: If UID is not supplied, the remaining fields are required.
+        - properties:
+            uid:
+              $ref: '#/components/schemas/GeneralAgencyUID'
+    ResponseGeneralAgency:
+      allOf:
+        - $ref: '#/components/schemas/BaseGeneralAgency'
+        - required:
+          - uid
+          - name
+          - addresses
+          - contact
+        - properties:
+            uid:
+              $ref: '#/components/schemas/GeneralAgencyUID'
     BaseAgency:
       type: object
-      description: The agency or brokerage selling the insurance policy and signing for the premium finance loan. See the `/agency` endpoint for adding an agency to the Pavo database before referring to it in applications.
+      description: The agency or brokerage selling the insurance policy and signing for the premium finance loan. See the `/agency` endpoint to add an agency to the Pavo database before referring to it in applications.
       properties:
         name:
           type: string
@@ -817,6 +906,11 @@ components:
           - name
           - addresses
           - contact
+        - properties:
+            generalAgency:
+              allOf:
+                - $ref: '#/components/schemas/RequestGeneralAgency'
+                - description: If Pavo's primary relationship is with the agency's GA, include the GA here.
     RequestAgency:
       allOf:
         - $ref: '#/components/schemas/BaseAgency'
@@ -835,6 +929,8 @@ components:
         - properties:
             uid:
               $ref: '#/components/schemas/AgencyUID'
+            generalAgency:
+              $ref: '#/components/schemas/RequestGeneralAgency'
     BaseCarrier:
       type: object
       description: The carrier whose paper the insurance policy is on. See the `/carrier` endpoint for adding a carrier to the Pavo database before referring to it in applications.
@@ -1132,6 +1228,12 @@ components:
       minLength: 32
       maxLength: 32
       example: agcy_2NkivulRIAIdbNqOdEZlyv9kFtP
+    GeneralAgencyUID:
+      type: string
+      description: General Agency UIDs will be prefixed with ga_
+      minLength: 30
+      maxLength: 30
+      example: ag_2NyBEfuCc95xFHhewQ24UF3XEJB
     CarrierUID:
       type: string
       description: Carrier UIDs will be prefixed with car_
@@ -1146,7 +1248,7 @@ components:
       example: int_2NhP8pFQsaI5aLnHbrPrpjgREly
     IntermediaryPlacement:
       type: integer
-      description: If there is more than one intermediary, how far removed is this one from the retail agent? Numbers must be sequential. Currently only 2 intermediaries are allowed between the agency and the carrier.
+      description: If there is more than one intermediary, how far removed is this one from the retail agent? Numbers must be sequential. Currently only 2 intermediaries are allowed between the agency and the carrier, or 1 if a general agency is involved.
       default: 1
       example: 1
   securitySchemes:
