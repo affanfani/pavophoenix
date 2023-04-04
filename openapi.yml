@@ -551,7 +551,7 @@ components:
           example: 12000
         fees:
           type: array
-          description: Currently only `policyFee` and `taxStampFee` types are accepted. Include any surplus lines taxes and fees under `taxStampFee`.
+          description: Currently only `Policy Fee` and `Tax or Stamp Fee` types are accepted. Include any surplus lines taxes and fees under `Tax or Stamp Fee`.
           items:
             $ref: '#/components/schemas/PolicyLevelFee'
         minimumEarnedPercent:
@@ -693,7 +693,7 @@ components:
           example: 12000
         fees:
           type: array
-          description: Each policy-level fee requested, and whether or not it is included in the amount financed. Currently this is always true for `taxStampFee` and false for `policyFee`. This is unlikely to change, and especially to vary by provider.
+          description: Each policy-level fee requested, and whether or not it is included in the amount financed. Currently this is always true for `Tax or Stamp Fee` and false for `Policy Fee`. This is unlikely to change, and especially to vary by provider.
           items:
             $ref: '#/components/schemas/PolicyLevelFeeQuote'
         dueAtSigning:
@@ -1062,8 +1062,8 @@ components:
         type:
           type: string
           enum:
-            - setupFee
-            - docStampFee
+            - Setup Fee
+            - Doc or Stamp Fee
         amount:
           type: number
     ApplicationLevelFeeQuote:
@@ -1083,10 +1083,10 @@ components:
         type:
           type: string
           enum:
-            - policyFee
-            - taxStampFee
-            - brokerFee
-            - inspectionFee
+            - Policy Fee
+            - Tax or Stamp Fee
+            - Broker Fee
+            - Inspection Fee
         amount:
           type: number
           example: 20
