@@ -46,7 +46,7 @@ Otherwise, when you start things up in your development environment you'll want 
 cd ~/phoenix
 source ./env/bin/activate
 source .env
-uvicorn app.main-local:app --reload
+uvicorn app.main:app --reload
 ```
 
 If by chance you get an error like this—
@@ -260,12 +260,8 @@ To start the `fastapi` app, run this from the terminal
 
 ```bash
 source .env
-uvicorn app.main-local:app --reload
+uvicorn app.main:app --reload
 ```
-
-The intention here is that the only difference between [`main.py`](app/main.py) and [`main-local.py`](app/main-local.py)
-is the use of `mangum` for prototype deployment (see below)
-and the `dev` staging environment in AWS.
 
 In VS Code, you'll then be prompted to open the app in your browser:
 
