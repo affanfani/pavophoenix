@@ -1,8 +1,7 @@
 from enum import Enum
-from typing import Optional, Union
+from typing import Optional
 from pydantic import PrivateAttr
 from .io import PavoBase
-from copy import deepcopy
 
 
 class GeoState(str, Enum):
@@ -64,27 +63,37 @@ class GeoState(str, Enum):
     WI = "WI"  # Wisconsin
     WY = "WY"  # Wyoming
 
-    # TODO: temporary workaround till we have libpostal in production
     @property
     def full_name(self) -> str:
         return state_names[self.value]
 
 
-class BaseAddress(PavoBase):
+class Address(PavoBase):
     address1: str
     address2: Optional[str] = None
     city: str
     state: GeoState
     zip: str
-
-
-class Address(BaseAddress):
-    # when reading an address from the DB, we'll already have a canonical form
-    # from any other source, we'll create it (see below)
     _canonical: str = PrivateAttr()
+
+    class Config:
+        schema_extra = {
+            "example": {
+                "address1": "42 Wallaby Way",
+                "address2": "Suite 200",
+                "city": "Sydney",
+                "state": "FL",
+                "zip": "33587",
+            }
+        }
 
     def __init__(self, **data):
         super().__init__(**data)
+        # when reading an address from the DB, we'll already have a canonical form
+        if "canonical" in data:
+            self._canonical = data["canonical"]
+            return
+        # from any other source, we'll create it
         try:
             from postal.expand import expand_address
 
@@ -92,11 +101,11 @@ class Address(BaseAddress):
             # for "709 S. Harbor City Boulevard, Ste 400, Melbourne, FL, 32901",
             # we get "709 san harbor city boulevard suite 400 melbourne flat 32901".
             # using the full state name helps some.
-            # but generally speaking this is not for accuracy so much as for DB standardization.
+            # but generally speaking this field is not for accuracy so much as for DB standardization anyway.
             one_line = (
                 f"{self.address1}, "
                 + ("" if self.address2 is None else f"{self.address2}, ")
-                + f"{self.city}, {self.state.full_name}, {self.zip}"
+                + f"{self.city}, {self.state.full_name}"
             )
             self._canonical = expand_address(one_line)[0]
         except:
@@ -104,7 +113,7 @@ class Address(BaseAddress):
             one_line = (
                 f"{self.address1} "
                 + ("" if self.address2 is None else f"{self.address2} ")
-                + f"{self.city} {self.state.full_name} {self.zip}"
+                + f"{self.city} {self.state.full_name}"
             )
             self._canonical = [one_line.replace(".", "").lower()]
 
@@ -117,33 +126,14 @@ class Address(BaseAddress):
         return self._canonical
 
 
-class KnownAddress(BaseAddress):
-    # when reading an address from the DB, we'll already have a canonical form
-    canonical: str
-
-
 class EntityAddresses(PavoBase):
-    # list the more specific class first: https://fastapi.tiangolo.com/tutorial/extra-models/#union-or-anyof
-    business: Union[KnownAddress, Address]
-    mailing: Union[KnownAddress, Address, None]
-
-
-class ResponseEntityAddresses(PavoBase):
-    # responses should not include canonical address strings in them
     business: Address
     mailing: Optional[Address]
-
-    @classmethod
-    def create_response(cls, obj):
-        return cls(
-            business=Address(**dict(obj.business)),
-            mailing=None if obj.mailing is None else Address(**dict(obj.mailing)),
-        )
 
 
 class InsuredAddresses(EntityAddresses):
     riskMatchesBusinessAddress: bool
-    risk: Union[KnownAddress, Address, None]
+    risk: Optional[Address]
 
     def __init__(self, **data):
         super().__init__(**data)
@@ -152,8 +142,8 @@ class InsuredAddresses(EntityAddresses):
                 "if insured risk address does not match business address, risk address must be specified"
             )
         elif self.riskMatchesBusinessAddress:
-            self.risk = deepcopy(self.business)
-        # NOTE: if risk is same as business and risk is also specified, risk is written over
+            self.risk = None
+        # NOTE: if riskMatchesBusinessAddress=True, any risk address specified is ignored
         return
 
 
