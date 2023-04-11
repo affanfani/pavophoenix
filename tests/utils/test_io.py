@@ -12,6 +12,11 @@ class SampleModel(PavoBase):
     b: int
     c: float
 
+@pytest.fixture
+def plugin():
+    return PatchXml()
+
+
 # Test PavoBase.dict() method
 def test_pavo_base_dict():
     test_data = SampleModel(a="hello", b=5, c=3.5)
@@ -65,3 +70,41 @@ def test_patch_xml_egress():
     assert patched_xml.strip() == expected_output.strip()
 
 
+
+def test_skip_value_removed(plugin):
+    # Ensure that elements with "SkipValue" literal string are removed
+    xml = """<root><foo>SkipValue</foo></root>"""
+    envelope = etree.fromstring(xml)
+    new_envelope, http_headers = plugin.egress(envelope, {}, None, {})
+    assert "SkipValue" not in etree.tostring(new_envelope).decode("utf-8")
+
+def test_namespace_skipped(plugin):
+    # Ensure that elements with a namespace are correctly patched
+    xml = """<root><ns1:foo xmlns:ns1="http://example.com/">SkipValue</ns1:foo></root>"""
+    envelope = etree.fromstring(xml)
+    new_envelope, http_headers = plugin.egress(envelope, {}, None, {})
+    assert "SkipValue" not in etree.tostring(new_envelope).decode("utf-8")
+    assert b'xmlns:ns1="http://example.com/"' in etree.tostring(new_envelope)
+
+def test_multiple_skips(plugin):
+    # Ensure that multiple elements with "SkipValue" are removed
+    xml = """<root><foo>SkipValue</foo><bar>SkipValue</bar></root>"""
+    envelope = etree.fromstring(xml)
+    new_envelope, http_headers = plugin.egress(envelope, {}, None, {})
+    assert "SkipValue" not in etree.tostring(new_envelope).decode("utf-8")
+    assert b"<foo></foo>" not in etree.tostring(new_envelope)
+    assert b"<bar></bar>" not in etree.tostring(new_envelope)
+
+def test_no_skip(plugin):
+    # Ensure that elements without "SkipValue" are not removed
+    xml = """<root><foo>hello</foo></root>"""
+    envelope = etree.fromstring(xml)
+    new_envelope, http_headers = plugin.egress(envelope, {}, None, {})
+    assert b"<foo>hello</foo>" in etree.tostring(new_envelope)
+
+def test_no_patch_required(plugin):
+    # Ensure that if no patching is required, the original envelope is returned
+    xml = """<root><foo>hello</foo></root>"""
+    envelope = etree.fromstring(xml)
+    new_envelope, http_headers = plugin.egress(envelope, {}, None, {})
+    assert etree.tostring(envelope) == etree.tostring(new_envelope)
