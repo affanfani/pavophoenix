@@ -7,7 +7,7 @@ from dropbox_sign import \
 
 configuration = Configuration(
     # Configure HTTP basic authorization: api_key
-    username="34881f7fd8d6358fc1571740270b23fd828e34108458cb7a44bd2197b95d824a"
+    username=os.environ.get("DROPBOX_SIGN_API_KEY"),
     # Only a testing token for my account so a bit of a yolo keeping it in here.
 
     # or, configure Bearer (JWT) authorization: oauth2
