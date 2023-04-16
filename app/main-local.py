@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from app.api.api_v1.api import router as api_router
 from app.utils.db import pool
+from fastapi.responses import JSONResponse
 
 app = FastAPI()
 
@@ -19,3 +20,11 @@ def close_pool():
 
 
 app.include_router(api_router, prefix="/api/v1")
+
+
+@app.exception_handler(Exception)
+async def exception_handler(request, exc):
+    return JSONResponse(
+        status_code=500,
+        content={"message": f"An error occurred: {exc}"},
+    )
