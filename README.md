@@ -204,6 +204,7 @@ pip install postal
 pip install svix-ksuid
 pip install psycopg[binary]
 pip install psycopg[pool]
+pip install pytest
 ```
 
 If you're unaccustomed to virtual environments,
