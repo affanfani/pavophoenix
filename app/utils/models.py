@@ -8,7 +8,7 @@ import decimal, re, json, os
 from psycopg import sql
 from psycopg.rows import dict_row
 from pydantic import EmailStr, validator, PrivateAttr
-from typing import Optional, Literal, Any
+from typing import Optional, Literal
 from enum import Enum
 from datetime import date
 from . import address, db

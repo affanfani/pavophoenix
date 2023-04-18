@@ -1,4 +1,7 @@
 from fastapi import APIRouter
+from app.api.api_v1.db.NewCarrier import save_carrier
+
+from app.api.api_v1.models.NewCarrier import NewCarrier
 from ....utils import models
 
 router = APIRouter()
@@ -6,8 +9,17 @@ router = APIRouter()
 
 @router.post("/")
 async def post_carrier(
-    carrier: models.NewCarrier,
+    carrier: NewCarrier,
 ) -> models.ResponseCarrier:
+    # Use DB to save carrer
+    # TODO add error handling
+    # TODO dicuss the fact that this indirectly sets a uid
+    save_carrier(carrier)
+
+    # If we don't have a uid at this stage we have a problem
+    if not carrier.uid:
+        raise Exception("No uid was set for the carrier")
+
     response = models.ResponseCarrier.create_response(carrier)
     return response
 

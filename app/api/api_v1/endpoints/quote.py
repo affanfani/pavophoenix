@@ -1,5 +1,4 @@
 from fastapi import APIRouter
-from ....utils import models
 
 router = APIRouter()
 
