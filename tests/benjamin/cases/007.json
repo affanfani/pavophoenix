@@ -1,0 +1,7 @@
+{
+    "endpoint": [
+        "application",
+        "{001.uid}"
+    ],
+    "method": "get"
+}

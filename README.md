@@ -1,14 +1,11 @@
 # Phoenix
 ## Current State Notes
-The app in its current state doesn't work on the lambda.
-This is only because I don't have security properly set up from the lambda to our Postgres DB
-(see below for more on the DB setup).
+The code in its current state continues to need significant refactoring.
+We've been learning a lot our first time through!
+See our [ongoing orientation document][orientation] in Google Docs.
 
-So technically nothing has been tested in the lambda environment since the DB was added.
-
-- I could probably clean up the environment variables; some may not be needed anymore.
-- I'll probably want to think about the best and most secure way to store provider credentials.
-- Soon I'll think about a dedicated response format, a split out PFA call, and a quoting engine.
+For ongoing progress (partial; it doesn't cover everything),
+see our [status sheet][pavo-status], also in Google Drive.
 
 ## Some Design Notes
 (For practical notes on setting up your environment, etc., skip this section and come back later.
@@ -16,12 +13,14 @@ This is in progress anyway, just some notes off the top of my head.)
 
 - We're using a Python 3.9 runtime environment, with a virtual environment for development and dependency management.
 - We use black for formatting, and git/GitHub for version control.
-- We're using FastAPI to easily handle REST API I/O and OpenAPI 3.0 documentation.
+- We're using FastAPI to easily handle REST API I/O.
+- FastAPI sketches up its own automatic documentation, but we're not using that.
+  For many reasons, we keep our own docs at [openapi.yml](./openapi.yml).
+  Currently those docs are hosted on SwaggerHub; in the future we may host our own.
 - FastAPI uses pydantic under the hood to declare objects/schemas, so we make use of that liberally.
 - We use libpostal to create canonical representations of addresses, for later string matching.
 - We use postgres on RDS for our production DB, and psycopg3 as the driver to connect to it.
 - We have sortable, Stripe-like IDs using Segment's KSUIDs, inspired by [this article][stripe-ksuids].
-
 
 I went with __psycopg3__ because it offers fine-grained control over what exactly we're doing with the DB.
 SQLAlchemy was tempting, and it validated the idea of pairing DB R/W code with object initialization.
@@ -371,3 +370,5 @@ That's it!
 [rds-postgres-docs]: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_PostgreSQL.html
 [stripe-ksuids]: https://clerk.com/blog/generating-sortable-stripe-like-ids-with-segment-ksuids
 [kill-uvicorn]: https://stackoverflow.com/a/37791675
+[orientation]: https://docs.google.com/document/d/1jv9x-J48mddMA7nBmjByiCzL_OdW3HAsLCJGJIEFNEg/edit?usp=sharing
+[pavo-status]: https://docs.google.com/spreadsheets/d/1P8ijk8mpqsXl53AutKFyZ-WcEjcNZ2OyzwxBdUEMTvU/edit?usp=sharing

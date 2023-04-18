@@ -47,7 +47,7 @@ paths:
       tags:
         - applications
       summary: Submit a premium finance application to Pavo. Returns the application along with quotes from providers.
-      operationId: postApplication
+      operationId: post_application
       responses:
         '200':
           description: successful operation
@@ -71,8 +71,8 @@ paths:
     get:
       tags:
         - applications
-      summary: Retrieve a Pavo premium finance application. Returns the existing application along with updated quotes from providers.
-      operationId: getApplication
+      summary: Retrieve a Pavo premium finance application. If you've made recent changes to any part of the application, Pavo will retrieve updated quotes from all providers. Returns the existing application along with the updated quotes.
+      operationId: get_application
       responses:
         '200':
           description: successful operation
@@ -85,7 +85,7 @@ paths:
       tags:
         - applications
       summary: Update, verify, or abandon (cancel) a Pavo premium finance application. Returns the updated application along with updated quotes from providers.
-      operationId: patchApplication
+      operationId: patch_application
       responses:
         '200':
           description: successful operation
@@ -109,8 +109,8 @@ paths:
     get:
       tags:
         - quotes
-      summary: Retrieve an existing premium finance quote. To request a new quote or update an existing one, use the /application endpoint.
-      operationId: getQuote
+      summary: Retrieve an existing premium finance quote. If you've made recent changes to any part of the application, Pavo will retrieve the updated quote before returning it. To request a brand new quote, use the /application endpoint.
+      operationId: get_quote
       responses:
         '200':
           description: successful operation
@@ -118,6 +118,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Quote'
+    patch:
+      tags:
+        - quotes
+      summary: Mark a quote as paid to kick off the signature workflow.
+      operationId: patch_quote
+      responses:
+        '200':
+          description: successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+      requestBody:
+        $ref: '#/components/requestBodies/PatchQuote'
   /policy/{uid}:
     parameters:
       - in: path
@@ -133,7 +147,7 @@ paths:
       tags:
         - policies
       summary: Retrieve the information on a single policy from an existing premium finance application.
-      operationId: getPolicy
+      operationId: get_policy
       responses:
         '200':
           description: successful operation
@@ -144,8 +158,8 @@ paths:
     patch:
       tags:
         - policies
-      summary: Update a single policy on an existing Pavo application. Pavo will update all quotes on the application. Please wait for a response before requesting the updated quotes.
-      operationId: patchPolicy
+      summary: Update a single policy on an existing Pavo application.
+      operationId: patch_policy
       responses:
         '200':
           description: successful operation
@@ -155,6 +169,14 @@ paths:
                 $ref: '#/components/schemas/ResponsePolicy'
       requestBody:
         $ref: '#/components/requestBodies/PatchPolicy'
+    delete:
+      tags:
+        - policies
+      summary: Delete an existing policy on an existing Pavo application.
+      operationId: delete_policy
+      responses:
+        '200':
+          description: successful operation
   /agreement/{uid}:
     parameters:
       - in: path
@@ -175,8 +197,8 @@ paths:
           description: true for just the signed agreement if it exists, false for just the unsigned one; omit for whatever is available
       tags:
         - agreements
-      summary: Retrieve a premium finance agreement for a verified premium finance quote using its quote UID. Pavo does not ask our provider for a PFA until you make this request the first time. If you've already submitted a signed agreement, you can retrieve the signed copy, the unsigned one, or both.
-      operationId: getAgreement
+      summary: Retrieve a premium finance agreement for a verified premium finance quote using its quote UID. Pavo does not ask our provider for a PFA until you make this request the first time. If the agreement has already been signed, you can retrieve the signed copy, the unsigned one, or both.
+      operationId: get_agreement
       responses:
         '200':
           description: successful operation
@@ -184,20 +206,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ResponseAgreement'
-    patch:
-      tags:
-        - agreements
-      summary: Submit a signed premium finance agreement on a verified premium finance quote using its quote UID. Pavo will immediately submit the signed agreement to the loan provider. If you submit a signed agreement in error, re-send with cancel=true. Both are implemented as PATCH and not POST because you are changing only the signed version of the agreement. Note that the URL that comes back will be to a Pavo filestore; the one you send will be to yours.
-      operationId: submitAgreement
-      responses:
-        '200':
-          description: successful operation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ResponseAgreement'
-      requestBody:
-        $ref: '#/components/requestBodies/SignedAgreement'
   /insured/{uid}:
     parameters:
       - in: path
@@ -213,7 +221,7 @@ paths:
       tags:
         - insureds
       summary: Retrieve the information we have for an existing insured.
-      operationId: getInsured
+      operationId: get_insured
       responses:
         '200':
           description: successful operation
@@ -224,8 +232,8 @@ paths:
     patch:
       tags:
         - insureds
-      summary: Update the insured on an existing Pavo application. Pavo will update all quotes on the application. Please wait for a response before requesting the updated quotes.
-      operationId: patchInsured
+      summary: Update the insured on an existing Pavo application.
+      operationId: patch_insured
       responses:
         '200':
           description: successful operation
@@ -240,7 +248,7 @@ paths:
       tags:
         - entities
       summary: Submit a new general agency to use in future applications. (PATCH requests are not supported at this time.)
-      operationId: postGeneralAgency
+      operationId: post_general_agency
       responses:
         '200':
           description: successful operation
@@ -265,7 +273,7 @@ paths:
       tags:
         - entities
       summary: Retrieve the information we have for an existing general agency.
-      operationId: getGeneralAgency
+      operationId: get_general_agency
       responses:
         '200':
           description: successful operation
@@ -278,7 +286,7 @@ paths:
       tags:
         - entities
       summary: Submit a new insurance agency to use in future applications. (PATCH requests are not supported at this time.)
-      operationId: postAgency
+      operationId: post_agency
       responses:
         '200':
           description: successful operation
@@ -303,7 +311,7 @@ paths:
       tags:
         - entities
       summary: Retrieve the information we have for an existing agency.
-      operationId: getAgency
+      operationId: get_agency
       responses:
         '200':
           description: successful operation
@@ -316,7 +324,7 @@ paths:
       tags:
         - entities
       summary: Submit a new insurance carrier to use in future applications. The process of adding the carrier is partially manual. PATCH requests are not supported at this time. For every POST request to this endpoint, Pavo will contact you manually to follow up.
-      operationId: postCarrier
+      operationId: post_carrier
       responses:
         '200':
           description: successful operation
@@ -341,7 +349,7 @@ paths:
       tags:
         - entities
       summary: Retrieve the information we have for an existing carrier.
-      operationId: getCarrier
+      operationId: get_carrier
       responses:
         '200':
           description: successful operation
@@ -354,7 +362,7 @@ paths:
       tags:
         - entities
       summary: Submit a new intermediary (e.g. wholesaler, MGA) to use in future applications. The process of adding the intermediary is partially manual. PATCH requests are not supported at this time. For every POST request to this endpoint, Pavo will contact you manually to follow up.
-      operationId: postIntermediary
+      operationId: post_intermediary
       responses:
         '200':
           description: successful operation
@@ -379,7 +387,7 @@ paths:
       tags:
         - entities
       summary: Retrieve the information we have for an existing intermediary.
-      operationId: getIntermediary
+      operationId: get_intermediary
       responses:
         '200':
           description: successful operation
@@ -406,19 +414,22 @@ components:
             $ref: '#/components/schemas/PatchApplication'
       description: Pavo application to be updated
       required: true
+    PatchQuote:
+      content:
+        application/json:
+          schema:
+            properties:
+              paid:
+                type: boolean
+              # we may add more payment details here: amount, date, method, etc.
+              # open to suggestions!
+      required: true
     PatchPolicy:
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/PatchPolicy'
       description: Existing policy to be updated on a Pavo application
-      required: true
-    SignedAgreement:
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/SignedAgreement'
-      description: Signed premium finance agreement to be submitted
       required: true
     PatchInsured:
       content:
@@ -456,109 +467,119 @@ components:
       description: New intermediary to be used in future Pavo applications
       required: true
   schemas:
-    BaseApplication:
-      type: object
+    # NOTE application schemas might be refactored in the future
+    # to include a BaseApplication superschema
+    # but currently most if not all fields vary slightly from one schema to the next
+    # NOTE also omitting application-level fees for now
+      # fees:
+      #   type: array
+      #   description: Application-level fees are currently not implemented and will be ignored.
+      #   items:
+      #     $ref: '#/components/schemas/ApplicationLevelFee'
+    NewApplication:
+      required:
+        - partner
+        - agency
+        - type
+        - insured
+        - policies
       properties:
-        type:
-          type: string
-          description: The type of loan. Only "commercial" for now.
-          enum:
-            - commercial
-            - personal
-        existingInsured:
-          type: boolean
-          description: Has this insured been used in other applications? If true, Pavo will use the existing record instead of creating a new one.
-          default: false
-        # insureds, agencies, carrier, intermediaries, and policies are added in child schemas
-        # omitting application-level fees for now
-          # fees:
-          #   type: array
-          #   description: Application-level fees are currently not implemented and will be ignored.
-          #   items:
-          #     $ref: '#/components/schemas/ApplicationLevelFee'
         partner:
           type: string
           description: The agency platform or other Pavo partner through which this application is being made.
           example: Dais
+        agency:
+          $ref: '#/components/schemas/AgencyUID'
+        type:
+          type: string
+          description: The type of loan. Only "Commercial" for now.
+          enum:
+            - Commercial
+            - Personal
+        insured:
+          $ref: '#/components/schemas/RequestInsured'
+        carrier:
+          $ref: '#/components/schemas/RequestCarrier'
+        intermediaries:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequestIntermediary'
+        policies:
+          type: array
+          items:
+            $ref: '#/components/schemas/NewPolicy'
+    PatchApplication:
+      properties:
+        # NOTE changing partner and type are not supported
+        # NOTE to change the insured, make a PATCH request to /insured/{uid}
+        agency:
+          $ref: '#/components/schemas/AgencyUID'
+        carrier:
+          $ref: '#/components/schemas/RequestCarrier'
+        intermediaries:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequestIntermediary'
+        policies:
+          description: Use this if you need to add new policies to the application. To make changes to existing policies on an application, make a PATCH request to the /policy endpoint. To remove one, make a DELETE request to that endpoint.
+          type: array
+          items:
+            $ref: '#/components/schemas/NewPolicy'
         abandoned:
           type: boolean
           description: Set to true to abandon the application.
-    NewApplication:
-      allOf:
-        - $ref: '#/components/schemas/BaseApplication'
-        - required:
-          - insured
-          - type
-          - agency
-          - policies
-          - partner
-        - properties:
-            insured:
-              $ref: '#/components/schemas/RequestInsured'
-            agency:
-              $ref: '#/components/schemas/RequestAgency'
-            carrier:
-              $ref: '#/components/schemas/RequestCarrier'
-            intermediaries:
-              type: array
-              items:
-                $ref: '#/components/schemas/RequestIntermediary'
-            policies:
-              type: array
-              items:
-                $ref: '#/components/schemas/NewPolicy'
-    PatchApplication:
-      allOf:
-        - $ref: '#/components/schemas/BaseApplication'
-        - required:
-          - uid
-        - properties:
-            uid:
-              $ref: '#/components/schemas/ApplicationUID'
-            insured:
-              $ref: '#/components/schemas/RequestInsured'
-            agency:
-              $ref: '#/components/schemas/RequestAgency'
-            carrier:
-              $ref: '#/components/schemas/RequestCarrier'
-            intermediaries:
-              type: array
-              items:
-                $ref: '#/components/schemas/RequestIntermediary'
-            policies:
-              type: array
-              items:
-                $ref: '#/components/schemas/PatchPolicy'
+          example: false
     ResponseApplication:
-      allOf:
-        - $ref: '#/components/schemas/BaseApplication'
-        - required:
-          - uid
-          - insured
-          - type
-          - agency
-          - policies
-        - properties:
-            uid:
-              $ref: '#/components/schemas/ApplicationUID'
-            insured:
-              $ref: '#/components/schemas/ResponseInsured'
-            agency:
-              $ref: '#/components/schemas/ResponseAgency'
-            carrier:
-              $ref: '#/components/schemas/ResponseCarrier'
-            intermediaries:
-              type: array
-              items:
-                $ref: '#/components/schemas/ResponseIntermediary'
-            policies:
-              type: array
-              items:
-                $ref: '#/components/schemas/ResponsePolicy'
-            quotes:
-              type: array
-              items:
-                $ref: '#/components/schemas/Quote'
+      required:
+        - uid
+        - agency
+        - type
+        - insured
+        - policies
+      properties:
+        uid:
+          $ref: '#/components/schemas/ApplicationUID'
+        partner:
+          type: string
+          description: The agency platform or other Pavo partner through which this application is being made.
+          example: Dais
+        agency:
+          $ref: '#/components/schemas/AgencyUID'
+        type:
+          type: string
+          description: The type of loan. Only "Commercial" for now.
+          enum:
+            - Commercial
+            - Personal
+        insured:
+          $ref: '#/components/schemas/ResponseInsured'
+        carrier:
+          $ref: '#/components/schemas/ResponseCarrier'
+        intermediaries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResponseIntermediary'
+        policies:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResponsePolicy'
+        quotes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Quote'
+        abandoned:
+          type: boolean
+          description: Set to true to abandon the application.
+          example: false
+        pleaseVerify:
+          type: object
+          description: Dictionary of resources with fields that need verification for this application.
+          example:
+            '/policy/pol_2NkhCeOLd5ObU0qjxmEUdH5vEU5':
+              - minimumEarnedPercent
+              - daysToCancel
+              - hasShortRateTerms
+              - hasFilings
     BasePolicy:
       type: object
       properties:
@@ -607,10 +628,12 @@ components:
         minimumEarnedPercent:
           type: number
           description: Minimum earned premium as a percentage of the total. Required for a verified response. Expressed as a number from 0 to 100 (not 0 to 1). # TODO do we want to get any more fine-grained? and is it a percentage of premium and fees? does it include fees?
+          example: 0
         daysToCancel:
           type: integer
           description: How many days after nonpayment is the policy canceled (not counting any additional days required for DOT filings; for that see `hasFilings`)? For many of our providers, this is always 10. Required for a verified response.
           default: 10
+          example: 10
         hasShortRateTerms:
           type: boolean
           description: Does the policy have any short-rate terms? Required for a verified response.
@@ -619,6 +642,10 @@ components:
           type: boolean
           description: Does the policy have any DOT filings? Required for a verified response.
           example: false
+        customGuid:
+          type: string
+          description: If you assign the policy a GUID, we will echo that back in our responses (along with the Pavo GUID) to match it up to your system. This can be especially helpful in larger bundles of policies.
+          example: 17fe553b-8a50-4751-afd4-bd79b83664cd
     NewPolicy:
       allOf:
         - $ref: '#/components/schemas/BasePolicy'
@@ -639,13 +666,7 @@ components:
               items:
                 $ref: '#/components/schemas/RequestIntermediary'
     PatchPolicy:
-      allOf:
-        - $ref: '#/components/schemas/BasePolicy'
-        - required:
-          - uid
-        - properties:
-            uid:
-              $ref: '#/components/schemas/PolicyUID'
+      $ref: '#/components/schemas/BasePolicy'
     ResponsePolicy:
       allOf:
         - $ref: '#/components/schemas/BasePolicy'
@@ -677,15 +698,16 @@ components:
           type: boolean
           description: Is all necessary information verified? false for quick-quotes.
           example: false
-        pleaseVerify:
-          type: object
-          description: Dictionary of resources with fields that need verification for this quote.
-          example:
-            '/policy/pol_2NkhCeOLd5ObU0qjxmEUdH5vEU5/':
-              - minimumEarnedPercent
-              - daysToCancel
-              - hasShortRateTerms
-              - hasFilings
+        # leaving this out for now, but it may be useful as we expand!
+          # pleaseVerify:
+          #   type: object
+          #   description: Dictionary of resources with additional fields that need verification for this quote, beyond what's listed at the application level.
+          #   example:
+          #     '/policy/pol_2NkhCeOLd5ObU0qjxmEUdH5vEU5':
+          #       - minimumEarnedPercent
+          #       - daysToCancel
+          #       - hasShortRateTerms
+          #       - hasFilings
         # omitting application-level fees for now
           # fees:
           #   type: array
@@ -758,18 +780,22 @@ components:
           type: number
           description: Minimum earned premium as a percentage of the total. Expressed as a number from 0 to 100 (not 0 to 1). May be set by default in quick-quotes. Defaults may vary by provider.
           default: 0
+          example: 0
         daysToCancel:
           type: integer
           description: How many days after nonpayment is the policy canceled (not counting any additional days required for DOT filings; for that see `hasFilings`)? For many of our providers, this is always 10. May be set by default in quick-quotes. Defaults may vary by provider.
           default: 10
+          example: 10
         hasShortRateTerms:
           type: boolean
           description: Does the policy have any short-rate terms? May be set by default in quick-quotes. Defaults may vary by provider.
           default: false
+          example: false
         hasFilings:
           type: boolean
           description: Does the policy have any DOT filings? May be set by default in quick-quotes. Defaults may vary by provider.
           default: false
+          example: false
     ResponseAgreement:
       type: object
       required:
@@ -791,26 +817,6 @@ components:
             url:
               type: string
               example: https://pavo-s3-bucket.aws.com/path/to/filename.pdf
-    SignedAgreement:
-      type: object
-      required:
-        - signed
-      properties:
-        signed:
-          type: object
-          required:
-            - url
-          properties:
-            url:
-              type: string
-              example: https://your-s3-bucket.aws.com/path/to/filename.pdf
-            credentials:
-              type: object
-              description: If we need anything to be able to access this file, please discuss with Pavo ahead of time. Then at runtime, if the credentials may vary, please include them here.
-            cancel:
-              type: boolean
-              description: Set to true to cancel an agreement already submitted. We will contact the loan provider on your behalf.
-              example: false
     BaseInsured:
       type: object
       properties:
@@ -818,6 +824,9 @@ components:
           type: string
           description: Name of the insured. For commercial loans, this is the name of the organization.
           example: Sherman Dentistry
+        dba:
+          type: string
+          example: The Office from Finding Nemo
         addresses:
           $ref: '#/components/schemas/InsuredAddresses'
         contact:
@@ -825,18 +834,12 @@ components:
     RequestInsured:
       allOf:
         - $ref: '#/components/schemas/BaseInsured'
-        - description: If UID is not supplied, the remaining fields are required.
+        - description: For existing insureds, you can send just the UID. Otherwise name, contact, and address information are required.
         - properties:
             uid:
               $ref: '#/components/schemas/InsuredUID'
     PatchInsured:
-      allOf:
-        - $ref: '#/components/schemas/BaseInsured'
-        - required:
-          - uid
-        - properties:
-            uid:
-              $ref: '#/components/schemas/InsuredUID'
+      $ref: '#/components/schemas/BaseInsured'
     ResponseInsured:
       allOf:
         - $ref: '#/components/schemas/BaseInsured'
@@ -848,42 +851,34 @@ components:
         - properties:
             uid:
               $ref: '#/components/schemas/InsuredUID'
-    BaseGeneralAgency:
+    NewGeneralAgency:
       # under the hood, GAs are stored as intermediaries.
       # they are simply given a separate linked UID.
       type: object
       description: A licensed entity with one or more agencies. Any of the GA's agencies can use Pavo; our primary relationship is with the GA itself. Be sure to add the agency via the `/agency` endpoint, and include yourself as the GA.
+      required:
+        - name
+        - address
+        - contact
+        - shortName
       properties:
         name:
           type: string
           description: Name of the general agency.
           example: Sherman Insurance Group
-        addresses:
-          $ref: '#/components/schemas/Addresses'
+        address:
+          $ref: '#/components/schemas/Address'
         contact:
           $ref: '#/components/schemas/ReachableContact'
-    NewGeneralAgency:
-      allOf:
-        - $ref: '#/components/schemas/BaseGeneralAgency'
-        - required:
-            - name
-            - addresses
-            - contact
-    RequestGeneralAgency:
-      allOf:
-        - $ref: '#/components/schemas/BaseGeneralAgency'
-        - description: If UID is not supplied, the remaining fields are required.
-        - properties:
-            uid:
-              $ref: '#/components/schemas/GeneralAgencyUID'
+        shortName:
+          type: string
+          pattern: '[a-z0-9_]{1,32}'
+          description: Unique short name for internal use. Can only include lowercase letters, numbers, and underscores.
     ResponseGeneralAgency:
       allOf:
-        - $ref: '#/components/schemas/BaseGeneralAgency'
+        - $ref: '#/components/schemas/NewGeneralAgency'
         - required:
           - uid
-          - name
-          - addresses
-          - contact
         - properties:
             uid:
               $ref: '#/components/schemas/GeneralAgencyUID'
@@ -909,15 +904,8 @@ components:
         - properties:
             generalAgency:
               allOf:
-                - $ref: '#/components/schemas/RequestGeneralAgency'
+                - $ref: '#/components/schemas/GeneralAgencyUID'
                 - description: If Pavo's primary relationship is with the agency's GA, include the GA here.
-    RequestAgency:
-      allOf:
-        - $ref: '#/components/schemas/BaseAgency'
-        - description: If UID is not supplied, the remaining fields are required.
-        - properties:
-            uid:
-              $ref: '#/components/schemas/AgencyUID'
     ResponseAgency:
       allOf:
         - $ref: '#/components/schemas/BaseAgency'
@@ -930,7 +918,7 @@ components:
             uid:
               $ref: '#/components/schemas/AgencyUID'
             generalAgency:
-              $ref: '#/components/schemas/RequestGeneralAgency'
+              $ref: '#/components/schemas/GeneralAgencyUID'
     BaseCarrier:
       type: object
       description: The carrier whose paper the insurance policy is on. See the `/carrier` endpoint for adding a carrier to the Pavo database before referring to it in applications.
@@ -941,7 +929,7 @@ components:
         naicCode:
           type: string
           description: Along with name, either address or NAIC code is required (unless supplying a Pavo UID).
-          example: 19682
+          example: "19682"
         address:
           allOf:
             - $ref: '#/components/schemas/Address'
@@ -950,7 +938,7 @@ components:
                 address1: One Hartford Plaza
                 city: Hartford
                 state: CT
-                zip: 06155
+                zip: "06155"
     NewCarrier:
       allOf:
         - $ref: '#/components/schemas/BaseCarrier'
@@ -993,10 +981,8 @@ components:
                 address2: Suite 1900
                 city: Los Angeles
                 state: CA
-                zip: 90017
-        contact:
-          $ref: '#/components/schemas/Contact'
-        # placement is left for child schemas
+                zip: "90017"
+        # contact and placement are left for child schemas
     NewIntermediary:
       allOf:
         - $ref: '#/components/schemas/BaseIntermediary'
@@ -1004,6 +990,9 @@ components:
           - name
           - address
           - contact # per Stetson, full information is critical for intermediaries
+        - properties:
+            contact:
+              $ref: '#/components/schemas/ReachableContact'
     # no PatchIntermediary; updates are currently manual
     RequestIntermediary:
       allOf:
@@ -1011,8 +1000,11 @@ components:
         - properties:
             uid:
               $ref: '#/components/schemas/IntermediaryUID'
+            contact:
+              $ref: '#/components/schemas/Contact'
             placement:
               $ref: '#/components/schemas/IntermediaryPlacement'
+        - description: If UID is not supplied, name and address are required.
     ResponseIntermediary:
       allOf:
         - $ref: '#/components/schemas/BaseIntermediary'
@@ -1023,6 +1015,8 @@ components:
         - properties:
             uid:
               $ref: '#/components/schemas/IntermediaryUID'
+            contact:
+              $ref: '#/components/schemas/Contact'
             placement:
               $ref: '#/components/schemas/IntermediaryPlacement'
     InsuredAddresses:
@@ -1127,7 +1121,7 @@ components:
           example: FL
         zip:
           type: string
-          example: 33587
+          example: "33587"
     ReachableContact:
       allOf:
         - $ref: '#/components/schemas/Contact'
@@ -1233,7 +1227,7 @@ components:
       description: General Agency UIDs will be prefixed with ga_
       minLength: 30
       maxLength: 30
-      example: ag_2NyBEfuCc95xFHhewQ24UF3XEJB
+      example: ga_2NyBEfuCc95xFHhewQ24UF3XEJB
     CarrierUID:
       type: string
       description: Carrier UIDs will be prefixed with car_

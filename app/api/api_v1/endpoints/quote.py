@@ -1,13 +1,10 @@
 from fastapi import APIRouter
-from ....utils.dais import DaisApplication
-from ....providers.stetson import call_stetson
-
+from ....utils import models
 
 router = APIRouter()
 
 
-@router.post("/")
-async def get_quotes(daisApplication: DaisApplication):
-    application = daisApplication.application()
-    response = await call_stetson(application)
-    return response
+@router.get("/{uid}")
+async def get_quote(uid: str):
+    # TODO this is a stub function; I don't even have the return class completed yet
+    return uid

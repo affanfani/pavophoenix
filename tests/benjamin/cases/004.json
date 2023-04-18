@@ -1,0 +1,10 @@
+{
+    "endpoint": [
+        "insured",
+        "{001.insured.uid}"
+    ],
+    "method": "patch",
+    "request_body": {
+        "dba": "Darla's Uncle"
+    }
+}

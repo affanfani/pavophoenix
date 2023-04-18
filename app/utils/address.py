@@ -2,6 +2,7 @@ from enum import Enum
 from typing import Optional
 from pydantic import PrivateAttr
 from .io import PavoBase
+from postal.expand import expand_address
 
 
 class GeoState(str, Enum):
@@ -90,32 +91,25 @@ class Address(PavoBase):
     def __init__(self, **data):
         super().__init__(**data)
         # when reading an address from the DB, we'll already have a canonical form
+        # *technically*, someone could include "canonical" in their API request
+        # but a) this wouldn't have any critical impact on Pavo and b) why would they?
         if "canonical" in data:
             self._canonical = data["canonical"]
             return
-        # from any other source, we'll create it
-        try:
-            from postal.expand import expand_address
 
-            # libpostal's first answer is far from perfect;
-            # for "709 S. Harbor City Boulevard, Ste 400, Melbourne, FL, 32901",
-            # we get "709 san harbor city boulevard suite 400 melbourne flat 32901".
-            # using the full state name helps some.
-            # but generally speaking this field is not for accuracy so much as for DB standardization anyway.
-            one_line = (
-                f"{self.address1}, "
-                + ("" if self.address2 is None else f"{self.address2}, ")
-                + f"{self.city}, {self.state.full_name}"
-            )
-            self._canonical = expand_address(one_line)[0]
-        except:
-            # TODO: temporary workaround till we have libpostal in production
-            one_line = (
-                f"{self.address1} "
-                + ("" if self.address2 is None else f"{self.address2} ")
-                + f"{self.city} {self.state.full_name}"
-            )
-            self._canonical = [one_line.replace(".", "").lower()]
+        # from any other source, we'll create it
+        # NOTE libpostal's first answer is far from perfect;
+        # for "709 S. Harbor City Boulevard, Ste 400, Melbourne, FL, 32901",
+        # we get "709 san harbor city boulevard suite 400 melbourne flat 32901".
+        # using the full state name helps some.
+        # but generally speaking this field is not for accuracy so much as for DB standardization anyway.
+        one_line = (
+            f"{self.address1}, "
+            + ("" if self.address2 is None else f"{self.address2}, ")
+            + f"{self.city}, {self.state.full_name}"
+        )
+        self._canonical = expand_address(one_line)[0]
+        return
 
     @property
     def canonical(self):
@@ -141,9 +135,10 @@ class InsuredAddresses(EntityAddresses):
             raise ValueError(
                 "if insured risk address does not match business address, risk address must be specified"
             )
-        elif self.riskMatchesBusinessAddress:
-            self.risk = None
-        # NOTE: if riskMatchesBusinessAddress=True, any risk address specified is ignored
+
+        # NOTE: if riskMatchesBusinessAddress=True, any risk address specified is overwritten
+        if self.riskMatchesBusinessAddress:
+            self.risk = Address(**self.business.dict())
         return
 
 
