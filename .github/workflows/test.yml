@@ -1,0 +1,34 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - feature/testing
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v2
+      - name: Set up Python
+        uses: actions/setup-python@v2
+        with:
+          python-version: "3.9"
+      - name: Install dependencies
+        run: |
+          sudo apt-get install curl autoconf automake libtool pkg-config
+          sudo apt-get install libboost-all-dev libicu-dev libprotobuf-dev libcairo2-dev libsqlite3-dev
+          curl -sSL https://github.com/openvenues/libpostal/archive/master.tar.gz | sudo tar xvz -C /opt
+          sudo chown -R $(whoami) /opt/libpostal-master
+          cd /opt/libpostal-master
+          ./bootstrap.sh
+          ./configure --datadir=/opt/libpostal-master/data
+          make
+          sudo make install
+          sudo ldconfig
+          pip install -r requirements.txt
+        working-directory: app
+      - name: Run tests
+        run: pytest
+        working-directory: app

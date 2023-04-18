@@ -1,5 +1,7 @@
 # Phoenix
+
 ## Current State Notes
+
 The code in its current state continues to need significant refactoring.
 We've been learning a lot our first time through!
 See our [ongoing orientation document][orientation] in Google Docs.
@@ -8,6 +10,7 @@ For ongoing progress (partial; it doesn't cover everything),
 see our [status sheet][pavo-status], also in Google Drive.
 
 ## Some Design Notes
+
 (For practical notes on setting up your environment, etc., skip this section and come back later.
 This is in progress anyway, just some notes off the top of my head.)
 
@@ -22,23 +25,26 @@ This is in progress anyway, just some notes off the top of my head.)
 - We use postgres on RDS for our production DB, and psycopg3 as the driver to connect to it.
 - We have sortable, Stripe-like IDs using Segment's KSUIDs, inspired by [this article][stripe-ksuids].
 
-I went with __psycopg3__ because it offers fine-grained control over what exactly we're doing with the DB.
+I went with **psycopg3** because it offers fine-grained control over what exactly we're doing with the DB.
 SQLAlchemy was tempting, and it validated the idea of pairing DB R/W code with object initialization.
 To its credit, SQLAlchemy abstracts away a lot of boilerplate logic.
 But we may need to tinker with exactly that logic, and I wanted to leave that door open.
 
-The various __pydantic data models__ in [`models.py`](app/utils/models.py) and [`address.py`](app/utils/address.py) are a bit annoying,
+The various **pydantic data models** in [`models.py`](app/utils/models.py) and [`address.py`](app/utils/address.py) are a bit annoying,
 and will likely bear reworking a few times before we go live.
 But we're working out exactly what we want to receive and exactly what we want to return with each call.
 All of this, along with the documentation, is tightly coupled in FastAPI.
 (In this case, I'm taking the abstraction, because APIs aren't something I care to fiddle with.)
 
 ## Use
+
 ### Database Setup
+
 To (re-)create and populate the database this repo runs on,
 please see the `octans` repo of this same organization.
 
 ### Run the App
+
 Otherwise, when you start things up in your development environment you'll want to run these lines:
 
 ```bash
@@ -83,7 +89,9 @@ black .
 ```
 
 ## Development Environment
+
 ### EC2, Amazon Linux 2, Python 3.9
+
 This code was written running Python 3.9 in an Amazon Linux 2 EC2 instance.
 If your instance doesn't have Python 3.9, follow [this tutorial][python3-9-amazon-linux-2] to add it.
 
@@ -93,6 +101,7 @@ Using an EFS volume will ensure you have enough storage for the data files, but 
 And it's mildly annoying to change the instance size later.
 
 ### Mounting an EFS Volume
+
 We're also using `libpostal` for address standardization.
 `libpostal` takes a couple gigs of space, so we're using an AWS elastic filesystem (EFS) for it.
 
@@ -125,6 +134,7 @@ sudo chmod go+rw .
 ```
 
 ### libpostal
+
 As mentioned above, we use `libpostal` for address standardization.
 We **don't yet have an easy way to set this up in production**.
 For now, in the dev environment, we followed the instructions below
@@ -152,6 +162,7 @@ and starting back at the `./bootstrap.sh` step above.
 (This helpful suggestion came from a [GitHub issue][make-distclean].)
 
 ### DB Access
+
 We use Amazon RDS for PostgreSQL.
 It's easy enough to set up an instance of this in the AWS console.
 Then connect it to your EC2 development instance:
@@ -163,6 +174,7 @@ Then connect it to your EC2 development instance:
 AWS seems to have pretty thorough [documentation for it][rds-postgres-docs].
 
 ## Git Repo
+
 Code below may assume this repo lives in the EC2 user's home folder:
 
 ```bash
@@ -172,6 +184,7 @@ cd phoenix
 ```
 
 ## Virtual Environment
+
 We then create and activate a virtual environment and install our dependencies.
 
 `mangum` is only for temporary prototyping,
@@ -210,6 +223,7 @@ pip freeze >> requirements.txt
 while in the virtual environment.
 
 ## Python Formatting
+
 We also use `black` for formatting.
 You can do this via VS Code, or run this:
 
@@ -218,7 +232,9 @@ You can do this via VS Code, or run this:
 ```
 
 ## Files Not in the Repo
+
 ### .env
+
 The code currently relies on a `.env` file that looks like this:
 
 ```
@@ -251,6 +267,7 @@ It's recommended you get the `.env` file that defines these,
 and place it in your `phoenix` folder.
 
 ## Start the App
+
 Set all the environment variables you need by running the first line below.
 Create the database from scratch by running the second.
 
@@ -273,7 +290,9 @@ and work from there.
 To stop the server in EC2, press Control+C.
 
 ## Temporary Prototype: Pushing to AWS
+
 ### Zip Folder
+
 For now, to push to AWS, run these lines
 (assuming you're currently in an the active virtual environment):
 
@@ -293,6 +312,7 @@ cp phoenix.zip phoenix-env.zip
 ```
 
 ### First Time
+
 To push this prototype into production the first time:
 
 - Download `phoenix.zip` and upload it to an S3 bucket. Click on the object and copy its object URL.
@@ -339,7 +359,29 @@ Then follow the "Invoke URL" (plus `/docs`) to see it in action:
 
 https://cy6hubbtef.execute-api.us-west-1.amazonaws.com/dev/docs
 
+## Testing
+
+### ⚠️ Under Construction ⚠️
+
+We're currently using [pytest][pytest] for testing.
+To run the tests, run this from the terminal:
+
+```bash
+pytest
+```
+
+### So you want to add a new test
+
+1. Create a new file in the `tests` directory.
+2. Make sure to mirror the directory structure of the `app` directory as closely as possible.
+3. Import the relevant modules from `app` and `pytest`.
+4. Write your tests.
+5. Run `pytest` to make sure they pass.
+6. Break things and get angry
+7. Fix things and feel better
+
 ### Later Edits
+
 If you haven't made any changes to the environment,
 and you have a zip folder of just the phoenix environment from before (see above),
 you can get away with a quicker zip step.
