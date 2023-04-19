@@ -1,4 +1,4 @@
-import httpx
+import copy
 import pytest
 
 from fastapi.testclient import TestClient
@@ -9,9 +9,9 @@ from app.utils import address, db
 client = TestClient(app)
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="module", autouse=True)
 def test_carrier_data():
-    return NewCarrier(
+    carrier_data = NewCarrier(
         name="Test Carrier",
         naicCode="12345",
         address=address.Address(
@@ -22,6 +22,7 @@ def test_carrier_data():
             canonical="123-test-st-test-city-tx-12345",
         ),
     )
+    yield carrier_data
 
 
 @pytest.fixture(scope="module")
@@ -33,6 +34,7 @@ def db_pool():
 
 
 def test_post_carrier(test_carrier_data):
+    test_carrier_data = copy.deepcopy(test_carrier_data)
     with client:
         response = client.post("/api/v1/carrier/", json=test_carrier_data.dict())
         assert response.status_code == 200
@@ -51,6 +53,7 @@ def test_post_carrier(test_carrier_data):
 
 # Invalid state should error
 def test_post_carrier_invalid_state(test_carrier_data):
+    test_carrier_data = copy.deepcopy(test_carrier_data)
     with client:
         test_carrier_data.address.state = "XX"
         response = client.post("/api/v1/carrier/", json=test_carrier_data.dict())

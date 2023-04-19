@@ -11,6 +11,7 @@ from pydantic import EmailStr, validator, PrivateAttr
 from typing import Optional, Literal
 from enum import Enum
 from datetime import date
+
 from . import address, db
 from .io import PavoBase
 from ksuid import KsuidMs
@@ -260,79 +261,6 @@ class ResponseInsured(BaseInsured):
         return cls(**d)
 
 
-class NewAgency(PavoBase):
-    name: str
-    addresses: address.EntityAddresses
-    contact: ReachableContact
-    generalAgency: Optional[str]
-    _uid: str = PrivateAttr()
-
-    def __init__(self, **data):
-        super().__init__(**data)
-        with db.pool.connection() as conn:
-            with conn.cursor(row_factory=dict_row) as cur:
-                # check for pre-existing exact match before inserting a new record
-                # NOTE we do *not* check the contact info or the mailing address
-                # we also don't have a PATCH for those; they just have to contact us
-                existing_record = cur.execute(
-                    """
-                    select * from reference.agency
-                    where agency_name = %(agency_name)s
-                        and ga_uid = %(ga_uid)s
-                        and left(addresses #>> '{business, zip}', 5) = left(%(zip)s, 5)
-                        and addresses #>> '{business, canonical}' = %(canonical)s;
-                    """,
-                    {
-                        "agency_name": self.name,
-                        "ga_uid": self.generalAgency,
-                        "zip": self.addresses.business.zip,
-                        "canonical": self.addresses.business.canonical,
-                    },
-                ).fetchone()
-                # if one exists, return the existing record silently in test environments
-                # or fail in production; we do not want to return other GAs' UIDs
-                if existing_record:
-                    if os.environ.get("PRODUCTION"):
-                        raise ValueError(
-                            f"agency already exists: {self.json(indent=4)}"
-                        )
-                    self._uid = existing_record["agency_uid"]
-                    self.name = existing_record["agency_name"]
-                    self.addresses = address.EntityAddresses(
-                        **existing_record["addresses"]
-                    )
-                    self.contact = existing_record["contact"]
-                    self.generalAgency = existing_record["ga_uid"]
-                    return
-
-                # otherwise, add an agency record and return the new record
-                self._uid = f"agcy_{KsuidMs()}"
-                cur.execute(
-                    """
-                    insert into reference.agency (
-                          agency_uid
-                        , agency_name
-                        , addresses
-                        , contact
-                        , ga_uid
-                    )
-                    values (
-                          %(uid)s
-                        , %(name)s
-                        , %(addresses)s
-                        , %(contact)s
-                        , %(generalAgency)s
-                    );
-                    """,
-                    {"uid": self.uid, **dict(db.jsonize(self))},
-                )
-        return
-
-    @property
-    def uid(self):
-        return self._uid
-
-
 class ResponseAgency(PavoBase):
     uid: str
     name: str
@@ -342,6 +270,8 @@ class ResponseAgency(PavoBase):
 
     @classmethod
     def create_response(cls, obj):
+        print("try response")
+        print(obj.dict())
         d = obj.dict()
         d["uid"] = obj.uid
         return cls(**d)
