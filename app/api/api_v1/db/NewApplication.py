@@ -126,7 +126,6 @@ def create_new_application(data: NewApplication) -> NewApplication:
     create_application_record(
         data=data, uid=uid, ga=ga, please_verify=please_verify, partner_uid=partner_uid
     )
-    print("thinking of new uid ", uid)
     # Create a new NewApplication instance with updated data
     updated_data = data.dict()
     updated_data.update(
@@ -137,7 +136,6 @@ def create_new_application(data: NewApplication) -> NewApplication:
             "_pleaseVerify": please_verify,
         }
     )
-    print("updated data ", updated_data)
     new_application = NewApplication(**updated_data)
     # TODO benjamin i have no idea why it wouldnt work with only the above line being returned directly i need to set them explicitly for some reason?
     new_application._uid = uid
