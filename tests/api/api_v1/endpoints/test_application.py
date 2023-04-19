@@ -1,5 +1,5 @@
-import copy
-import os
+import copy, os, json
+from pathlib import Path
 from psycopg_pool import ConnectionPool
 import pytest
 
@@ -41,56 +41,16 @@ client = TestClient(app)
 
 @pytest.fixture(scope="module", autouse=True)
 def test_application_data():
+    here = Path(__file__)
+    request_directory = here.parents[1]/"requests"
+    request_file = request_directory/f"{here.stem}.json"
+    with open(request_file, "r") as f:
+        request = json.load(f)
     with client:
-        application_data = NewApplication(
-            partner=None,
-            agency="agcy_2NhOgtYsmWvdiFXTeJzhb6SZKdO",
-            type="Commercial",
-            # TODO eventually use a real insured here. Can make up all fields
-            insured=RequestInsured(
-                uid="insd_2Odd5qDV38bzBJMwGdpHjswUm0Z",
-                name="Test Insured",
-                dba="Test DBA",
-                addresses=address.InsuredAddresses(
-                    riskMatchesBusinessAddress=True,
-                    business=address.Address(
-                        address1="123 Test St",
-                        city="Test City",
-                        state="TX",
-                        zip="12345",
-                        canonical="123-test-st-test-city-tx-12345",
-                    ),
-                    mailing=address.Address(
-                        address1="123 Test St",
-                        city="Test City",
-                        state="TX",
-                        zip="12345",
-                        canonical="123-test-st-test-city-tx-12345",
-                    ),
-                ),
-                contact=ReachableContact(
-                    name="Test Contact",
-                    phone="223 4563 7890",
-                    email="test@test.com",
-                ),
-            ),
-            carrier=RequestCarrier(
-                uid="car_2NhP8pD3AKhJ6ER6bP4LftRtfmB",
-                name="Hartford Underwriters Insurance Company",
-                naicCode="19682",
-                address=address.Address(
-                    address1="One Hartford Plaza",
-                    city="Hartford",
-                    state="CT",
-                    zip="06155",
-                    canonical="1 hartford plaza hartford connecticut",
-                ),
-            ),
-            intermediaries=None,
-            policies=[],
-            # TODO extend to support policies as well.
-            # policies=[NewPolicy(...), NewPolicy(...)],
-        )
+        # TODO eventually use a real insured here. Can make up all fields
+        # TODO extend to support policies as well.
+        # policies=[NewPolicy(...), NewPolicy(...)],
+        application_data = NewApplication(**request)
         yield application_data
 
 

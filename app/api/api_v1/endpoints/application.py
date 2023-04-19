@@ -10,7 +10,7 @@ router = APIRouter()
 @router.post("/")
 async def post_application(application: NewApplication) -> ResponseApplication:
     new_application = create_new_application(application)
-    print("transformed application: ", new_application)
+    print("transformed application: ", new_application.json(indent=4))
 
     if not new_application.uid:
         raise HTTPException(
