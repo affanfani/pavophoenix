@@ -7,9 +7,9 @@ from fastapi.testclient import TestClient
 from app.api.api_v1.models.NewApplication import NewApplication
 
 from app.main import app
-from app.utils import address, db
+from app.utils import address
 from app.api.api_v1.db.NewApplication import create_new_application
-from app.utils.models import NewPolicy, ReachableContact, RequestCarrier, RequestInsured
+from app.utils.models import ReachableContact, RequestCarrier, RequestInsured
 
 client = TestClient(app)
 
