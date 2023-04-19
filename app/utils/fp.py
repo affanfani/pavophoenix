@@ -276,7 +276,9 @@ def get_policy_for_quote_request(
             "MinDownPayment": SkipValue,
             "TaxStampFee": policy_level_fees[models.PolicyLevelFeeType.TAX_STAMP_FEE],
             "BrokerFee": policy_level_fees[models.PolicyLevelFeeType.BPOKER_FEE],
-            "InspectionFee": policy_level_fees[models.PolicyLevelFeeType.INSPECTION_FEE],
+            "InspectionFee": policy_level_fees[
+                models.PolicyLevelFeeType.INSPECTION_FEE
+            ],
             "UnearnedFees": SkipValue,
             "DownPayment": SkipValue,
             "AmountFinanced": SkipValue,

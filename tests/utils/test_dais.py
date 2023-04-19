@@ -11,7 +11,9 @@ test_intake = Intake(
     client_city=Answer(qid="client.city", answer="Test City"),
     client_state=Answer(qid="client.state", answer="TX"),
     client_zipcode=Answer(qid="client.zipcode", answer="12345"),
-    riskAddressSameAsBusinessAddress=Answer(qid="riskAddressSameAsBusinessAddress", answer="YES"),
+    riskAddressSameAsBusinessAddress=Answer(
+        qid="riskAddressSameAsBusinessAddress", answer="YES"
+    ),
 )
 
 test_intake_different_risk_address = Intake(
@@ -20,7 +22,9 @@ test_intake_different_risk_address = Intake(
     client_city=Answer(qid="client.city", answer="Test City"),
     client_state=Answer(qid="client.state", answer="TX"),
     client_zipcode=Answer(qid="client.zipcode", answer="12345"),
-    riskAddressSameAsBusinessAddress=Answer(qid="riskAddressSameAsBusinessAddress", answer="NO"),
+    riskAddressSameAsBusinessAddress=Answer(
+        qid="riskAddressSameAsBusinessAddress", answer="NO"
+    ),
     insuredStreetAddress=Answer(qid="insuredStreetAddress", answer="789 Risk St"),
     insuredCity=Answer(qid="insuredCity", answer="Risk City"),
     insuredState=Answer(qid="insuredState", answer="TX"),
@@ -30,7 +34,9 @@ test_intake_different_risk_address = Intake(
 
 # Test cases
 def test_application_same_risk_business_address():
-    dais_application = DaisApplication(clientId="test_client_id", intake=test_intake, effectiveDate=date.today())
+    dais_application = DaisApplication(
+        clientId="test_client_id", intake=test_intake, effectiveDate=date.today()
+    )
     application = dais_application.application()
 
     assert application.insured.addresses.riskMatchesBusinessAddress == True
@@ -38,7 +44,11 @@ def test_application_same_risk_business_address():
 
 
 def test_application_different_risk_business_address():
-    dais_application = DaisApplication(clientId="test_client_id", intake=test_intake_different_risk_address, effectiveDate=date.today())
+    dais_application = DaisApplication(
+        clientId="test_client_id",
+        intake=test_intake_different_risk_address,
+        effectiveDate=date.today(),
+    )
     application = dais_application.application()
 
     assert application.insured.addresses.riskMatchesBusinessAddress == False
@@ -46,7 +56,9 @@ def test_application_different_risk_business_address():
 
 
 def test_application_format_phone():
-    dais_application = DaisApplication(clientId="test_client_id", intake=test_intake, effectiveDate=date.today())
+    dais_application = DaisApplication(
+        clientId="test_client_id", intake=test_intake, effectiveDate=date.today()
+    )
     application = dais_application.application()
 
     # Assuming the phone number is formatted as "123-456-7890"
@@ -59,10 +71,13 @@ def test_application_format_phone():
 if __name__ == "__main__":
     pytest.main()
 
+
 # Test case 1: Empty intake data
 def test_application_empty_intake():
     intake = Intake()
-    dais_application = DaisApplication(clientId="1", intake=intake, effectiveDate=date.today())
+    dais_application = DaisApplication(
+        clientId="1", intake=intake, effectiveDate=date.today()
+    )
     application = dais_application.application()
 
     assert application.insured.name is None
@@ -71,6 +86,7 @@ def test_application_empty_intake():
     assert application.carrier.uid is not None
     assert application.intermediaries[0].uid is not None
     assert application.policies[0].policyNumber is None
+
 
 # Test case 2: Valid intake data
 def test_application_valid_intake():
@@ -81,9 +97,11 @@ def test_application_valid_intake():
         client_state=Answer(qid="client.state", answer="NY"),
         client_zipcode=Answer(qid="client.zipcode", answer="10001"),
         agency_name=Answer(qid="agency.name", answer="Test Agency"),
-        policyNumber=Answer(qid="policyNumber", answer="POL12345")
+        policyNumber=Answer(qid="policyNumber", answer="POL12345"),
     )
-    dais_application = DaisApplication(clientId="1", intake=intake, effectiveDate=date.today())
+    dais_application = DaisApplication(
+        clientId="1", intake=intake, effectiveDate=date.today()
+    )
     application = dais_application.application()
 
     assert application.insured.name == "John Doe"
@@ -96,6 +114,7 @@ def test_application_valid_intake():
     assert application.intermediaries[0].uid is not None
     assert application.policies[0].policyNumber == "POL12345"
 
+
 # Test case 3: Invalid intake data types
 def test_application_invalid_data_types():
     intake = Intake(
@@ -105,9 +124,11 @@ def test_application_invalid_data_types():
         client_state=Answer(qid="client.state", answer=("NY",)),
         client_zipcode=Answer(qid="client.zipcode", answer={"zipcode": "10001"}),
         agency_name=Answer(qid="agency.name", answer=None),
-        policyNumber=Answer(qid="policyNumber", answer=1.23)
+        policyNumber=Answer(qid="policyNumber", answer=1.23),
     )
-    dais_application = DaisApplication(clientId="1", intake=intake, effectiveDate=date.today())
+    dais_application = DaisApplication(
+        clientId="1", intake=intake, effectiveDate=date.today()
+    )
 
     with pytest.raises(TypeError):
         dais_application.application()

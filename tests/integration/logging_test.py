@@ -10,6 +10,7 @@ from app import app
 
 client = TestClient(app)
 
+
 def test_example_route():
     # Mock the logger's debug and error methods
     logger_mock = MagicMock(spec=logging.Logger)
@@ -25,6 +26,7 @@ def test_example_route():
     # Verify that the logger's error method was not called
     logger_mock.error.assert_not_called()
 
+
 def test_custom_exception():
     # Mock the logger's debug and error methods
     logger_mock = MagicMock(spec=logging.Logger)
@@ -35,7 +37,9 @@ def test_custom_exception():
     assert response.json() == {"detail": "Custom Exception 1"}
 
     # Verify that the logger's debug method has been called with the expected messages
-    logger_mock.debug.assert_any_call("Request: GET /route_that_raises_custom_exception")
+    logger_mock.debug.assert_any_call(
+        "Request: GET /route_that_raises_custom_exception"
+    )
     logger_mock.debug.assert_any_call("Response: 400")
 
     # Verify that the logger's error method was called with the expected message

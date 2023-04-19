@@ -2,14 +2,12 @@
 from pprint import pprint
 import os
 
-from dropbox_sign import \
-    ApiClient, ApiException, Configuration, apis, models
+from dropbox_sign import ApiClient, ApiException, Configuration, apis, models
 
 configuration = Configuration(
     # Configure HTTP basic authorization: api_key
     username=os.environ.get("DROPBOX_SIGN_API_KEY"),
     # Only a testing token for my account so a bit of a yolo keeping it in here.
-
     # or, configure Bearer (JWT) authorization: oauth2
     # access_token="YOUR_ACCESS_TOKEN",
 )
@@ -45,7 +43,7 @@ with ApiClient(configuration) as api_client:
         title="NDA with Acme Co.",
         subject="The NDA we talked about",
         message="Please sign this NDA and then we can discuss more. Let me know if you have any questions.",
-        signers=[ signer_2],
+        signers=[signer_2],
         cc_email_addresses=[
             "lawyer1@dropboxsign.com",
             "lawyer2@dropboxsign.com",
