@@ -1,7 +1,5 @@
 # Phoenix
-
 ## Current State Notes
-
 The code in its current state continues to need significant refactoring.
 We've been learning a lot our first time through!
 See our [ongoing orientation document][orientation] in Google Docs.
@@ -10,7 +8,6 @@ For ongoing progress (partial; it doesn't cover everything),
 see our [status sheet][pavo-status], also in Google Drive.
 
 ## Some Design Notes
-
 (For practical notes on setting up your environment, etc., skip this section and come back later.
 This is in progress anyway, just some notes off the top of my head.)
 
@@ -37,14 +34,11 @@ All of this, along with the documentation, is tightly coupled in FastAPI.
 (In this case, I'm taking the abstraction, because APIs aren't something I care to fiddle with.)
 
 ## Use
-
 ### Database Setup
-
 To (re-)create and populate the database this repo runs on,
 please see the `octans` repo of this same organization.
 
 ### Run the App
-
 Otherwise, when you start things up in your development environment you'll want to run these lines:
 
 ```bash
@@ -89,9 +83,7 @@ black .
 ```
 
 ## Development Environment
-
 ### EC2, Amazon Linux 2, Python 3.9
-
 This code was written running Python 3.9 in an Amazon Linux 2 EC2 instance.
 If your instance doesn't have Python 3.9, follow [this tutorial][python3-9-amazon-linux-2] to add it.
 
@@ -101,7 +93,6 @@ Using an EFS volume will ensure you have enough storage for the data files, but 
 And it's mildly annoying to change the instance size later.
 
 ### Mounting an EFS Volume
-
 We're also using `libpostal` for address standardization.
 `libpostal` takes a couple gigs of space, so we're using an AWS elastic filesystem (EFS) for it.
 
@@ -134,7 +125,6 @@ sudo chmod go+rw .
 ```
 
 ### libpostal
-
 As mentioned above, we use `libpostal` for address standardization.
 We **don't yet have an easy way to set this up in production**.
 For now, in the dev environment, we followed the instructions below
@@ -162,7 +152,6 @@ and starting back at the `./bootstrap.sh` step above.
 (This helpful suggestion came from a [GitHub issue][make-distclean].)
 
 ### DB Access
-
 We use Amazon RDS for PostgreSQL.
 It's easy enough to set up an instance of this in the AWS console.
 Then connect it to your EC2 development instance:
@@ -174,7 +163,6 @@ Then connect it to your EC2 development instance:
 AWS seems to have pretty thorough [documentation for it][rds-postgres-docs].
 
 ## Git Repo
-
 Code below may assume this repo lives in the EC2 user's home folder:
 
 ```bash
@@ -183,8 +171,16 @@ git clone git@github.com:PavoInsuranceSolutions/phoenix.git
 cd phoenix
 ```
 
-## Virtual Environment
+Then you'll want to set up the pre-commit hook
+to run Python black (see above) every time you make changes to the code base.
+Again this is run from within the `phoenix` folder.
 
+```bash
+cp .pre-commit .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+```
+
+## Virtual Environment
 We then create and activate a virtual environment and install our dependencies.
 
 `mangum` is only for temporary prototyping,
@@ -224,7 +220,6 @@ pip freeze >> requirements.txt
 while in the virtual environment.
 
 ## Python Formatting
-
 We also use `black` for formatting.
 You can do this via VS Code, or run this:
 
@@ -233,9 +228,7 @@ You can do this via VS Code, or run this:
 ```
 
 ## Files Not in the Repo
-
 ### .env
-
 The code currently relies on a `.env` file that looks like this:
 
 ```
@@ -268,7 +261,6 @@ It's recommended you get the `.env` file that defines these,
 and place it in your `phoenix` folder.
 
 ## Start the App
-
 Set all the environment variables you need by running the first line below.
 Create the database from scratch by running the second.
 
@@ -291,9 +283,7 @@ and work from there.
 To stop the server in EC2, press Control+C.
 
 ## Temporary Prototype: Pushing to AWS
-
 ### Zip Folder
-
 For now, to push to AWS, run these lines
 (assuming you're currently in an the active virtual environment):
 
@@ -313,7 +303,6 @@ cp phoenix.zip phoenix-env.zip
 ```
 
 ### First Time
-
 To push this prototype into production the first time:
 
 - Download `phoenix.zip` and upload it to an S3 bucket. Click on the object and copy its object URL.
@@ -361,9 +350,7 @@ Then follow the "Invoke URL" (plus `/docs`) to see it in action:
 https://cy6hubbtef.execute-api.us-west-1.amazonaws.com/dev/docs
 
 ## Testing
-
 ### ⚠️ Under Construction ⚠️
-
 We're currently using [pytest][pytest] for testing.
 To run the tests, run this from the terminal:
 
@@ -372,7 +359,6 @@ pytest
 ```
 
 ### So you want to add a new test
-
 1. Create a new file in the `tests` directory.
 2. Make sure to mirror the directory structure of the `app` directory as closely as possible.
 3. Import the relevant modules from `app` and `pytest`.
@@ -382,7 +368,6 @@ pytest
 7. Fix things and feel better
 
 ### Later Edits
-
 If you haven't made any changes to the environment,
 and you have a zip folder of just the phoenix environment from before (see above),
 you can get away with a quicker zip step.
