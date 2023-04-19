@@ -88,6 +88,7 @@ def test_application_data():
             ),
             intermediaries=None,
             policies=[],
+            # TODO extend to support policies as well.
             # policies=[NewPolicy(...), NewPolicy(...)],
         )
         yield application_data
@@ -99,27 +100,27 @@ def test_post_application(test_application_data):
         response = client.post(
             "/api/v1/application/", json=test_application_data.dict()
         )
-        # assert response.status_code == 200
-        # created_application = NewApplication(**response.json())
-        # assert created_application.agency == test_application_data.agency
-        # assert created_application.type == test_application_data.type
-        # assert created_application.insured == test_application_data.insured
-        # assert created_application.carrier == test_application_data.carrier
-        # assert (
-        #     created_application.intermediaries == test_application_data.intermediaries
-        # )
-        # assert created_application.policies == test_application_data.policies
+        assert response.status_code == 200
+        created_application = NewApplication(**response.json())
+        assert created_application.agency == test_application_data.agency
+        assert created_application.type == test_application_data.type
+        assert created_application.insured == test_application_data.insured
+        assert created_application.carrier == test_application_data.carrier
+        assert (
+            created_application.intermediaries == test_application_data.intermediaries
+        )
+        assert created_application.policies == test_application_data.policies
 
-        # # Test idempotency of the endpoint
-        # response = client.post(
-        #     "/api/v1/application/", json=test_application_data.dict()
-        # )
-        # assert response.status_code == 200
-        # print("response printed:")
+        # Test idempotency of the endpoint
+        response = client.post(
+            "/api/v1/application/", json=test_application_data.dict()
+        )
+        assert response.status_code == 200
+        print("response printed:")
         print(response.json())
 
 
-# TODO get a nice cleanup working here. Had some troubles passing around the UID as its done in a more functional manner now.
+# TODO get a nice cleanup working here. Had some troubles passing around the UID as its done in a more functional manner
 # @pytest.fixture(scope="module", autouse=True)
 # def cleanup(test_application_data):
 #     yield
