@@ -1,4 +1,7 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from app.api.api_v1.db.NewApplication import create_new_application
+
+from app.api.api_v1.models.NewApplication import NewApplication
 from ....utils import models
 
 router = APIRouter()
@@ -6,9 +9,17 @@ router = APIRouter()
 
 @router.post("/")
 async def post_application(
-    application: models.NewApplication,
+    application: NewApplication,
 ) -> models.ResponseApplication:
-    response = models.ResponseApplication.create_response(application)
+    new_application = create_new_application(application)
+    print("transformed application: ", new_application)
+
+    if not new_application.uid:
+        raise HTTPException(
+            status_code=500, detail="No uid was set for the application"
+        )
+
+    response = models.ResponseApplication.create_response(new_application)
     return response
 
 

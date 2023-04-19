@@ -1,10 +1,9 @@
 from fastapi import HTTPException
 from psycopg.rows import dict_row
+from app.api.api_v1.models.NewCarrier import NewCarrier
 from app.utils import db
 from ksuid import KsuidMs
 from typing import Dict, Optional, Any
-
-from app.api.api_v1.models import NewCarrier
 
 
 def save_carrier(newCarrier: NewCarrier) -> str:

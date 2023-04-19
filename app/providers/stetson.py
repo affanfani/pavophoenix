@@ -1,16 +1,20 @@
 import os
+
+from app.api.api_v1.models.NewApplication import NewApplication
 from ..utils import models
 from ..utils.fp import get_soap_headers, get_quote_request, FP
 
 
-async def call_stetson(stetson_application: models.NewApplication) -> dict:
+async def call_stetson(stetson_application: NewApplication) -> dict:
     soap_headers = get_soap_headers(
         login=os.environ.get("PARTNER_STETSON_ALT_LOGIN"),
         key=os.environ.get("PARTNER_STETSON_ALT_KEY"),
         password=os.environ.get("PARTNER_STETSON_ALT_PASSWORD"),
     )
     quote_request = get_quote_request(
-        application=stetson_application, soap_headers=soap_headers, pf_provider="Stetson"
+        application=stetson_application,
+        soap_headers=soap_headers,
+        pf_provider="Stetson",
     )
     fp = FP()
     # print(fp.get_quote_request_xml(quote_request))

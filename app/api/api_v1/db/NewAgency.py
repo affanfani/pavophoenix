@@ -20,7 +20,7 @@ def save_new_agency(new_agency: NewAgency) -> None:
                     """
                         SELECT * FROM reference.agency
                         WHERE agency_name = %s
-                            AND (ga_uid = %s OR ga_uid IS NULL) 
+                            AND (ga_uid = %s ) 
                             AND left(addresses #>> '{business, zip}', 5) = left(%s, 5)
                             AND addresses #>> '{business, canonical}' = %s;
                     """,
@@ -73,6 +73,27 @@ def save_new_agency(new_agency: NewAgency) -> None:
                     );
                     """
                 cur.execute(query, {"uid": new_agency.uid, **query_params})
+    except Exception as e:
+        logging.error(f"An error occurred: {e}")
+        raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
+
+
+# Check if agency with given id exists
+def agency_exists(agency_id: str) -> bool:
+    try:
+        with db.pool.connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cur:
+                existing_record = cur.execute(
+                    """
+                        SELECT * FROM reference.agency
+                        WHERE agency_uid = %s;
+                    """,
+                    (agency_id,),
+                ).fetchone()
+                if existing_record:
+                    return True
+                else:
+                    return False
     except Exception as e:
         logging.error(f"An error occurred: {e}")
         raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
