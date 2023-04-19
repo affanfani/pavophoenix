@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 from psycopg.rows import dict_row
 from app.utils import db
 from ksuid import KsuidMs
@@ -24,7 +25,7 @@ def save_carrier(newCarrier: NewCarrier) -> str:
 
                 insert_new_carrier(cur, newCarrier)
     except Exception as e:
-        raise Exception(f"An error occurred while saving the carrier: {e}")
+        raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
 
 
 def find_existing_carrier(cur, newCarrier: NewCarrier) -> Optional[Dict[str, Any]]:

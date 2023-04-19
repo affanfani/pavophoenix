@@ -49,6 +49,14 @@ def test_post_carrier(test_carrier_data):
         print(response.json())
 
 
+# Invalid state should error
+def test_post_carrier_invalid_state(test_carrier_data):
+    with client:
+        test_carrier_data.address.state = "XX"
+        response = client.post("/api/v1/carrier/", json=test_carrier_data.dict())
+        assert response.status_code == 422
+
+
 @pytest.fixture(scope="module", autouse=True)
 async def cleanup(test_carrier_data, db_pool):  # Add 'async' keyword
     yield
