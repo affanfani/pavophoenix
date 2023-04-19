@@ -12,7 +12,7 @@ async def post_agency(agency: NewAgency) -> ResponseAgency:
     save_new_agency(agency)
 
     if not agency.uid:
-        raise HTTPException(status_code=500, detail="No uid was set for the agency")
+        raise HTTPException(status_code=500, detail="No UID was set for the agency")
 
     response = ResponseAgency.create_response(agency)
     return response
