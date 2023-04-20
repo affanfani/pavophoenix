@@ -720,6 +720,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PolicyQuote'
+        paid:
+          type: boolean
+          example: false
     QuoteTerms:
       type: object
       properties:

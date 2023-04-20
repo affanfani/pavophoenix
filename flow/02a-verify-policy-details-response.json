@@ -1,0 +1,23 @@
+{
+    "uid": "pol_2NkhCeOLd5ObU0qjxmEUdH5vEU5",
+    "carrierSameAsApplication": true,
+    "policyNumber": "TBD",
+    "lob": "BOP",
+    "intermediariesSameAsApplication": true,
+    "inceptionDate": "2023-05-01",
+    "expirationDate": "2024-05-01",
+    "policyTermUnit": "months",
+    "policyTerm": 12,
+    "premium": 12000,
+    "fees": [
+        {
+            "type": "Policy Fee",
+            "amount": 20
+        }
+    ],
+    "minimumEarnedPercent": 10,
+    "daysToCancel": 10,
+    "hasShortRateTerms": false,
+    "hasFilings": false,
+    "customGuid": "17fe553b-8a50-4751-afd4-bd79b83664cd"
+}
