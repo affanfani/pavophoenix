@@ -26,11 +26,13 @@
     "carrier": {
         "name": "The Hartford",
         "naicCode": "19682",
-        "address": {
-            "address1": "One Hartford Plaza",
-            "city": "Hartford",
-            "state": "CT",
-            "zip": "06155"
+        "addresses": {
+            "business": {
+                "address1": "One Hartford Plaza",
+                "city": "Hartford",
+                "state": "CT",
+                "zip": "06155"
+            }
         },
         "uid": "car_2NhP8pD3AKhJ6ER6bP4LftRtfmB"
     },
@@ -38,12 +40,14 @@
         {
             "uid": "int_2NhP8pFQsaI5aLnHbrPrpjgREly",
             "name": "Amwins Los Angeles",
-            "address": {
-                "address1": "725 South Figueroa Street",
-                "address2": "Suite 1900",
-                "city": "Los Angeles",
-                "state": "CA",
-                "zip": "90017"
+            "addresses": {
+                "business": {
+                    "address1": "725 South Figueroa Street",
+                    "address2": "Suite 1900",
+                    "city": "Los Angeles",
+                    "state": "CA",
+                    "zip": "90017"
+                }
             },
             "contact": {
                 "name": "Philip Sherman",
