@@ -4,11 +4,11 @@
 from typing import Literal, Optional
 
 from pydantic import PrivateAttr
+from app.api.api_v1.models.carrier import NewCarrierDTO
 
 from app.utils.io import PavoBase
 from app.utils.models import (
     NewPolicy,
-    RequestCarrier,
     RequestInsured,
     RequestIntermediary,
 )
@@ -19,7 +19,7 @@ class NewApplication(PavoBase):
     agency: str
     type: Literal["Commercial", "Personal"]
     insured: RequestInsured
-    carrier: Optional[RequestCarrier]
+    carrier: Optional[NewCarrierDTO]
     intermediaries: Optional[list[RequestIntermediary]]
     policies: list[NewPolicy]
     _uid: Optional[str] = PrivateAttr()

@@ -11,6 +11,7 @@ logging.basicConfig(
 
 app = FastAPI()
 logging.info("FastAPI app initialized")
+# Add middle ware for logging any exceptions
 
 
 # NOTE using @app.on_event() even though some sources seem to suggest it's deprecated

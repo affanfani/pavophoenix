@@ -4,7 +4,7 @@ from psycopg_pool import ConnectionPool
 import pytest
 
 from fastapi.testclient import TestClient
-from app.api.api_v1.models.NewApplication import NewApplication
+from app.api.api_v1.models.application import NewApplication
 
 from app.main import app
 
@@ -39,8 +39,8 @@ client = TestClient(app)
 @pytest.fixture(scope="module", autouse=True)
 def test_application_data():
     here = Path(__file__)
-    request_directory = here.parents[1]/"requests"
-    request_file = request_directory/f"{here.stem}.json"
+    request_directory = here.parents[1] / "requests"
+    request_file = request_directory / f"{here.stem}.json"
     with open(request_file, "r") as f:
         request = json.load(f)
     with client:

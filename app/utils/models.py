@@ -12,6 +12,8 @@ from typing import Optional, Literal
 from enum import Enum
 from datetime import date
 
+from app.api.api_v1.models.carrier import Carrier, NewCarrierDTO
+
 from . import address, db
 from .io import PavoBase
 from ksuid import KsuidMs
@@ -277,103 +279,91 @@ class ResponseAgency(PavoBase):
         return cls(**d)
 
 
-class RequestCarrier(PavoBase):
-    """If UID is not supplied, name is required along with either NAIC code or address."""
+# TODO commented out for now incase there is some SQL wizardy in here i need to reference later for other endpoints.
+# class NewCarrierDTO(PavoBase):
+#     """If UID is not supplied, name is required along with either NAIC code or address."""
 
-    uid: Optional[str]
-    name: Optional[str]
-    naicCode: Optional[str]
-    address: Optional[address.Address]
+#     uid: Optional[str]
+#     name: Optional[str]
+#     naicCode: Optional[str]
+#     address: Optional[address.Address]
 
-    def __init__(self, **data):
-        super().__init__(**data)
-        with db.pool.connection() as conn:
-            with conn.cursor(row_factory=dict_row) as cur:
-                # if UID, populate remaining fields from DB
-                if self.uid:
-                    properties = cur.execute(
-                        "select * from reference.carrier where carrier_uid = %(carrier_uid)s",
-                        {"carrier_uid": self.uid},
-                    ).fetchone()
-                    if properties is None:
-                        raise ValueError(f"carrier '{self.uid}' not found")
-                    self.name = properties["carrier_name"]
-                    self.naicCode = properties["naic_code"]
-                    self.address = address.Address(**properties["carrier_address"])
-                    return
+#     def __init__(self, **data):
+#         super().__init__(**data)
+#         with db.pool.connection() as conn:
+#             with conn.cursor(row_factory=dict_row) as cur:
+#                 # if UID, populate remaining fields from DB
+#                 if self.uid:
+#                     properties = cur.execute(
+#                         "select * from reference.carrier where carrier_uid = %(carrier_uid)s",
+#                         {"carrier_uid": self.uid},
+#                     ).fetchone()
+#                     if properties is None:
+#                         raise ValueError(f"carrier '{self.uid}' not found")
+#                     self.name = properties["carrier_name"]
+#                     self.naicCode = properties["naic_code"]
+#                     self.address = address.Address(**properties["carrier_address"])
+#                     return
 
-                if (not self.name) or ((not self.naicCode) and (not self.address)):
-                    raise ValueError(
-                        "if not including a carrier UID, must include a name and either NAIC code or address."
-                    )
+#                 if (not self.name) or ((not self.naicCode) and (not self.address)):
+#                     raise ValueError(
+#                         "if not including a carrier UID, must include a name and either NAIC code or address."
+#                     )
 
-                # if NAIC code, populate remaining fields from first match
-                if self.naicCode:
-                    properties = cur.execute(
-                        """
-                        select * from reference.carrier
-                        where carrier_name = %(name)s
-                            and naic_code = %(naicCode)s;
-                        """,
-                        {"name": self.name, "naicCode": self.naicCode},
-                    ).fetchone()
-                    if properties is None:
-                        raise ValueError(
-                            f"NAIC code '{self.naicCode}' not found for carrier '{self.name}'"
-                        )
+#                 # if NAIC code, populate remaining fields from first match
+#                 if self.naicCode:
+#                     properties = cur.execute(
+#                         """
+#                         select * from reference.carrier
+#                         where carrier_name = %(name)s
+#                             and naic_code = %(naicCode)s;
+#                         """,
+#                         {"name": self.name, "naicCode": self.naicCode},
+#                     ).fetchone()
+#                     if properties is None:
+#                         raise ValueError(
+#                             f"NAIC code '{self.naicCode}' not found for carrier '{self.name}'"
+#                         )
 
-                    self.uid = properties["carrier_uid"]
-                    self.address = address.Address(**properties["carrier_address"])
-                    return
+#                     self.uid = properties["carrier_uid"]
+#                     self.address = address.Address(**properties["carrier_address"])
+#                     return
 
-                # if address, populate remaining fields from database
-                # currently must be an exact match on name and address (canonical form and first 5 of zip)
-                # if multiple matches, uses first match returned
-                # when a match is found, if any fields don't match what's in the DB they are overwritten
-                # nothing new is written *to* the database
-                # TODO LATER make this more forgiving, or just consider this flow
-                properties = cur.execute(
-                    """
-                    select carrier_uid
-                        , carrier_name
-                        , naic_code
-                        , carrier_address
-                    from reference.carrier
-                    where carrier_name = %(carrier_name)s
-                        and left(carrier_address ->> 'zip', 5) = left(%(zip)s, 5)
-                        and carrier_address ->> 'canonical' = %(canonical)s;
-                    """,
-                    {
-                        "carrier_name": self.name,
-                        "zip": self.address.zip,
-                        "canonical": self.address.canonical,
-                    },
-                ).fetchone()
-                if not properties:
-                    raise ValueError(
-                        "no carrier found"
-                        f" with name '{self.name}'"
-                        f" and address '{self.address.json(indent=4)}'"
-                    )
+#                 # if address, populate remaining fields from database
+#                 # currently must be an exact match on name and address (canonical form and first 5 of zip)
+#                 # if multiple matches, uses first match returned
+#                 # when a match is found, if any fields don't match what's in the DB they are overwritten
+#                 # nothing new is written *to* the database
+#                 # TODO LATER make this more forgiving, or just consider this flow
+#                 properties = cur.execute(
+#                     """
+#                     select carrier_uid
+#                         , carrier_name
+#                         , naic_code
+#                         , carrier_address
+#                     from reference.carrier
+#                     where carrier_name = %(carrier_name)s
+#                         and left(carrier_address ->> 'zip', 5) = left(%(zip)s, 5)
+#                         and carrier_address ->> 'canonical' = %(canonical)s;
+#                     """,
+#                     {
+#                         "carrier_name": self.name,
+#                         "zip": self.address.zip,
+#                         "canonical": self.address.canonical,
+#                     },
+#                 ).fetchone()
+#                 if not properties:
+#                     raise ValueError(
+#                         "no carrier found"
+#                         f" with name '{self.name}'"
+#                         f" and address '{self.address.json(indent=4)}'"
+#                     )
 
-                self.uid = properties["carrier_uid"]
-                self.name = properties["carrier_name"]
-                self.naicCode = properties["naic_code"]
-                self.address = address.Address(**properties["carrier_address"])
-        return
-
-
-class ResponseCarrier(PavoBase):
-    uid: str
-    name: str
-    naicCode: Optional[str]  # not making naicCode required for now
-    address: address.Address
-
-    @classmethod
-    def create_response(cls, obj):
-        d = obj.dict()
-        d["uid"] = obj.uid
-        return cls(**d)
+#                 self.uid = properties["carrier_uid"]
+#                 self.name = properties["carrier_name"]
+#                 self.naicCode = properties["naic_code"]
+#                 self.address = address.Address(**properties["carrier_address"])
+#         return
 
 
 class NewIntermediary(PavoBase):
@@ -539,189 +529,6 @@ class BaseGeneralAgency(PavoBase):
             )
 
         return v
-
-
-class NewGeneralAgency(BaseGeneralAgency):
-    _uid: str = PrivateAttr()
-
-    def __init__(self, **data):
-        super().__init__(**data)
-        with db.pool.connection() as conn:
-            with conn.cursor(row_factory=dict_row) as cur:
-                # check for pre-existing exact match before inserting a new record
-                # NOTE we do *not* check the contact info
-                # we also don't have a PATCH for that; they just have to contact us
-                existing_record = cur.execute(
-                    """
-                    select intermediary_uid
-                        , intermediary_name
-                        , intermediary_address
-                        , contact
-                    from reference.intermediary
-                    where intermediary_name = %(intermediary_name)s
-                        and left(intermediary_address ->> 'zip', 5) = left(%(zip)s, 5)
-                        and intermediary_address ->> 'canonical' = %(canonical)s;
-                    """,
-                    {
-                        "intermediary_name": self.name,
-                        "zip": self.address.zip,
-                        "canonical": self.address.canonical,
-                    },
-                ).fetchone()
-                if existing_record:
-                    # if a record exists, check the contact information
-                    new_contact, existing_contact = (
-                        self.contact,
-                        existing_record["contact"],
-                    )
-                    if existing_contact:
-                        # if the existing contact is a full ReachableContact, adopt that
-                        if all(
-                            f in existing_contact for f in ["name", "phone", "email"]
-                        ):
-                            new_contact = ReachableContact(**existing_contact)
-                        # otherwise, actually update the existing contact, as long as there are no conflicts
-                        else:
-                            conflicts = [
-                                k
-                                for k, v in existing_contact.items()
-                                if v is not None and v != getattr(new_contact, k)
-                            ]
-                            if not len(conflicts):
-                                cur.execute(
-                                    """
-                                    update reference.intermediary
-                                    set contact = %(contact)s
-                                    where intermediary_uid = %(intermediary_uid)s;
-                                    """,
-                                    {
-                                        "intermediary_uid": existing_record[
-                                            "intermediary_uid"
-                                        ],
-                                        "contact": self.contact.json(),
-                                    },
-                                )
-                                # if there *are* conflicts, raise an error
-                            else:
-                                raise ValueError(
-                                    f"contact given ({new_contact.json()}) "
-                                    "conflicts with contact on file for that entity "
-                                    f"(intermediary UID {existing_record['intermediary_uid']}, "
-                                    f"contact {json.dumps(existing_contact)})\n"
-                                    f"the following fields do not match: {json.dumps(conflicts)}"
-                                )
-
-                    # then check if a corresponding GA record already exists for the intermediary record
-                    ga_record = cur.execute(
-                        """
-                        select * from reference.general_agency
-                        where intermediary_uid = %(intermediary_uid)s;
-                        """,
-                        existing_record,
-                    ).fetchone()
-                    # if a GA record exists, return the existing record silently in test environments
-                    # or fail in production; we do not want to return other GAs' UIDs
-                    if ga_record:
-                        if os.environ.get("PRODUCTION"):
-                            raise ValueError(
-                                f"general agency already exists: {self.json(indent=4)}"
-                            )
-
-                        self._uid = ga_record["ga_uid"]
-                        self.name = existing_record["intermediary_name"]
-                        self.address = address.Address(
-                            **existing_record["intermediary_address"]
-                        )
-                        self.contact = new_contact
-                        self.shortName = ga_record["short_name"]
-                        return
-
-                    # otherwise, add a GA record to go with the intermediary record
-                    # and return the new record
-                    # but check first that the shortname is unique
-                    short_name_record = cur.execute(
-                        """
-                        select *
-                        from reference.general_agency
-                        where short_name = %(shortName)s;
-                        """,
-                        {"shortName": self.shortName},
-                    ).fetchone()
-                    if short_name_record:
-                        raise ValueError(f"shortName '{self.shortName}' already in use")
-
-                    self._uid = f"ga_{KsuidMs()}"
-                    cur.execute(
-                        """
-                        insert into reference.general_agency (ga_uid, intermediary_uid, short_name)
-                        values (%(uid)s, %(intermediary_uid)s, %(shortName)s);
-                        """,
-                        {
-                            "uid": self.uid,
-                            "intermediary_uid": existing_record["intermediary_uid"],
-                            "shortName": self.shortName,
-                        },
-                    )
-                    return
-
-                # if no existing intermediary record, create that along with a corresponding GA record
-                # and return the new record
-                # but check first that the shortname is unique
-                short_name_record = cur.execute(
-                    """
-                    select *
-                    from reference.general_agency
-                    where short_name = %(shortName)s;
-                    """,
-                    {"shortName": self.shortName},
-                ).fetchone()
-                if short_name_record:
-                    raise ValueError(f"shortName '{self.shortName}' already in use")
-
-                self._uid = f"ga_{KsuidMs()}"
-                intermediary_uid = f"int_{KsuidMs()}"
-                db_dict = {
-                    "ga_uid": self.uid,
-                    "intermediary_uid": intermediary_uid,
-                    **dict(db.jsonize(self)),
-                }
-                cur.execute(
-                    """
-                    insert into reference.intermediary (
-                          intermediary_uid
-                        , intermediary_name
-                        , intermediary_address
-                        , contact
-                    )
-                    values (
-                          %(intermediary_uid)s
-                        , %(name)s
-                        , %(address)s
-                        , %(contact)s
-                    );
-                    """,
-                    db_dict,
-                )
-                cur.execute(
-                    """
-                    insert into reference.general_agency (
-                          ga_uid
-                        , intermediary_uid
-                        , short_name
-                    )
-                    values (
-                          %(ga_uid)s
-                        , %(intermediary_uid)s
-                        , %(shortName)s
-                    );
-                    """,
-                    db_dict,
-                )
-        return
-
-    @property
-    def uid(self):
-        return self._uid
 
 
 class ResponseGeneralAgency(PavoBase):
@@ -927,7 +734,13 @@ class NewPolicy(BasePolicy):
     policyTerm: int
     premium: decimal.Decimal
     # 3 fields added
-    carrier: Optional[RequestCarrier]
+    carrier: Optional[NewCarrierDTO]
+    # TODO due to this just being a DTO we DO need to go through the extra hassle of looking up all related fields as they aren't inforced for us.
+    # My suggestion is going to be to make a new DTO that is request specific as sometimes different fields are needed. For example after discussion with benjamin we could substitute this
+    # Entire field for a foreign_id or does the endpoint need to support making new records.
+
+    # TODO something I'd like to do with Benjamin is go through all of these and aggree on in which cases we can just sub in the uid vs creating it if its not there.
+    # If we do go with this also check that this is communicated to Dais so they don't just expect us to make things willy nilly.
     intermediaries: Optional[list[RequestIntermediary]]
     fees: Optional[list[PolicyLevelFee]]
     _uid: Optional[str] = PrivateAttr()
@@ -1057,7 +870,7 @@ class NewPolicy(BasePolicy):
 
 class PatchPolicy(BasePolicy):
     uid: str
-    carrier: Optional[RequestCarrier]
+    carrier: Optional[NewCarrierDTO]
     intermediaries: Optional[list[RequestIntermediary]]
     fees: Optional[list[PolicyLevelFee]]
 
@@ -1141,7 +954,7 @@ class PatchPolicy(BasePolicy):
                     )
                 elif existing_record["carrier_uid"]:
                     # if there was a carrier set before, set it here as well
-                    self.carrier = RequestCarrier(uid=existing_record["carrier_uid"])
+                    self.carrier = NewCarrierDTO(uid=existing_record["carrier_uid"])
                 # with intermediaries, if it's "same as application" but the application doesn't have any,
                 # that's actually fine
                 if self.intermediariesSameAsApplication:
@@ -1317,7 +1130,7 @@ class PatchPolicy(BasePolicy):
 
 class ResponsePolicy(BasePolicy):
     uid: str
-    carrier: Optional[ResponseCarrier]
+    carrier: Optional[Carrier]
     intermediaries: Optional[list[ResponseIntermediary]]
     fees: Optional[list[PolicyLevelFee]]
 
@@ -1331,7 +1144,9 @@ class ResponsePolicy(BasePolicy):
         # TODO are these next 2 sections necessary?
         # or does it automatically coerce it into the riight classes
         if obj.carrier:
-            d["carrier"] = ResponseCarrier(**obj.carrier.dict())
+            d["carrier"] = Carrier(**obj.carrier.dict())
+            # TODO this now no longer saves automatically so we have to be mindful of that now.
+            # TODO check with Benjamin if we are happy adding in calls to save the new Carriers if thats even necessary here.
         if obj.intermediaries:
             d["intermediaries"] = [
                 ResponseIntermediary(**intermediary.dict())
@@ -1343,7 +1158,7 @@ class ResponsePolicy(BasePolicy):
 class PatchApplication(PavoBase):
     uid: str
     # disallowing changes to the partner and agency for now
-    carrier: Optional[RequestCarrier]
+    carrier: Optional[NewCarrierDTO]
     intermediaries: Optional[list[RequestIntermediary]]
     policies: Optional[list[NewPolicy]]
     abandoned: Optional[bool]
@@ -1482,7 +1297,7 @@ class ResponseApplication(PavoBase):
     agency: str
     type: Literal["Commercial", "Personal"]
     insured: ResponseInsured
-    carrier: Optional[ResponseCarrier]
+    carrier: Optional[Carrier]
     intermediaries: Optional[list[ResponseIntermediary]]
     policies: list[ResponsePolicy]
     abandoned: Optional[bool]
@@ -1505,7 +1320,7 @@ class ResponseApplication(PavoBase):
         # TODO do we want to keep these carrier and intermediary blocks?
         # are they needed?
         if obj.carrier:
-            d["carrier"] = ResponseCarrier(**obj.carrier.dict())
+            d["carrier"] = Carrier(**obj.carrier.dict())
         if obj.intermediaries:
             d["intermediaries"] = [
                 ResponseIntermediary(**intermediary.dict())

@@ -1,6 +1,6 @@
 import os
 
-from app.api.api_v1.models.NewApplication import NewApplication
+from app.api.api_v1.models.application import NewApplication
 from ..utils import models
 from ..utils.fp import get_soap_headers, get_quote_request, FP
 

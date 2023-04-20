@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 # So this test is a bit redundant at the moment
 
 # Import your FastAPI app instance
-from app import app
+from app.main import app
 
 client = TestClient(app)
 

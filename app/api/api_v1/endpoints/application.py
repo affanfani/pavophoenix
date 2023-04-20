@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
-from app.api.api_v1.db.NewApplication import create_new_application
+from app.api.api_v1.db.application import create_new_application
 
-from app.api.api_v1.models.NewApplication import NewApplication
+from app.api.api_v1.models.application import NewApplication
 from app.utils.models import PatchApplication, ResponseApplication
 
 router = APIRouter()

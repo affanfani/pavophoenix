@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
-from app.api.api_v1.db.NewAgency import save_new_agency
+from app.api.api_v1.db.agency import save_new_agency
 
-from app.api.api_v1.models.NewAgency import NewAgency
+from app.api.api_v1.models.agency import NewAgency
 from app.utils.models import ResponseAgency
 
 router = APIRouter()

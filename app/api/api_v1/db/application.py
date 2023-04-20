@@ -2,13 +2,13 @@ from typing import Dict, Optional, List
 import json
 from typing import Any, Optional
 from ksuid import KsuidMs
-from app.api.api_v1.models.NewApplication import NewApplication
+from app.api.api_v1.models.application import NewApplication
+from app.api.api_v1.models.carrier import NewCarrierDTO
 from app.utils import db
 from psycopg.rows import dict_row
 
 from app.utils.models import (
     NewPolicy,
-    RequestCarrier,
 )
 
 
@@ -122,9 +122,7 @@ def check_agency(agency: str) -> Optional[str]:
     return agency_record["ga_uid"]
 
 
-def check_policies_carrier(
-    policies: List[NewPolicy], carrier: Optional[RequestCarrier]
-):
+def check_policies_carrier(policies: List[NewPolicy], carrier: Optional[NewCarrierDTO]):
     if carrier:
         return
 

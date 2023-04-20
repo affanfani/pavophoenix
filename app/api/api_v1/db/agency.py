@@ -3,7 +3,7 @@ import os
 from fastapi import HTTPException
 
 from ksuid import KsuidMs
-from app.api.api_v1.models.NewAgency import NewAgency
+from app.api.api_v1.models.agency import NewAgency
 from app.utils import address, db
 from psycopg.rows import dict_row
 
