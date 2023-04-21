@@ -1,45 +1,65 @@
 {
-    "partner": null,
-    "agency": "agcy_2NhOgtYsmWvdiFXTeJzhb6SZKdO",
-    "type": "Commercial",
-    "insured": {
-        "uid": "insd_2OcLBSSQW4qA9e6RPNK3jnTKF5U",
-        "name": "Sherman Dentistry",
-        "dba": "Darla's Uncle",
-        "addresses": {
-            "business": {
-                "address1": "42 Wallaby Way",
-                "address2": "Suite 200",
-                "city": "Sydney",
-                "state": "FL",
-                "zip": "33587"
-            },
-            "riskMatchesBusinessAddress": true,
-            "risk": {
-                "address1": "42 Wallaby Way",
-                "address2": "Suite 200",
-                "city": "Sydney",
-                "state": "FL",
-                "zip": "33587"
-            }
-        },
-        "contact": {
-            "name": "Philip Sherman",
-            "phone": "(202) 555-1212",
-            "email": "p.sherman@42wallabyway.com"
-        }
+  "partner": null,
+  "agency": "agcy_2NhOgtYsmWvdiFXTeJzhb6SZKdO",
+  "type": "Commercial",
+  "insured": {
+    "uid": "insd_2OcLBSSQW4qA9e6RPNK3jnTKF5U",
+    "name": "Sherman Dentistry",
+    "dba": "Darla's Uncle",
+    "addresses": {
+      "business": {
+        "address1": "42 Wallaby Way",
+        "address2": "Suite 200",
+        "city": "Sydney",
+        "state": "FL",
+        "zip": "33587"
+      },
+      "riskMatchesBusinessAddress": true,
+      "risk": {
+        "address1": "42 Wallaby Way",
+        "address2": "Suite 200",
+        "city": "Sydney",
+        "state": "FL",
+        "zip": "33587"
+      }
     },
-    "carrier": {
-        "uid": "car_2NhP8pD3AKhJ6ER6bP4LftRtfmB",
-        "name": "Hartford Underwriters Insurance Company",
-        "naicCode": "19682",
-        "address": {
-            "address1": "One Hartford Plaza",
-            "city": "Hartford",
-            "state": "CT",
-            "zip": "06155"
+    "contact": {
+      "name": "Philip Sherman",
+      "phone": "(202) 555-1212",
+      "email": "p.sherman@42wallabyway.com"
+    }
+  },
+  "carrier": {
+    "uid": "car_2NhP8pD3AKhJ6ER6bP4LftRtfmB",
+    "name": "Hartford Underwriters Insurance Company",
+    "naicCode": "19682",
+    "address": {
+      "address1": "One Hartford Plaza",
+      "city": "Hartford",
+      "state": "CT",
+      "zip": "06155"
+    }
+  },
+  "intermediaries": null,
+  "policies": [
+    {
+      "application_uid": "app_2OddhZBJrxucvfVoA1oJ2yhI3SL",
+      "carrierSameAsApplication": true,
+      "policyNumber": "TBD",
+      "lob": "BOP",
+      "intermediariesSameAsApplication": true,
+      "inceptionDate": "2023-05-01",
+      "expirationDate": "2024-05-01",
+      "policyTermUnit": "months",
+      "policyTerm": 12,
+      "premium": 12000,
+      "fees": [
+        {
+          "type": "Policy Fee",
+          "amount": 20
         }
-    },
-    "intermediaries": null,
-    "policies": []
+      ],
+      "customGuid": "17fe553b-8a50-4751-afd4-bd79b83664cd"
+    }
+  ]
 }

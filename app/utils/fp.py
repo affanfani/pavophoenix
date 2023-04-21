@@ -1,4 +1,8 @@
+import json
 import zeep
+
+from app.api.api_v1.models.application import Application, Policy
+
 from . import models, io, db
 from psycopg.rows import dict_row
 from zeep.xsd import SkipValue
@@ -77,10 +81,11 @@ def get_soap_headers(
 
 
 def get_quote_request(
-    application: models.NewApplication, soap_headers: dict, pf_provider: str = "Stetson"
+    application: Application, soap_headers: dict, pf_provider: str = "Stetson"
 ) -> dict:
     application_level_fees = {f: SkipValue for f in models.ApplicationLevelFeeType}
     for f in application.fees:
+        print(json.dumps(f.json(), indent=4))
         application_level_fees[f.type] = str(f.amount)
     if pf_provider == "Stetson":
         agency = {
@@ -168,12 +173,11 @@ def get_quote_request(
         return {}
 
 
-def get_policy_for_quote_request(
-    policy: models.NewPolicy, provider: str = "Stetson"
-) -> dict:
+def get_policy_for_quote_request(policy: Policy, provider: str = "Stetson") -> dict:
     policy_level_fees = {f: SkipValue for f in models.PolicyLevelFeeType}
-    for f in policy.fees:
-        policy_level_fees[f.type] = str(f.amount)
+    if policy.fees:
+        for f in policy.fees:
+            policy_level_fees[f.type] = str(f.amount)
     # NOTE per Capital, all carriers and intermediaries must have a company name and zip
     # for others I'm allowing SkipValue below (for the moment)
     with db.pool.connection() as conn:

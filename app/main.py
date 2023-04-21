@@ -27,9 +27,9 @@ def open_pool():
 
 @app.on_event("shutdown")
 def close_pool():
-    # db.pool.close()
+    db.pool.close()
     logging.info("Database pool closed")
-    # db.pool = None
+    db.pool = None  # TODO chat with benjamin as to why this is so FUCKED
     logging.info("Database pool destroyed")
 
 

@@ -2,7 +2,7 @@ from typing import Dict, Optional, List
 import json
 from typing import Any, Optional
 from ksuid import KsuidMs
-from app.api.api_v1.models.NewApplication import NewApplication
+from app.api.api_v1.models.application import NewApplication
 from app.utils import db
 from psycopg.rows import dict_row
 

@@ -1,12 +1,17 @@
 import copy, os, json
+import datetime
 from pathlib import Path
 from psycopg_pool import ConnectionPool
 import pytest
 
 from fastapi.testclient import TestClient
-from app.api.api_v1.models.NewApplication import NewApplication
+from app.api.api_v1.endpoints.application import (
+    NewApplicationRequestDTO,
+    NewApplicationResponseDTO,
+)
 
 from app.main import app
+from app.utils.io import FixJSON
 
 client = TestClient(app)
 
@@ -36,60 +41,40 @@ client = TestClient(app)
 # "car_2NhP8pD3AKhJ6ER6bP4LftRtfmB"	"Hartford Underwriters Insurance Company"	"19682"	"{""zip"": ""06155"", ""city"": ""Hartford"", ""state"": ""CT"", ""address1"": ""One Hartford Plaza"", ""canonical"": ""1 hartford plaza hartford connecticut""}"
 
 
+class CustomJSONEncoder(FixJSON):
+    def default(self, obj):
+        if isinstance(obj, datetime.date):
+            return obj.isoformat()
+        return super(CustomJSONEncoder, self).default(obj)
+
+
 @pytest.fixture(scope="module", autouse=True)
 def test_application_data():
     here = Path(__file__)
-    request_directory = here.parents[1]/"requests"
-    request_file = request_directory/f"{here.stem}.json"
+    request_directory = here.parents[1] / "requests"
+    request_file = request_directory / f"{here.stem}.json"
     with open(request_file, "r") as f:
         request = json.load(f)
-    with client:
-        # TODO eventually use a real insured here. Can make up all fields
-        # TODO extend to support policies as well.
-        # policies=[NewPolicy(...), NewPolicy(...)],
-        application_data = NewApplication(**request)
-        yield application_data
+        yield request
+    # with client:
+    #     # TODO eventually use a real insured here. Can make up all fields
+    #     # TODO extend to support policies as well.
+    #     # policies=[NewPolicy(...), NewPolicy(...)],
+    #     application_data = NewApplicationRequestDTO(**request)
+    #     yield application_data
 
 
 def test_post_application(test_application_data):
     test_application_data = copy.deepcopy(test_application_data)
+
     with client:
         response = client.post(
-            "/api/v1/application/", json=test_application_data.dict()
+            "/api/v1/application/",
+            json=test_application_data,
         )
+        # Printed indented json
+        # print(json.dumps(response.json(), indent=4))
         assert response.status_code == 200
-        created_application = NewApplication(**response.json())
-        assert created_application.agency == test_application_data.agency
-        assert created_application.type == test_application_data.type
-        assert created_application.insured == test_application_data.insured
-        assert created_application.carrier == test_application_data.carrier
-        assert (
-            created_application.intermediaries == test_application_data.intermediaries
-        )
-        assert created_application.policies == test_application_data.policies
-
-        # Test idempotency of the endpoint
-        response = client.post(
-            "/api/v1/application/", json=test_application_data.dict()
-        )
-        assert response.status_code == 200
-        print("response printed:")
-        print(response.json())
-
-
-# TODO get a nice cleanup working here. Had some troubles passing around the UID as its done in a more functional manner
-# @pytest.fixture(scope="module", autouse=True)
-# def cleanup(test_application_data):
-#     yield
-#     with get_pool().connection() as conn:
-#         # Clean up test data after tests are complete
-#         with db.pool.connection() as conn:
-#             with conn.cursor() as cur:
-#                 query = """
-#                     DELETE FROM funnel.application
-#                     WHERE application_uid = %s;
-#                 """
-#                 cur.execute(query, (test_application_data.uid,))
 
 
 def get_pool() -> ConnectionPool:

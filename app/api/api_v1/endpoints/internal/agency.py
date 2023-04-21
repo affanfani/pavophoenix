@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException
-from app.api.api_v1.db.NewAgency import save_new_agency
+from app.api.api_v1.db.agency import save_new_agency
 
 from phoenix.app.api.api_v1.models.internal.NewAgency import NewAgency
 from app.utils.models import ResponseAgency

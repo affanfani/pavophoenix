@@ -1,18 +1,99 @@
+from ctypes import addressof
+from datetime import date
+import decimal
+import json
+import os
 from fastapi import APIRouter, HTTPException
-from app.api.api_v1.db.NewApplication import create_new_application
+from app.api.api_v1.db.application import create_new_application
+from typing import List, Literal, Optional
 
-from app.api.api_v1.models.NewApplication import NewApplication
+from pydantic import PrivateAttr
+from app.utils.address import Address
+from app.utils.fp import FP, get_quote_request, get_soap_headers
+
+from app.utils.io import FixJSON, PavoBase
+from app.utils.models import (
+    ApplicationLevelFee,
+    BaseInsured,
+    Contact,
+    NewPolicy,
+    PolicyLevelFee,
+    RequestCarrier,
+    RequestInsured,
+    RequestIntermediary,
+)
+
+from app.api.api_v1.models.application import (
+    AddressResponseDTO,
+    CarrierResponseDTO,
+    GeneralAgencyResponseDTO,
+    InsuredResponseDto,
+    IntermediaryResponseDTO,
+    NewApplication,
+    NewApplicationRequestDTO,
+    NewApplicationResponseDTO,
+    PleaseVerifyResponseDTO,
+    PolicyResponseDTO,
+    QuoteResponseDTO,
+    map_new_application_request_dto_to_application,
+)
 from app.utils.models import PatchApplication, ResponseApplication
 
 router = APIRouter()
 
-# All response here can be the same.
-
 
 @router.post("/")
-async def post_application(application: NewApplication) -> ResponseApplication:
-    new_application = create_new_application(application)
-    print("transformed application: ", new_application.json(indent=4))
+async def post_application(
+    applicationDto: NewApplicationRequestDTO,
+) -> NewApplicationResponseDTO:
+    # new_application = create_new_application(application)
+    # print("transformed application: ", new_application.json(indent=4))
+
+    # pydantic should have validated things already by this point so can just get to the logic for the most part.
+    # if optional fields are present, assert they exist in the db
+    # if they don't, return a 400
+
+    if applicationDto.partner:
+        # assert_partner_exists(application.partner)
+        pass
+
+    if applicationDto.carrier:
+        # assert_carrier_exists(application.carrier)
+        pass
+
+    provider = "Stetson"
+    # Switch statement to use correct provider
+
+    application = map_new_application_request_dto_to_application(applicationDto)
+    # How to print the application object in a prettier manner
+    print(application)
+
+    soap_headers = get_soap_headers(
+        login=os.environ.get("PARTNER_STETSON_ALT_LOGIN"),
+        key=os.environ.get("PARTNER_STETSON_ALT_KEY"),
+        password=os.environ.get("PARTNER_STETSON_ALT_PASSWORD"),
+    )
+    quote_request = get_quote_request(
+        application=application,
+        soap_headers=soap_headers,
+        pf_provider="Stetson",
+    )
+    fp = FP()
+    # print(fp.get_quote_request_xml(quote_request))
+    response = await fp.get_quote(quote_request)
+    print(json.dumps(response, indent=4))
+    # Create or find insured
+
+    # Create policies if present (will always be new)
+
+    # Get quotes from providers
+    # This is going to be complex.
+
+    # Set aside some "please verify" parts that we know will need to be updated in the policy later.
+
+    # Create application
+
+    # If Id is not set on any of the "Creatable" objects then we will go ahead and create them.
 
     # Some resources must be created beforehand:
     # Partner - we do this ourselves won't be an endpoint for this.
@@ -37,13 +118,236 @@ async def post_application(application: NewApplication) -> ResponseApplication:
     # Need a slice of logic in here eventually that determines which quote providers we hit and potentially even how many
     # Different quotes we want from each one.
 
-    if not new_application.uid:
-        raise HTTPException(
-            status_code=500, detail="No UID was set for the application"
-        )
+    # if not new_application.uid:
+    #     raise HTTPException(
+    #         status_code=500, detail="No UID was set for the application"
+    #     )
 
-    response = ResponseApplication.create_response(new_application)
-    return response
+    return NewApplicationResponseDTO(
+        verified=False,
+        uid="1234",
+        partner_uid="1234",
+        agency_uid="1234",
+        type="Commercial",
+        insured=InsuredResponseDto(
+            uid="1234",
+            name="John Doe",
+            address=AddressResponseDTO(
+                uid="1234",
+                street="1234",
+                city="1234",
+                state="TX",
+                zip="1234",
+            ),
+            phone="1234",
+            email="1234",
+        ),
+        carrier=CarrierResponseDTO(
+            uid="1234",
+            name="1234",
+            address=AddressResponseDTO(
+                uid="1234",
+                street="1234",
+                city="1234",
+                state="TX",
+                zip="1234",
+            ),
+            phone="1234",
+            email="1234",
+        ),
+        intermediaries=[
+            IntermediaryResponseDTO(
+                uid="1234",
+                name="1234",
+                address=AddressResponseDTO(
+                    uid="1234",
+                    street="1234",
+                    city="1234",
+                    state="TX",
+                    zip="1234",
+                ),
+                phone="1234",
+                email="1234",
+            )
+        ],
+        policies=[
+            PolicyResponseDTO(
+                uid="1234",
+                policy_number="1234",
+                effective_date="1234",
+                expiration_date="1234",
+                policy_type="1234",
+                policy_status="1234",
+                policy_holder=PolicyHolderResponseDTO(
+                    uid="1234",
+                    name="1234",
+                    address=AddressResponseDTO(
+                        uid="1234",
+                        street="1234",
+                        city="1234",
+                        state="TX",
+                        zip="1234",
+                    ),
+                    phone="1234",
+                    email="1234",
+                ),
+                insured=InsuredResponseDto(
+                    uid="1234",
+                    name="1234",
+                    address=AddressResponseDTO(
+                        uid="1234",
+                        street="1234",
+                        city="1234",
+                        state="TX",
+                        zip="1234",
+                    ),
+                    phone="1234",
+                    email="1234",
+                ),
+                carrier=CarrierResponseDTO(
+                    uid="1234",
+                    name="1234",
+                    address=AddressResponseDTO(
+                        uid="1234",
+                        street="1234",
+                        city="1234",
+                        state="TX",
+                        zip="1234",
+                    ),
+                    phone="1234",
+                    email="1234",
+                ),
+                intermediaries=[
+                    IntermediaryResponseDTO(
+                        uid="1234",
+                        name="1234",
+                        address=AddressResponseDTO(
+                            uid="1234",
+                            street="1234",
+                            city="1234",
+                            state="TX",
+                            zip="1234",
+                        ),
+                        phone="1234",
+                        email="1234",
+                    )
+                ],
+                general_agency=GeneralAgencyResponseDTO(
+                    uid="1234",
+                    name="1234",
+                    address=AddressResponseDTO(
+                        uid="1234",
+                        street="1234",
+                        city="1234",
+                        state="TX",
+                        zip="1234",
+                    ),
+                    phone="1234",
+                    email="1234",
+                ),
+                please_verify=[
+                    PleaseVerifyResponseDTO(
+                        uid="1234",
+                        type="1234",
+                        value="1234",
+                    )
+                ],
+            )
+        ],
+        quotes=[
+            QuoteResponseDTO(
+                uid="1234",
+                quote_number="1234",
+                effective_date="1234",
+                expiration_date="1234",
+                quote_type="1234",
+                quote_status="1234",
+                policy_holder=PolicyHolderResponseDTO(
+                    uid="1234",
+                    name="1234",
+                    address=AddressResponseDTO(
+                        uid="1234",
+                        street="1234",
+                        city="1234",
+                        state="TX",
+                        zip="1234",
+                    ),
+                    phone="1234",
+                    email="1234",
+                ),
+                insured=InsuredResponseDto(
+                    uid="1234",
+                    name="1234",
+                    address=AddressResponseDTO(
+                        uid="1234",
+                        street="1234",
+                        city="1234",
+                        state="TX",
+                        zip="1234",
+                    ),
+                    phone="1234",
+                    email="1234",
+                ),
+                carrier=CarrierResponseDTO(
+                    uid="1234",
+                    name="1234",
+                    address=AddressResponseDTO(
+                        uid="1234",
+                        street="1234",
+                        city="1234",
+                        state="TX",
+                        zip="1234",
+                    ),
+                    phone="1234",
+                    email="1234",
+                ),
+                intermediaries=[
+                    IntermediaryResponseDTO(
+                        uid="1234",
+                        name="1234",
+                        address=AddressResponseDTO(
+                            uid="1234",
+                            street="1234",
+                            city="1234",
+                            state="TX",
+                            zip="1234",
+                        ),
+                        phone="1234",
+                        email="1234",
+                    )
+                ],
+                general_agency=GeneralAgencyResponseDTO(
+                    uid="1234",
+                    name="1234",
+                    address=AddressResponseDTO(
+                        uid="1234",
+                        street="1234",
+                        city="1234",
+                        state="TX",
+                        zip="1234",
+                    ),
+                    phone="1234",
+                    email="1234",
+                ),
+                please_verify=[
+                    PleaseVerifyResponseDTO(
+                        uid="1234",
+                        type="1234",
+                        value="1234",
+                    )
+                ],
+            )
+        ],
+    )
+    # response = ResponseApplication.create_response(new_application)
+
+
+class PolicyHolderResponseDTO(PavoBase):
+    uid: str
+    name: str
+    address: AddressResponseDTO
+    phone: str
+    email: str
 
 
 @router.patch("/{uid}")
