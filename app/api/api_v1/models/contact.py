@@ -1,8 +1,7 @@
 from typing import Optional
 from pydantic import EmailStr, validator
 from app.utils.io import PavoBase
-
-from app.utils.models import validate_phone
+from app.utils.phone import validate_phone
 
 
 class Contact(PavoBase):

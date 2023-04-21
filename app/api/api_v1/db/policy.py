@@ -1,4 +1,3 @@
-from app.api.api_v1.models.application import Policy
 from app.utils import db
 from psycopg.rows import dict_row
 

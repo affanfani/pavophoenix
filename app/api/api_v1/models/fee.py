@@ -1,7 +1,10 @@
 # OK
 # TODO: consider removing any fee types that don't apply,
 # so they don't show up in the docs
+import decimal
 from enum import Enum
+
+from app.utils.io import PavoBase
 
 
 class PolicyLevelFeeType(str, Enum):

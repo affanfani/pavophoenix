@@ -1,27 +1,15 @@
 from ctypes import addressof
-from datetime import date
-import decimal
 import json
 import os
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from app.api.api_v1.db.application import create_new_application
-from typing import List, Literal, Optional
 
 from pydantic import PrivateAttr
 from app.utils.address import Address
 from app.utils.fp import FP, get_quote_request, get_soap_headers
 
-from app.utils.io import FixJSON, PavoBase
-from app.utils.models import (
-    ApplicationLevelFee,
-    BaseInsured,
-    Contact,
-    NewPolicy,
-    PolicyLevelFee,
-    RequestCarrier,
-    RequestInsured,
-    RequestIntermediary,
-)
+from app.utils.io import PavoBase
+
 
 from app.api.api_v1.models.application import (
     AddressResponseDTO,

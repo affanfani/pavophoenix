@@ -6,11 +6,6 @@ from app.api.api_v1.models.application import NewApplication
 from app.utils import db
 from psycopg.rows import dict_row
 
-from app.utils.models import (
-    NewPolicy,
-    RequestCarrier,
-)
-
 
 def create_new_application(data: NewApplication) -> NewApplication:
     uid = f"app_{KsuidMs()}"

@@ -1,5 +1,4 @@
 from fastapi import APIRouter
-from app.utils.models import NewGeneralAgency, ResponseGeneralAgency
 
 router = APIRouter()
 

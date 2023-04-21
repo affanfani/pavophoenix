@@ -10,19 +10,6 @@ from app.utils import address
 from app.utils.address import Address, GeoState, InsuredAddresses
 
 from app.utils.io import PavoBase
-from app.utils.models import (
-    ApplicationLevelFee,
-    ApplicationLevelFeeType,
-    BaseInsured,
-    Contact,
-    NewPolicy,
-    PolicyLevelFee,
-    PolicyLevelFeeType,
-    ReachableContact,
-    RequestCarrier,
-    RequestInsured,
-    RequestIntermediary,
-)
 
 
 class NewApplication(PavoBase):
