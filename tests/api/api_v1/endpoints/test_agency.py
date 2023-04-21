@@ -2,7 +2,7 @@ import copy
 import pytest
 
 from fastapi.testclient import TestClient
-from app.api.api_v1.models.NewAgency import NewAgency
+from phoenix.app.api.api_v1.models.internal.NewAgency import NewAgency
 from app.main import app
 from app.utils import address, db
 from app.utils.models import ReachableContact

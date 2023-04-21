@@ -27,6 +27,7 @@ context = decimal.getcontext()
 context.rounding = decimal.ROUND_HALF_UP
 
 
+# OK
 # TODO: consider removing any fee types that don't apply,
 # so they don't show up in the docs
 class PolicyLevelFeeType(str, Enum):
@@ -36,27 +37,19 @@ class PolicyLevelFeeType(str, Enum):
     INSPECTION_FEE = "Inspection Fee"
 
 
+# OK
 class ApplicationLevelFeeType(str, Enum):
     SETUP_FEE = "Setup Fee"
     DOC_STAMP_FEE = "Doc or Stamp Fee"
 
 
+# OK
 class Contact(PavoBase):
+    # sometimes it's just for reference and maybe matching
     name: Optional[str]
     phone: Optional[str]
     fax: Optional[str]
     email: Optional[EmailStr]
-
-    class Config:
-        # TODO move examples to actual API endpoints
-        schema_extra = {
-            "example": {
-                "name": "Philip Sherman",
-                "phone": "(202) 555-1212",
-                "fax": "(202) 555-1212",
-                "email": "p.sherman@42wallabyway.com",
-            }
-        }
 
     @validator("phone")
     def check_phone(cls, v):
@@ -71,19 +64,24 @@ class Contact(PavoBase):
         return v.lower()
 
 
+# OK
 class ReachableContact(Contact):
     """Name, phone, and email are required for agencies and insureds.
     Contact info for other entities is sometimes spotty."""
 
+    # this is for cases where you actually may have to contact them,
+    # so we want to enforce that you'll have name, phone, and email
     name: str
     phone: str
     email: EmailStr
 
 
 class BaseInsured(PavoBase):
+    # if they have a UID, yay they use it
+    # if not, they need all the rest minus dba (optional)
     uid: Optional[str]
     name: Optional[str]
-    dba: Optional[str]
+    dba: Optional[str]  # never required
     addresses: Optional[address.InsuredAddresses]
     contact: Optional[ReachableContact]
 
@@ -1477,17 +1475,27 @@ class PatchApplication(PavoBase):
 
 
 class ResponseApplication(PavoBase):
+    # keeping uid for response.
     uid: str
-    partner: Optional[str]
-    agency: str
+    # notice that we are adding "_uid" to the end there. make this change throughout.
+    # also for all DTOs remember to alias them with camelCase
+    # and for acronyms like UID we'll make it all uppercase, not like partnerUid
+    partner_uid: Optional[
+        str
+    ]  # in today's code, this is the partner *name*. we want it to be the partner *uid*, throughout the application classes. STILL OPTIONAL.
+    agency_uid: str  # as before this is the UID. required.
     type: Literal["Commercial", "Personal"]
+    # likely, as long as Edin doesn't veto, change insured to insured_uid
+    # and then make a whole new call as part of the process: POST /insured
+    # this would need to be added to the docs and to the Dais sample flows
+    # and it would happen earlier in the application flow
     insured: ResponseInsured
     carrier: Optional[ResponseCarrier]
     intermediaries: Optional[list[ResponseIntermediary]]
     policies: list[ResponsePolicy]
     abandoned: Optional[bool]
     verified: bool
-    pleaseVerify: Optional[dict]
+    pleaseVerify: Optional[dict]  # we changed this to snake case, alias to camel
     # TODO asdf add quotes!
 
     @classmethod

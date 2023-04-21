@@ -3,6 +3,7 @@
 import requests  # pip install requests
 import json
 from pathlib import Path
+from typing import Optional
 
 domain = "https://demo.grus-api.com/"
 here = Path(__file__).parent
@@ -62,14 +63,13 @@ def main():
     assert check(actual, expected)
 
     # all right it's go-time!
-    # for now we've set it up that if you mark the quote as paid,
-    # we'll kick off the signature flow.
-    actual = patch(
-        "quote/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9",
-        "06-mark-paid-request.json",
-    )
-    expected = read("06-mark-paid-response.json")
-    assert check(actual, expected)
+    # notice the UID in the URL is just the UID of the quote.
+    # for now there is no request body and no response body!
+    # feel free to inform that choice and suggest things that might go here
+    actual = post("acceptance/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9")
+
+    # TODO asdf Benjamin come back and fix the payment part of the flow
+    # this includes figuring out just sending back 200 instead of a body
 
     # or, shoot. the insured decided to go a different way.
     # if you can think of a reason to want to mark the whole application as abandoned, that's possible.
@@ -82,12 +82,15 @@ def main():
     assert check(actual, expected)
 
 
-def post(endpoint: str, request_file: str) -> dict:
-    url = domain + endpoint
-    headers = {"Content-Type": "application/json", "accept": "application/json"}
-    with open(here / request_file, "r") as f:
-        request = f.read()
-    response = requests.post(url, data=request, headers=headers)
+def post(endpoint: str, request_file: Optional[str]) -> dict:
+    d = {
+        "url": domain + endpoint,
+        "headers": {"Content-Type": "application/json", "accept": "application/json"},
+    }
+    if request_file:
+        with open(here / request_file, "r") as f:
+            d["data"] = f.read()
+    response = requests.post(**d)
     return response.json()
 
 

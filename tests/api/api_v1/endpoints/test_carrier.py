@@ -3,7 +3,7 @@ import pytest
 
 from fastapi.testclient import TestClient
 from app.main import app
-from app.api.api_v1.models.NewCarrier import NewCarrier
+from phoenix.app.api.api_v1.models.internal.NewCarrier import NewCarrier
 from app.utils import address, db
 
 client = TestClient(app)

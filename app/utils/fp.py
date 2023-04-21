@@ -23,7 +23,10 @@ class FP:
         return request_string
 
     async def get_quote(self, quote_request: dict) -> dict:
+        # TYPE the outgoing stuff please and the stuff coming back
+        # Also will be really really useful for data lake stuff in JSON instead of XML for the data lake.
         response_message = await self.service.SubmitQuote(**quote_request)
+        # NOTE hey Jonah this is the fucking money right here, this is what we get back
         response_dict = zeep.helpers.serialize_object(response_message)
         return response_dict
 

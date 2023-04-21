@@ -1,12 +1,13 @@
 from fastapi import APIRouter
 from app.api.api_v1.db.NewCarrier import save_carrier
 
-from app.api.api_v1.models.NewCarrier import NewCarrier
+from phoenix.app.api.api_v1.models.internal.NewCarrier import NewCarrier
 from app.utils.models import RequestCarrier, ResponseCarrier
 
 router = APIRouter()
 
 
+# Only for us now low priority
 @router.post("/")
 async def post_carrier(carrier: NewCarrier) -> ResponseCarrier:
     # Use DB to save carrer
