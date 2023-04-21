@@ -282,7 +282,7 @@ def get_policy_for_quote_request(policy: Policy, provider: str = "Stetson") -> d
             "PolicyTerm": policy.policyTermMonths,
             "MinDownPayment": SkipValue,
             "TaxStampFee": policy_level_fees[models.PolicyLevelFeeType.TAX_STAMP_FEE],
-            "BrokerFee": policy_level_fees[models.PolicyLevelFeeType.BPOKER_FEE],
+            "BrokerFee": policy_level_fees[models.PolicyLevelFeeType.BROKER_FEE],
             "InspectionFee": policy_level_fees[
                 models.PolicyLevelFeeType.INSPECTION_FEE
             ],

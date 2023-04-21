@@ -1,7 +1,7 @@
 {
     "uid": "app_2Nkgf7l3rHqmnTXyye0eT5fY4Tc",
-    "partner": "part_2NhNBJJgGFaYPEWXkpLOM1U2xiy",
-    "agency": "agcy_2NkivulRIAIdbNqOdEZlyv9kFtP",
+    "partnerUID": "part_2NhNBJJgGFaYPEWXkpLOM1U2xiy",
+    "agencyUID": "agcy_2NkivulRIAIdbNqOdEZlyv9kFtP",
     "type": "Commercial",
     "insured": {
         "name": "Sherman Dentistry",

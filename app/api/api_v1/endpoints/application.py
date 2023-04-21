@@ -1,23 +1,13 @@
-from ctypes import addressof
-import json
-import os
+import json, os
 from fastapi import APIRouter
-from app.api.api_v1.db.application import create_new_application
-
-from pydantic import PrivateAttr
-from app.utils.address import Address
 from app.utils.fp import FP, get_quote_request, get_soap_headers
-
 from app.utils.io import PavoBase
-
-
-from app.api.api_v1.models.application import (
+from ..models.application import (
     AddressResponseDTO,
     CarrierResponseDTO,
     GeneralAgencyResponseDTO,
-    InsuredResponseDto,
+    InsuredResponseDTO,
     IntermediaryResponseDTO,
-    NewApplication,
     NewApplicationRequestDTO,
     NewApplicationResponseDTO,
     PleaseVerifyResponseDTO,
@@ -32,7 +22,7 @@ router = APIRouter()
 
 @router.post("/")
 async def post_application(
-    applicationDto: NewApplicationRequestDTO,
+    application_dto: NewApplicationRequestDTO,
 ) -> NewApplicationResponseDTO:
     # new_application = create_new_application(application)
     # print("transformed application: ", new_application.json(indent=4))
@@ -41,18 +31,18 @@ async def post_application(
     # if optional fields are present, assert they exist in the db
     # if they don't, return a 400
 
-    if applicationDto.partner:
+    if application_dto.partner:
         # assert_partner_exists(application.partner)
         pass
 
-    if applicationDto.carrier:
+    if application_dto.carrier:
         # assert_carrier_exists(application.carrier)
         pass
 
     provider = "Stetson"
     # Switch statement to use correct provider
 
-    application = map_new_application_request_dto_to_application(applicationDto)
+    application = map_new_application_request_dto_to_application(application_dto)
     # How to print the application object in a prettier manner
     print(application)
 
@@ -117,7 +107,7 @@ async def post_application(
         partner_uid="1234",
         agency_uid="1234",
         type="Commercial",
-        insured=InsuredResponseDto(
+        insured=InsuredResponseDTO(
             uid="1234",
             name="John Doe",
             address=AddressResponseDTO(
@@ -179,7 +169,7 @@ async def post_application(
                     phone="1234",
                     email="1234",
                 ),
-                insured=InsuredResponseDto(
+                insured=InsuredResponseDTO(
                     uid="1234",
                     name="1234",
                     address=AddressResponseDTO(
@@ -263,7 +253,7 @@ async def post_application(
                     phone="1234",
                     email="1234",
                 ),
-                insured=InsuredResponseDto(
+                insured=InsuredResponseDTO(
                     uid="1234",
                     name="1234",
                     address=AddressResponseDTO(

@@ -1,197 +1,169 @@
-from typing import Optional
-
+from typing import Optional, Any, Union
+from pydantic import validator, PrivateAttr
 from ksuid import KsuidMs
-from app.api.api_v1.models.contact import ReachableContact
-from app.utils import address
-from app.utils.io import PavoBase
+from psycopg.rows import dict_row
+from app.utils import db
+from . import base, address, contact
 
 
-class Insured(PavoBase):
-    uid: Optional[str]
-    name: Optional[str]
-    dba: Optional[str]  # never required
-    addresses: Optional[address.InsuredAddresses]
-    contact: Optional[ReachableContact]
-
-
-class BaseInsured(PavoBase):
+class BaseInsured(base.PavoBase):
     # if they have a UID, yay they use it
-    # if not, they need all the rest minus dba (optional)
+    # if not, they need name, addresses, and contact info
     uid: Optional[str]
     name: Optional[str]
     dba: Optional[str]  # never required
+    # addresses and contact are added in subclasses
+
+
+class InsuredRequestDTO(BaseInsured):
+    # JONAH we do need to validate fields on incoming insureds
+    # see below though, not hard
+    addresses: Optional[address.InsuredAddressesRequestDTO]
+    contact: Optional[contact.ReachableContactRequestDTO]
+
+    @validator("name", "addresses", "contact")
+    def has_values(cls, v, values):
+        if not values.get("uid", None):
+            if not v:
+                raise ValueError(
+                    "insured name, addresses, and contact are required for new insureds, "
+                    "or if not supplying a UID for a previous insured"
+                )
+        return v
+
+
+class InsuredPatchDTO(BaseInsured):
+    uid: str
+    # JONAH here's a fiddly thing.
+    # if they patch, and they just want to change the contact phone, or line 2 of the address
+    # here maybe we just say dude change the whole thing or none of it
+    # no deep patches
+    # do you think we can ask people to do that? do you think we can pull it off without it being ugly?
+    # because if we can pull it off, I think I really like this formulation
+    addresses: Optional[address.InsuredAddressesRequestDTO]
+    contact: Optional[contact.ReachableContactRequestDTO]
+
+
+class InsuredResponseDTO(BaseInsured):
+    uid: str
+    addresses: Optional[address.InsuredAddressesResponseDTO]
+    contact: Optional[contact.ReachableContactResponseDTO]
+
+
+class Insured(BaseInsured):
+    # JONAH I'd love your thoughts on a thing
+    # I'm thinking that sometimes a patch comes in, rather than a new record altogether
+    # so we keep the rules about what is and is not required at the DTO level!
+    # and here things are *not* required
+    # that way they can also accomodate patches
     addresses: Optional[address.InsuredAddresses]
-    contact: Optional[ReachableContact]
+    contact: Optional[contact.ReachableContact]
+    # by _new I really mean "it didn't come in with a UID; we had to assign one. it's likely new."
+    _new: bool = PrivateAttr()
 
+    @classmethod
+    def from_dto(cls, obj: Union[InsuredRequestDTO, InsuredPatchDTO]):
+        """Create an Insured object out of an incoming DTO."""
+        if isinstance(obj, InsuredRequestDTO) and not obj.uid:
+            result = cls(uid=f"insd_{KsuidMs()}", **obj.dict())
+            result._new = True
+        else:
+            result = cls(**obj.dict())
+            result._new = False
+        return result
 
-class RequestInsured(BaseInsured):
-    # name, addresses, and contact are all required if no UID,
-    def __init__(self, **data):
-        super().__init__(**data)
-        with db.pool.connection() as conn:
-            with conn.cursor(row_factory=dict_row) as cur:
-                # if UID, pull the record from the DB if it exists
-                # and overrwrite any other values on the insured with what you find
-                if self.uid:
-                    existing_record = cur.execute(
+    def to_dto(self) -> InsuredResponseDTO:
+        """Create a response DTO out of this object."""
+        # if there was ever some conversion to think about with contacts, we'd do it here
+        # otherwise it's very very simple
+        return InsuredResponseDTO(**self.dict())
+
+    @classmethod
+    def from_record(cls, record: dict):
+        """
+        If you have a dictionary shaped like a database record,
+        use this to turn it into an Insured object.
+        """
+        translations = {"insured_uid": "uid", "insured_name": "name"}
+        d = {translations.get(k, k): v for k, v in record.items()}
+        return cls(**d)
+
+    def get_record(self) -> Optional[dict]:
+        """
+        Get any existing database record for this object (as a dictionary).
+        If there is none returns None.
+        """
+        # JONAH I thought of also implementing a self.exists() after this but why
+        # best pattern would be just record = insured.get_record() and then if not record etc.
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                if self._new:
+                    # is it really new? or have we seen this person before?
+                    business = self.addresses.business
+                    risk = (
+                        business
+                        if self.addresses.risk_matches_business_address
+                        else self.addresses.risk
+                    )
+                    record = cursor.execute(
                         """
                         select * from reference.insured
-                        where insured_uid = %(uid)s;
+                        where insured_name = %(name)s
+                            and dba = %(dba)s
+                            and left(addresses #>> '{business, zip}', 5) = left(%(business_zip)s, 5)
+                            and addresses #>> '{business, canonical}' = %(business_canonical)s
+                            and left(addresses #>> '{risk, zip}', 5) = left(%(risk_zip)s, 5)
+                            and addresses #>> '{risk, canonical}' = %(risk_canonical)s;
                         """,
+                        {
+                            "name": self.name,
+                            "dba": self.dba,
+                            "business_zip": business.zip,
+                            "business_canonical": business.canonical,
+                            "risk_zip": risk.zip,
+                            "risk_canonical": risk.canonical,
+                        },
+                    ).fetchone()
+                    return record
+                else:
+                    record = cursor.execute(
+                        "select * from reference.insured where insured_uid = %(uid)s;",
                         {"uid": self.uid},
                     ).fetchone()
-                    if not existing_record:
-                        raise ValueError(f"insured '{self.uid}' does not exist")
+                    return record
 
-                    self.name = existing_record["insured_name"]
-                    self.dba = existing_record["dba"]
-                    self.addresses = address.InsuredAddresses(
-                        **existing_record["addresses"]
-                    )
-                    self.contact = ReachableContact(**existing_record["contact"])
-                    return
+    def to_record(self) -> Any:
+        """Create a dictionary shaped like a database record out of this object."""
+        d = super().to_record()
+        for k in ["uid", "name"]:
+            # JONAH I pretty consistently in the DB called things "insured_uid" and "insured_name", etc.
+            d[f"insured_{k}"] = d.pop(k)
+        return d
 
-                # if no UID, require name, addresses, and contact
-                if (not self.name) or (not self.addresses) or (not self.contact):
-                    raise ValueError(
-                        "name, addresses, and contact are required for new insureds. "
-                        "for existing insureds, supply the UID."
-                    )
-
-                # if all 3, check for an exact match in the DB (name, DBA, business + risk addresses)
-                # reasoning: I really don't want to keep proliferating insured IDs if they forget to include it,
-                # and in my estimation so far there's no harm in returning a UID (as with carriers and intermediaries)
-                # we add risk address because otherwise if multiple applications were submitted for different risk addresses,
-                # all but the first risk address would be written over.
-                # NOTE this also means that technically an insured UID and record refer to an insured/risk address combo.
-                # TODO! there could be a lot of rethinking here. what if an insured wants to bundle multiple policies from different risk addresses?
-                existing_record = cur.execute(
-                    """
-                    select * from reference.insured
-                    where insured_name = %(name)s
-                        and dba = %(dba)s
-                        and left(addresses #>> '{business, zip}', 5) = left(%(business_zip)s, 5)
-                        and addresses #>> '{business, canonical}' = %(business_canonical)s
-                        and left(addresses #>> '{risk, zip}', 5) = left(%(risk_zip)s, 5)
-                        and addresses #>> '{risk, canonical}' = %(risk_canonical)s;
-                    """,
-                    {
-                        "name": self.name,
-                        "dba": self.dba,
-                        "business_zip": self.addresses.business.zip,
-                        "business_canonical": self.addresses.business.canonical,
-                        "risk_zip": self.addresses.risk.zip,
-                        "risk_canonical": self.addresses.risk.canonical,
-                    },
-                ).fetchone()
-                if existing_record:
-                    self.uid = existing_record["insured_uid"]
-                    self.name = existing_record["insured_name"]
-                    self.dba = existing_record["dba"]
-                    self.addresses = address.InsuredAddresses(
-                        existing_record["addresses"]
-                    )
-                    self.contact = ReachableContact(**existing_record["contact"])
-                    return
-
-                # if no match, generate a new UID and add a record to the DB
-                self.uid = f"insd_{KsuidMs()}"
-                cur.execute(
-                    """
-                    insert into reference.insured (
-                          insured_uid
-                        , insured_name
-                        , dba
-                        , addresses
-                        , contact
-                    )
-                    values (
-                          %(uid)s
-                        , %(name)s
-                        , %(dba)s
-                        , %(addresses)s
-                        , %(contact)s
-                    );
-                    """,
-                    dict(db.jsonize(self)),
-                )
+    def save_to_db(self):
+        """
+        Save a new record to the database from this object.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a new insured.
+        """
+        record = self.to_record()
+        query = db.insert(record.keys(), "reference", "insured")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
         return
 
-
-class PatchInsured(BaseInsured):
-    uid: str
-
-    def __init__(self, **data):
-        super().__init__(**data)
-        with db.pool.connection() as conn:
-            with conn.cursor(row_factory=dict_row) as cur:
-                existing_record = cur.execute(
-                    """
-                    select insured_uid from reference.insured
-                    where insured_uid = %(uid)s;
-                    """,
-                    {"uid": self.uid},
-                ).fetchone()
-                if not existing_record:
-                    raise ValueError(f"insured '{self.uid}' does not exist")
-
-                # update any fields included
-                if self.name:
-                    cur.execute(
-                        """
-                        update reference.insured
-                        set insured_name = %(name)s
-                        where insured_uid = %(uid)s;
-                        """,
-                        {"uid": self.uid, "name": self.name},
-                    )
-                if self.dba:
-                    cur.execute(
-                        """
-                        update reference.insured
-                        set dba = %(dba)s
-                        where insured_uid = %(uid)s;
-                        """,
-                        {"uid": self.uid, "dba": self.dba},
-                    )
-                if self.addresses:
-                    cur.execute(
-                        """
-                        update reference.insured
-                        set addresses = %(addresses)s
-                        where insured_uid = %(uid)s;
-                        """,
-                        {"uid": self.uid, "addresses": self.addresses.json()},
-                    )
-                if self.contact:
-                    cur.execute(
-                        """
-                        update reference.insured
-                        set contact = %(contact)s
-                        where insured_uid = %(uid)s;
-                        """,
-                        {"uid": self.uid, "contact": self.contact.json()},
-                    )
-                # fill out remaining fields to return updated record
-                updated_record = cur.execute(
-                    """
-                    select * from reference.insured
-                    where insured_uid = %(uid)s;
-                    """,
-                    {"uid": self.uid},
-                ).fetchone()
-                self.name = updated_record["insured_name"]
-                self.dba = updated_record["dba"]
-                self.addresses = address.InsuredAddresses(**updated_record["addresses"])
-                self.contact = ReachableContact(**updated_record["contact"])
+    def update_db(self):
+        """
+        Update the database, based on this object and its UID.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a patch insured.
+        """
+        record = self.to_record()
+        query = db.update(record.keys(), "insured_uid", "reference", "insured")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
         return
-
-
-class ResponseInsured(BaseInsured):
-    # ResponseInsured is not technically needed; UID is already present, and not as a PrivateAttr.
-    # (so we can just return a BaseInsured)
-    # I maintain the Request/Response structure for parallelism
-    @classmethod
-    def create_response(cls, obj):
-        d = obj.dict()
-        return cls(**d)

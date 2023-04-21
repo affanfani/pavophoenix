@@ -10,7 +10,7 @@ from app.utils.io import PavoBase
 class PolicyLevelFeeType(str, Enum):
     POLICY_FEE = "Policy Fee"
     TAX_STAMP_FEE = "Tax or Stamp Fee"
-    BPOKER_FEE = "Broker Fee"
+    BROKER_FEE = "Broker Fee"
     INSPECTION_FEE = "Inspection Fee"
 
 

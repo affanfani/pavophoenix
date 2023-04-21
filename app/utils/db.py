@@ -1,6 +1,7 @@
-import os, re, json, decimal, datetime, typing
+import os
+from typing import Iterable
+from psycopg import sql
 from psycopg_pool import ConnectionPool
-from .io import PavoBase
 
 
 def create_pool() -> ConnectionPool:
@@ -11,76 +12,53 @@ def create_pool() -> ConnectionPool:
     return pool
 
 
+def insert(fields: Iterable, schema: str, table: str) -> sql.Composed:
+    try:
+        fields = list(fields)
+    except:
+        raise TypeError("fields cannot be coerced to a list")
+
+    sql_fields = sql.SQL(", ").join([sql.Identifier(field) for field in fields])
+    sql_values = sql.SQL(", ").join([sql.Placeholder(name=field) for field in fields])
+    sql_statement = sql.SQL(
+        """
+        insert into {}.{} ({})
+        values ({});
+        """
+    ).format(sql.Identifier(schema), sql.Identifier(table), sql_fields, sql_values)
+    return sql_statement
+
+
+def update(fields: Iterable, uid_field: str, schema: str, table: str) -> sql.Composed:
+    """Write a query to update a table. Fields *includes* uid_field."""
+    try:
+        update_fields = list(fields)
+    except:
+        raise TypeError("fields cannot be coerced to a list")
+
+    update_fields.remove(uid_field)
+    update_lines = sql.SQL("\n  , ").join(
+        [
+            sql.SQL(" = ").join(
+                [sql.Identifier(field), sql.Placeholder(name=field)]
+                for field in update_fields
+            )
+        ]
+    )
+    sql_statement = sql.SQL(
+        """
+        update {}.{}
+        set {}
+        where {} = {};
+        """
+    ).format(
+        sql.Identifier(schema),
+        sql.Identifier(table),
+        update_lines,
+        sql.Identifier(uid_field),
+        sql.Placeholder(uid_field),
+    )
+    return sql_statement
+
+
 pool = create_pool()
-camel_case_pattern = re.compile(r"(?<!^)(?=[A-Z])")
-
-
-def camel_to_snake(s: str) -> str:
-    # basic converter: see https://stackoverflow.com/a/1176023
-    return camel_case_pattern.sub("_", s).lower()
-
-
-class DBEncoder(json.JSONEncoder):
-    # https://stackoverflow.com/a/3885198
-    def default(self, o):
-        if isinstance(o, decimal.Decimal) or isinstance(o, datetime.date):
-            return str(o)
-        return json.JSONEncoder.default(self, o)
-
-
-def jsonize(
-    obj: PavoBase,
-    include: list = [
-        "contact",
-        "ga_uid",
-        "dba",
-        "policyNumber",
-        "policyTermUnit",
-        "fees",
-        "minimumEarnedPercent",
-        "daysToCancel",
-        "hasShortRateTerms",
-        "hasFilings",
-        "customGuid",
-    ],
-    ignore: list = ["mapping"],
-) -> tuple[str, typing.Any]:
-    """Given a dictionary, gets that dict ready for database insertion.
-    (This is a generator, and yields key-value pairs as tuple.)
-    If the input dictionary is nested, any keys that are themselves dictionaries or lists are written to JSON.
-    Some keys are ignored, since they're not actually needed for the DB.
-    Others are added if not found, since they're sometimes missing but needed for the DB.
-    The generator also includes canonical address representations when applicable, since they're otherwise left out.
-    """
-    d = obj.dict()
-    for k, v in d.items():
-        # include canonical address representations
-        if k == "address":
-            address = getattr(obj, k)
-            if not address:
-                continue
-            try:
-                v["canonical"] = address.canonical
-            except AttributeError:
-                pass
-        elif k == "addresses":
-            addresses = getattr(obj, k)
-            for kind in ["business", "mailing", "risk"]:
-                if kind in v and v[kind] is not None:
-                    address = getattr(addresses, kind)
-                    try:
-                        v[kind]["canonical"] = address.canonical
-                    except AttributeError:
-                        pass
-        # yield key-value pairs
-        if k in ignore:
-            continue
-
-        elif isinstance(v, dict) or isinstance(v, list):
-            yield k, json.dumps(v, cls=DBEncoder)
-        else:
-            yield k, v
-
-    for k in include:
-        if k not in d:
-            yield k, None

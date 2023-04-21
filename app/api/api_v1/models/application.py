@@ -1,25 +1,31 @@
 # NOTE application classes might be refactored in the future
 # to include a BaseApplication superclass
 # but currently most if not all fields vary slightly from one class to the next
+# JONAH I just went through adding imports so I didn't get the annoying VS Code "PROBLEMS" and squiggly lines
+# Python built-ins
 from datetime import date
 import decimal
 from typing import List, Literal, Optional
 
-from pydantic import PrivateAttr
-from app.utils import address
-from app.utils.address import Address, GeoState, InsuredAddresses
+# external libraries
+from pydantic import PrivateAttr, Field
+from psycopg.rows import dict_row
 
-from app.utils.io import PavoBase
+# absolute references
+from app.utils import db
+
+# relative to this API version
+from . import base, address, fee, contact, carrier, insured, intermediary, policy
 
 
-class NewApplication(PavoBase):
+class NewApplication(base.PavoBase):
     partner: Optional[str]  # we may have some free-floating agencies later
     agency: str
     type: Literal["Commercial", "Personal"]
-    insured: RequestInsured
-    carrier: Optional[RequestCarrier]
-    intermediaries: Optional[list[RequestIntermediary]]
-    policies: list[NewPolicy]
+    insured: insured.InsuredRequestDTO
+    carrier: Optional[carrier.RequestCarrier]
+    intermediaries: Optional[list[intermediary.RequestIntermediary]]
+    policies: list[policy.NewPolicy]
     _uid: Optional[str] = PrivateAttr()
     _partner_uid: Optional[str] = PrivateAttr()
     _ga: Optional[str] = PrivateAttr()
@@ -40,14 +46,6 @@ class NewApplication(PavoBase):
     @property
     def pleaseVerify(self):
         return self._pleaseVerify
-
-
-class AddressResponseDTO(PavoBase):
-    uid: str
-    street: str
-    city: str
-    state: str
-    zip: str
 
 
 # All response here can be the same.
@@ -133,187 +131,155 @@ class AddressResponseDTO(PavoBase):
 # }
 
 
-class InsuredRequestDto(BaseInsured):
-    #    TODO check if we need to enforce these for the request.
-    pass
-
-
-class InsuredResponseDto(BaseInsured):
-    uid: str
-
-
-class CarrierRequestDTO(PavoBase):
+class CarrierRequestDTO(base.PavoBase):
     uid: Optional[str]
     name: Optional[str]
-    naicCode: Optional[str]
-    address: Optional[Address]
+    naic_code: Optional[str] = Field(alias="naicCode")
+    addresses: Optional[address.AddressesDTO]
 
 
-class CarrierResponseDTO(PavoBase):
+class CarrierResponseDTO(base.PavoBase):
     uid: str
     name: str
-    naicCode: Optional[str]  # not making naicCode required for now
+    # not making naicCode required for now
+    naic_code: Optional[str] = Field(alias="naicCode")
     # address: Address TODO make full address again at some stage.
-    address: AddressResponseDTO
+    addresses: address.AddressesDTO
 
 
-class IntermediaryRequestDTO(PavoBase):
+class IntermediaryRequestDTO(base.PavoBase):
     """If UID is not supplied, name and address are required."""
 
     uid: Optional[str]
     name: Optional[str]
-    address: Optional[Address]
-    contact: Optional[Contact]
+    addresses: Optional[address.AddressesDTO]
+    contact: Optional[contact.ContactRequestDTO]
     placement: Optional[int] = 1  # numbering starts from the agent
 
 
-class IntermediaryResponseDTO(PavoBase):
+class IntermediaryResponseDTO(base.PavoBase):
     uid: str
     name: str
-    address: AddressResponseDTO
-    contact: Optional[Contact]
+    addresses: address.AddressesDTO
+    contact: Optional[contact.ContactResponseDTO]
     placement: Optional[int]  # skip
 
 
-class BasePolicyDTO(PavoBase):
+class BasePolicyDTO(base.PavoBase):
     # new policies are only created by POSTs to the /application endpoint
-    # for NewPolicy, application_uid and has_ga are set there
-    # for PatchPolicy, they're set via a database call
-    carrierSameAsApplication: Optional[bool]
+    # for policy.NewPolicy, application_uid and has_ga are set there
+    # for policy.PatchPolicy, they're set via a database call
+    carrier_same_as_application: Optional[bool] = Field(
+        alias="carrierSameAsApplication"
+    )
     # carrier is added in subclasses
-    policyNumber: Optional[str] = "TBD"
+    policy_number: Optional[str] = Field(alias="policyNumber", default="TBD")
     lob: Optional[str]
-    intermediariesSameAsApplication: Optional[bool]
+    intermediaries_same_as_application: Optional[bool] = Field(
+        alias="intermediariesSameAsApplication"
+    )
     # intermediaries are added in subclasses
-    inceptionDate: Optional[date]
-    expirationDate: Optional[date]
-    policyTerm: Optional[int]  # usually 12, but required
-    policyTermUnit: Optional[Literal["days", "months", "years"]] = "months"
+    inception_date: Optional[date] = Field(alias="inceptionDate")
+    expiration_date: Optional[date] = Field(alias="expirationDate")
+    policy_term: Optional[int]  # usually 12, but required = Field(alias="policyTerm")
+    policy_term_unit: Optional[Literal["days", "months", "years"]] = Field(
+        alias="policyTermUnit", default="months"
+    )
     premium: Optional[decimal.Decimal]
-    # fees are added in subclasses
-    minimumEarnedPercent: Optional[decimal.Decimal]
-    daysToCancel: Optional[int]
-    hasShortRateTerms: Optional[bool]
-    hasFilings: Optional[bool]
-    customGuid: Optional[str]
-    # TODO could do _defaults as a class attribute,
-    # as long as it's not added to .json() and .dict()
-    _defaults: Optional[dict] = PrivateAttr()
-    _application_uid: Optional[str] = PrivateAttr()
-    _has_ga: Optional[bool] = PrivateAttr()
-    _lob_uid: Optional[str] = PrivateAttr()
-    _pleaseVerify: Optional[list[str]] = PrivateAttr()
+    # JONAH I was wrong, fees should be the same no matter what for policies
+    # this is a little tricky mental-model wise; we can discuss
+    fees: Optional[list[fee.PolicyLevelFee]]
+    minimum_earned_percent: Optional[decimal.Decimal] = Field(
+        alias="minimumEarnedPercent"
+    )
+    days_to_cancel: Optional[int] = Field(alias="daysToCancel")
+    has_short_rate_terms: Optional[bool] = Field(alias="hasShortRateTerms")
+    has_filings: Optional[bool] = Field(alias="hasFilings")
+    custom_guid: Optional[str] = Field(alias="customGUID")
 
-    @property
-    def defaults(self):
-        return self._defaults
+    # JONAH I have please_verify on the policy level only as a convenience for us
+    # so it's easy to say "I need this on the policy, shoot remember to tell the application, and from there remember to tell the quotes"
+    # so I took it out of the DTO. this is the joy of DTOs
 
-    @property
-    def application_uid(self):
-        return self._application_uid
-
-    @property
-    def has_ga(self):
-        return self._has_ga
-
-    @property
-    def lob_uid(self):
-        return self._lob_uid
-
-    @property
-    def pleaseVerify(self):
-        return self._pleaseVerify
+    # JONAH in fact I took out the rest of the private attributes altogether.
+    # haha maybe this is a dumb move but it seems like by definition if a DTO is for data transfer, it doesn't need anything private
 
 
 class PolicyResponseDTO(BasePolicyDTO):
     uid: str
     carrier: Optional[CarrierResponseDTO]
     intermediaries: Optional[list[IntermediaryResponseDTO]]
-    fees: Optional[list[PolicyLevelFee]]
 
 
-class Carrier(PavoBase):
+class Carrier(base.PavoBase):
     uid: Optional[str]
     name: Optional[str]
-    naicCode: Optional[str]
+    naic_code: Optional[str] = Field(alias="naicCode")
     address: Optional[address.Address]
 
 
-class NewApplicationResponseDTO(PavoBase):
+class NewApplicationResponseDTO(base.PavoBase):
     # keeping uid for response.
     uid: str
     # notice that we are adding "_uid" to the end there. make this change throughout.
     # also for all DTOs remember to alias them with camelCase
     # and for acronyms like UID we'll make it all uppercase, not like partnerUid
-    partner_uid: Optional[
-        str
-    ]  # in today's code, this is the partner *name*. we want it to be the partner *uid*, throughout the application classes. STILL OPTIONAL.
-    agency_uid: str  # as before this is the UID. required.
+    # in today's code, this is the partner *name*. we want it to be the partner *uid*, throughout the application classes. STILL OPTIONAL.
+    partner_uid: Optional[str] = Field(alias="partnerUID")
+    agency_uid: str = Field(alias="agencyUID")  # as before this is the UID. required.
     type: Literal["Commercial", "Personal"]
-    # likely, as long as Edin doesn't veto, change insured to insured_uid
-    # and then make a whole new call as part of the process: POST /insured
-    # this would need to be added to the docs and to the Dais sample flows
-    # and it would happen earlier in the application flow
-    insured: InsuredResponseDto
+    insured: insured.InsuredResponseDTO
     carrier: Optional[CarrierResponseDTO]
     intermediaries: Optional[list[IntermediaryResponseDTO]]
     policies: list[PolicyResponseDTO]
-    abandoned: Optional[bool]
     verified: bool
-    pleaseVerify: Optional[dict]  # we changed this to snake case, alias to camel
-
-    # @property
-    # def uid(self):
-    #     return self._uid
-
-    # @property
-    # def partner_uid(self):
-    #     return self._partner_uid
-
-    # @property
-    # def ga(self):
-    #     return self._ga
-
-    # @property
-    # def pleaseVerify(self):
-    #     return self._pleaseVerify
+    abandoned: Optional[bool]
+    please_verify: Optional[dict] = Field(alias="pleaseVerify")
 
 
-class GeneralAgencyResponseDTO(PavoBase):
+class GeneralAgencyResponseDTO(base.PavoBase):
     uid: str
     name: str
-    address: AddressResponseDTO
+    addresses: address.AddressesDTO
     phone: str
     email: str
 
 
-class PleaseVerifyResponseDTO(PavoBase):
+class PleaseVerifyResponseDTO(base.PavoBase):
     uid: str
     type: str
     value: str
 
 
-class NewApplicationRequestDTO(PavoBase):
-    partner: Optional[
-        str
-    ]  # this is just the partner name, we may have some free-floating agencies later
+class NewApplicationRequestDTO(base.PavoBase):
+    # this is just the partner name, we may have some free-floating agencies later
+    # JONAH remember to call it partner_uid, same with agency_uid, and use the aliases for camel case
+    partner: Optional[str]
     agency: str  # Agency name
     type: Literal["Commercial", "Personal"]
-    insured: InsuredRequestDto
+    insured: insured.InsuredRequestDTO
     carrier: Optional[CarrierRequestDTO]
-    intermediaries: Optional[list[RequestIntermediary]]
-    policies: list[NewPolicy]
+    intermediaries: Optional[list[intermediary.RequestIntermediary]]
+    policies: list[policy.NewPolicy]
 
 
-class PolicyHolderResponseDTO(PavoBase):
+# JONAH I don't actually recognize the idea of a policyholder
+# I mean except yes generally in insurance, but where does it come from here?
+class PolicyHolderResponseDTO(base.PavoBase):
     uid: str
     name: str
-    address: AddressResponseDTO
+    addresses: address.AddressesDTO
     phone: str
     email: str
 
 
-class QuoteResponseDTO(PavoBase):
+# JONAH I just didn't 100% follow the quoting part, and that's because there's a lot of complexity here.
+# I hope we can sync up; I know it'll help you to download my mental model a bit and ask a thousand questions.
+# the outgoing DTO to FinancePro... let's have a convention, maybe QuoteOutgoingRequestDTOFinancePro? I dunno.
+# and that can really just stay stupidly close to the XML
+# and then for responses to Dais, please see the documentation; I think we should follow that more or less.
+# ACTUALLY NO, *first* see the examples I sent to Dais. THEY ARE MORE UP TO DATE.
+class QuoteResponseDTO(base.PavoBase):
     uid: str
     quote_number: str
     effective_date: str
@@ -321,14 +287,14 @@ class QuoteResponseDTO(PavoBase):
     quote_type: str
     quote_status: str
     policy_holder: PolicyHolderResponseDTO
-    insured: InsuredResponseDto
+    insured: insured.InsuredResponseDTO
     carrier: CarrierResponseDTO
     intermediaries: List[IntermediaryResponseDTO]
     general_agency: GeneralAgencyResponseDTO
     please_verify: List[PleaseVerifyResponseDTO]
 
     #  "SearchCode": SkipValue,  # application.agency.searchCode, ## for now we have no search code for Pavo
-    #         "ContactName": application.agency.contact.name,
+    #         "contact.ContactName": application.agency.contact.name,
     #         "Phone": application.agency.contact.phone,
     #         "Fax": application.agency.contact.fax,
     #         "Email": application.agency.contact.email,
@@ -341,33 +307,32 @@ class QuoteResponseDTO(PavoBase):
     #         "AddIfNotFound": True,
 
 
-class AgencyAddresses(PavoBase):
-    business: Address
-    mailing: Optional[Address]
-    physical: Optional[Address]
+# JONAH I see you use physical address. what's the significance of that? can it be added later if needed?
 
 
-class Agency(PavoBase):
+class Agency(base.PavoBase):
     name: str
     search_code: Optional[str]
-    contact: Contact
-    addresses: AgencyAddresses
+    contact: contact.Contact
+    addresses: address.Addresses
 
 
-class Application(PavoBase):
+class Application(base.PavoBase):
     agency: Agency
-    insured: Insured
+    insured: insured.Insured
     type: str
-    fees: list[ApplicationLevelFee]
-    policies: list[Policy]
+    fees: list[fee.ApplicationLevelFee]
+    policies: list[policy.Policy]
 
     @classmethod
     def from_dict(cls, data: dict):
         agency = Agency.from_dict(data["agency"])
-        insured = Insured.from_dict(data["insured"])
+        insured = insured.Insured.from_dict(
+            data["insured"]
+        )  # JONAH I may have broken this
         application_type = data["type"]
-        fees = [ApplicationLevelFee.from_dict(f) for f in data["fees"]]
-        policies = [Policy.from_dict(p) for p in data["policies"]]
+        fees = [fee.ApplicationLevelFee.from_dict(f) for f in data["fees"]]
+        policies = [policy.Policy.from_dict(p) for p in data["policies"]]
 
         return cls(agency, insured, application_type, fees, policies)
 
@@ -381,10 +346,10 @@ class Application(PavoBase):
         }
 
 
-MOCK_ADDRESS = Address(
+MOCK_ADDRESS = address.Address(
     address1="123 Main St",
     city="Anytown",
-    state=GeoState.NY,
+    state=address.GeoState.NY,
     zip="12345",
 )
 
@@ -402,20 +367,20 @@ def map_new_application_request_dto_to_application(
         # Mock for now
         name="Agency Name",
         search_code="Agency Search Code",
-        contact=Contact(
-            name="Agency Contact Name",
+        contact=contact.Contact(
+            name="Agency contact.Contact Name",
             phone="223 4567 2890",
             fax="223 4678 2910",
             email="test@test.com",
         ),
-        addresses=AgencyAddresses(
+        addresses=address.Addresses(
             business=MOCK_ADDRESS,
         ),
     )
 
     # Convert Insured
     insured_dto = request_dto.insured
-    insured = Insured(
+    insured = insured.Insured(
         # insured_dto.name,
         # insured_dto.search_code,
         # insured_dto.contact,
@@ -423,13 +388,13 @@ def map_new_application_request_dto_to_application(
         # insured_dto.dba,
         name="Insured Name",
         search_code="Insured Search Code",
-        contact=Contact(
-            name="Insured Contact Name",
+        contact=contact.Contact(
+            name="Insured contact.Contact Name",
             phone="223 4567 2890",
             fax="223 4678 2910",
             email="test@test.com",
         ),
-        addresses=InsuredAddresses(
+        addresses=address.InsuredAddresses(
             business=MOCK_ADDRESS,
             riskMatchesBusinessAddress=True,
         ),
@@ -454,7 +419,7 @@ def map_new_application_request_dto_to_application(
                 intermediary = IntermediaryRequestDTO(**dict(inter))
                 intermediaries.append(intermediary)
 
-        policy = Policy(
+        policy = policy.Policy(
             carrier=carrier,
             intermediaries=intermediaries,
             lob=policy_dto.lob,
@@ -466,12 +431,12 @@ def map_new_application_request_dto_to_application(
         policies.append(policy)
     # SUb this in to be database read. TODO need to figure out where this will come from.
     # New list of application fees
-    # placeholderfee =   type: ApplicationLevelFeeType
+    # placeholderfee =   type: fee.ApplicationLevelFeeType
     # amount: Optional[decimal.Decimal] = 0
 
     fees = [
-        ApplicationLevelFee(type=ApplicationLevelFeeType.SETUP_FEE, amount=0),
-        # PolicyLevelFee(type=PolicyLevelFeeType.BPOKER_FEE, amount=0),
+        fee.ApplicationLevelFee(type=fee.ApplicationLevelFeeType.SETUP_FEE, amount=0),
+        # fee.PolicyLevelFee(type=fee.PolicyLevelFeeType.BROKER_FEE, amount=0),
     ]
 
     # Create Application instance
@@ -488,16 +453,16 @@ def map_new_application_request_dto_to_application(
     return application
 
 
-class PatchApplication(PavoBase):
+class PatchApplication(base.PavoBase):
     uid: str
     # disallowing changes to the partner and agency for now
-    carrier: Optional[RequestCarrier]
-    intermediaries: Optional[list[RequestIntermediary]]
-    policies: Optional[list[NewPolicy]]
+    carrier: Optional[carrier.RequestCarrier]
+    intermediaries: Optional[list[intermediary.RequestIntermediary]]
+    policies: Optional[list[policy.NewPolicy]]
     abandoned: Optional[bool]
     _agency: Optional[str] = PrivateAttr()
     _type: Optional[str] = PrivateAttr()
-    _insured: Optional[RequestInsured] = PrivateAttr()
+    _insured: Optional[insured.InsuredRequestDTO] = PrivateAttr()
     _partner: Optional[str] = PrivateAttr()
     _partner_uid: Optional[str] = PrivateAttr()
     _ga: Optional[str] = PrivateAttr()
@@ -529,7 +494,9 @@ class PatchApplication(PavoBase):
                 self._pleaseVerify = existing_record["please_verify"]
                 self._agency = existing_record["agency_uid"]
                 self._type = existing_record["application_type"]
-                self._insured = RequestInsured(uid=existing_record["insured_uid"])
+                self._insured = insured.InsuredRequestDTO(
+                    uid=existing_record["insured_uid"]
+                )
                 if "insured" in data:
                     raise ValueError(
                         "to update insured data for this application, "
@@ -624,7 +591,7 @@ class PatchApplication(PavoBase):
         return self._insured
 
 
-class ResponseApplication(PavoBase):
+class ResponseApplication(base.PavoBase):
     # keeping uid for response.
     uid: str
     # notice that we are adding "_uid" to the end there. make this change throughout.
@@ -639,10 +606,10 @@ class ResponseApplication(PavoBase):
     # and then make a whole new call as part of the process: POST /insured
     # this would need to be added to the docs and to the Dais sample flows
     # and it would happen earlier in the application flow
-    insured: ResponseInsured
-    carrier: Optional[ResponseCarrier]
-    intermediaries: Optional[list[ResponseIntermediary]]
-    policies: list[ResponsePolicy]
+    insured: insured.InsuredResponseDTO
+    carrier: Optional[carrier.ResponseCarrier]
+    intermediaries: Optional[list[intermediary.ResponseIntermediary]]
+    policies: list[policy.ResponsePolicy]
     abandoned: Optional[bool]
     verified: bool
     pleaseVerify: Optional[dict]  # we changed this to snake case, alias to camel
@@ -663,16 +630,16 @@ class ResponseApplication(PavoBase):
         # TODO do we want to keep these carrier and intermediary blocks?
         # are they needed?
         if obj.carrier:
-            d["carrier"] = ResponseCarrier(**obj.carrier.dict())
+            d["carrier"] = carrier.ResponseCarrier(**obj.carrier.dict())
         if obj.intermediaries:
             d["intermediaries"] = [
-                ResponseIntermediary(**intermediary.dict())
+                intermediary.ResponseIntermediary(**intermediary.dict())
                 for intermediary in obj.intermediaries
             ]
         d["policies"] = [
             # TODO the "or" should not be possible here!
             # fix this as we refactor
-            ResponsePolicy.create_response(policy)
+            policy.ResponsePolicy.create_response(policy)
             for policy in (obj.policies or [])
         ]
         response = cls(**d)
