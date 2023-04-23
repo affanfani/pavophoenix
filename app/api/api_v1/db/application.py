@@ -138,3 +138,32 @@ def check_policies_carrier(
 
 def extract_please_verify(policies: List[NewPolicy]) -> Dict[str, Any]:
     return {f"/policy/{policy.uid}": policy.pleaseVerify for policy in policies}
+
+
+def create_application_in_db_required_fields_only(application: any) -> str:
+    uid = f"app_{KsuidMs()}"
+    with db.pool.connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                insert into funnel.application (
+                      application_uid
+                    , application_type
+                    , agency_uid
+                    
+                )
+                values (
+                      %(uid)s
+                    , %(type)s
+                    , %(agency)s
+                    
+                )
+                """,
+                {
+                    "uid": uid,
+                    "type": application.type,
+                    "agency": application.agency,
+                    "insured_uid": application.insured.uid,
+                },
+            )
+    return uid

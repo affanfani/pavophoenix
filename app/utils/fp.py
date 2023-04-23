@@ -1,4 +1,10 @@
 import zeep
+from app.api.api_v1.db.agency import get_agency_for_xml_from_db
+
+# from app.api.api_v1.endpoints.application import ApplicationRequestDTO, PolicyRequestDTO
+
+
+# from app.api.api_v1.endpoints.application import InternalApplication
 from . import models, io, db
 from psycopg.rows import dict_row
 from zeep.xsd import SkipValue
@@ -77,28 +83,32 @@ def get_soap_headers(
 
 
 def get_quote_request(
-    application: models.NewApplication, soap_headers: dict, pf_provider: str = "Stetson"
+    application: any, soap_headers: dict, pf_provider: str = "Stetson"
 ) -> dict:
-    application_level_fees = {f: SkipValue for f in models.ApplicationLevelFeeType}
-    for f in application.fees:
-        application_level_fees[f.type] = str(f.amount)
+    # application_level_fees = {f: SkipValue for f in models.ApplicationLevelFeeType}
+    # for f in application.fees:
+    #     application_level_fees[f.type] = str(f.amount)
     if pf_provider == "Stetson":
+        agencyForXML = get_agency_for_xml_from_db(application.agency)
+
         agency = {
             "TerritoryID": SkipValue,
-            "Name": application.agency.name,
+            "Name": agencyForXML.name,
             "SearchCode": SkipValue,  # application.agency.searchCode, ## for now we have no search code for Pavo
-            "ContactName": application.agency.contact.name,
-            "Phone": application.agency.contact.phone,
-            "Fax": application.agency.contact.fax,
-            "Email": application.agency.contact.email,
-            "Address1": application.agency.addresses.business.address1,
-            "Address2": application.agency.addresses.business.address2,
-            "City": application.agency.addresses.business.city,
-            "State": application.agency.addresses.business.state.value,
-            "Zip": application.agency.addresses.business.zip,
+            "ContactName": agencyForXML.contact.name,
+            "Phone": agencyForXML.contact.phone,
+            "Fax": agencyForXML.contact.fax,
+            "Email": agencyForXML.contact.email,
+            "Address1": agencyForXML.addresses.business.address1,
+            "Address2": agencyForXML.addresses.business.address2,
+            "City": agencyForXML.addresses.business.city,
+            "State": agencyForXML.addresses.business.state.value,
+            "Zip": agencyForXML.addresses.business.zip,
             "ExternalCompanyGuid": SkipValue,
             "AddIfNotFound": True,
         }
+
+        # Get insured by ID from database.
         insured = {
             # TODO Russell actually says we "should" use searchCodes to identify insureds.
             # should we consider using something there? maybe wait till we're matching them uniquely?
@@ -125,9 +135,10 @@ def get_quote_request(
                 "AccountType": application.type,
                 "PaymentFrequency": "Monthly",
                 "InsuredPaymentMethod": SkipValue,
-                "SetupFee": application_level_fees[
-                    models.ApplicationLevelFeeType.SETUP_FEE
-                ],
+                # "SetupFee": application_level_fees[
+                #     models.ApplicationLevelFeeType.SETUP_FEE
+                # ],
+                "SetupFee": 1.0,
                 "OverrideCalc": SkipValue,
                 "Renewal": SkipValue,
                 "NumberOfPayments": SkipValue,
@@ -138,9 +149,10 @@ def get_quote_request(
                 "InterestRate": SkipValue,
                 "FirstPaymentDue": SkipValue,
                 "EffectiveAPR": SkipValue,
-                "DocStampFee": application_level_fees[
-                    models.ApplicationLevelFeeType.DOC_STAMP_FEE
-                ],
+                # "DocStampFee": application_level_fees[
+                #     models.ApplicationLevelFeeType.DOC_STAMP_FEE
+                # ],
+                "DocStampFee": 1.0,
                 "BaseInterestRate": SkipValue,
                 "ExternalQuoteGuid": SkipValue,
                 "Locked": SkipValue,
@@ -152,7 +164,9 @@ def get_quote_request(
                 "AgentCompensation": SkipValue,
                 "Policies": {
                     "Policy": [
-                        get_policy_for_quote_request(p, provider=pf_provider)
+                        get_policy_for_quote_request(
+                            p, provider=pf_provider, application=application
+                        )
                         for p in application.policies
                     ]
                 },
@@ -169,11 +183,15 @@ def get_quote_request(
 
 
 def get_policy_for_quote_request(
-    policy: models.NewPolicy, provider: str = "Stetson"
+    policy: any,
+    provider: str = "Stetson",
+    application: any = None,
 ) -> dict:
-    policy_level_fees = {f: SkipValue for f in models.PolicyLevelFeeType}
-    for f in policy.fees:
-        policy_level_fees[f.type] = str(f.amount)
+    # BENJAMIN have commented out as not sure the payload i have setup for testing has enough for me to generate these for now.
+    # They are hard coded below.
+    # policy_level_fees = {f: SkipValue for f in models.PolicyLevelFeeType}
+    # for f in policy.fees:
+    #     policy_level_fees[f.type] = str(f.amount)
     # NOTE per Capital, all carriers and intermediaries must have a company name and zip
     # for others I'm allowing SkipValue below (for the moment)
     with db.pool.connection() as conn:
@@ -190,7 +208,7 @@ def get_policy_for_quote_request(
                 where pc.carrier_uid = %(carrier_uid)s
                     and p.provider_name like 'Stetson%%'
                 """,
-                {"carrier_uid": policy.carrier.uid},
+                {"carrier_uid": application.carrier.uid},
             ).fetchone()
             address = properties.get("addresses").get("business")
             contact = properties.get("contact") or {}
@@ -226,7 +244,8 @@ def get_policy_for_quote_request(
                 where pi.intermediary_uid = %(intermediary_uid)s
                     and p.provider_name like 'Stetson%%'
                 """,
-                {"intermediary_uid": policy.intermediaries[0].uid},
+                # {"intermediary_uid": policy.intermediaries[0].uid}, BENJAMIN i changed this too for a wee hard codee. Need to add logic here to check if "SameasAPPLICATION flag was set."
+                {"intermediary_uid": application.intermediaries[0].uid},
             ).fetchone()
             address = properties.get("addresses").get("business")
             contact = properties.get("contact") or {}
@@ -272,16 +291,21 @@ def get_policy_for_quote_request(
             "PolicyNumber": policy.policyNumber,
             "CoverageType": lob,
             "GrossPremium": str(policy.premium),
-            "MinEarnedPercent": policy.minimumEarnedPercent or SkipValue,
+            # "MinEarnedPercent": policy.minimumEarnedPercent or SkipValue, BENJAMIN skipped this for now as it wasnt on sample request
+            "MinEarnedPercent": SkipValue,
             "MinDownPayPercent": SkipValue,
-            "PolicyFee": policy_level_fees[models.PolicyLevelFeeType.POLICY_FEE],
-            "PolicyTerm": policy.policyTermMonths,
+            # "PolicyFee": policy_level_fees[models.PolicyLevelFeeType.POLICY_FEE],
+            "PolicyFee": 1,
+            "PolicyTerm": policy.policyTerm,
             "MinDownPayment": SkipValue,
-            "TaxStampFee": policy_level_fees[models.PolicyLevelFeeType.TAX_STAMP_FEE],
-            "BrokerFee": policy_level_fees[models.PolicyLevelFeeType.BPOKER_FEE],
-            "InspectionFee": policy_level_fees[
-                models.PolicyLevelFeeType.INSPECTION_FEE
-            ],
+            # "TaxStampFee": policy_level_fees[models.PolicyLevelFeeType.TAX_STAMP_FEE],
+            # "BrokerFee": policy_level_fees[models.PolicyLevelFeeType.BPOKER_FEE],
+            # "InspectionFee": policy_level_fees[
+            #     models.PolicyLevelFeeType.INSPECTION_FEE
+            # ],
+            "TaxStampFee": 1,
+            "BrokerFee": 1,
+            "InspectionFee": 1,
             "UnearnedFees": SkipValue,
             "DownPayment": SkipValue,
             "AmountFinanced": SkipValue,
@@ -289,10 +313,12 @@ def get_policy_for_quote_request(
             "PolicyType": SkipValue,
             "EnteredByUserID": SkipValue,
             "FLDocStampFee": SkipValue,
-            "ShortRate": policy.hasShortRateTerms,
+            # "ShortRate": policy.hasShortRateTerms,
+            "ShortRate": SkipValue,  # Benjamin another skip here. Not entirely sure where this comes from along with the others
             "Auditable": SkipValue,
             "CancelTerms": SkipValue,
-            "PUCFilings": policy.hasFilings,
+            # "PUCFilings": policy.hasFilings,
+            "PUCFilings": SkipValue,  # Todo make our incoming request Policy fully accomodate all these values and then fill them in again. Not entirely sure why they dont.
             "AccountPolicyID": SkipValue,
             "LastModifiedByUserID": SkipValue,
             "LastModifiedDate": SkipValue,

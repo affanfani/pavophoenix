@@ -16,3 +16,10 @@ class NewAgency(PavoBase):
     @property
     def uid(self):
         return self._uid
+
+
+class AgencyForXML(PavoBase):
+    name: str
+    addresses: address.EntityAddresses
+    contact: ReachableContact
+    uid: str

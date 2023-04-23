@@ -1,14 +1,11 @@
+from typing import Optional
 from app.utils.io import PavoBase
 from pydantic import PrivateAttr
 from app.utils import address
 
 
-class NewCarrier(PavoBase):
+class CarrierDTO(PavoBase):
+    uid: Optional[str]
     name: str
     naicCode: str
-    address: address.Address
-    _uid: str = PrivateAttr()
-
-    @property
-    def uid(self):
-        return self._uid
+    addresses: address.EntityAddresses
