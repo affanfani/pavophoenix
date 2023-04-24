@@ -51,7 +51,7 @@
 # def db_pool():
 #     pool = db.create_pool()
 #     pool.open()  # Open the pool before using it
-#     yield pool
+#     yield pools
 #     pool.close()  # Close the pool after using it
 
 
