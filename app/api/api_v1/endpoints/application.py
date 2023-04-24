@@ -1,5 +1,5 @@
 import os
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from ksuid import KsuidMs
 from ..db import agency, partner, insured, carrier, intermediary, policy
 from ..models import application as app
@@ -28,15 +28,15 @@ async def post_application(application: app.ApplicationRequestDTO):
     partner_uid = application.partner
     await partner.check_partner_in_db(partner_uid)
 
+    # again here just check that the agency exists
+    # TODO: we will need to do more than that here.
+    # we need to know whether the agency has a general agency,
+    # and who that general agency is.
+    # because that will need to go on the policy.
     agency_uid = application.agency
     await agency.check_agency_agency_exists(agency_uid)
 
     type = application.type
-    if not type:
-        raise HTTPException(
-            status_code=400,
-            detail="application type must be one of 'Commercial' or 'Personal'",
-        )
 
     this_insured = application.insured
     if this_insured.uid:
@@ -60,7 +60,9 @@ async def post_application(application: app.ApplicationRequestDTO):
     carrier_uid = application.carrier.uid
 
     intermediary_uids = []
-    # Iterate through each intermediary, if a uid is provided assert that its in db, otherwise save it to db and add the uid to the intermediary object
+    # Iterate through each intermediary,
+    # if a uid is provided, assert that its in DB.
+    # otherwise save it to db and add the uid to the intermediary object
     for this_intermediary in application.intermediaries:
         if this_intermediary.uid:
             intermediary.check_intermediary_in_db(this_intermediary.uid)
@@ -121,7 +123,7 @@ async def post_application(application: app.ApplicationRequestDTO):
     # If we attach please verify it essentially means there is more for the frontend to provide us with in the future ideally via a policy patch providing relevant information
     #
 
-    #  partner: Optional[str]  # we may have some free-floating agencies later
+    #  partner: Optional[str]
     # agency: str
 
     # Need a slice of logic in here eventually that determines which quote providers we hit and potentially even how many

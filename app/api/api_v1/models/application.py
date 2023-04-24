@@ -18,26 +18,28 @@
 
 
 from typing import Literal, Optional
-from app.api.api_v1.models.insured import InsuredRequestDTO
-from app.api.api_v1.models.internal.carrier import CarrierDTO
-from app.api.api_v1.models.internal.intermediary import IntermediaryRequestDTO
-from app.api.api_v1.models.policy import PolicyRequestDTO
+from pydantic import Field
 from app.utils.io import PavoBase
+from ..models import insured, policy
+from ..models.internal import carrier as internal_carrier, intermediary as internal_intermediary
 
 
 class ApplicationRequestDTO(PavoBase):
-    partner: Optional[str]  # we may have some free-floating agencies later
-    agency: str
+    # currently call calls come from Dais
+    # in the near future, all calls will come from partners
+    # long-term, some may not; so partner_uid is optional.
+    partner_uid: Optional[str] = Field(alias="partnerUID")
+    agency_uid: str = Field(alias="agencyUID")
     type: Literal["Commercial", "Personal"]
-    insured: InsuredRequestDTO
-    carrier: Optional[CarrierDTO]
-    intermediaries: Optional[list[IntermediaryRequestDTO]]
-    policies: list[PolicyRequestDTO]
+    insured: insured.InsuredRequestDTO
+    carrier: Optional[internal_carrier.CarrierDTO]
+    intermediaries: Optional[list[internal_intermediary.IntermediaryRequestDTO]]
+    policies: list[policy.PolicyRequestDTO]
     # TODO have hard coded these here as the sample request doesn't quite give us enough to populate this. Please check Benjamin
 
 
 class InternalApplication(PavoBase):
-    partner_uid: Optional[str]  # we may have some free-floating agencies later
+    partner_uid: Optional[str]
     agency_uid: str
     type: Literal["Commercial", "Personal"]
     insured_uid: str
@@ -313,7 +315,7 @@ class InternalApplication(PavoBase):
 #         intermediaries = []
 #         if request_dto.intermediaries:
 #             for inter in request_dto.intermediaries:
-#                 intermediary = IntermediaryRequestDTO(**dict(inter))
+#                 intermediary = internal_intermediary.IntermediaryRequestDTO(**dict(inter))
 #                 intermediaries.append(intermediary)
 
 #         policy = policy.Policy(
@@ -359,7 +361,7 @@ class InternalApplication(PavoBase):
 #     abandoned: Optional[bool]
 #     _agency: Optional[str] = PrivateAttr()
 #     _type: Optional[str] = PrivateAttr()
-#     _insured: Optional[insured.InsuredRequestDTO] = PrivateAttr()
+#     _insured: Optional[insured.insured.InsuredRequestDTO] = PrivateAttr()
 #     _partner: Optional[str] = PrivateAttr()
 #     _partner_uid: Optional[str] = PrivateAttr()
 #     _ga: Optional[str] = PrivateAttr()
@@ -391,7 +393,7 @@ class InternalApplication(PavoBase):
 #                 self._pleaseVerify = existing_record["please_verify"]
 #                 self._agency = existing_record["agency_uid"]
 #                 self._type = existing_record["application_type"]
-#                 self._insured = insured.InsuredRequestDTO(
+#                 self._insured = insured.insured.InsuredRequestDTO(
 #                     uid=existing_record["insured_uid"]
 #                 )
 #                 if "insured" in data:
