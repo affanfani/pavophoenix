@@ -2,8 +2,7 @@ import logging
 from fastapi import HTTPException
 from psycopg.rows import dict_row
 from app.utils import db
-from ..models import address
-from ..models.internal import agency as internal_agency
+from ..models import address, agency
 
 
 # def save_new_agency(new_agency: NewAgency) -> None:
@@ -50,7 +49,7 @@ from ..models.internal import agency as internal_agency
 #                 query_params = dict(db.jsonize(new_agency))
 #                 query = """
 #                     insert into reference.agency (
-#                         agency_uid
+#                           agency_uid
 #                         , agency_name
 #                         , addresses
 #                         , contact
@@ -76,7 +75,7 @@ from ..models.internal import agency as internal_agency
 #         raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
 
 
-def get_agency_for_xml_from_db(agency_uid: str) -> internal_agency.AgencyForXML:
+def get_agency_for_xml_from_db(agency_uid: str) -> agency.AgencyForXML:
     """
     From an agency UID, pull the DB data for that agency.
     And then from the DB data, create an agency object for XML requests to FinancePro.
@@ -100,13 +99,13 @@ def get_agency_for_xml_from_db(agency_uid: str) -> internal_agency.AgencyForXML:
                 agency_record["addresses"] = address.EntityAddresses(
                     **agency_record["addresses"]
                 )
-                return internal_agency.AgencyForXML(**agency_record)
+                return agency.AgencyForXML(**agency_record)
     except Exception as e:
         logging.error(f"An error occurred: {e}")
         raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
 
 
-def check_agency_agency_exists(agency_id: str) -> bool:
+def check_agency_agency_exists(agency_uid: str) -> bool:
     """Check if an agency with a given ID exists."""
     try:
         with db.pool.connection() as connection:
@@ -116,7 +115,7 @@ def check_agency_agency_exists(agency_id: str) -> bool:
                         SELECT * FROM reference.agency
                         WHERE agency_uid = %s;
                     """,
-                    (agency_id,),
+                    (agency_uid,),
                 ).fetchone()
                 return existing_record is not None
     except Exception as e:
@@ -131,7 +130,7 @@ def check_agency_agency_exists(agency_id: str) -> bool:
 # contact
 # ga_uid
 
-# agency = {
+# this_agency = {
 #             "TerritoryID": SkipValue,
 #             "Name": application.agency.name,
 #             "SearchCode": SkipValue,  # application.agency.searchCode, ## for now we have no search code for Pavo

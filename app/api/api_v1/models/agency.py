@@ -1,7 +1,7 @@
 from typing import Optional
 
 from pydantic import PrivateAttr
-from . import base, address, contact
+from .internal import base, address, contact
 
 # # class NewAgency(base.PavoBase):
 # #     name: str
