@@ -35,26 +35,6 @@ def save_carrier():
 #         raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
 
 
-# def find_existing_carrier(cur, newCarrier: NewCarrier) -> Optional[Dict[str, Any]]:
-#     query = """
-#         SELECT carrier_uid, carrier_name, naic_code, carrier_address
-#         FROM reference.carrier
-#         WHERE naic_code = %(naic_code)s
-#             OR (
-#                     carrier_name = %(carrier_name)s
-#                 AND left(carrier_address ->> 'zip', 5) = left(%(zip)s, 5)
-#                 AND carrier_address ->> 'canonical' = %(canonical)s
-#             );
-#     """
-#     params = {
-#         "naic_code": newCarrier.naicCode,
-#         "carrier_name": newCarrier.name,
-#         "zip": newCarrier.address.zip,
-#         "canonical": newCarrier.address.canonical,
-#     }
-#     return cur.execute(query, params).fetchone()
-
-
 # def update_new_carrier_from_existing_record(
 #     newCarrier: NewCarrier, existing_record: Dict[str, Any]
 # ) -> None:
