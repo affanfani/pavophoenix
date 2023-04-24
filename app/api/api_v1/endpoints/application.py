@@ -1,15 +1,8 @@
 import os
 from fastapi import APIRouter, HTTPException
 from ksuid import KsuidMs
-from ..db import (
-    agency as agency_db,
-    partner,
-    insured as insured_db,
-    carrier,
-    intermediary,
-    policy,
-)
-from ..models import application as app, agency, insured
+from ..db import partner, policy
+from ..models import application as app, agency, insured, carrier, intermediary
 
 from app.utils.fp import get_quote_request, get_soap_headers
 
@@ -59,43 +52,57 @@ async def post_application(application: app.ApplicationRequestDTO):
     else:
         this_insured.update_from_record(insured_record)
 
+    # TODO BENJAMIN haven't checked to see what this does yet
     get_quote_request(
         application=app.ApplicationRequestDTO, soap_headers={}, pf_provider="Stetson"
     )
 
-    if application.carrier.uid:
-        carrier.check_carrier_exists(application.carrier.uid)
-    else:
-        carrier_uid = carrier.insert_carrier_from_dto_into_db(application.carrier)
-        application.carrier.uid = carrier_uid
-
-    carrier_uid = application.carrier.uid
-
-    intermediary_uids = []
-    # Iterate through each intermediary,
-    # if a uid is provided, assert that its in DB.
-    # otherwise save it to db and add the uid to the intermediary object
-    for this_intermediary in application.intermediaries:
-        if this_intermediary.uid:
-            intermediary.check_intermediary_in_db(this_intermediary.uid)
-            intermediary_uids.append(this_intermediary.uid)
+    if application.carrier:
+        this_carrier = carrier.Carrier.from_dto(application.carrier)
+        carrier_record = this_carrier.get_record()
+        if carrier_record:
+            this_carrier.update_from_record(carrier_record)
         else:
-            intermediary_uid = intermediary.save_intermediary_to_db(this_intermediary)
-            this_intermediary.uid = intermediary_uid
-            intermediary_uids.append(intermediary_uid)
+            raise HTTPException(
+                status_code=404, detail=f"Carrier not found: {this_carrier.json()}"
+            )
+    else:
+        this_carrier = {"uid": None}
+
+    if application.intermediaries:
+        these_intermediaries = {
+            each_intermediary.placement: intermediary.Intermediary.from_dto(
+                each_intermediary
+            )
+            for each_intermediary in application.intermediaries
+        }
+        for v in these_intermediaries.values():
+            intermediary_record = v.get_record()
+            if intermediary_record:
+                v.update_from_record(intermediary_record)
+            else:
+                raise HTTPException(
+                    status_code=404, detail=f"Intermediary not found: {v.json()}"
+                )
+    else:
+        these_intermediaries = []
 
     # These will ALWAYS come in fresh from the request or so i have been told so safe to always create them
+    # TODO BENJAMIN check for rogue attempts to patch policies
+    # TODO BENJAMIN take a look at this code
     policy_uids = policy.save_policies_to_db(
         application_uid=application_uid, policies=application.policies
     )
 
     internal_application = app.InternalApplication(
         partner_uid=partner_uid,
-        agency_uid=agency_uid,
+        agency_uid=this_agency.uid,
         type=type,
-        insured_uid=insured_uid,
-        carrier_uid=carrier_uid,
-        intermediary_uids=intermediary_uids,
+        insured_uid=this_insured.uid,
+        carrier_uid=this_carrier.uid,
+        intermediary_uids=[
+            each_intermediary.uid for each_intermediary in these_intermediaries
+        ],
         policy_uids=policy_uids,
     )
 
