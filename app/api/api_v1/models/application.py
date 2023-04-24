@@ -19,7 +19,7 @@
 
 from typing import Literal, Optional
 from . import carrier as internal_carrier, intermediary as internal_intermediary
-from pydantic import Field
+from pydantic import Field, validator
 from ..models import base, insured, policy
 
 
@@ -35,6 +35,16 @@ class ApplicationRequestDTO(base.PavoBase):
     intermediaries: Optional[list[internal_intermediary.IntermediaryRequestDTO]]
     policies: list[policy.PolicyRequestDTO]
     # TODO have hard coded these here as the sample request doesn't quite give us enough to populate this. Please check Benjamin
+
+    @validator("intermediaries")
+    def validate_intermediary_numbering(cls, v):
+        placements = sorted([intermediary.placement for intermediary in v])
+        if placements == list(range(1, placements[-1] + 1)):
+            return v
+        else:
+            raise ValueError(
+                "multiple intermediaries should be numbered sequentially from 1"
+            )
 
 
 class InternalApplication(base.PavoBase):
