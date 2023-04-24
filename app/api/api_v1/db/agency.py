@@ -1,11 +1,8 @@
 import logging
-import os
 from fastapi import HTTPException
-
-from ksuid import KsuidMs
-from app.api.api_v1.models.internal.agency import AgencyForXML
-from app.utils import address, db
 from psycopg.rows import dict_row
+from app.utils import address, db
+from ..models.internal import agency as internal_agency
 
 
 # def save_new_agency(new_agency: NewAgency) -> None:
@@ -78,11 +75,15 @@ from psycopg.rows import dict_row
 #         raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
 
 
-def get_agency_for_xml_from_db(agency_uid: str) -> AgencyForXML:
+def get_agency_for_xml_from_db(agency_uid: str) -> internal_agency.AgencyForXML:
+    """
+    From an agency UID, pull the DB data for that agency.
+    And then from the DB data, create an agency object for XML requests to FinancePro.
+    """
     try:
-        with db.pool.connection() as conn:
-            with conn.cursor(row_factory=dict_row) as cur:
-                agency_record = cur.execute(
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                agency_record = cursor.execute(
                     """
                         SELECT * FROM reference.agency
                         WHERE agency_uid = %s;
@@ -91,38 +92,32 @@ def get_agency_for_xml_from_db(agency_uid: str) -> AgencyForXML:
                 ).fetchone()
                 if not agency_record:
                     raise HTTPException(
-                        status_code=404, detail=f"An error occurred: {e}"
+                        status_code=404, detail=f"Agency '{agency_uid}' not found"
                     )
-                uid = agency_record["agency_uid"]
-                name = agency_record["agency_name"]
-                addresses = address.EntityAddresses(**agency_record["addresses"])
-                contact = agency_record["contact"]
-                return AgencyForXML(
-                    uid=uid, name=name, addresses=addresses, contact=contact
+                for field in ["uid", "name"]:
+                    agency_record[field] = agency_record.pop(f"agency_{field}")
+                agency_record["addresses"] = address.EntityAddresses(
+                    **agency_record["addresses"]
                 )
+                return internal_agency.AgencyForXML(**agency_record)
     except Exception as e:
         logging.error(f"An error occurred: {e}")
         raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
 
 
-# Check if agency with given id exists
 def check_agency_agency_exists(agency_id: str) -> bool:
+    """Check if an agency with a given ID exists."""
     try:
-        with db.pool.connection() as conn:
-            with conn.cursor(row_factory=dict_row) as cur:
-                existing_record = cur.execute(
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                existing_record = cursor.execute(
                     """
                         SELECT * FROM reference.agency
                         WHERE agency_uid = %s;
                     """,
                     (agency_id,),
                 ).fetchone()
-                if not existing_record:
-                    raise HTTPException(
-                        status_code=404, detail=f"An error occurred: {e}"
-                    )
-                # else:
-                #     return False
+                return existing_record is not None
     except Exception as e:
         logging.error(f"An error occurred: {e}")
         raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
@@ -154,5 +149,5 @@ def check_agency_agency_exists(agency_id: str) -> bool:
 
 
 # Returns a dict in the above format based on the data from DB
-def get_agency_from_db_for_quote(agency_uid: str):
-    agency_uid
+# def get_agency_from_db_for_quote(agency_uid: str):
+#     agency_uid

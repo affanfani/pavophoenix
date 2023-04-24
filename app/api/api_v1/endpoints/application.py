@@ -23,12 +23,12 @@ async def post_application(application: app.ApplicationRequestDTO):
     # TODO start building up the response again
     application_uid = f"pol_{KsuidMs()}"
 
+    # no need for a partner *object*, per se
+    # here we just check that this partner exists in the database
     partner_uid = application.partner
-
     await partner.check_partner_in_db(partner_uid)
 
     agency_uid = application.agency
-
     await agency.check_agency_agency_exists(agency_uid)
 
     type = application.type
