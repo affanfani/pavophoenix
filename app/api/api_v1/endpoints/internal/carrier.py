@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from app.utils.models import RequestCarrier, ResponseCarrier
 from ...db.carrier import save_carrier
-from ...models.internal.carrier import NewCarrier
+from ...models.carrier import NewCarrier
 
 router = APIRouter()
 

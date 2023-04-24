@@ -1,6 +1,6 @@
 from fastapi import HTTPException
 from psycopg.rows import dict_row
-from app.api.api_v1.models.internal.carrier import CarrierDTO
+from phoenix.app.api.api_v1.models.carrier import CarrierDTO
 from app.utils import db
 from ksuid import KsuidMs
 from typing import Dict, Optional, Any

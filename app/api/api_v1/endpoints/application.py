@@ -1,8 +1,15 @@
 import os
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from ksuid import KsuidMs
-from ..db import agency, partner, insured, carrier, intermediary, policy
-from ..models import application as app
+from ..db import (
+    agency as agency_db,
+    partner,
+    insured as insured_db,
+    carrier,
+    intermediary,
+    policy,
+)
+from ..models import application as app, agency, insured
 
 from app.utils.fp import get_quote_request, get_soap_headers
 
@@ -29,23 +36,28 @@ async def post_application(application: app.ApplicationRequestDTO):
     await partner.check_partner_in_db(partner_uid)
 
     # again here just check that the agency exists
-    # TODO: we will need to do more than that here.
+    # TODO: we will need to do more than that eventually.
     # we need to know whether the agency has a general agency,
     # and who that general agency is.
     # because that will need to go on the policy.
-    agency_uid = application.agency
-    await agency.check_agency_agency_exists(agency_uid)
+    this_agency = await agency.Agency.from_uid(application.agency_uid)
+    if not this_agency:
+        raise HTTPException(
+            status_code=404, detail=f"Agency '{application.agency_uid}' not found"
+        )
 
     type = application.type
 
-    this_insured = application.insured
-    if this_insured.uid:
-        insured.check_insured_in_db(this_insured.uid)
+    this_insured = insured.Insured.from_dto(application.insured)
+    insured_record = this_insured.get_record()
+    if this_insured.has_new_uid:
+        if insured_record:
+            this_insured.update_from_record(insured_record)
+            this_insured.has_new_uid = False
+        else:
+            this_insured.save_to_db()
     else:
-        insured_uid = insured.save_insured_to_db(this_insured)
-        application.insured.uid = insured_uid
-
-    insured_uid = application.insured.uid
+        this_insured.update_from_record(insured_record)
 
     get_quote_request(
         application=app.ApplicationRequestDTO, soap_headers={}, pf_provider="Stetson"

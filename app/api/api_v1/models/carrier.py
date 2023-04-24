@@ -1,6 +1,6 @@
 from typing import Optional
 from pydantic import PrivateAttr
-from .. import base, address
+from . import base, address
 
 
 class CarrierDTO(base.PavoBase):

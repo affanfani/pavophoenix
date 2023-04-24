@@ -18,10 +18,10 @@
 
 
 from typing import Literal, Optional
+from . import carrier as internal_carrier
 from pydantic import Field
 from ..models import base, insured, policy
 from ..models.internal import (
-    carrier as internal_carrier,
     intermediary as internal_intermediary,
 )
 
