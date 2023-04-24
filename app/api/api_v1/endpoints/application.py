@@ -1,58 +1,35 @@
 import os
-from typing import Literal, Optional
-from typing import List, Optional
-from xml.etree.ElementTree import Element, SubElement, tostring
 from fastapi import APIRouter, HTTPException
 from ksuid import KsuidMs
-from pydantic import Field
-from zeep.xsd import SkipValue
-from app.api.api_v1.db.carrier import (
-    check_carrier_exists,
-    insert_carrier_from_dto_into_db,
-)
-from app.api.api_v1.db.agency import check_agency_agency_exists
-from app.api.api_v1.db.insured import (
-    check_insured_in_db,
-    save_insured_to_db,
-)
-from app.api.api_v1.db.intermediary import (
-    check_intermediary_in_db,
-    save_intermediary_to_db,
-)
-from app.api.api_v1.db.partner import check_partner_in_db
-from app.api.api_v1.db.policy import save_policies_to_db
-from app.api.api_v1.models.application import ApplicationRequestDTO
+from ..db import agency, partner, insured, carrier, intermediary, policy
+from ..models import application as app
 
-from app.api.api_v1.models.internal.carrier import CarrierDTO
-from app.utils import address
 from app.utils.fp import get_quote_request, get_soap_headers
-from app.utils.io import PavoBase
-from app.utils.models import Contact
 
 router = APIRouter()
 
 # All response here can be the same.
 
-
 # BENJAMIN all of these are somewhat based on the minimum I know i will get from the sample send-application-request
-# THat you defined. This is most apparent in the policy. This is simply because otherwise there are an overwhelming amount of fields attached
-# TODO also alias all the things to make casing consisntent. I was moving VERY fast through here so unfortunately some little things like that have been left by the way side to
+# That you defined. This is most apparent in the policy.
+# This is simply because otherwise there are an overwhelming amount of fields attached
+# TODO also alias all the things to make casing consistent.
+# I was moving VERY fast through here so unfortunately some little things like that have been left by the way side to
 # Priorities trying to get this thing working for now.
 
 
 @router.post("/")
-async def post_application(
-    application: ApplicationRequestDTO,
-):  # TODO start building up the response again
+async def post_application(application: app.ApplicationRequestDTO):
+    # TODO start building up the response again
     application_uid = f"pol_{KsuidMs()}"
 
     partner_uid = application.partner
 
-    await check_partner_in_db(partner_uid)
+    await partner.check_partner_in_db(partner_uid)
 
     agency_uid = application.agency
 
-    await check_agency_agency_exists(agency_uid)
+    await agency.check_agency_agency_exists(agency_uid)
 
     type = application.type
     if not type:
@@ -61,44 +38,44 @@ async def post_application(
             detail="application type must be one of 'Commercial' or 'Personal'",
         )
 
-    insured = application.insured
-    if insured.uid:
-        check_insured_in_db(insured.uid)
+    this_insured = application.insured
+    if this_insured.uid:
+        insured.check_insured_in_db(this_insured.uid)
     else:
-        insured_uid = save_insured_to_db(insured)
+        insured_uid = insured.save_insured_to_db(this_insured)
         application.insured.uid = insured_uid
 
     insured_uid = application.insured.uid
 
     get_quote_request(
-        application=ApplicationRequestDTO, soap_headers={}, pf_provider="Stetson"
+        application=app.ApplicationRequestDTO, soap_headers={}, pf_provider="Stetson"
     )
 
     if application.carrier.uid:
-        check_carrier_exists(application.carrier.uid)
+        carrier.check_carrier_exists(application.carrier.uid)
     else:
-        carrier_uid = insert_carrier_from_dto_into_db(application.carrier)
+        carrier_uid = carrier.insert_carrier_from_dto_into_db(application.carrier)
         application.carrier.uid = carrier_uid
 
     carrier_uid = application.carrier.uid
 
     intermediary_uids = []
     # Iterate through each intermediary, if a uid is provided assert that its in db, otherwise save it to db and add the uid to the intermediary object
-    for intermediary in application.intermediaries:
-        if intermediary.uid:
-            check_intermediary_in_db(intermediary.uid)
-            intermediary_uids.append(intermediary.uid)
+    for this_intermediary in application.intermediaries:
+        if this_intermediary.uid:
+            intermediary.check_intermediary_in_db(this_intermediary.uid)
+            intermediary_uids.append(this_intermediary.uid)
         else:
-            intermediary_uid = save_intermediary_to_db(intermediary)
-            intermediary.uid = intermediary_uid
+            intermediary_uid = intermediary.save_intermediary_to_db(this_intermediary)
+            this_intermediary.uid = intermediary_uid
             intermediary_uids.append(intermediary_uid)
 
     # These will ALWAYS come in fresh from the request or so i have been told so safe to always create them
-    policy_uids = save_policies_to_db(
+    policy_uids = policy.save_policies_to_db(
         application_uid=application_uid, policies=application.policies
     )
 
-    internal_application = InternalApplication(
+    internal_application = app.InternalApplication(
         partner_uid=partner_uid,
         agency_uid=agency_uid,
         type=type,
@@ -196,12 +173,12 @@ async def post_application(
 #     add_child_element(application, "Type", application_request.type)
 
 #     # Insured
-#     insured = SubElement(root, "Insured")
+#     this_insured = SubElement(root, "Insured")
 #     insured_data = dict(application_request.insured)
 #     insured_data["uid"] = insured_data["uid"] or "PLACEHOLDER_UID"
 #     for key, value in insured_data.items():
 #         if value is not None:
-#             add_child_element(insured, key, str(value))
+#             add_child_element(this_insured, key, str(value))
 
 #     # Carrier
 #     if application_request.carrier:
@@ -216,12 +193,12 @@ async def post_application(
 #     if application_request.intermediaries:
 #         intermediaries = SubElement(root, "Intermediaries")
 #         for interm in application_request.intermediaries:
-#             intermediary = SubElement(intermediaries, "Intermediary")
+#             this_intermediary = SubElement(intermediaries, "Intermediary")
 #             interm_data = dict(interm)
 #             interm_data["uid"] = interm_data["uid"] or "PLACEHOLDER_UID"
 #             for key, value in interm_data.items():
 #                 if value is not None:
-#                     add_child_element(intermediary, key, str(value))
+#                     add_child_element(this_intermediary, key, str(value))
 
 #     # Policies
 #     policies = SubElement(root, "Policies")
