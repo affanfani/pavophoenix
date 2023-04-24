@@ -1,46 +1,35 @@
-# from typing import Optional, Any, Union
-# from pydantic import validator, PrivateAttr
-# from ksuid import KsuidMs
-# from psycopg.rows import dict_row
-# from app.utils import db
-
-
-from typing import Optional
+from typing import Optional, Any, Union
+from pydantic import validator, PrivateAttr
+from ksuid import KsuidMs
+from psycopg.rows import dict_row
+from app.utils import db
 from . import base, address, contact
 
 
-class InsuredRequestDTO(base.PavoBase):
+class BaseInsured(base.PavoBase):
+    # if they have a UID, yay they use it
+    # if not, they need name, addresses, and contact info
     uid: Optional[str]
-    name: str
-    dba: Optional[str]
-    addresses: address.InsuredAddresses
-    contact: contact.Contact
+    name: Optional[str]
+    dba: Optional[str]  # never required
+    # addresses and contact are added in subclasses
 
 
-# class BaseInsured(base.PavoBase):
-#     # if they have a UID, yay they use it
-#     # if not, they need name, addresses, and contact info
-#     uid: Optional[str]
-#     name: Optional[str]
-#     dba: Optional[str]  # never required
-#     # addresses and contact are added in subclasses
+class InsuredRequestDTO(BaseInsured):
+    # JONAH we do need to validate fields on incoming insureds
+    # see below though, not hard
+    addresses: Optional[address.InsuredAddressesRequestDTO]
+    contact: Optional[contact.ReachableContactRequestDTO]
 
-
-# class InsuredRequestDTO(BaseInsured):
-#     # JONAH we do need to validate fields on incoming insureds
-#     # see below though, not hard
-#     addresses: Optional[address.InsuredAddressesRequestDTO]
-#     contact: Optional[contact.ReachableContactRequestDTO]
-
-#     @validator("name", "addresses", "contact")
-#     def has_values(cls, v, values):
-#         if not values.get("uid", None):
-#             if not v:
-#                 raise ValueError(
-#                     "insured name, addresses, and contact are required for new insureds, "
-#                     "or if not supplying a UID for a previous insured"
-#                 )
-#         return v
+    @validator("name", "addresses", "contact")
+    def has_values(cls, v, values):
+        if not values.get("uid", None):
+            if not v:
+                raise ValueError(
+                    "insured name, addresses, and contact are required for new insureds, "
+                    "or if not supplying a UID for a previous insured"
+                )
+        return v
 
 
 # class InsuredPatchDTO(BaseInsured):
@@ -50,7 +39,7 @@ class InsuredRequestDTO(base.PavoBase):
 #     # here maybe we just say dude change the whole thing or none of it
 #     # no deep patches
 #     # do you think we can ask people to do that? do you think we can pull it off without it being ugly?
-#     # Benjamin I think that the general practice is to patch the entire entry
+#     # BENJAMIN I think that the general practice is to patch the entire entry
 #     # because if we can pull it off, I think I really like this formulation
 #     addresses: Optional[address.InsuredAddressesRequestDTO]
 #     contact: Optional[contact.ReachableContactRequestDTO]
