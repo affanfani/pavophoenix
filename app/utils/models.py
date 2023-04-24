@@ -14,7 +14,7 @@
 
 
 # from . import address, db
-# from .io import PavoBase
+# from ..api.api_v1.models import base
 # from ksuid import KsuidMs
 
 # # NOTE the code where I check the number of intermediaries... this may not be universal for all providers ever.
@@ -48,14 +48,10 @@
 import re
 from typing import Optional
 from pydantic import EmailStr, validator
-
-from app.utils.io import PavoBase
-
-
-from app.utils.io import PavoBase
+from ..api.api_v1.models import base
 
 
-class Contact(PavoBase):
+class Contact(base.PavoBase):
     # sometimes it's just for reference and maybe matching
     name: Optional[str]
     phone: Optional[str]
@@ -87,7 +83,7 @@ class ReachableContact(Contact):
     email: EmailStr
 
 
-# class BaseInsured(PavoBase):
+# class BaseInsured(base.PavoBase):
 #     # if they have a UID, yay they use it
 #     # if not, they need all the rest minus dba (optional)
 #     uid: Optional[str]
@@ -270,7 +266,7 @@ class ReachableContact(Contact):
 #         return cls(**d)
 
 
-# class ResponseAgency(PavoBase):
+# class ResponseAgency(base.PavoBase):
 #     uid: str
 #     name: str
 #     addresses: address.EntityAddresses
@@ -286,7 +282,7 @@ class ReachableContact(Contact):
 #         return cls(**d)
 
 
-# class RequestCarrier(PavoBase):
+# class RequestCarrier(base.PavoBase):
 #     """If UID is not supplied, name is required along with either NAIC code or address."""
 
 #     uid: Optional[str]
@@ -372,7 +368,7 @@ class ReachableContact(Contact):
 #         return
 
 
-# class ResponseCarrier(PavoBase):
+# class ResponseCarrier(base.PavoBase):
 #     uid: str
 #     name: str
 #     naicCode: Optional[str]  # not making naicCode required for now
@@ -385,7 +381,7 @@ class ReachableContact(Contact):
 #         return cls(**d)
 
 
-# class NewIntermediary(PavoBase):
+# class NewIntermediary(base.PavoBase):
 #     """Intermediaries are any entities that stand between the carrier and the retail agent:
 #     MGA, wholesaler, non-retail broker, etc."""
 
@@ -449,7 +445,7 @@ class ReachableContact(Contact):
 #         return self._uid
 
 
-# class RequestIntermediary(PavoBase):
+# class RequestIntermediary(base.PavoBase):
 #     """If UID is not supplied, name and address are required."""
 
 #     uid: Optional[str]
@@ -513,7 +509,7 @@ class ReachableContact(Contact):
 #         return
 
 
-# class ResponseIntermediary(PavoBase):
+# class ResponseIntermediary(base.PavoBase):
 #     uid: str
 #     name: str
 #     address: address.Address
@@ -527,7 +523,7 @@ class ReachableContact(Contact):
 #         return cls(**d)
 
 
-# class BaseGeneralAgency(PavoBase):
+# class BaseGeneralAgency(base.PavoBase):
 #     """A licensed entity with one or more agencies.
 #     Any of the GA's agencies can use Pavo; our primary relationship is with the GA itself.
 #     Be sure to add the agency via the `/agency` endpoint, and include yourself as the GA.
@@ -733,7 +729,7 @@ class ReachableContact(Contact):
 #         return self._uid
 
 
-# class ResponseGeneralAgency(PavoBase):
+# class ResponseGeneralAgency(base.PavoBase):
 #     uid: str
 #     name: str
 #     address: address.Address
@@ -747,7 +743,7 @@ class ReachableContact(Contact):
 #         return cls(**d)
 
 
-# class PolicyLevelFee(PavoBase):
+# class PolicyLevelFee(base.PavoBase):
 #     type: PolicyLevelFeeType
 #     amount: Optional[decimal.Decimal] = 0
 #     _financed: bool = PrivateAttr()
@@ -784,7 +780,7 @@ class ReachableContact(Contact):
 #         return self._financed
 
 
-# class PolicyLevelFeeQuote(PavoBase):
+# class PolicyLevelFeeQuote(base.PavoBase):
 #     type: PolicyLevelFeeType
 #     amount: decimal.Decimal
 #     financed: bool
@@ -801,7 +797,7 @@ class ReachableContact(Contact):
 #         return cls(d)
 
 
-# class ApplicationLevelFee(PavoBase):
+# class ApplicationLevelFee(base.PavoBase):
 #     type: ApplicationLevelFeeType
 #     amount: Optional[decimal.Decimal] = 0
 #     _financed: bool = PrivateAttr()
@@ -833,7 +829,7 @@ class ReachableContact(Contact):
 #         return self._financed
 
 
-# class ApplicationLevelFeeQuote(PavoBase):
+# class ApplicationLevelFeeQuote(base.PavoBase):
 #     type: ApplicationLevelFeeType
 #     amount: decimal.Decimal
 #     financed: bool
@@ -1110,7 +1106,7 @@ class ReachableContact(Contact):
 #         return
 
 
-# class ResponseApplication(PavoBase):
+# class ResponseApplication(base.PavoBase):
 #     # keeping uid for response.
 #     uid: str
 #     # notice that we are adding "_uid" to the end there. make this change throughout.

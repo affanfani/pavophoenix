@@ -1,11 +1,11 @@
 from typing import Optional
 from app.utils import address
 
-from app.utils.io import PavoBase
 from app.utils.models import Contact
+from .. import base
 
 
-class IntermediaryRequestDTO(PavoBase):
+class IntermediaryRequestDTO(base.PavoBase):
     uid: Optional[str]
     name: Optional[str]
     addresses: Optional[address.EntityAddresses]

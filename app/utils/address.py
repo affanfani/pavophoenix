@@ -1,8 +1,8 @@
 from enum import Enum
 from typing import Optional
 from pydantic import PrivateAttr
-from .io import PavoBase
 from postal.expand import expand_address
+from ..api.api_v1.models import base
 
 
 class GeoState(str, Enum):
@@ -120,7 +120,7 @@ class Address(PavoBase):
         return self._canonical
 
 
-class EntityAddresses(PavoBase):
+class EntityAddresses(base.PavoBase):
     business: Address
     mailing: Optional[Address]
 

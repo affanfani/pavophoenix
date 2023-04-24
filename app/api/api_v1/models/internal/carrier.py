@@ -1,10 +1,10 @@
 from typing import Optional
-from app.utils.io import PavoBase
 from pydantic import PrivateAttr
 from app.utils import address
+from .. import base
 
 
-class CarrierDTO(PavoBase):
+class CarrierDTO(base.PavoBase):
     uid: Optional[str]
     name: str
     naicCode: str

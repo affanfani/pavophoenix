@@ -8,11 +8,11 @@
 
 from typing import Optional
 from app.utils import address
-from app.utils.io import PavoBase
 from app.utils.models import Contact
+from . import base
 
 
-class InsuredRequestDTO(PavoBase):
+class InsuredRequestDTO(base.PavoBase):
     uid: Optional[str]
     name: str
     dba: Optional[str]

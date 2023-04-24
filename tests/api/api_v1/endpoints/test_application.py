@@ -1,29 +1,19 @@
 import copy, os, json
 from pathlib import Path
-from fastapi import HTTPException
-from ksuid import KsuidMs
-from psycopg_pool import ConnectionPool
 import pytest
-from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 from fastapi.testclient import TestClient
-from app.api.api_v1.db.agency import get_agency_for_xml_from_db
-from app.api.api_v1.db.application import create_application_in_db_required_fields_only
-from app.api.api_v1.db.carrier import (
-    check_carrier_exists,
-    insert_carrier_from_dto_into_db,
-)
-from app.api.api_v1.db.intermediary import (
-    check_intermediary_in_db,
-    save_intermediary_to_db,
-)
-from app.api.api_v1.db.policy import save_policies_to_db
-from app.api.api_v1.endpoints.application import (
-    ApplicationRequestDTO,
-)
 from zeep.xsd import SkipValue
+from app.api.api_v1.db import (
+    agency as agency_db,
+    application as application_db,
+    carrier as carrier_db,
+    intermediary as intermediary_db,
+    policy as policy_db,
+)
+from app.api.api_v1.endpoints import application as application_endpoint
 
 from app.main import app
-from app.utils import db
 from app.utils.fp import FP, get_quote_request, get_soap_headers
 
 client = TestClient(app)
@@ -31,7 +21,7 @@ client = TestClient(app)
 # NewApplication
 # partner: Optional[str]
 # agency: str
-# type: Literal["Commercial", "Personal"]
+
 # insured: RequestInsured
 # carrier: Optional[RequestCarrier]
 # intermediaries: Optional[List[RequestIntermediary]]
@@ -44,7 +34,7 @@ client = TestClient(app)
 #     addresses: Optional[address.InsuredAddresses]
 #     contact: Optional[ReachableContact]
 
-# class RequestCarrier(PavoBase):
+# class RequestCarrier(base.PavoBase):
 #     """If UID is not supplied, name is required along with either NAIC code or address."""
 
 #     uid: Optional[str]
@@ -65,7 +55,7 @@ def test_application_data():
         # TODO eventually use a real insured here. Can make up all fields
         # TODO extend to support policies as well.
         # policies=[NewPolicy(...), NewPolicy(...)],
-        application_data = ApplicationRequestDTO(**request)
+        application_data = application_endpoint.ApplicationRequestDTO(**request)
         yield application_data
 
 
@@ -83,10 +73,10 @@ def test_application_data():
 #     assert xml
 
 
-# # Test get_agency_for_xml_from_db
+# # Test agency_db.get_agency_for_xml_from_db
 def test_get_agency_for_xml_from_db(test_application_data):
     test_application_data = copy.deepcopy(test_application_data)
-    agencyForXML = get_agency_for_xml_from_db(test_application_data.agency)
+    agencyForXML = agency_db.get_agency_for_xml_from_db(test_application_data.agency)
 
     filledAgency = {
         "TerritoryID": SkipValue,
@@ -114,9 +104,11 @@ async def test_get_quote_request(test_application_data):
     test_application_data = copy.deepcopy(test_application_data)
 
     if test_application_data.carrier.uid:
-        check_carrier_exists(test_application_data.carrier.uid)
+        carrier_db.check_carrier_exists(test_application_data.carrier.uid)
     else:
-        carrier_uid = insert_carrier_from_dto_into_db(test_application_data.carrier)
+        carrier_uid = carrier_db.insert_carrier_from_dto_into_db(
+            test_application_data.carrier
+        )
         test_application_data.carrier.uid = carrier_uid
 
     carrier_uid = test_application_data.carrier.uid
@@ -125,16 +117,18 @@ async def test_get_quote_request(test_application_data):
     # Iterate through each intermediary, if a uid is provided assert that its in db, otherwise save it to db and add the uid to the intermediary object
     for intermediary in test_application_data.intermediaries:
         if intermediary.uid:
-            check_intermediary_in_db(intermediary.uid)
+            intermediary_db.check_intermediary_in_db(intermediary.uid)
             intermediary_uids.append(intermediary.uid)
         else:
-            intermediary_uid = save_intermediary_to_db(intermediary)
+            intermediary_uid = intermediary_db.save_intermediary_to_db(intermediary)
             intermediary.uid = intermediary_uid
             intermediary_uids.append(intermediary_uid)
 
-    app_uid = create_application_in_db_required_fields_only(test_application_data)
+    app_uid = application_db.create_application_in_db_required_fields_only(
+        test_application_data
+    )
 
-    save_policies_to_db(
+    policy_db.save_policies_to_db(
         application_uid=app_uid, policies=test_application_data.policies
     )
     soap_headers = get_soap_headers(

@@ -4,7 +4,7 @@ from typing import Literal, Optional
 
 from pydantic import PrivateAttr
 from app.api.api_v1.db.lob import ensure_existing_lob_and_retrieve_uid
-from app.utils.io import PavoBase
+from . import base
 
 # from datetime import date
 # import decimal
@@ -24,7 +24,7 @@ from app.utils.io import PavoBase
 # )
 
 
-class PolicyRequestDTO(PavoBase):
+class PolicyRequestDTO(base.PavoBase):
     carrierSameAsApplication: bool
     # Alias these
     policyNumber: str
@@ -40,7 +40,7 @@ class PolicyRequestDTO(PavoBase):
     customGuid: str
 
 
-# class Policy(PavoBase):
+# class Policy(base.PavoBase):
 #     # new policies are only created by POSTs to the /application endpoint
 #     # for NewPolicy, application_uid and has_ga are set there
 #     # for PatchPolicy, they're set via a database call
@@ -81,7 +81,7 @@ class PolicyRequestDTO(PavoBase):
 #     uid: Optional[str]
 
 
-# # class Policy(PavoBase):
+# # class Policy(base.PavoBase):
 # #     lob: str
 # #     inceptionDate: date
 # #     expirationDate: date
@@ -94,7 +94,7 @@ class PolicyRequestDTO(PavoBase):
 # #     id: Optional[str]
 
 
-# class BasePolicy(PavoBase):
+# class BasePolicy(base.PavoBase):
 #     # new policies are only created by POSTs to the /application endpoint
 #     # for NewPolicy, application_uid and has_ga are set there
 #     # for PatchPolicy, they're set via a database call

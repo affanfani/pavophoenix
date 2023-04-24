@@ -1,6 +1,6 @@
 import os, re, json, decimal, datetime, typing
 from psycopg_pool import ConnectionPool
-from .io import PavoBase
+from ..api.api_v1.models import base
 
 
 def create_pool() -> ConnectionPool:
@@ -29,7 +29,7 @@ class DBEncoder(json.JSONEncoder):
 
 
 def jsonize(
-    obj: PavoBase,
+    obj: base.PavoBase,
     include: list = [
         "contact",
         "ga_uid",

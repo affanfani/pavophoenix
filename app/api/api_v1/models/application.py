@@ -19,12 +19,14 @@
 
 from typing import Literal, Optional
 from pydantic import Field
-from app.utils.io import PavoBase
-from ..models import insured, policy
-from ..models.internal import carrier as internal_carrier, intermediary as internal_intermediary
+from ..models import base, insured, policy
+from ..models.internal import (
+    carrier as internal_carrier,
+    intermediary as internal_intermediary,
+)
 
 
-class ApplicationRequestDTO(PavoBase):
+class ApplicationRequestDTO(base.PavoBase):
     # currently call calls come from Dais
     # in the near future, all calls will come from partners
     # long-term, some may not; so partner_uid is optional.
@@ -38,7 +40,7 @@ class ApplicationRequestDTO(PavoBase):
     # TODO have hard coded these here as the sample request doesn't quite give us enough to populate this. Please check Benjamin
 
 
-class InternalApplication(PavoBase):
+class InternalApplication(base.PavoBase):
     partner_uid: Optional[str]
     agency_uid: str
     type: Literal["Commercial", "Personal"]
@@ -55,7 +57,6 @@ class InternalApplication(PavoBase):
 
 # from pydantic import PrivateAttr
 
-# from app.utils.io import PavoBase
 # from app.utils.models import (
 #     NewPolicy,
 #     RequestCarrier,
@@ -67,7 +68,7 @@ class InternalApplication(PavoBase):
 # class NewApplication(PavoBase):
 #     partner: Optional[str]  # we may have some free-floating agencies later
 #     agency: str
-#     type: Literal["Commercial", "Personal"]
+
 #     insured: RequestInsured
 #     carrier: Optional[RequestCarrier]
 #     intermediaries: Optional[list[RequestIntermediary]]
@@ -219,7 +220,7 @@ class InternalApplication(PavoBase):
 # class Application(base.PavoBase):
 #     agency: Agency
 #     insured: insured.Insured
-#     type: str
+
 #     fees: list[fee.ApplicationLevelFee]
 #     policies: list[policy.Policy]
 
@@ -500,7 +501,7 @@ class InternalApplication(PavoBase):
 #         str
 #     ]  # in today's code, this is the partner *name*. we want it to be the partner *uid*, throughout the application classes. STILL OPTIONAL.
 #     agency_uid: str  # as before this is the UID. required.
-#     type: Literal["Commercial", "Personal"]
+
 #     # likely, as long as Edin doesn't veto, change insured to insured_uid
 #     # and then make a whole new call as part of the process: POST /insured
 #     # this would need to be added to the docs and to the Dais sample flows
