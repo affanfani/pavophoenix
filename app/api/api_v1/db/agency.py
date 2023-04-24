@@ -1,7 +1,8 @@
 import logging
 from fastapi import HTTPException
 from psycopg.rows import dict_row
-from app.utils import address, db
+from app.utils import db
+from ..models import address
 from ..models.internal import agency as internal_agency
 
 

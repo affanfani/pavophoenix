@@ -7,9 +7,8 @@
 
 
 from typing import Optional
-from app.utils import address
 from app.utils.models import Contact
-from . import base
+from . import base, address
 
 
 class InsuredRequestDTO(base.PavoBase):

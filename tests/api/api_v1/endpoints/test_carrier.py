@@ -1,12 +1,11 @@
 import copy
 import pytest
-
 from fastapi.testclient import TestClient
-from app.main import app
-from phoenix.app.api.api_v1.models.internal.NewCarrier import NewCarrier
-from app.utils import address, db
+from app import main, utils
+from phoenix.app.api.api_v1.models import address
+from phoenix.app.api.api_v1.models.internal import NewCarrier
 
-client = TestClient(app)
+client = TestClient(main.app)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -27,7 +26,7 @@ def test_carrier_data():
 
 @pytest.fixture(scope="module")
 def db_pool():
-    pool = db.create_pool()
+    pool = utils.db.create_pool()
     pool.open()  # Open the pool before using it
     yield pool
     pool.close()  # Close the pool after using it

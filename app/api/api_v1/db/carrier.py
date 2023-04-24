@@ -6,6 +6,14 @@ from ksuid import KsuidMs
 from typing import Dict, Optional, Any
 
 
+def save_carrier():
+    """
+    Apparently this is imported a bunch of places as db.NewCarrier.save_carrier.
+    I just figured I'd add it here for now.
+    """
+    pass
+
+
 # def save_carrier(newCarrier: NewCarrier) -> str:
 #     """Save a new carrier to the database.
 
