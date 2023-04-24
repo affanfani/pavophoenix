@@ -1,5 +1,4 @@
 from fastapi import APIRouter
-from app.utils.models import NewIntermediary, RequestIntermediary, ResponseIntermediary
 
 router = APIRouter()
 

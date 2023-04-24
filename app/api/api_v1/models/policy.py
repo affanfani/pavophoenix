@@ -1,3 +1,11 @@
+from datetime import date
+import decimal
+from typing import Literal, Optional
+
+from pydantic import PrivateAttr
+from app.api.api_v1.db.lob import ensure_existing_lob_and_retrieve_uid
+from app.utils.io import PavoBase
+
 # from datetime import date
 # import decimal
 # from typing import Literal, Optional
@@ -14,6 +22,22 @@
 #     ResponseCarrier,
 #     ResponseIntermediary,
 # )
+
+
+class PolicyRequestDTO(PavoBase):
+    carrierSameAsApplication: bool
+    # Alias these
+    policyNumber: str
+    lob: str
+    lob_uid: str = "lob_2NhNKTOm140PHTjp7qNCFrj7Sbu"  # BENJAMIN also hard coded this now as one thing missing from flow is saving / loading lOB dynamically as i dont know the business reqs around it
+    intermediariesSameAsApplication: bool
+    inceptionDate: str
+    expirationDate: str
+    policyTermUnit: str
+    policyTerm: int
+    premium: int
+    fees: list[dict[str, str]]  # Note we arent even enforcing this too much
+    customGuid: str
 
 
 # class Policy(PavoBase):
@@ -70,127 +94,118 @@
 # #     id: Optional[str]
 
 
-from datetime import date
-import decimal
-from typing import Literal, Optional
+# class BasePolicy(PavoBase):
+#     # new policies are only created by POSTs to the /application endpoint
+#     # for NewPolicy, application_uid and has_ga are set there
+#     # for PatchPolicy, they're set via a database call
+#     carrierSameAsApplication: Optional[bool]
+#     # carrier is added in subclasses
+#     policyNumber: Optional[str] = "TBD"
+#     lob: Optional[str]
+#     intermediariesSameAsApplication: Optional[bool]
+#     # intermediaries are added in subclasses
+#     inceptionDate: Optional[date]
+#     expirationDate: Optional[date]
+#     policyTerm: Optional[int]  # usually 12, but required
+#     policyTermUnit: Optional[Literal["days", "months", "years"]] = "months"
+#     premium: Optional[decimal.Decimal]
+#     # fees are added in subclasses
+#     minimumEarnedPercent: Optional[decimal.Decimal]
+#     daysToCancel: Optional[int]
+#     hasShortRateTerms: Optional[bool]
+#     hasFilings: Optional[bool]
+#     customGuid: Optional[str]
+#     # TODO could do _defaults as a class attribute,
+#     # as long as it's not added to .json() and .dict()
+#     _defaults: Optional[dict] = PrivateAttr()
+#     _application_uid: Optional[str] = PrivateAttr()
+#     _has_ga: Optional[bool] = PrivateAttr()
+#     _lob_uid: Optional[str] = PrivateAttr()
+#     _pleaseVerify: Optional[list[str]] = PrivateAttr()
 
-from pydantic import PrivateAttr
-from app.api.api_v1.db.lob import ensure_existing_lob_and_retrieve_uid
-from app.utils.io import PavoBase
+#     def __init__(self, **data):
+#         # fields required for a verified quote, along with their defaults
+#         self._defaults = {
+#             "minimumEarnedPercent": 0,
+#             "daysToCancel": 10,
+#             "hasShortRateTerms": False,
+#             "hasFilings": False,
+#         }
+#         super().__init__(**data)
+#         for field in ["application_uid", "lob_uid", "has_ga"]:
+#             if field in data:
+#                 setattr(self, f"_{field}", data[field])
+#             else:
+#                 setattr(self, f"_{field}", None)
+#         if self.lob and not self.lob_uid:
+#             lob_uid = ensure_existing_lob_and_retrieve_uid(self.lob)
+#             self._lob_uid = lob_uid
+#         return
 
+#     @property
+#     def defaults(self):
+#         return self._defaults
 
-class BasePolicy(PavoBase):
-    # new policies are only created by POSTs to the /application endpoint
-    # for NewPolicy, application_uid and has_ga are set there
-    # for PatchPolicy, they're set via a database call
-    carrierSameAsApplication: Optional[bool]
-    # carrier is added in subclasses
-    policyNumber: Optional[str] = "TBD"
-    lob: Optional[str]
-    intermediariesSameAsApplication: Optional[bool]
-    # intermediaries are added in subclasses
-    inceptionDate: Optional[date]
-    expirationDate: Optional[date]
-    policyTerm: Optional[int]  # usually 12, but required
-    policyTermUnit: Optional[Literal["days", "months", "years"]] = "months"
-    premium: Optional[decimal.Decimal]
-    # fees are added in subclasses
-    minimumEarnedPercent: Optional[decimal.Decimal]
-    daysToCancel: Optional[int]
-    hasShortRateTerms: Optional[bool]
-    hasFilings: Optional[bool]
-    customGuid: Optional[str]
-    # TODO could do _defaults as a class attribute,
-    # as long as it's not added to .json() and .dict()
-    _defaults: Optional[dict] = PrivateAttr()
-    _application_uid: Optional[str] = PrivateAttr()
-    _has_ga: Optional[bool] = PrivateAttr()
-    _lob_uid: Optional[str] = PrivateAttr()
-    _pleaseVerify: Optional[list[str]] = PrivateAttr()
+#     @property
+#     def application_uid(self):
+#         return self._application_uid
 
-    def __init__(self, **data):
-        # fields required for a verified quote, along with their defaults
-        self._defaults = {
-            "minimumEarnedPercent": 0,
-            "daysToCancel": 10,
-            "hasShortRateTerms": False,
-            "hasFilings": False,
-        }
-        super().__init__(**data)
-        for field in ["application_uid", "lob_uid", "has_ga"]:
-            if field in data:
-                setattr(self, f"_{field}", data[field])
-            else:
-                setattr(self, f"_{field}", None)
-        if self.lob and not self.lob_uid:
-            lob_uid = ensure_existing_lob_and_retrieve_uid(self.lob)
-            self._lob_uid = lob_uid
-        return
+#     @property
+#     def has_ga(self):
+#         return self._has_ga
 
-    @property
-    def defaults(self):
-        return self._defaults
+#     @property
+#     def lob_uid(self):
+#         return self._lob_uid
 
-    @property
-    def application_uid(self):
-        return self._application_uid
-
-    @property
-    def has_ga(self):
-        return self._has_ga
-
-    @property
-    def lob_uid(self):
-        return self._lob_uid
-
-    @property
-    def pleaseVerify(self):
-        return self._pleaseVerify
+#     @property
+#     def pleaseVerify(self):
+#         return self._pleaseVerify
 
 
-class NewPolicy(BasePolicy):
-    # new policies are only created by POSTs to the /application endpoint
-    # application_uid and (if applicable) ga are set there
-    # 5 fields from BasePolicy are required for new policies
-    lob: str
-    inceptionDate: date
-    expirationDate: date
-    policyTerm: int
-    premium: decimal.Decimal
-    # 3 fields added
-    carrier: Optional[RequestCarrier]
-    intermediaries: Optional[list[RequestIntermediary]]
-    fees: Optional[list[PolicyLevelFee]]
-    _uid: Optional[str] = PrivateAttr()
+# class NewPolicy(BasePolicy):
+#     # new policies are only created by POSTs to the /application endpoint
+#     # application_uid and (if applicable) ga are set there
+#     # 5 fields from BasePolicy are required for new policies
+#     lob: str
+#     inceptionDate: date
+#     expirationDate: date
+#     policyTerm: int
+#     premium: decimal.Decimal
+#     # 3 fields added
+#     carrier: Optional[RequestCarrier]
+#     intermediaries: Optional[list[RequestIntermediary]]
+#     fees: Optional[list[PolicyLevelFee]]
+#     _uid: Optional[str] = PrivateAttr()
 
-    @validator("intermediaries")
-    def intermediaries_numbered(cls, v):
-        return validate_intermediary_numbering(v)
+#     @validator("intermediaries")
+#     def intermediaries_numbered(cls, v):
+#         return validate_intermediary_numbering(v)
 
-    @validator("fees")
-    def no_duplicate_fee_types(cls, v):
-        return validate_fee_types(v, level="policy")
+#     @validator("fees")
+#     def no_duplicate_fee_types(cls, v):
+#         return validate_fee_types(v, level="policy")
 
-    def __init__(self, **data):
-        super().__init__(**data)
+#     def __init__(self, **data):
+#         super().__init__(**data)
 
-        # any fields required for a verified quote,
-        # default them and note that they're needed
-        self._uid = f"pol_{KsuidMs()}"
-        self.generate_please_verifies()
-        save_new_policy_to_db(self)
+#         # any fields required for a verified quote,
+#         # default them and note that they're needed
+#         self._uid = f"pol_{KsuidMs()}"
+#         self.generate_please_verifies()
+#         save_new_policy_to_db(self)
 
-    def generate_please_verifies(self):
-        please_verify = []
-        for k, v in self.defaults.items():
-            if getattr(self, k) is None:
-                please_verify.append(k)
-                setattr(self, k, v)
-        self._pleaseVerify = please_verify if len(please_verify) else None
+#     def generate_please_verifies(self):
+#         please_verify = []
+#         for k, v in self.defaults.items():
+#             if getattr(self, k) is None:
+#                 please_verify.append(k)
+#                 setattr(self, k, v)
+#         self._pleaseVerify = please_verify if len(please_verify) else None
 
-    @property
-    def uid(self):
-        return self._uid
+#     @property
+#     def uid(self):
+#         return self._uid
 
 
 # class PatchPolicy(BasePolicy):

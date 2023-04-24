@@ -21,8 +21,9 @@ from app.api.api_v1.db.intermediary import (
 )
 from app.api.api_v1.db.partner import check_partner_in_db
 from app.api.api_v1.db.policy import save_policies_to_db
+from app.api.api_v1.models.application import ApplicationRequestDTO
 
-from app.api.api_v1.models.internal.NewCarrier import CarrierDTO
+from app.api.api_v1.models.internal.carrier import CarrierDTO
 from app.utils import address
 from app.utils.fp import get_quote_request, get_soap_headers
 from app.utils.io import PavoBase
@@ -37,57 +38,6 @@ router = APIRouter()
 # THat you defined. This is most apparent in the policy. This is simply because otherwise there are an overwhelming amount of fields attached
 # TODO also alias all the things to make casing consisntent. I was moving VERY fast through here so unfortunately some little things like that have been left by the way side to
 # Priorities trying to get this thing working for now.
-class PolicyRequestDTO(PavoBase):
-    carrierSameAsApplication: bool
-    # Alias these
-    policyNumber: str
-    lob: str
-    lob_uid: str = "lob_2NhNKTOm140PHTjp7qNCFrj7Sbu"  # BENJAMIN also hard coded this now as one thing missing from flow is saving / loading lOB dynamically as i dont know the business reqs around it
-    intermediariesSameAsApplication: bool
-    inceptionDate: str
-    expirationDate: str
-    policyTermUnit: str
-    policyTerm: int
-    premium: int
-    fees: list[dict[str, str]]  # Note we arent even enforcing this too much
-    customGuid: str
-
-
-class InsuredRequestDTO(PavoBase):
-    uid: Optional[str]
-    name: str
-    dba: Optional[str]
-    addresses: address.InsuredAddresses
-    contact: Contact
-
-
-class IntermediaryRequestDTO(PavoBase):
-    uid: Optional[str]
-    name: Optional[str]
-    addresses: Optional[address.EntityAddresses]
-    contact: Optional[Contact]
-    placement: Optional[int] = 1  # numbering starts from the agent
-
-
-class ApplicationRequestDTO(PavoBase):
-    partner: Optional[str]  # we may have some free-floating agencies later
-    agency: str
-    type: Literal["Commercial", "Personal"]
-    insured: InsuredRequestDTO
-    carrier: Optional[CarrierDTO]
-    intermediaries: Optional[list[IntermediaryRequestDTO]]
-    policies: list[PolicyRequestDTO]
-    # TODO have hard coded these here as the sample request doesn't quite give us enough to populate this. Please check Benjamin
-
-
-class InternalApplication(PavoBase):
-    partner_uid: Optional[str]  # we may have some free-floating agencies later
-    agency_uid: str
-    type: Literal["Commercial", "Personal"]
-    insured_uid: str
-    carrier_uid: Optional[str]
-    intermediary_uids: Optional[list[str]]  # list of intermediary uids
-    policy_uids: list[str]  # list of policy uids
 
 
 @router.post("/")
@@ -157,6 +107,8 @@ async def post_application(
         intermediary_uids=intermediary_uids,
         policy_uids=policy_uids,
     )
+
+    # TODO save it to the db at this stage.
 
     soap_headers = get_soap_headers(
         login=os.environ.get("PARTNER_STETSON_ALT_LOGIN"),

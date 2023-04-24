@@ -17,6 +17,35 @@
 # # relative to this API version
 
 
+from typing import Literal, Optional
+from app.api.api_v1.models.insured import InsuredRequestDTO
+from app.api.api_v1.models.internal.carrier import CarrierDTO
+from app.api.api_v1.models.internal.intermediary import IntermediaryRequestDTO
+from app.api.api_v1.models.policy import PolicyRequestDTO
+from app.utils.io import PavoBase
+
+
+class ApplicationRequestDTO(PavoBase):
+    partner: Optional[str]  # we may have some free-floating agencies later
+    agency: str
+    type: Literal["Commercial", "Personal"]
+    insured: InsuredRequestDTO
+    carrier: Optional[CarrierDTO]
+    intermediaries: Optional[list[IntermediaryRequestDTO]]
+    policies: list[PolicyRequestDTO]
+    # TODO have hard coded these here as the sample request doesn't quite give us enough to populate this. Please check Benjamin
+
+
+class InternalApplication(PavoBase):
+    partner_uid: Optional[str]  # we may have some free-floating agencies later
+    agency_uid: str
+    type: Literal["Commercial", "Personal"]
+    insured_uid: str
+    carrier_uid: Optional[str]
+    intermediary_uids: Optional[list[str]]  # list of intermediary uids
+    policy_uids: list[str]  # list of policy uids
+
+
 # NOTE application classes might be refactored in the future
 # to include a BaseApplication superclass
 # but currently most if not all fields vary slightly from one class to the next

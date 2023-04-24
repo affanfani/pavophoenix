@@ -6,6 +6,20 @@
 # from . import base, address, contact
 
 
+from typing import Optional
+from app.utils import address
+from app.utils.io import PavoBase
+from app.utils.models import Contact
+
+
+class InsuredRequestDTO(PavoBase):
+    uid: Optional[str]
+    name: str
+    dba: Optional[str]
+    addresses: address.InsuredAddresses
+    contact: Contact
+
+
 # class BaseInsured(base.PavoBase):
 #     # if they have a UID, yay they use it
 #     # if not, they need name, addresses, and contact info
