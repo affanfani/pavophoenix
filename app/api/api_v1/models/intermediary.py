@@ -1,5 +1,5 @@
 from typing import Optional
-from .. import base, address, contact
+from . import base, address, contact
 
 
 class IntermediaryRequestDTO(base.PavoBase):
