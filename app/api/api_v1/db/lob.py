@@ -1,7 +1,8 @@
+from psycopg.rows import dict_row
 from app.utils import db
 
 
-def ensure_existing_lob_and_retrieve_uid(lob: str):
+def ensure_existing_lob_and_retrieve_uid(lob: str) -> str:
     with db.pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             properties = cur.execute(
