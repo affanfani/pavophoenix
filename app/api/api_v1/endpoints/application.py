@@ -6,7 +6,6 @@ from fastapi import APIRouter, HTTPException
 from ksuid import KsuidMs
 from pydantic import Field
 from zeep.xsd import SkipValue
-from app.api.api_v1.db.application import create_new_application
 from app.api.api_v1.db.carrier import (
     check_carrier_exists,
     insert_carrier_from_dto_into_db,
@@ -23,12 +22,11 @@ from app.api.api_v1.db.intermediary import (
 from app.api.api_v1.db.partner import check_partner_in_db
 from app.api.api_v1.db.policy import save_policies_to_db
 
-from app.api.api_v1.models.NewApplication import NewApplication
 from app.api.api_v1.models.internal.NewCarrier import CarrierDTO
 from app.utils import address
 from app.utils.fp import get_quote_request, get_soap_headers
 from app.utils.io import PavoBase
-from app.utils.models import Contact, PatchApplication, ResponseApplication
+from app.utils.models import Contact
 
 router = APIRouter()
 
@@ -93,7 +91,9 @@ class InternalApplication(PavoBase):
 
 
 @router.post("/")
-async def post_application(application: ApplicationRequestDTO) -> ResponseApplication:
+async def post_application(
+    application: ApplicationRequestDTO,
+):  # TODO start building up the response again
     application_uid = f"pol_{KsuidMs()}"
 
     partner_uid = application.partner
@@ -119,26 +119,6 @@ async def post_application(application: ApplicationRequestDTO) -> ResponseApplic
         application.insured.uid = insured_uid
 
     insured_uid = application.insured.uid
-
-    # insured_for_xml_request = {
-    #     # TODO Russell actually says we "should" use searchCodes to identify insureds.
-    #     # should we consider using something there? maybe wait till we're matching them uniquely?
-    #     "SearchCode": SkipValue,  # application.insured.searchCode,
-    #     "Name": application.insured.name,
-    #     "Address1": application.insured.addresses.business.address1,
-    #     "Address2": application.insured.addresses.business.address2,
-    #     "City": application.insured.addresses.business.city,
-    #     "State": application.insured.addresses.business.state.value,
-    #     "Country": "US",
-    #     "Zip": application.insured.addresses.business.zip,
-    #     "Phone": application.insured.contact.phone,
-    #     "Fax": application.insured.contact.fax,
-    #     "Email": application.insured.contact.email,
-    #     "YearsInBusiness": SkipValue,
-    #     "DBAName": application.insured.dba,
-    #     "InsuredExternalGuid": SkipValue,
-    #     "UseRiskAddress": SkipValue,
-    # }
 
     get_quote_request(
         application=ApplicationRequestDTO, soap_headers={}, pf_provider="Stetson"
@@ -221,84 +201,84 @@ async def post_application(application: ApplicationRequestDTO) -> ResponseApplic
     return {}
 
 
-@router.patch("/{uid}")
-async def patch_application(uid: str, application: dict) -> ResponseApplication:
-    # Has to effectively go through the process of creating a new application
-    # First gets the existing application if found otherwise errors
-    # Creates an instance of application from existing data then applies patched data on top of it
-    # Prior to applying patched data on top of it need to make sure that each field is valid.
-    # Remembering that we don't patch any child objects, we either create or delete them.
-    # Example case a patch is submitted but a general agency is changed - what do we do
-    # Example case a patch is submitted but only one FIELD is different in the new General agency but with an existing UID is submitted for the General Agency.
-    # Please explicitly define what needs to happen with the other relational fields too.
+# @router.patch("/{uid}")
+# async def patch_application(uid: str, application: dict) -> ResponseApplication:
+#     # Has to effectively go through the process of creating a new application
+#     # First gets the existing application if found otherwise errors
+#     # Creates an instance of application from existing data then applies patched data on top of it
+#     # Prior to applying patched data on top of it need to make sure that each field is valid.
+#     # Remembering that we don't patch any child objects, we either create or delete them.
+#     # Example case a patch is submitted but a general agency is changed - what do we do
+#     # Example case a patch is submitted but only one FIELD is different in the new General agency but with an existing UID is submitted for the General Agency.
+#     # Please explicitly define what needs to happen with the other relational fields too.
 
-    # workaround, since I accidentally included UID in the class itself
-    patch_application = PatchApplication(uid=uid, **application)
-    response = ResponseApplication.create_response(patch_application)
-    return response
-
-
-@router.get("/{uid}")
-async def get_application(uid: str) -> ResponseApplication:
-    # We love this one because its just a lookup - PHEW
-    # because of the way I've put all the DB code into the class definitions
-    # the easiest way to pull all the application details is with a PatchApplication object
-    interim = PatchApplication(uid=uid)
-    response = ResponseApplication.create_response(interim)
-    return response
+#     # workaround, since I accidentally included UID in the class itself
+#     patch_application = PatchApplication(uid=uid, **application)
+#     response = ResponseApplication.create_response(patch_application)
+#     return response
 
 
-def build_xml_from_DTOs(application_request: ApplicationRequestDTO) -> str:
-    def add_child_element(parent: Element, tag: str, text: str) -> None:
-        child = SubElement(parent, tag)
-        child.text = text
+# @router.get("/{uid}")
+# async def get_application(uid: str) -> ResponseApplication:
+#     # We love this one because its just a lookup - PHEW
+#     # because of the way I've put all the DB code into the class definitions
+#     # the easiest way to pull all the application details is with a PatchApplication object
+#     interim = PatchApplication(uid=uid)
+#     response = ResponseApplication.create_response(interim)
+#     return response
 
-    root = Element("ApplicationRequest")
 
-    # Application
-    application = SubElement(root, "Application")
-    add_child_element(
-        application, "PartnerUID", application_request.partner or "PLACEHOLDER_UID"
-    )
-    add_child_element(application, "AgencyUID", application_request.agency)
-    add_child_element(application, "Type", application_request.type)
+# def build_xml_from_DTOs(application_request: ApplicationRequestDTO) -> str:
+#     def add_child_element(parent: Element, tag: str, text: str) -> None:
+#         child = SubElement(parent, tag)
+#         child.text = text
 
-    # Insured
-    insured = SubElement(root, "Insured")
-    insured_data = dict(application_request.insured)
-    insured_data["uid"] = insured_data["uid"] or "PLACEHOLDER_UID"
-    for key, value in insured_data.items():
-        if value is not None:
-            add_child_element(insured, key, str(value))
+#     root = Element("ApplicationRequest")
 
-    # Carrier
-    if application_request.carrier:
-        carrier = SubElement(root, "Carrier")
-        carrier_data = dict(application_request.carrier)
-        carrier_data["uid"] = carrier_data["uid"] or "PLACEHOLDER_UID"
-        for key, value in carrier_data.items():
-            if value is not None:
-                add_child_element(carrier, key, str(value))
+#     # Application
+#     application = SubElement(root, "Application")
+#     add_child_element(
+#         application, "PartnerUID", application_request.partner or "PLACEHOLDER_UID"
+#     )
+#     add_child_element(application, "AgencyUID", application_request.agency)
+#     add_child_element(application, "Type", application_request.type)
 
-    # Intermediaries
-    if application_request.intermediaries:
-        intermediaries = SubElement(root, "Intermediaries")
-        for interm in application_request.intermediaries:
-            intermediary = SubElement(intermediaries, "Intermediary")
-            interm_data = dict(interm)
-            interm_data["uid"] = interm_data["uid"] or "PLACEHOLDER_UID"
-            for key, value in interm_data.items():
-                if value is not None:
-                    add_child_element(intermediary, key, str(value))
+#     # Insured
+#     insured = SubElement(root, "Insured")
+#     insured_data = dict(application_request.insured)
+#     insured_data["uid"] = insured_data["uid"] or "PLACEHOLDER_UID"
+#     for key, value in insured_data.items():
+#         if value is not None:
+#             add_child_element(insured, key, str(value))
 
-    # Policies
-    policies = SubElement(root, "Policies")
-    for policy in application_request.policies:
-        policy_element = SubElement(policies, "Policy")
-        policy_data = dict(policy)
-        policy_data["customGuid"] = policy_data["customGuid"] or "PLACEHOLDER_UID"
-        for key, value in policy_data.items():
-            if value is not None:
-                add_child_element(policy_element, key, str(value))
+#     # Carrier
+#     if application_request.carrier:
+#         carrier = SubElement(root, "Carrier")
+#         carrier_data = dict(application_request.carrier)
+#         carrier_data["uid"] = carrier_data["uid"] or "PLACEHOLDER_UID"
+#         for key, value in carrier_data.items():
+#             if value is not None:
+#                 add_child_element(carrier, key, str(value))
 
-    return tostring(root, encoding="utf-8", method="xml").decode("utf-8")
+#     # Intermediaries
+#     if application_request.intermediaries:
+#         intermediaries = SubElement(root, "Intermediaries")
+#         for interm in application_request.intermediaries:
+#             intermediary = SubElement(intermediaries, "Intermediary")
+#             interm_data = dict(interm)
+#             interm_data["uid"] = interm_data["uid"] or "PLACEHOLDER_UID"
+#             for key, value in interm_data.items():
+#                 if value is not None:
+#                     add_child_element(intermediary, key, str(value))
+
+#     # Policies
+#     policies = SubElement(root, "Policies")
+#     for policy in application_request.policies:
+#         policy_element = SubElement(policies, "Policy")
+#         policy_data = dict(policy)
+#         policy_data["customGuid"] = policy_data["customGuid"] or "PLACEHOLDER_UID"
+#         for key, value in policy_data.items():
+#             if value is not None:
+#                 add_child_element(policy_element, key, str(value))
+
+#     return tostring(root, encoding="utf-8", method="xml").decode("utf-8")

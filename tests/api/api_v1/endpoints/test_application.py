@@ -19,10 +19,7 @@ from app.api.api_v1.db.intermediary import (
 from app.api.api_v1.db.policy import save_policies_to_db
 from app.api.api_v1.endpoints.application import (
     ApplicationRequestDTO,
-    build_xml_from_DTOs,
 )
-from app.api.api_v1.models.NewApplication import NewApplication
-from app.api.api_v1.models.internal.NewAgency import AgencyForXML
 from zeep.xsd import SkipValue
 
 from app.main import app

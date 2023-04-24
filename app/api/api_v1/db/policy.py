@@ -1,6 +1,8 @@
 import json
 from ksuid import KsuidMs
 
+# from app.api.api_v1.models.policy import NewPolicy
+
 # from app.api.api_v1.endpoints.application import PolicyRequestDTO
 from app.utils import db
 from psycopg.rows import dict_row
@@ -28,6 +30,71 @@ from psycopg.rows import dict_row
 #    premium optional
 #    fees optional
 #    custom_guid optional
+
+
+# def save_new_policy_to_db(newPolicy: NewPolicy):
+#     with db.pool.connection() as conn:
+#         with conn.cursor(row_factory=dict_row) as cur:
+#             # intermediaries are left for application __init__
+#             # application __init__ also checks that carrier is set somewhere, if left out here
+#             cur.execute(
+#                 """
+#                     insert into funnel.policy (
+#                           policy_uid
+#                         , application_uid
+#                         , carrier_same_as_application
+#                         , carrier_uid
+#                         , policy_number
+#                         , lob_uid
+#                         , intermediaries_same_as_application
+#                         , inception_date
+#                         , expiration_date
+#                         , policy_term
+#                         , policy_term_unit
+#                         , premium
+#                         , fees
+#                         , minimum_earned_percent
+#                         , days_to_cancel
+#                         , has_short_rate_terms
+#                         , has_filings
+#                         , custom_guid
+#                         , please_verify
+#                     )
+#                     values (
+#                           %(uid)s
+#                         , %(application_uid)s
+#                         , %(carrierSameAsApplication)s
+#                         , %(carrier_uid)s
+#                         , %(policyNumber)s
+#                         , %(lob_uid)s
+#                         , %(intermediariesSameAsApplication)s
+#                         , %(inceptionDate)s
+#                         , %(expirationDate)s
+#                         , %(policyTerm)s
+#                         , %(policyTermUnit)s
+#                         , %(premium)s
+#                         , %(fees)s
+#                         , %(minimumEarnedPercent)s
+#                         , %(daysToCancel)s
+#                         , %(hasShortRateTerms)s
+#                         , %(hasFilings)s
+#                         , %(customGuid)s
+#                         , %(pleaseVerify)s
+#                     );
+#                     """,
+#                 {
+#                     "uid": newPolicy.uid,
+#                     "application_uid": newPolicy.application_uid,
+#                     "carrier_uid": None
+#                     if not newPolicy.carrier
+#                     else newPolicy.carrier.uid,
+#                     "lob_uid": newPolicy.lob_uid,
+#                     "pleaseVerify": None
+#                     if not newPolicy.pleaseVerify
+#                     else json.dumps(newPolicy.pleaseVerify),
+#                     **dict(db.jsonize(newPolicy)),
+#                 },
+#             )
 
 
 def save_policies_to_db(application_uid: str, policies: list[any]):
