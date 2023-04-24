@@ -1,8 +1,7 @@
 from typing import Optional
 
 from pydantic import PrivateAttr
-from app.utils.models import ReachableContact
-from . import base, address
+from . import base, address, contact
 
 # # class NewAgency(base.PavoBase):
 # #     name: str
@@ -19,5 +18,5 @@ from . import base, address
 class AgencyForXML(base.PavoBase):
     name: str
     addresses: address.EntityAddresses
-    contact: ReachableContact
+    contact: contact.ReachableContact
     uid: str

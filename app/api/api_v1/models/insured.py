@@ -3,12 +3,10 @@
 # from ksuid import KsuidMs
 # from psycopg.rows import dict_row
 # from app.utils import db
-# from . import base, address, contact
 
 
 from typing import Optional
-from app.utils.models import Contact
-from . import base, address
+from . import base, address, contact
 
 
 class InsuredRequestDTO(base.PavoBase):
@@ -16,7 +14,7 @@ class InsuredRequestDTO(base.PavoBase):
     name: str
     dba: Optional[str]
     addresses: address.InsuredAddresses
-    contact: Contact
+    contact: contact.Contact
 
 
 # class BaseInsured(base.PavoBase):

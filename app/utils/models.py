@@ -51,38 +51,6 @@ from pydantic import EmailStr, validator
 from ..api.api_v1.models import base
 
 
-class Contact(base.PavoBase):
-    # sometimes it's just for reference and maybe matching
-    name: Optional[str]
-    phone: Optional[str]
-    fax: Optional[str]
-    email: Optional[EmailStr]
-
-    @validator("phone")
-    def check_phone(cls, v):
-        return validate_phone(v)
-
-    @validator("fax")
-    def check_fax(cls, v):
-        return validate_phone(v, type="fax")
-
-    @validator("email")
-    def check_email(cls, v):
-        return v.lower()
-
-
-# # # OK
-class ReachableContact(Contact):
-    """Name, phone, and email are required for agencies and insureds.
-    Contact info for other entities is sometimes spotty."""
-
-    # this is for cases where you actually may have to contact them,
-    # so we want to enforce that you'll have name, phone, and email
-    name: str
-    phone: str
-    email: EmailStr
-
-
 # class BaseInsured(base.PavoBase):
 #     # if they have a UID, yay they use it
 #     # if not, they need all the rest minus dba (optional)
