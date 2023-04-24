@@ -2,7 +2,7 @@ from enum import Enum
 from typing import Optional
 from pydantic import PrivateAttr
 from postal.expand import expand_address
-from ..api.api_v1.models import base
+from . import base
 
 
 class GeoState(str, Enum):
