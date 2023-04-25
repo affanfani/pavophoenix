@@ -1,5 +1,5 @@
 import decimal
-from typing import Optional
+from typing import Optional, Union
 from enum import Enum
 from pydantic import validator
 from . import base
@@ -90,6 +90,30 @@ class ApplicationLevelFeeQuote(base.PavoBase):
         """
         result = cls(**obj.dict(), financed=False)
         return result
+
+
+def fees_to_record(
+    fees: list[
+        Union[
+            PolicyLevelFee,
+            PolicyLevelFeeQuote,
+            ApplicationLevelFee,
+            ApplicationLevelFeeQuote,
+            None,
+        ]
+    ]
+) -> str:
+    """
+    Turn a list of fees or fee quotes into a JSON string,
+    for insertion into the database in the "fees" field of a table.
+    This is a squirrely case that can't really go inside a pydantic class.
+    """
+    if not fees:
+        return None
+
+    inside_brackets = ",".join([fee.json() for fee in fees])
+    result = f"[{inside_brackets}]"
+    return result
 
 
 def check_negative(v, fee_type) -> decimal.Decimal:

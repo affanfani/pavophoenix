@@ -21,11 +21,11 @@ router = APIRouter()
 @router.post("/")
 async def post_application(application: app.ApplicationRequestDTO):
     # TODO start building up the response again
-    application_uid = f"pol_{KsuidMs()}"
+    application_uid = f"app_{KsuidMs()}"
 
     # no need for a partner *object*, per se
     # here we just check that this partner exists in the database
-    partner_uid = application.partner
+    partner_uid = application.partner_uid
     await partner.check_partner_in_db(partner_uid)
 
     # again here just check that the agency exists

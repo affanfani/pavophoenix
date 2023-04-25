@@ -13,6 +13,7 @@ def main():
     # user sends a Pavo application to get a set of indicative quotes.
     # in the response, 4 fields are defaulted: minimumEarnedPercent, daysToCancel, hasShortRateTerms, and hasFilings.
     # they're underneath the quote in case different providers want to set up different defaults.
+    # Dais may not have any intermediaries, but otherwise the request and response should be about the same.
     actual = post("application", "01-send-application-request.json")
     expected = read("01-send-application-response.json")
     assert check(actual.json(), expected)
