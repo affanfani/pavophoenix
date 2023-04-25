@@ -139,12 +139,12 @@ class Insured(BaseInsured):
                         },
                     ).fetchone()
                     return record
-                else:
-                    record = cursor.execute(
-                        "select * from reference.insured where insured_uid = %(uid)s;",
-                        {"uid": self.uid},
-                    ).fetchone()
-                    return record
+
+                record = cursor.execute(
+                    "select * from reference.insured where insured_uid = %(uid)s;",
+                    {"uid": self.uid},
+                ).fetchone()
+                return record
 
     def to_record(self) -> Any:
         """Create a dictionary shaped like a database record out of this object."""
