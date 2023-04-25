@@ -1,4 +1,5 @@
 import re
+from typing import Any
 from zeep import Plugin
 from lxml import etree
 
@@ -35,3 +36,16 @@ class PatchXml(Plugin):
         # if no patching required, return unmodified envelope:
         else:
             return envelope, http_headers
+
+
+def get_class(cls: str, parent_levels: int = 0) -> Any:
+    """
+    Get a class programmatically from its string representation.
+    See https://stackoverflow.com/a/452981.
+    """
+    parts = cls.split(".")
+    module = "." * parent_levels + ".".join(parts[:-1])
+    m = __import__(module)
+    for comp in parts[1:]:
+        m = getattr(m, comp)
+    return m
