@@ -27,23 +27,6 @@
 # context = decimal.getcontext()
 # context.rounding = decimal.ROUND_HALF_UP
 
-
-# # OK
-# # TODO: consider removing any fee types that don't apply,
-# # so they don't show up in the docs
-# class PolicyLevelFeeType(str, Enum):
-#     POLICY_FEE = "Policy Fee"
-#     TAX_STAMP_FEE = "Tax or Stamp Fee"
-#     BROKER_FEE = "Broker Fee"
-#     INSPECTION_FEE = "Inspection Fee"
-
-
-# # OK
-# class ApplicationLevelFeeType(str, Enum):
-#     SETUP_FEE = "Setup Fee"
-#     DOC_STAMP_FEE = "Doc or Stamp Fee"
-
-
 # # OK
 import re
 from typing import Optional
@@ -710,110 +693,6 @@ from ..api.api_v1.models import base
 #         d["uid"] = obj.uid
 #         return cls(**d)
 
-
-# class PolicyLevelFee(base.PavoBase):
-#     type: PolicyLevelFeeType
-#     amount: Optional[decimal.Decimal] = 0
-#     _financed: bool = PrivateAttr()
-
-#     class Config:
-#         schema_extra = {
-#             "example": {
-#                 "type": "Policy Fee",
-#                 "amount": 20,
-#             }
-#         }
-
-#     @validator("amount")
-#     def amount_is_zero_or_positive(cls, v, values):
-#         if v is None:
-#             return 0
-
-#         if v < 0:
-#             raise ValueError(
-#                 f"Fee amount ({v} for {values['type']}) cannot be less than zero."
-#             )
-
-#         return v
-
-#     def __init__(self, **data):
-#         super().__init__(**data)
-#         # _financed is currently set via overall rules
-#         # rules could vary by provider in the future, but we do not expect this
-#         self._financed = self.type == PolicyLevelFeeType.TAX_STAMP_FEE
-#         return
-
-#     @property
-#     def financed(self):
-#         return self._financed
-
-
-# class PolicyLevelFeeQuote(base.PavoBase):
-#     type: PolicyLevelFeeType
-#     amount: decimal.Decimal
-#     financed: bool
-
-#     class Config:
-#         schema_extra = {
-#             "example": {"type": "Policy Fee", "amount": 20, "financed": False}
-#         }
-
-#     @classmethod
-#     def create_response(cls, obj):
-#         d = obj.dict()
-#         d["financed"] = obj.financed
-#         return cls(d)
-
-
-# class ApplicationLevelFee(base.PavoBase):
-#     type: ApplicationLevelFeeType
-#     amount: Optional[decimal.Decimal] = 0
-#     _financed: bool = PrivateAttr()
-
-#     class Config:
-#         schema_extra = {"example": {"type": "Setup Fee", "amount": 0}}
-
-#     def amount_is_zero_or_positive(cls, v, values):
-#         if v is None:
-#             return 0
-
-#         if v < 0:
-#             raise ValueError(
-#                 f"Fee amount ({v} for {values['type']}) cannot be less than zero."
-#             )
-
-#         return v
-
-#     def __init__(self, **data):
-#         super().__init__(**data)
-#         # _financed is currently set via overall rules
-#         # the rule is that application-level fees are not financed :)
-#         # rules could vary by provider in the future, but we do not expect this
-#         self._financed = False
-#         return
-
-#     @property
-#     def financed(self):
-#         return self._financed
-
-
-# class ApplicationLevelFeeQuote(base.PavoBase):
-#     type: ApplicationLevelFeeType
-#     amount: decimal.Decimal
-#     financed: bool
-
-#     class Config:
-#         schema_extra = {
-#             "example": {"type": "Setup Fee", "amount": 0, "financed": False}
-#         }
-
-#     @classmethod
-#     def create_response(cls, obj):
-#         d = obj.dict()
-#         d["financed"] = obj.financed
-#         return cls(d)
-
-
 # class PatchPolicy(BasePolicy):
 #     uid: str
 #     carrier: Optional[RequestCarrier]
@@ -978,7 +857,7 @@ from ..api.api_v1.models import base
 #                 # TODO how does a caller say "oh I didn't mean to add fees; let me use a PATCH to set them to None"?
 #                 # this question may go for other fields as well
 #                 # there's also no way to unset one of the "defaulted" fields, and add it back to "pleaseVerify"
-#                 # but I'm not aprticularly worried about that one at the moment.
+#                 # but I'm not particularly worried about that one at the moment.
 #                 if self.fees:
 #                     cur.execute(
 #                         """
@@ -1145,27 +1024,3 @@ def validate_fee_types(
     if len(set(fee_types)) == len(fee_types):
         return fees
     raise ValueError(f"each {level}-level fee type can be used only once per {level}")
-
-
-# # TODO currently phone validation is US-only
-# # US area codes cannot start with 0 or 1 (https://en.wikipedia.org/wiki/Category:Area_codes_in_the_United_States)
-# # this takes any format at all: parens, dashes, periods, spaces.
-# # it only has to have 10 digits grouped as 3-3-4.
-re_phone = re.compile(r".*([2-9]\d{2}).*(\d{3}).*(\d{4})")
-
-
-def validate_phone(
-    phone: Optional[str], type: Optional[str] = "phone"
-) -> Optional[str]:
-    if phone is None:
-        return phone
-
-    m = re_phone.match(phone)
-    if m is None:
-        # e.g. type can also be "fax"
-        raise ValueError(
-            f"{type} # {phone} must have 10 digits in groups of 3, 4, and 4, respectively, and cannot start with a zero or one"
-        )
-
-    # this is a standard, legible format for US phone numbers
-    return "({0}) {1}-{2}".format(*m.groups())

@@ -177,18 +177,3 @@ class Intermediary(BaseIntermediary):
     @property
     def has_new_uid(self):
         return self._has_new_uid
-
-
-class IntermediariesRequestDTO(base.PavoBase):
-    uid: Optional[str]
-    addresses: Optional[address.AddressDTO]
-    placement: Optional[int] = 1  # numbering starts from the agent
-
-    @validator("name", "addresses")
-    def has_values(cls, v, values):
-        if not values.get("uid", None):
-            if not v:
-                raise ValueError(
-                    "intermediary name and address(es) are required unless you have a UID"
-                )
-        return v
