@@ -143,6 +143,7 @@ class Agency(base.PavoBase):
             with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
                 cursor.execute(query, record)
+        self._has_new_uid = False
         return
 
     async def update_db(self):
