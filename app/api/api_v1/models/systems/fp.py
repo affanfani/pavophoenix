@@ -6,8 +6,17 @@ from datetime import datetime, date
 from copy import deepcopy
 from lxml import etree
 from zeep import xsd, helpers, Plugin, AsyncClient
-from app.utils import io
-from .. import base, application as appl, quote, quote_parameters as qp
+from psycopg.rows import dict_row
+from app.utils import io, db
+from .. import base, application as appl, quote, quote_parameters as qp, agency as agcy
+
+
+class NotFoundError(Exception):
+    """
+    Custom exception raised when an item is not found in the database, and it should be.
+    """
+
+    pass
 
 
 class Base(base.PavoBase):
@@ -104,6 +113,63 @@ class AgencyDTO(BaseCompanyDTO):
     AddIfNotFound: Optional[bool] = True
     OwnerSearchCode: Optional[str]
 
+    @classmethod
+    async def from_agency(cls, obj: agcy.Agency, provider_short_name: str):
+        d = {
+            "Name": obj.name,
+            "SearchCode": await cls.get_search_code(obj.uid, provider_short_name),
+            "ContactName": obj.contact.name,
+            "Phone": obj.contact.phone,
+            "Fax": obj.contact.fax,
+            "Email": obj.contact.email,
+            "Address1": obj.addresses.business.address1,
+            "Address2": obj.addresses.business.address2,
+            "City": obj.addresses.business.city,
+            "State": obj.addresses.business.state,
+            "Zip": obj.addresses.business.zip,
+            # TODO!! not sure FinancePro will take our UIDs as GUIDs
+            # they're listed in the XML schema as actual "GUIDs"
+            # which may mean they have to be RFC-4122
+            "ExternalCompanyGuid": obj.uid,
+        }
+        if obj.ga_uid:
+            d["OwnerSearchCode"] = BaseIntermediaryDTO.get_search_code(
+                obj.ga_intermediary_uid, provider_short_name
+            )
+        return cls(**d)
+
+    @classmethod
+    async def get_search_code(cls, agency_uid: str, provider_short_name: str):
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                record = cursor.execute(
+                    """
+                    select *
+                    from mapping.provider_agency pa
+                        join reference.provider p
+                            on pa.provider_uid = p.provider_uid
+                    where p.short_name = %(provider_short_name)s
+                        and pa.agency_uid = %(agency_uid)s;
+                    """,
+                    {
+                        "agency_uid": agency_uid,
+                        "provider_short_name": provider_short_name,
+                    },
+                ).fetchone()
+                if not record:
+                    raise NotFoundError(
+                        f"no SearchCode found for agency '{agency_uid}' "
+                        f"and provider '{provider_short_name}'"
+                    )
+                credentials = record["agency_creds"]
+                assert isinstance(
+                    credentials, dict
+                ), "agency credentials should be a dictionary"
+                assert (
+                    "SearchCode" in credentials
+                ), "agency credentials dictionary should have a SearchCode key"
+                return credentials["SearchCode"]
+
     @property
     def required(self):
         result = super().required
@@ -111,46 +177,79 @@ class AgencyDTO(BaseCompanyDTO):
         return result
 
 
-"""
-    "TerritoryID": SkipValue,
-    "Name": agencyForXML.name,
-    "SearchCode": SkipValue,  # application.agency.searchCode, ## for now we have no search code for Pavo
-    "ContactName": agencyForXML.contact.name,
-    "Phone": agencyForXML.contact.phone,
-    "Fax": agencyForXML.contact.fax,
-    "Email": agencyForXML.contact.email,
-    "Address1": agencyForXML.addresses.business.address1,
-    "Address2": agencyForXML.addresses.business.address2,
-    "City": agencyForXML.addresses.business.city,
-    "State": agencyForXML.addresses.business.state.value,
-    "Zip": agencyForXML.addresses.business.zip,
-    "ExternalCompanyGuid": SkipValue,
-    "AddIfNotFound": True,
-"""
+class BaseIntermediaryDTO(BaseCompanyDTO):
+    @classmethod
+    async def from_uid(cls, uid: str, provider_short_name: str):
+        record = await cls.get_record(uid, provider_short_name)
+        d = {
+            "Name": record["intermediary_name"],
+            "SearchCode": cls.__get_search_code_from_record(record),
+            "ContactName": record["contact"].get("name", None),
+            "Phone": record["contact"].get("phone", None),
+            "Fax": record["contact"].get("fax", None),
+            "Email": record["contact"].get("email", None),
+            "Address1": record["addresses"]["business"]["address1"],
+            "Address2": record["addresses"]["business"].get("address2", None),
+            "City": record["addresses"]["business"]["city"],
+            "State": record["addresses"]["business"]["state"],
+            "Zip": record["addresses"]["business"]["zip"],
+            # TODO!! not sure FinancePro will take our UIDs as GUIDs
+            # they're listed in the XML schema as actual "GUIDs"
+            # which may mean they have to be RFC-4122
+            "ExternalCompanyGuid": uid,
+        }
+        return cls(**d)
+
+    @classmethod
+    async def get_search_code(cls, uid: str, provider_short_name: str):
+        """
+        Pulls just the search code for a given intermediary UID.
+        Chiefly for setting Agency.OwnerSearchCode.
+        Hits the database, so if you are also getting the whole record,
+        just use `cls.get_record()`.
+        """
+        record = await cls.get_record(uid, provider_short_name)
+        return cls.__get_search_code_from_record(record)
+
+    @classmethod
+    def __get_search_code_from_record(cls, record: dict) -> str:
+        credentials = record["intermediary_creds"]
+        assert isinstance(
+            credentials, dict
+        ), "intermediary credentials should be a dictionary"
+        assert (
+            "SearchCode" in credentials
+        ), "intermediary credentials dictionary should have a SearchCode key"
+        return credentials["SearchCode"]
+
+    @classmethod
+    async def get_record(uid: str, provider_short_name: str):
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                record = cursor.execute(
+                    """
+                    select pi.*
+                    from mapping.provider_intermediary pi
+                        join reference.provider p
+                            on pi.provider_uid = p.provider_uid
+                    where p.short_name = %(provider_short_name)s
+                        and pi.intermediary_uid = %(uid)s;
+                    """,
+                    {"uid": uid, "provider_short_name": provider_short_name},
+                ).fetchone()
+                if not record:
+                    raise NotFoundError(
+                        f"no mapping found for intermediary '{uid}' "
+                        f"and provider '{provider_short_name}'"
+                    )
+        return record
 
 
-class GeneralAgencyDTO(BaseCompanyDTO):
+class GeneralAgencyDTO(BaseIntermediaryDTO):
     pass
 
 
-"""
-        "TerritoryID": SkipValue,
-        "Name": properties["intermediary_name"],
-        "SearchCode": search_code,
-        "ContactName": contact.get("name", SkipValue),
-        "Phone": contact.get("phone", SkipValue),
-        "Fax": contact.get("fax", SkipValue),
-        "Email": contact.get("email", SkipValue),
-        "Address1": address.get("address1", SkipValue),
-        "Address2": address.get("address2", SkipValue),
-        "City": address.get("city", SkipValue),
-        "State": address.get("state", SkipValue),
-        "Zip": address.get("zip"),
-        "ExternalCompanyGuid": SkipValue,
-"""
-
-
-class BrokerDTO(BaseCompanyDTO):
+class BrokerDTO(BaseIntermediaryDTO):
     pass
 
 
