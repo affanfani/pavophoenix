@@ -1,7 +1,7 @@
 from typing import Generator
 from psycopg.rows import dict_row
 from app.utils import db
-from . import base
+from . import base, application as app
 
 
 class QuoteParameters(base.PavoBase):
@@ -16,11 +16,6 @@ class QuoteParameters(base.PavoBase):
 
 async def generate_quote_parameters(application) -> Generator[QuoteParameters]:
     # TODO FUTURE we may vary the quote parameters based on the application
-    # maybe we'd do the import within the function definition to avoid circular imports
-    # feel free to axe this for now if it makes trouble
-    from . import application as app
-
-    # NOTE otherwise it's pretty simple
     with db.pool.connection() as connection:
         with connection.cursor(row_factory=dict_row) as cursor:
             providers = cursor.execute(

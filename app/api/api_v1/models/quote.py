@@ -1,4 +1,4 @@
-from typing import Optional, Any
+from typing import Optional, Any, Generator
 import decimal
 from datetime import date
 from copy import deepcopy
@@ -209,7 +209,7 @@ class Quote(BaseQuote):
     ga_intermediary_uid: Optional[str]
     ga_short_name: Optional[str]
     external_id: Optional[str]
-    _has_new_uid: bool = PrivateAttr()
+    _synced_with_db: bool = PrivateAttr()
 
     def to_dto(self) -> QuoteResponseDTO:
         d = self.dict()
@@ -222,6 +222,11 @@ class Quote(BaseQuote):
         d["policies"] = [PolicyQuoteResponseDTO(**policy) for policy in d["policies"]]
         d["provider"] = self.parameters.provider_name
         return QuoteResponseDTO(**d)
+
+    @classmethod
+    async def yield_from_application(cls, obj: appl.InternalApplication) -> Generator:
+        for quote_parameters in qp.generate_quote_parameters(obj):
+            yield cls.from_application(obj, quote_params=quote_parameters)
 
     @classmethod
     async def from_application(
@@ -247,14 +252,53 @@ class Quote(BaseQuote):
             # depending on the answer, maybe set the booleans here or in the defaults above.
         }
         result = cls(**d)
-        result._has_new_uid = True
+        result._synced_with_db = False
 
     @classmethod
     async def from_id(cls, uid: str):
         quote = cls(uid=uid)
         quote_record = await quote.get_record()
         await quote.update_from_record(quote_record, update_application=True)
+        quote._synced_with_db = True
         return quote
+
+    async def save_to_db_and_update_policy_quote_ids(self):
+        """
+        Save a new record to the database from this object.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a new policy.
+        """
+        record = self.to_record()
+        for skip in ["ga_intermediary_uid", "ga_short_name"]:
+            record.pop(skip, None)
+        query = db.insert(record.keys(), "funnel", "quote")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
+        for policy_quote in self.policies:
+            policy_quote.save_to_db_and_update_object_id()
+        self._synced_with_db = True
+        return
+
+    async def update_db(self):
+        """
+        Update the database, based on this object and its UID.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a patch policy.
+        """
+        record = self.to_record()
+        for skip in ["ga_intermediary_uid", "ga_short_name"]:
+            record.pop(skip, None)
+        query = db.update(record.keys(), "quote_uid", "funnel", "quote")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
+        for policy_quote in self.policies:
+            policy_quote.update_db()
+        self._synced_with_db = True
+        return
 
     @classmethod
     async def from_record(cls, record: dict):
@@ -262,6 +306,7 @@ class Quote(BaseQuote):
         If you have a dictionary shaped like a database record,
         use this to turn it into a Quote object.
         """
+        # NOTE QUESTION not entirely sure when we'd use this
         translations = {"quote_uid": "uid", "quote_parameters": "parameters"}
         d = {translations.get(k, k): v for k, v in record.items()}
         d["application"] = await appl.InternalApplication.from_uid(d["application_uid"])
@@ -269,6 +314,8 @@ class Quote(BaseQuote):
         pq_records = await result.get_policy_quote_records()
         if pq_records:
             result.update_policy_quotes_from_records(pq_records)
+        # NOTE unknown w/in this function whether it's technically synced with the DB
+        result._synced_with_db = None
         return result
 
     async def update_from_record(
@@ -279,7 +326,7 @@ class Quote(BaseQuote):
     ):
         """
         If you have a Quote object, and a dictionary shaped like a database record,
-        use this to udpate your Quote object with the values in the dictionary.
+        use this to update your Quote object with the values in the dictionary.
         """
         # TODO consider: this is modify-in-place. do we want that?
         # used above in Quote.from_uid(uid)
@@ -294,9 +341,16 @@ class Quote(BaseQuote):
         if update_policy_quotes:
             records = self.get_policy_quote_records()
             self.update_policy_quotes_from_records(records)
+        # NOTE unknown w/in this function whether it's technically synced with the DB
+        # but if it was, it's changed now lol
+        self._synced_with_db = None
+        return
 
     def update_policy_quotes_from_records(self, records: dict):
         self.policies = [PolicyQuote.from_record(record) for record in records]
+        # NOTE unknown w/in this function whether it's technically synced with the DB
+        # but if it was, it's changed now lol
+        self._synced_with_db = None
         return
 
     async def get_record(self) -> Optional[dict]:
@@ -342,7 +396,7 @@ class Quote(BaseQuote):
                     """,
                     {"uid": self.uid},
                 ).fetchall()
-                return None if not len(records) else records
+        return None if not len(records) else records
 
     def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
@@ -358,43 +412,6 @@ class Quote(BaseQuote):
         """Create a list of dictionaries shaped like a database recordset out of this object's policy quotes."""
         return [policy_quote.to_record() for policy_quote in self.policies]
 
-    async def save_to_db_and_update_policy_quote_ids(self):
-        """
-        Save a new record to the database from this object.
-        First calls self.to_record(); you don't need to call that separately.
-        Generally for when this is a new policy.
-        """
-        record = self.to_record()
-        for skip in ["ga_intermediary_uid", "ga_short_name"]:
-            record.pop(skip, None)
-        query = db.insert(record.keys(), "funnel", "quote")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
-        self._has_new_uid = False
-        for policy_quote in self.policies:
-            policy_quote.save_to_db_and_update_object_id()
-        return
-
-    async def update_db(self):
-        """
-        Update the database, based on this object and its UID.
-        First calls self.to_record(); you don't need to call that separately.
-        Generally for when this is a patch policy.
-        """
-        record = self.to_record()
-        for skip in ["ga_intermediary_uid", "ga_short_name"]:
-            record.pop(skip, None)
-        query = db.update(record.keys(), "quote_uid", "funnel", "quote")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
-        for policy_quote in self.policies:
-            policy_quote.update_db()
-        return
-
     @property
-    def has_new_uid(self):
-        return self._has_new_uid
+    def synced_with_db(self):
+        return self._synced_with_db
