@@ -2,7 +2,7 @@ from typing import Optional, Any
 import decimal
 from datetime import date
 from copy import deepcopy
-from pydantic import Field, PrivateAttr
+from pydantic import Field, PrivateAttr, HttpUrl
 from psycopg.rows import dict_row
 from ksuid import KsuidMs
 from app.utils import db
@@ -171,11 +171,21 @@ class PolicyQuote(BasePolicyQuote):
         return
 
 
+class Agreement(base.PavoBase):
+    url: Optional[HttpUrl]
+
+
+class Agreements(base.PavoBase):
+    unsigned: Optional[Agreement]
+    signed: Optional[Agreement]
+
+
 class BaseQuote(base.PavoBase):
     uid: Optional[str]
     verified: Optional[bool]
     # policies and quote terms left for subclasses
     please_verify: Optional[dict[str, list[str]]]
+    agreements: Optional[Agreements]
 
 
 class QuoteResponseDTO(BaseQuote):
