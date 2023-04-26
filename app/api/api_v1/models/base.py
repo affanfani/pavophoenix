@@ -10,15 +10,26 @@ class PavoBase(BaseModel):
     A Pydantic BaseModel class with an overridden dict method that excludes None values in the response.
     """
 
-    # see https://github.com/tiangolo/fastapi/issues/3314#issuecomment-1399164161
-    # decorator solution below didn't do the trick, perhaps because the models are so nested
-    # https://github.com/tiangolo/fastapi/issues/3314#issuecomment-1003083891
     def dict(self, *args, **kwargs) -> dict[str, Any]:
         """
         Override the default dict method to exclude None values in the response
         """
+        # see https://github.com/tiangolo/fastapi/issues/3314#issuecomment-1399164161
+        # decorator solution below didn't do the trick, perhaps because the models are so nested
+        # https://github.com/tiangolo/fastapi/issues/3314#issuecomment-1003083891
         kwargs.pop("exclude_none", None)
         return super().dict(*args, exclude_none=True, **kwargs)
+
+    def to_record(self) -> Union[dict, str]:
+        """
+        Create a dictionary out of this object,
+        and hammer it into a format suitable for storage.
+        Many subclasses will need to override this; some will not.
+        Sometimes a class is always stored as a JSON string in a Postgres field (e.g. addresses, contact).
+        In those cases `to_record()` will in fact yield a string instead of a dictionary.
+        """
+        result = {k: v for k, v in self.__record_items()}
+        return result
 
     def __record_items(self) -> Generator:
         """
@@ -49,17 +60,6 @@ class PavoBase(BaseModel):
                 yield item.to_record()
             else:
                 yield item
-
-    def to_record(self) -> Union[dict, str]:
-        """
-        Create a dictionary out of this object,
-        and hammer it into a format suitable for storage.
-        Many subclasses will need to override this; some will not.
-        Sometimes a class is always stored as a JSON string in a Postgres field (e.g. addresses, contact).
-        In those cases `to_record()` will in fact yield a string instead of a dictionary.
-        """
-        result = {k: v for k, v in self.__record_items()}
-        return result
 
 
 # FOR REFERENCE on self.to_record() above:

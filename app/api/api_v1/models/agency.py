@@ -75,6 +75,8 @@ class Agency(base.PavoBase):
         result = cls(**d)
         if "intermediary_uid" in d:
             result._ga_intermediary_uid = d["intermediary_uid"]
+        else:
+            result._ga_intermediary_uid = None
         return result
 
     def update_from_record(self, record: dict):
@@ -157,10 +159,3 @@ class Agency(base.PavoBase):
     @property
     def has_new_uid(self):
         return self._has_new_uid
-
-
-class AgencyForXML(base.PavoBase):
-    name: str
-    addresses: address.EntityAddresses
-    contact: contact.ReachableContact
-    uid: str

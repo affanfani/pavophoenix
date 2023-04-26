@@ -305,6 +305,18 @@ class Policy(BasePolicy):
                 cursor.execute(query, record)
         return
 
+    def get_fee(self, fee_type: fee.PolicyLevelFeeType):
+        if not self.fees:
+            return None
+        for each_fee in self.fees:
+            if each_fee.type == fee_type:
+                return each_fee.amount
+        return None
+
+    @property
+    def lob_uid(self):
+        return self._lob_uid
+
     @property
     def has_new_uid(self):
         return self._has_new_uid

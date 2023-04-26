@@ -218,23 +218,24 @@ class Quote(BaseQuote):
         cls, obj: appl.InternalApplication, quote_params: qp.QuoteParameters
     ):
         """Create a Quote object out of an application and quote parameters."""
-        d = {}
-        d["uid"] = f"qt_{KsuidMs()}"
-        d["verified"] = False  # default to False until proven otherwise
-        d["policies"] = [PolicyQuote.from_policy(policy) for policy in obj.policies]
-        d["application_uid"] = obj.uid
-        d["application"] = deepcopy(obj)
-        d["provider_uid"] = quote_params.provider_uid
-        d["parameters"] = deepcopy(quote_params)
-        # TODO in the appl.InternalApplication code, add ga_intermediary_uid and ga_short_name from the agency
-        # maybe as a PrivateAttr, maybe not
-        # if not you can remove the line below
-        d["ga_intermediary_uid"] = obj.ga_intermediary_uid
-        d["ga_short_name"] = obj.ga_short_name
-        # external_id is set by the provider, as are quote terms of course
-        # leave please_verify for after retrieving quote
-        # TODO open question, in postgres how are nulls counted in boolean fields?
-        # depending on the answer, maybe set the booleans here or in the defaults above.
+        d = {
+            "uid": f"qt_{KsuidMs()}",
+            "verified": False,  # default to False until proven otherwise
+            "policies": [PolicyQuote.from_policy(policy) for policy in obj.policies],
+            "application_uid": obj.uid,
+            "application": deepcopy(obj),
+            "provider_uid": quote_params.provider_uid,
+            "parameters": deepcopy(quote_params),
+            # TODO in the appl.InternalApplication code, add ga_intermediary_uid and ga_short_name from the agency
+            # maybe as a PrivateAttr, maybe not
+            # if not you can remove the line below
+            "ga_intermediary_uid": obj.ga_intermediary_uid,
+            "ga_short_name": obj.ga_short_name,
+            # external_id is set by the provider, as are quote terms of course
+            # leave please_verify for after retrieving quote
+            # TODO open question, in postgres how are nulls counted in boolean fields?
+            # depending on the answer, maybe set the booleans here or in the defaults above.
+        }
         result = cls(**d)
         result._has_new_uid = True
 

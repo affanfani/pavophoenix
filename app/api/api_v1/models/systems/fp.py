@@ -1,14 +1,24 @@
 # TODO this file should actually be moved inside a `providers` directory
 # for some reason I couldn't get the imports to work
-from typing import Optional, Any, Literal
-import decimal, re
+from typing import Optional, Any, Literal, Generator
+import decimal, re, json
 from datetime import datetime, date
 from copy import deepcopy
+from pydantic import PrivateAttr
 from lxml import etree
 from zeep import xsd, helpers, Plugin, AsyncClient
 from psycopg.rows import dict_row
 from app.utils import io, db
-from .. import base, application as appl, quote, quote_parameters as qp, agency as agcy
+from .. import (
+    base,
+    application as appl,
+    quote,
+    quote_parameters as qp,
+    agency as agcy,
+    insured as insd,
+    policy as pol,
+    fee,
+)
 
 
 class NotFoundError(Exception):
@@ -25,19 +35,48 @@ class Base(base.PavoBase):
         # meant to be used recursively over a sprawling nested object
         # NOTE to use it, all you need to do is populate the list under def required(self)
         # with the keys that zeep says cannot be skipped
-        d = dict(self)
-        # remove any empty values, and loop through lists
-        for k, v in d.items():
+        return dict(self.__xmlish_items())
+
+    def __xmlish_items(self) -> Generator:
+        """
+        Generate key-value pairs for `for_xml()`.
+        """
+        for k, v in dict(self).items():
             if v is None:
-                d.pop(k)
-            if isinstance(v, list):
-                for item in v:
-                    if isinstance(item, Base):
-                        item = item.for_xml()
-        # add them back in as SkipValue if required
-        for r in self.required:
-            if not d.get(r, None):
-                d[r] = xsd.SkipValue
+                if k in self.required:
+                    # if it's missing but required for zeep XML validation,
+                    # set it to zeep's xsd.SkipValue constant,
+                    # which was intended for exactly this scenario
+                    yield k, xsd.SkipValue
+                else:
+                    # otherwise just skip it
+                    # no need to gum up our XML requests
+                    continue
+            elif isinstance(v, Base):
+                yield k, v.for_xml()
+            elif isinstance(v, list):
+                yield k, list(Base.__list_for_xml(v))
+            elif isinstance(v, date):
+                # TODO QUESTION do we need this?
+                # or does zeep handle this conversion for us?
+                # in any case this is the date format for FinancePro
+                yield k, f"{v}T00:00:00"
+            else:
+                # TODO QUESTION any other type conversions like that?
+                yield k, v
+
+    @classmethod
+    def __list_for_xml(cls, obj: list) -> Generator:
+        """
+        Helper for `__xmlish_items()` for `for_xml()`,
+        for when the value in question is a list,
+        which may have Base elements in it or may not.
+        """
+        for item in obj:
+            if isinstance(item, Base):
+                yield item.for_xml()
+            else:
+                yield item
 
     @property
     def required(self):
@@ -115,6 +154,7 @@ class AgencyDTO(BaseCompanyDTO):
 
     @classmethod
     async def from_agency(cls, obj: agcy.Agency, provider_short_name: str):
+        classes = cls.get_classes()
         d = {
             "Name": obj.name,
             "SearchCode": await cls.get_search_code(obj.uid, provider_short_name),
@@ -133,7 +173,7 @@ class AgencyDTO(BaseCompanyDTO):
             "ExternalCompanyGuid": obj.uid,
         }
         if obj.ga_uid:
-            d["OwnerSearchCode"] = BaseIntermediaryDTO.get_search_code(
+            d["OwnerSearchCode"] = classes["Intermediary"].get_search_code(
                 obj.ga_intermediary_uid, provider_short_name
             )
         return cls(**d)
@@ -144,7 +184,7 @@ class AgencyDTO(BaseCompanyDTO):
             with connection.cursor(row_factory=dict_row) as cursor:
                 record = cursor.execute(
                     """
-                    select *
+                    select pa.*
                     from mapping.provider_agency pa
                         join reference.provider p
                             on pa.provider_uid = p.provider_uid
@@ -170,6 +210,13 @@ class AgencyDTO(BaseCompanyDTO):
                 ), "agency credentials dictionary should have a SearchCode key"
                 return credentials["SearchCode"]
 
+    @classmethod
+    def get_classes(cls):
+        """
+        Override this to use your own classes.
+        """
+        return {"Intermediary": IntermediaryDTO}
+
     @property
     def required(self):
         result = super().required
@@ -177,7 +224,7 @@ class AgencyDTO(BaseCompanyDTO):
         return result
 
 
-class BaseIntermediaryDTO(BaseCompanyDTO):
+class IntermediaryDTO(BaseCompanyDTO):
     @classmethod
     async def from_uid(cls, uid: str, provider_short_name: str):
         record = await cls.get_record(uid, provider_short_name)
@@ -245,33 +292,61 @@ class BaseIntermediaryDTO(BaseCompanyDTO):
         return record
 
 
-class GeneralAgencyDTO(BaseIntermediaryDTO):
-    pass
-
-
-class BrokerDTO(BaseIntermediaryDTO):
-    pass
-
-
 class InsuranceCompanyDTO(BaseCompanyDTO):
-    pass
+    @classmethod
+    async def from_uid(cls, uid: str, provider_short_name: str):
+        record = await cls.get_record(uid, provider_short_name)
+        d = {
+            "Name": record["carrier_name"],
+            "SearchCode": cls.__get_search_code_from_record(record),
+            "ContactName": record["contact"].get("name", None),
+            "Phone": record["contact"].get("phone", None),
+            "Fax": record["contact"].get("fax", None),
+            "Email": record["contact"].get("email", None),
+            "Address1": record["addresses"]["business"]["address1"],
+            "Address2": record["addresses"]["business"].get("address2", None),
+            "City": record["addresses"]["business"]["city"],
+            "State": record["addresses"]["business"]["state"],
+            "Zip": record["addresses"]["business"]["zip"],
+            # TODO!! not sure FinancePro will take our UIDs as GUIDs
+            # they're listed in the XML schema as actual "GUIDs"
+            # which may mean they have to be RFC-4122
+            "ExternalCompanyGuid": uid,
+        }
+        return cls(**d)
 
+    @classmethod
+    def __get_search_code_from_record(cls, record: dict) -> str:
+        credentials = record["carrier_creds"]
+        assert isinstance(
+            credentials, dict
+        ), "carrier credentials should be a dictionary"
+        assert (
+            "SearchCode" in credentials
+        ), "carrier credentials dictionary should have a SearchCode key"
+        return credentials["SearchCode"]
 
-"""
-        "TerritoryID": SkipValue,
-        "Name": properties["carrier_name"],
-        "SearchCode": search_code,
-        "ContactName": contact.get("name", SkipValue),
-        "Phone": contact.get("phone", SkipValue),
-        "Fax": contact.get("fax", SkipValue),
-        "Email": contact.get("email", SkipValue),
-        "Address1": address.get("address1", SkipValue),
-        "Address2": address.get("address2", SkipValue),
-        "City": address.get("city", SkipValue),
-        "State": address.get("state", SkipValue),
-        "Zip": address.get("zip"),
-        "ExternalCompanyGuid": SkipValue,
-"""
+    @classmethod
+    async def get_record(uid: str, provider_short_name: str):
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                record = cursor.execute(
+                    """
+                    select pc.*
+                    from mapping.provider_carrier pc
+                        join reference.provider p
+                            on pi.provider_uid = p.provider_uid
+                    where p.short_name = %(provider_short_name)s
+                        and pi.carrier_uid = %(uid)s;
+                    """,
+                    {"uid": uid, "provider_short_name": provider_short_name},
+                ).fetchone()
+                if not record:
+                    raise NotFoundError(
+                        f"no mapping found for carrier '{uid}' "
+                        f"and provider '{provider_short_name}'"
+                    )
+        return record
 
 
 class InsuredDTO(Base):
@@ -303,6 +378,30 @@ class InsuredDTO(Base):
     RiskCountry: Optional[str]
     RiskZip: Optional[str]
 
+    @classmethod
+    def from_insured(cls, obj: insd.Insured):
+        # NOTE doesn't need to be async; doesn't interact with the DB or anything else
+        d = {
+            # NOTE skipping FEIN, DateOfBirth, DUNS, AgentCustomerID (though this could be our uid?), YearsInBusiness, Notes
+            # TODO skipping SearchCode for the moment. Asked Capital: Can we use our UID for that?
+            "Name": obj.name,
+            "Address1": obj.addresses.business.address1,
+            "Address2": obj.addresses.business.address2,
+            "City": obj.addresses.business.city,
+            "State": obj.addresses.business.state,
+            "Zip": obj.addresses.business.zip,
+            "Phone": obj.contact.phone,
+            "Fax": obj.contact.fax,
+            "Email": obj.contact.email,
+            "DBAName": obj.dba,
+            "ContactName": obj.contact.name,
+            # TODO!! not sure FinancePro will take our UIDs as GUIDs
+            # they're listed in the XML schema as actual "GUIDs"
+            # which may mean they have to be RFC-4122
+            "ExternalCompanyGuid": obj.uid,
+        }
+        return cls(**d)
+
     @property
     def required(self):
         return [
@@ -313,30 +412,10 @@ class InsuredDTO(Base):
         ]
 
 
-"""
-            # TODO Russell actually says we "should" use searchCodes to identify insureds.
-            # should we consider using something there? maybe wait till we're matching them uniquely?
-            "SearchCode": SkipValue,  # application.insured.searchCode,
-            "Name": application.insured.name,
-            "Address1": application.insured.addresses.business.address1,
-            "Address2": application.insured.addresses.business.address2,
-            "City": application.insured.addresses.business.city,
-            "State": application.insured.addresses.business.state.value,
-            "Country": "US",
-            "Zip": application.insured.addresses.business.zip,
-            "Phone": application.insured.contact.phone,
-            "Fax": application.insured.contact.fax,
-            "Email": application.insured.contact.email,
-            "YearsInBusiness": SkipValue,
-            "DBAName": application.insured.dba,
-            "InsuredExternalGuid": SkipValue,
-            "UseRiskAddress": SkipValue,
-"""
-
-
 class PolicyDTO(Base):
     # TODO QUESTION on InceptionDate, ExpirationDate, DateEntered, and LastModifiedDate:
     # originally a datetime like "0001-01-01T00:00:00". will datetime.date work?
+
     SiteID: Optional[int]
     ID: Optional[int]
     ReferenceNumber: Optional[str]
@@ -374,8 +453,168 @@ class PolicyDTO(Base):
     QuoteID: Optional[int]
     ActivatedPolicyID: Optional[int]
     InsuranceCompany: Optional[InsuranceCompanyDTO]
-    GeneralAgency: Optional[GeneralAgencyDTO]
-    Broker: Optional[BrokerDTO]
+    GeneralAgency: Optional[IntermediaryDTO]
+    Broker: Optional[IntermediaryDTO]
+    _defaulted: Optional[dict[str, Any]] = PrivateAttr()
+
+    @classmethod
+    def yield_from_quote(cls, obj: quote.Quote) -> Generator:
+        for policy_quote in obj.policies:
+            yield cls.from_quote(policy_quote.policy_uid)
+
+    @classmethod
+    def from_quote(cls, obj: quote.Quote, policy_uid: str):
+        classes = cls.get_classes()
+        # TODO!! requires an Application.get_policy() method
+        p = obj.application.get_policy(policy_uid)
+        if p.policy_term_unit != "months":
+            raise NotImplementedError(
+                "currently all policy terms are measured in months"
+            )
+        # NOTE: these do not ever make sense to be defaulted
+        d = {
+            "ReferenceNumber": policy_uid,
+            "InsuranceCompany": classes["InsuranceCompany"].from_uid(p.carrier.uid),
+            "CoverageType": cls.get_lob_alias(p.lob_uid),
+            "GrossPremium": p.premium,
+        }
+        # NOTE all of these should be populated
+        # not just officially (via SkipValue) but really
+        # because they're important
+        # NOTE some of these probably should be defaultable either
+        # but I'm leaving the door open
+        defaultable = {
+            "InceptionDate": "inception_date",
+            "ExpirationDate": "expiration_date",
+            "PolicyNumber": "policy_number",
+            "MinEarnedPercent": "minimum_earned_percent",
+            "PolicyTerm": "policy_term",
+            "ShortRate": "has_short_rate_terms",
+            "CancelTerms": "days_to_cancel",
+            "PUCFilings": "has_filings",
+        }
+        defaulted = cls.get_defaults(obj, policy_uid)
+        missing = []
+        for k, v in defaultable.items():
+            this_value = getattr(p, v)
+            if this_value is not None:
+                d[k] = this_value
+                defaulted.pop(k, None)
+            elif v not in defaulted:
+                missing.append(v)
+            else:
+                d[k] = defaulted[v]
+        if len(missing):
+            # TODO LOW PRIORITY this is crappy error handling
+            # but it shouldn't really happen
+            raise Exception(
+                f"policy '{policy_uid}' is missing these fields, "
+                f"with no default: {json.dumps(missing, indent=4)}"
+            )
+        # NOTE currently only the first 2 of these are implemented
+        # but they're all possible now! 🎉
+        fee_types = {
+            "PolicyFee": fee.PolicyLevelFeeType.POLICY_FEE,
+            "TaxStampFee": fee.PolicyLevelFeeType.TAX_STAMP_FEE,
+            "BrokerFee": fee.PolicyLevelFeeType.BROKER_FEE,
+            "InspectionFee": fee.PolicyLevelFeeType.INSPECTION_FEE,
+        }
+        for k, v in fee_types:
+            amount = p.get_fee(v)
+            if amount is not None:
+                d[k] = amount
+        # NOTE add entities
+        d.update(cls.get_entities(obj, policy_uid))
+        result = cls(**d)
+        # NOTE remember which fields have been defaulted
+        result._defaulted = defaulted
+        return result
+
+    @classmethod
+    def get_entities(
+        cls, obj: quote.Quote, policy_uid: str
+    ) -> dict[str, IntermediaryDTO]:
+        """
+        Hammer the quote's intermediaries into a format FinancePro understands.
+
+        In FinancePro, if the agency has a true "GeneralAgency", they are always first,
+        and there's still room for a second under the "Broker" field.
+        If the agency is not coming through a GeneralAgency, there is room for 2:
+        the first as GA, the second as broker.
+        """
+        classes = cls.get_classes()
+        entities, entity_names = [], ["GeneralAgency", "Broker"]
+        # TODO!! requires Application.ga_intermediary_uid
+        if obj.application.ga_intermediary_uid:
+            entities.append(
+                classes["Intermediary"].from_uid(obj.application.ga_intermediary_uid)
+            )
+        # TODO!! requires an Application.get_policy() method
+        p = obj.application.get_policy(policy_uid)
+        if p.intermediaries_same_as_application:
+            if obj.application.intermediaries:
+                # TODO!! needs an application.get_intermediary(placement: int)
+                for i in range(1, len(obj.application.intermediaries) + 1):
+                    entities.append(
+                        classes["Intermediary"].from_uid(
+                            obj.application.get_intermediary(i)
+                        )
+                    )
+        else:
+            if p.intermediaries:
+                # TODO!! needs a policy.get_intermediary(placement: int)
+                for i in range(1, len(p.intermediaries) + 1):
+                    entities.append(
+                        classes["Intermediary"].from_uid(p.get_intermediary(i))
+                    )
+        return dict(zip(entity_names[: len(entities)], entities))
+
+    @classmethod
+    async def get_lob_alias(cls, lob_uid: str, provider_short_name: str) -> str:
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                record = cursor.execute(
+                    """
+                    select pl.*
+                    from mapping.provider_lob pl
+                        join reference.provider p
+                            on pa.provider_uid = p.provider_uid
+                    where p.short_name = %(provider_short_name)s
+                        and pa.lob_uid = %(lob_uid)s;
+                    """,
+                    {
+                        "lob_uid": lob_uid,
+                        "provider_short_name": provider_short_name,
+                    },
+                ).fetchone()
+                if not record:
+                    raise NotFoundError(
+                        f"no mapping found for line of business '{lob_uid}' "
+                        f"and provider '{provider_short_name}'"
+                    )
+                return record["lob_alias"]
+
+    @classmethod
+    def get_defaults(cls, obj: quote.Quote, policy_uid: str) -> Optional[dict]:
+        # TODO!! requires Application.get_policy()
+        lobs_with_filings = []
+        return {
+            "minimum_earned_percent": 0,
+            "has_short_rate_terms": False,
+            "days_to_cancel": 10,
+            "has_filings": obj.application.get_policy(policy_uid).lob
+            in lobs_with_filings,
+        }
+
+    @classmethod
+    def get_classes(cls):
+        """
+        Override this to use your own classes.
+        """
+        return {
+            "InsuranceCompany": InsuranceCompanyDTO,
+            "Intermediary": IntermediaryDTO,
+        }
 
     @property
     def required(self):
@@ -415,57 +654,6 @@ class PolicyDTO(Base):
         ]
 
 
-"""
-            "SiteID": SkipValue,
-            "ID": SkipValue,
-            "InsuranceCompanyID": SkipValue,
-            "GeneralAgentID": SkipValue,
-            "BrokerID": SkipValue,
-            "InceptionDate": f"{policy.inceptionDate}T00:00:00",
-            "ExpirationDate": f"{policy.expirationDate}T00:00:00",
-            "PolicyNumber": policy.policyNumber,
-            "CoverageType": lob,
-            "GrossPremium": str(policy.premium),
-            # "MinEarnedPercent": policy.minimumEarnedPercent or SkipValue, BENJAMIN skipped this for now as it wasnt on sample request
-            "MinEarnedPercent": SkipValue,
-            "MinDownPayPercent": SkipValue,
-            # "PolicyFee": policy_level_fees[models.PolicyLevelFeeType.POLICY_FEE],
-            "PolicyFee": 1,
-            "PolicyTerm": policy.policyTerm,
-            "MinDownPayment": SkipValue,
-            # "TaxStampFee": policy_level_fees[models.PolicyLevelFeeType.TAX_STAMP_FEE],
-            # "BrokerFee": policy_level_fees[models.PolicyLevelFeeType.BROKER_FEE],
-            # "InspectionFee": policy_level_fees[
-            #     models.PolicyLevelFeeType.INSPECTION_FEE
-            # ],
-            "TaxStampFee": 1,
-            "BrokerFee": 1,
-            "InspectionFee": 1,
-            "UnearnedFees": SkipValue,
-            "DownPayment": SkipValue,
-            "AmountFinanced": SkipValue,
-            "DateEntered": SkipValue,
-            "PolicyType": SkipValue,
-            "EnteredByUserID": SkipValue,
-            "FLDocStampFee": SkipValue,
-            # "ShortRate": policy.hasShortRateTerms,
-            "ShortRate": SkipValue,  # Benjamin another skip here. Not entirely sure where this comes from along with the others
-            "Auditable": SkipValue,
-            "CancelTerms": SkipValue,
-            # "PUCFilings": policy.hasFilings,
-            "PUCFilings": SkipValue,  # Todo make our incoming request Policy fully accomodate all these values and then fill them in again. Not entirely sure why they dont.
-            "AccountPolicyID": SkipValue,
-            "LastModifiedByUserID": SkipValue,
-            "LastModifiedDate": SkipValue,
-            "QuoteID": SkipValue,
-            "ActivatedPolicyID": SkipValue,
-            "InsuranceCompany": {
-                k: v for k, v in insurance_company.items() if v is not None
-            },
-            "GeneralAgency": {k: v for k, v in general_agency.items() if v is not None},
-"""
-
-
 class QuoteDTO(Base):
     # TODO QUESTION on EffectiveDate and FirstPaymentDue:
     # originally a datetime like "0001-01-01T00:00:00". will datetime.date work?
@@ -473,7 +661,10 @@ class QuoteDTO(Base):
     Agency: Optional[AgencyDTO]
     Insured: Optional[InsuredDTO]
     ReferenceNumber: Optional[str]
-    AccountType: Optional[Literal["Unspecified", "Commercial", "Personal"]]
+    # TODO SOMEDAY PaymentFrequency and even AccountType may vary in the far future
+    AccountType: Optional[
+        Literal["Unspecified", "Commercial", "Personal"]
+    ] = "Commercial"
     PaymentFrequency: Optional[
         Literal[
             "Unspecified",
@@ -484,7 +675,7 @@ class QuoteDTO(Base):
             "MonthlyPostPayDown",
             "Annual",
         ]
-    ]
+    ] = "Monthly"
     InsuredPaymentMethod: Optional[
         Literal["Unspecified", "Coupons", "ACH", "CreditCard", "Statements"]
     ]
@@ -505,7 +696,7 @@ class QuoteDTO(Base):
     Locked: Optional[bool]
     AltFinanceAgreementURL: Optional[str]
     ReturnActivatedAccountURL: Optional[str]
-    CalculateQuote: Optional[bool]
+    CalculateQuote: Optional[bool] = True
     OriginationState: Optional[str]
     StateForLaws: Optional[
         Literal["Unspecified", "Agent", "Insured", "InsuredRisk", "Other"]
@@ -516,9 +707,42 @@ class QuoteDTO(Base):
     FinanceCharge: Optional[decimal.Decimal]
     AgentCompensation: Optional[decimal.Decimal]
     Policies: Optional[list[PolicyDTO]]
-    SaveQuote: Optional[bool]
+    SaveQuote: Optional[bool] = True
     PrevailFee: Optional[decimal.Decimal]
     FundingDelayDays: Optional[int]
+
+    @classmethod
+    def from_quote(cls, obj: quote.Quote):
+        classes = cls.get_classes()
+        d = {
+            # NOTE skipping ExternalQuoteGuid; using ReferenceNumber instead
+            "Agency": classes["Agency"].from_agency(
+                agcy.Agency.from_uid(obj.application.agency_uid)
+            ),
+            "Insured": classes["Insured"].from_insured(
+                insd.Insured.from_uid(obj.application.insured_uid)
+            ),
+            "ReferenceNumber": obj.uid,
+            "Policies": list(classes["Policy"].yield_from_quote(obj)),
+        }
+        # NOTE currently none of these are implemented
+        # but they're all possible now! 🎉
+        fee_types = {
+            "TaxStampFee": fee.ApplicationLevelFeeType.SETUP_FEE,
+            "PolicyFee": fee.ApplicationLevelFeeType.DOC_STAMP_FEE,
+        }
+        for k, v in fee_types:
+            amount = obj.application.get_fee(v)
+            if amount is not None:
+                d[k] = amount
+        return cls(**d)
+
+    @classmethod
+    def get_classes(cls):
+        """
+        Override this to use your own classes.
+        """
+        return {"Agency": AgencyDTO, "Insured": InsuredDTO, "Policy": PolicyDTO}
 
     @property
     def required(self):
@@ -573,6 +797,12 @@ class Data(Base):
     headers: Optional[AuthHeaderDTO]
     agreement_url: Optional[str]
 
+    @classmethod
+    async def from_quote(cls, obj: quote.Quote):
+        classes = cls.get_classes()
+        d = {"quote": deepcopy(obj), "quote_request": classes["Quote"].from_quote(obj)}
+        return cls(**d)
+
     def for_lake(self):
         result = self.dict()
         result.pop("headers", None)
@@ -592,6 +822,13 @@ class Data(Base):
             self.quote_response is not None
         ), "must have a quote before requesting a PFA"
         return {"quoteID": self.quote_response.QuoteID, "_soapheaders": self.headers}
+
+    @classmethod
+    def get_classes(cls):
+        """
+        Override this to use your own classes.
+        """
+        return {"Quote": QuoteDTO}
 
 
 class Connector:
@@ -684,56 +921,6 @@ class Connector:
         # TODO maybe there's a better word than "type"?
         # that word is so overused.
         return d
-
-
-"""
-                "Agency": {k: v for k, v in agency.items() if v is not None},
-                "Insured": {k: v for k, v in insured.items() if v is not None},
-                "AccountType": application.type,
-                "PaymentFrequency": "Monthly",
-                "InsuredPaymentMethod": SkipValue,
-                # "SetupFee": application_level_fees[
-                #     models.ApplicationLevelFeeType.SETUP_FEE
-                # ],
-                "SetupFee": 1.0,
-                "OverrideCalc": SkipValue,
-                "Renewal": SkipValue,
-                "NumberOfPayments": SkipValue,
-                "NumPaymentsTowardsDown": SkipValue,
-                "AmountFinanced": SkipValue,
-                "DownPayment": SkipValue,
-                "PaymentAmount": SkipValue,
-                "InterestRate": SkipValue,
-                "FirstPaymentDue": SkipValue,
-                "EffectiveAPR": SkipValue,
-                # "DocStampFee": application_level_fees[
-                #     models.ApplicationLevelFeeType.DOC_STAMP_FEE
-                # ],
-                "DocStampFee": 1.0,
-                "BaseInterestRate": SkipValue,
-                "ExternalQuoteGuid": SkipValue,
-                "Locked": SkipValue,
-                "CalculateQuote": True,
-                "StateForLaws": SkipValue,
-                "TotalGrossPremium": SkipValue,
-                "EffectiveDate": SkipValue,
-                "FinanceCharge": SkipValue,
-                "AgentCompensation": SkipValue,
-                "Policies": {
-                    "Policy": [
-                        get_policy_for_quote_request(
-                            p, provider=pf_provider, application=application
-                        )
-                        for p in application.policies
-                    ]
-                },
-                "SaveQuote": True,
-                "PrevailFee": SkipValue,
-                "FundingDelayDays": SkipValue,
-            },
-            "replaceExisting": SkipValue,
-            "_soapheaders": soap_headers,
-"""
 
 
 class PatchXml(Plugin):
