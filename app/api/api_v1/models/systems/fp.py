@@ -2,7 +2,7 @@
 # for some reason I couldn't get the imports to work
 from typing import Optional, Any, Literal
 import decimal, re
-from datetime import date
+from datetime import datetime, date
 from copy import deepcopy
 from lxml import etree
 from zeep import xsd, helpers, Plugin, AsyncClient
@@ -17,10 +17,14 @@ class Base(base.PavoBase):
         # NOTE to use it, all you need to do is populate the list under def required(self)
         # with the keys that zeep says cannot be skipped
         d = dict(self)
-        # remove any empty values
+        # remove any empty values, and loop through lists
         for k, v in d.items():
             if v is None:
                 d.pop(k)
+            if isinstance(v, list):
+                for item in v:
+                    if isinstance(item, Base):
+                        item = item.for_xml()
         # add them back in as SkipValue if required
         for r in self.required:
             if not d.get(r, None):
@@ -34,9 +38,6 @@ class Base(base.PavoBase):
         if not application:
             # TODO of course implement appl.InternalApplication.from_uid()
             application = appl.InternalApplication.from_uid(self.application_uid)
-
-
-from ..providers import capital
 
 
 class LoginDTO(Base):
@@ -462,15 +463,21 @@ class QuoteResponseDTO(Base):
     Quote: Optional[QuoteDTO]
 
 
-class ProviderDTO(Base):
+class Data(Base):
     """
-    Each provider has to have ways to build their own quote_request and headers from an internal quote.
+    Each FinancePro provider has to have ways to build their own quote_request and headers from an internal quote.
     """
 
+    quote: quote.Quote
     quote_request: Optional[QuoteDTO]
     quote_response: Optional[QuoteResponseDTO]
     headers: Optional[AuthHeaderDTO]
     agreement_url: Optional[str]
+
+    def for_lake(self):
+        result = self.dict()
+        result.pop("headers", None)
+        return result
 
     @property
     def quote_request_params(self) -> dict:
@@ -488,19 +495,22 @@ class ProviderDTO(Base):
         return {"quoteID": self.quote_response.QuoteID, "_soapheaders": self.headers}
 
 
-class FP:
-    dto: Optional[ProviderDTO]
+class Connector:
+    data: Optional[Data]
 
     def __init__(self):
         self.url = "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl"
         self.patch = PatchXml()
         self.client = AsyncClient(wsdl=self.url, plugins=[self.patch])
-        self.service = self.client.bind("QuoteService", "QuoteServiceSoap12")
+        self.service_values = {"bind": "QuoteService", "to": "QuoteServiceSoap12"}
+        self.service = self.client.bind(
+            self.service_values["bind"], self.service_values["to"]
+        )
         return
 
     @classmethod
-    def from_dto_object(cls, obj: ProviderDTO):
-        return cls(dto=deepcopy(obj))
+    def from_data_object(cls, obj: Data):
+        return cls(data=deepcopy(obj))
 
     def get_quote_request_xml(self) -> str:
         """
@@ -508,7 +518,7 @@ class FP:
         For debugging.
         """
         request_message = self.client.create_message(
-            self.service, "SubmitQuote", **self.dto.quote_request_params
+            self.service, "SubmitQuote", **self.data.quote_request_params
         )
         request_string = etree.tostring(
             etree.ElementTree(request_message), pretty_print=True, encoding=str
@@ -519,12 +529,13 @@ class FP:
         """
         Grab the quote, and update this object with the result!
         """
+        await self.to_lake("SubmitQuote", "request")
         response_message = await self.service.SubmitQuote(
-            **self.dto.quote_request_params
+            **self.data.quote_request_params
         )
-        # NOTE hey Jonah this is the fucking money right here, this is what we get back
         response_dict = helpers.serialize_object(response_message)
-        self.dto.quote_response = QuoteResponseDTO(**response_dict)
+        self.data.quote_response = QuoteResponseDTO(**response_dict)
+        await self.to_lake("SubmitQuote", "response")
         return
 
     def get_agreement_request_xml(self) -> str:
@@ -533,7 +544,7 @@ class FP:
         For debugging.
         """
         request_message = self.client.create_message(
-            self.service, "GetQuoteAgreementURL", **self.dto.agreement_request_params
+            self.service, "GetQuoteAgreementURL", **self.data.agreement_request_params
         )
         request_string = etree.tostring(
             etree.ElementTree(request_message), pretty_print=True, encoding=str
@@ -544,11 +555,36 @@ class FP:
         """
         Grab the PFA URL, and update this object with the result!
         """
+        await self.to_lake("GetQuoteAgreementURL", "request")
         response_message = await self.service.GetQuoteAgreementURL(
-            **self.dto.agreement_request_params
+            **self.data.agreement_request_params
         )
-        self.dto.agreement_url = helpers.serialize_object(response_message)
+        self.data.agreement_url = helpers.serialize_object(response_message)
+        await self.to_lake("GetQuoteAgreementURL", "response")
         return
+
+    async def to_lake(
+        self,
+        method: Literal["SubmitQuote", "GetQuoteAgreementURL"],
+        type: Literal["request", "response"],
+    ):
+        # TODO PSEUDOCODE this will not work we need to code it
+        # but it will pass for now without sending anything to the data lake
+        # SOMETHING LIKE THIS
+        d = {
+            "url": self.url,
+            "service": {self.service_values["bind"]: self.service_values["to"]},
+            "method": method,
+            "type": type,
+            "timestamp": datetime.now().isoformat(),
+            "data": self.data.for_lake(),
+        }
+        # AND THEN DON'T JUST RETURN d; SEND IT TO THE DATA LAKE (!)
+        # TODO **decide the best filenames and paths to use**
+        # this is critical so that everything is easy to find
+        # TODO maybe there's a better word than "type"?
+        # that word is so overused.
+        return d
 
 
 """

@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 from json import JSONEncoder
-from typing import Any
+from typing import Any, Union, Generator
 from pydantic import BaseModel
 
 
@@ -20,7 +20,10 @@ class PavoBase(BaseModel):
         kwargs.pop("exclude_none", None)
         return super().dict(*args, exclude_none=True, **kwargs)
 
-    def __record_items(self):
+    def __record_items(self) -> Generator:
+        """
+        Generate key-value pairs for `to_record()`.
+        """
         # __x is a private method or attribute
         # I just don't like gumming up my autocomplete TBH
         for k, v in dict(self).items():
@@ -29,14 +32,32 @@ class PavoBase(BaseModel):
             # self.dict() is pydantic and does a deep translation of all nested objects
             if isinstance(v, PavoBase):
                 yield k, v.to_record()
+            elif isinstance(v, list):
+                yield k, [item for item in PavoBase.__list_for_json(v)]
             else:
                 yield k, v
 
-    def to_record(self) -> Any:
-        # JONAH I added this and __record_items
-        # I also renamed them from saveable and saveables
-        # it's true, sometimes it won't return a record (i.e. addresses, contact),
-        # but I think this is cleaner to read and understand
+    @classmethod
+    def __list_for_json(cls, obj: list) -> Generator:
+        """
+        Helper for `__record_items()` for `to_record()`,
+        for when the value in question is a list,
+        which may have PavoBase elements in it or may not.
+        """
+        for item in obj:
+            if isinstance(item, cls):
+                yield item.to_record()
+            else:
+                yield item
+
+    def to_record(self) -> Union[dict, str]:
+        """
+        Create a dictionary out of this object,
+        and hammer it into a format suitable for storage.
+        Many subclasses will need to override this; some will not.
+        Sometimes a class is always stored as a JSON string in a Postgres field (e.g. addresses, contact).
+        In those cases `to_record()` will in fact yield a string instead of a dictionary.
+        """
         result = {k: v for k, v in self.__record_items()}
         return result
 

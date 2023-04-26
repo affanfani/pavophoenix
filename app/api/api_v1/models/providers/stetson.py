@@ -1,16 +1,26 @@
-# NOTE all files in this directory should implement ProviderDTO, get_headers, and get_quote_request
+# NOTE all files in this directory should implement Connector
+# for FinancePro that also means implementing Data, get_headers, and get_quote_request
+from copy import deepcopy
 from app.utils import params
 from .. import quote
 from ..systems import fp
 
 
-class ProviderDTO(fp.ProviderDTO):
+class Data(fp.Data):
     @classmethod
     def from_quote(cls, q: quote.Quote):
         d = {}
-        d["headers"] = get_headers(q)
+        d["quote"] = deepcopy(q)
         d["quote_request"] = get_quote_request(q)
+        d["headers"] = get_headers(q)
         return cls(**d)
+
+
+class Connector(fp.Connector):
+    @classmethod
+    def from_quote(cls, q: quote.Quote):
+        data = Data.from_quote(q)
+        return cls.from_data_object(data)
 
 
 def get_headers(q: quote.Quote) -> fp.AuthHeaderDTO:
