@@ -14,7 +14,7 @@
 
 
 # from . import address, db
-# from .io import PavoBase
+# from ..api.api_v1.models import base
 # from ksuid import KsuidMs
 
 # # NOTE the code where I check the number of intermediaries... this may not be universal for all providers ever.
@@ -27,67 +27,14 @@
 # context = decimal.getcontext()
 # context.rounding = decimal.ROUND_HALF_UP
 
-
-# # OK
-# # TODO: consider removing any fee types that don't apply,
-# # so they don't show up in the docs
-# class PolicyLevelFeeType(str, Enum):
-#     POLICY_FEE = "Policy Fee"
-#     TAX_STAMP_FEE = "Tax or Stamp Fee"
-#     BPOKER_FEE = "Broker Fee"
-#     INSPECTION_FEE = "Inspection Fee"
-
-
-# # OK
-# class ApplicationLevelFeeType(str, Enum):
-#     SETUP_FEE = "Setup Fee"
-#     DOC_STAMP_FEE = "Doc or Stamp Fee"
-
-
 # # OK
 import re
 from typing import Optional
 from pydantic import EmailStr, validator
-
-from app.utils.io import PavoBase
-
-
-from app.utils.io import PavoBase
+from ..api.api_v1.models import base
 
 
-class Contact(PavoBase):
-    # sometimes it's just for reference and maybe matching
-    name: Optional[str]
-    phone: Optional[str]
-    fax: Optional[str]
-    email: Optional[EmailStr]
-
-    @validator("phone")
-    def check_phone(cls, v):
-        return validate_phone(v)
-
-    @validator("fax")
-    def check_fax(cls, v):
-        return validate_phone(v, type="fax")
-
-    @validator("email")
-    def check_email(cls, v):
-        return v.lower()
-
-
-# # # OK
-class ReachableContact(Contact):
-    """Name, phone, and email are required for agencies and insureds.
-    Contact info for other entities is sometimes spotty."""
-
-    # this is for cases where you actually may have to contact them,
-    # so we want to enforce that you'll have name, phone, and email
-    name: str
-    phone: str
-    email: EmailStr
-
-
-# class BaseInsured(PavoBase):
+# class BaseInsured(base.PavoBase):
 #     # if they have a UID, yay they use it
 #     # if not, they need all the rest minus dba (optional)
 #     uid: Optional[str]
@@ -270,7 +217,7 @@ class ReachableContact(Contact):
 #         return cls(**d)
 
 
-# class ResponseAgency(PavoBase):
+# class ResponseAgency(base.PavoBase):
 #     uid: str
 #     name: str
 #     addresses: address.EntityAddresses
@@ -286,7 +233,7 @@ class ReachableContact(Contact):
 #         return cls(**d)
 
 
-# class RequestCarrier(PavoBase):
+# class RequestCarrier(base.PavoBase):
 #     """If UID is not supplied, name is required along with either NAIC code or address."""
 
 #     uid: Optional[str]
@@ -372,7 +319,7 @@ class ReachableContact(Contact):
 #         return
 
 
-# class ResponseCarrier(PavoBase):
+# class ResponseCarrier(base.PavoBase):
 #     uid: str
 #     name: str
 #     naicCode: Optional[str]  # not making naicCode required for now
@@ -385,7 +332,7 @@ class ReachableContact(Contact):
 #         return cls(**d)
 
 
-# class NewIntermediary(PavoBase):
+# class NewIntermediary(base.PavoBase):
 #     """Intermediaries are any entities that stand between the carrier and the retail agent:
 #     MGA, wholesaler, non-retail broker, etc."""
 
@@ -449,7 +396,7 @@ class ReachableContact(Contact):
 #         return self._uid
 
 
-# class RequestIntermediary(PavoBase):
+# class RequestIntermediary(base.PavoBase):
 #     """If UID is not supplied, name and address are required."""
 
 #     uid: Optional[str]
@@ -513,7 +460,7 @@ class ReachableContact(Contact):
 #         return
 
 
-# class ResponseIntermediary(PavoBase):
+# class ResponseIntermediary(base.PavoBase):
 #     uid: str
 #     name: str
 #     address: address.Address
@@ -527,7 +474,7 @@ class ReachableContact(Contact):
 #         return cls(**d)
 
 
-# class BaseGeneralAgency(PavoBase):
+# class BaseGeneralAgency(base.PavoBase):
 #     """A licensed entity with one or more agencies.
 #     Any of the GA's agencies can use Pavo; our primary relationship is with the GA itself.
 #     Be sure to add the agency via the `/agency` endpoint, and include yourself as the GA.
@@ -733,7 +680,7 @@ class ReachableContact(Contact):
 #         return self._uid
 
 
-# class ResponseGeneralAgency(PavoBase):
+# class ResponseGeneralAgency(base.PavoBase):
 #     uid: str
 #     name: str
 #     address: address.Address
@@ -745,110 +692,6 @@ class ReachableContact(Contact):
 #         d = obj.dict()
 #         d["uid"] = obj.uid
 #         return cls(**d)
-
-
-# class PolicyLevelFee(PavoBase):
-#     type: PolicyLevelFeeType
-#     amount: Optional[decimal.Decimal] = 0
-#     _financed: bool = PrivateAttr()
-
-#     class Config:
-#         schema_extra = {
-#             "example": {
-#                 "type": "Policy Fee",
-#                 "amount": 20,
-#             }
-#         }
-
-#     @validator("amount")
-#     def amount_is_zero_or_positive(cls, v, values):
-#         if v is None:
-#             return 0
-
-#         if v < 0:
-#             raise ValueError(
-#                 f"Fee amount ({v} for {values['type']}) cannot be less than zero."
-#             )
-
-#         return v
-
-#     def __init__(self, **data):
-#         super().__init__(**data)
-#         # _financed is currently set via overall rules
-#         # rules could vary by provider in the future, but we do not expect this
-#         self._financed = self.type == PolicyLevelFeeType.TAX_STAMP_FEE
-#         return
-
-#     @property
-#     def financed(self):
-#         return self._financed
-
-
-# class PolicyLevelFeeQuote(PavoBase):
-#     type: PolicyLevelFeeType
-#     amount: decimal.Decimal
-#     financed: bool
-
-#     class Config:
-#         schema_extra = {
-#             "example": {"type": "Policy Fee", "amount": 20, "financed": False}
-#         }
-
-#     @classmethod
-#     def create_response(cls, obj):
-#         d = obj.dict()
-#         d["financed"] = obj.financed
-#         return cls(d)
-
-
-# class ApplicationLevelFee(PavoBase):
-#     type: ApplicationLevelFeeType
-#     amount: Optional[decimal.Decimal] = 0
-#     _financed: bool = PrivateAttr()
-
-#     class Config:
-#         schema_extra = {"example": {"type": "Setup Fee", "amount": 0}}
-
-#     def amount_is_zero_or_positive(cls, v, values):
-#         if v is None:
-#             return 0
-
-#         if v < 0:
-#             raise ValueError(
-#                 f"Fee amount ({v} for {values['type']}) cannot be less than zero."
-#             )
-
-#         return v
-
-#     def __init__(self, **data):
-#         super().__init__(**data)
-#         # _financed is currently set via overall rules
-#         # the rule is that application-level fees are not financed :)
-#         # rules could vary by provider in the future, but we do not expect this
-#         self._financed = False
-#         return
-
-#     @property
-#     def financed(self):
-#         return self._financed
-
-
-# class ApplicationLevelFeeQuote(PavoBase):
-#     type: ApplicationLevelFeeType
-#     amount: decimal.Decimal
-#     financed: bool
-
-#     class Config:
-#         schema_extra = {
-#             "example": {"type": "Setup Fee", "amount": 0, "financed": False}
-#         }
-
-#     @classmethod
-#     def create_response(cls, obj):
-#         d = obj.dict()
-#         d["financed"] = obj.financed
-#         return cls(d)
-
 
 # class PatchPolicy(BasePolicy):
 #     uid: str
@@ -1014,7 +857,7 @@ class ReachableContact(Contact):
 #                 # TODO how does a caller say "oh I didn't mean to add fees; let me use a PATCH to set them to None"?
 #                 # this question may go for other fields as well
 #                 # there's also no way to unset one of the "defaulted" fields, and add it back to "pleaseVerify"
-#                 # but I'm not aprticularly worried about that one at the moment.
+#                 # but I'm not particularly worried about that one at the moment.
 #                 if self.fees:
 #                     cur.execute(
 #                         """
@@ -1110,7 +953,7 @@ class ReachableContact(Contact):
 #         return
 
 
-# class ResponseApplication(PavoBase):
+# class ResponseApplication(base.PavoBase):
 #     # keeping uid for response.
 #     uid: str
 #     # notice that we are adding "_uid" to the end there. make this change throughout.
@@ -1165,16 +1008,6 @@ class ReachableContact(Contact):
 #         return response
 
 
-# def validate_intermediary_numbering(intermediaries: Optional[list] = None) -> list:
-#     if intermediaries is None:
-#         return []
-#     placements = sorted([intermediary.placement for intermediary in intermediaries])
-#     if placements == list(range(1, placements[-1] + 1)):
-#         return intermediaries
-#     else:
-#         raise ValueError(
-#             "multiple intermediaries should be numbered sequentially from 1"
-#         )
 
 
 import re
@@ -1191,27 +1024,3 @@ def validate_fee_types(
     if len(set(fee_types)) == len(fee_types):
         return fees
     raise ValueError(f"each {level}-level fee type can be used only once per {level}")
-
-
-# # TODO currently phone validation is US-only
-# # US area codes cannot start with 0 or 1 (https://en.wikipedia.org/wiki/Category:Area_codes_in_the_United_States)
-# # this takes any format at all: parens, dashes, periods, spaces.
-# # it only has to have 10 digits grouped as 3-3-4.
-re_phone = re.compile(r".*([2-9]\d{2}).*(\d{3}).*(\d{4})")
-
-
-def validate_phone(
-    phone: Optional[str], type: Optional[str] = "phone"
-) -> Optional[str]:
-    if phone is None:
-        return phone
-
-    m = re_phone.match(phone)
-    if m is None:
-        # e.g. type can also be "fax"
-        raise ValueError(
-            f"{type} # {phone} must have 10 digits in groups of 3, 4, and 4, respectively, and cannot start with a zero or one"
-        )
-
-    # this is a standard, legible format for US phone numbers
-    return "({0}) {1}-{2}".format(*m.groups())

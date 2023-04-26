@@ -1,110 +1,109 @@
 import os
-from typing import Literal, Optional
-from typing import List, Optional
-from xml.etree.ElementTree import Element, SubElement, tostring
 from fastapi import APIRouter, HTTPException
 from ksuid import KsuidMs
-from pydantic import Field
-from zeep.xsd import SkipValue
-from app.api.api_v1.db.carrier import (
-    check_carrier_exists,
-    insert_carrier_from_dto_into_db,
-)
-from app.api.api_v1.db.agency import check_agency_agency_exists
-from app.api.api_v1.db.insured import (
-    check_insured_in_db,
-    save_insured_to_db,
-)
-from app.api.api_v1.db.intermediary import (
-    check_intermediary_in_db,
-    save_intermediary_to_db,
-)
-from app.api.api_v1.db.partner import check_partner_in_db
-from app.api.api_v1.db.policy import save_policies_to_db
-from app.api.api_v1.models.application import ApplicationRequestDTO
-
-from app.api.api_v1.models.internal.carrier import CarrierDTO
-from app.utils import address
+from ..db import partner, policy
+from ..models import application as app, agency, insured, carrier, intermediary
+from app.utils import io
 from app.utils.fp import get_quote_request, get_soap_headers
-from app.utils.io import PavoBase
-from app.utils.models import Contact
+
 
 router = APIRouter()
 
 # All response here can be the same.
 
-
 # BENJAMIN all of these are somewhat based on the minimum I know i will get from the sample send-application-request
-# THat you defined. This is most apparent in the policy. This is simply because otherwise there are an overwhelming amount of fields attached
-# TODO also alias all the things to make casing consisntent. I was moving VERY fast through here so unfortunately some little things like that have been left by the way side to
+# That you defined. This is most apparent in the policy.
+# This is simply because otherwise there are an overwhelming amount of fields attached
+# TODO also alias all the things to make casing consistent.
+# I was moving VERY fast through here so unfortunately some little things like that have been left by the way side to
 # Priorities trying to get this thing working for now.
 
 
 @router.post("/")
-async def post_application(
-    application: ApplicationRequestDTO,
-):  # TODO start building up the response again
-    application_uid = f"pol_{KsuidMs()}"
+async def post_application(application: app.ApplicationRequestDTO):
+    # TODO start building up the response again
+    application_uid = f"app_{KsuidMs()}"
 
-    partner_uid = application.partner
+    # no need for a partner *object*, per se
+    # here we just check that this partner exists in the database
+    partner_uid = application.partner_uid
+    await partner.check_partner_in_db(partner_uid)
 
-    await check_partner_in_db(partner_uid)
-
-    agency_uid = application.agency
-
-    await check_agency_agency_exists(agency_uid)
-
-    type = application.type
-    if not type:
+    # again here just check that the agency exists
+    # TODO: we will need to do more than that eventually.
+    # we need to know whether the agency has a general agency,
+    # and who that general agency is.
+    # because that will need to go on the policy.
+    this_agency = await agency.Agency.from_uid(application.agency_uid)
+    if not this_agency:
         raise HTTPException(
-            status_code=400,
-            detail="application type must be one of 'Commercial' or 'Personal'",
+            status_code=404, detail=f"Agency '{application.agency_uid}' not found"
         )
 
-    insured = application.insured
-    if insured.uid:
-        check_insured_in_db(insured.uid)
+    type = application.type
+
+    this_insured = insured.Insured.from_dto(application.insured)
+    insured_record = this_insured.get_record()
+    if this_insured.has_new_uid:
+        if insured_record:
+            this_insured.update_from_record(insured_record)
+            this_insured.has_new_uid = False
+        else:
+            this_insured.save_to_db()
     else:
-        insured_uid = save_insured_to_db(insured)
-        application.insured.uid = insured_uid
+        this_insured.update_from_record(insured_record)
 
-    insured_uid = application.insured.uid
-
+    # TODO BENJAMIN haven't checked to see what this does yet
     get_quote_request(
-        application=ApplicationRequestDTO, soap_headers={}, pf_provider="Stetson"
+        application=app.ApplicationRequestDTO, soap_headers={}, pf_provider="Stetson"
     )
 
-    if application.carrier.uid:
-        check_carrier_exists(application.carrier.uid)
-    else:
-        carrier_uid = insert_carrier_from_dto_into_db(application.carrier)
-        application.carrier.uid = carrier_uid
-
-    carrier_uid = application.carrier.uid
-
-    intermediary_uids = []
-    # Iterate through each intermediary, if a uid is provided assert that its in db, otherwise save it to db and add the uid to the intermediary object
-    for intermediary in application.intermediaries:
-        if intermediary.uid:
-            check_intermediary_in_db(intermediary.uid)
-            intermediary_uids.append(intermediary.uid)
+    if application.carrier:
+        this_carrier = carrier.Carrier.from_dto(application.carrier)
+        carrier_record = this_carrier.get_record()
+        if carrier_record:
+            this_carrier.update_from_record(carrier_record)
         else:
-            intermediary_uid = save_intermediary_to_db(intermediary)
-            intermediary.uid = intermediary_uid
-            intermediary_uids.append(intermediary_uid)
+            raise HTTPException(
+                status_code=404, detail=f"Carrier not found: {this_carrier.json()}"
+            )
+    else:
+        this_carrier = {"uid": None}
+
+    if application.intermediaries:
+        these_intermediaries = {
+            each_intermediary.placement: intermediary.Intermediary.from_dto(
+                each_intermediary
+            )
+            for each_intermediary in application.intermediaries
+        }
+        for v in these_intermediaries.values():
+            intermediary_record = v.get_record()
+            if intermediary_record:
+                v.update_from_record(intermediary_record)
+            else:
+                raise HTTPException(
+                    status_code=404, detail=f"Intermediary not found: {v.json()}"
+                )
+    else:
+        these_intermediaries = []
 
     # These will ALWAYS come in fresh from the request or so i have been told so safe to always create them
-    policy_uids = save_policies_to_db(
+    # TODO BENJAMIN check for rogue attempts to patch policies
+    # TODO BENJAMIN take a look at this code
+    policy_uids = policy.save_policies_to_db(
         application_uid=application_uid, policies=application.policies
     )
 
-    internal_application = InternalApplication(
+    internal_application = app.InternalApplication(
         partner_uid=partner_uid,
-        agency_uid=agency_uid,
+        agency_uid=this_agency.uid,
         type=type,
-        insured_uid=insured_uid,
-        carrier_uid=carrier_uid,
-        intermediary_uids=intermediary_uids,
+        insured_uid=this_insured.uid,
+        carrier_uid=this_carrier.uid,
+        intermediary_uids=[
+            each_intermediary.uid for each_intermediary in these_intermediaries
+        ],
         policy_uids=policy_uids,
     )
 
@@ -115,6 +114,13 @@ async def post_application(
         key=os.environ.get("PARTNER_STETSON_ALT_KEY"),
         password=os.environ.get("PARTNER_STETSON_ALT_PASSWORD"),
     )
+
+    # TODO somewhere in here do something like this:
+    provider = "stetson"
+    provider_dto_class = io.get_class(
+        f"models.providers.{provider}.ProviderDTO", leading_dots=2
+    )
+    # then go from there!
 
     # quote_request = get_quote_request(
     #     application=internal_application,
@@ -144,7 +150,7 @@ async def post_application(
     # If we attach please verify it essentially means there is more for the frontend to provide us with in the future ideally via a policy patch providing relevant information
     #
 
-    #  partner: Optional[str]  # we may have some free-floating agencies later
+    #  partner: Optional[str]
     # agency: str
 
     # Need a slice of logic in here eventually that determines which quote providers we hit and potentially even how many
@@ -196,12 +202,12 @@ async def post_application(
 #     add_child_element(application, "Type", application_request.type)
 
 #     # Insured
-#     insured = SubElement(root, "Insured")
+#     this_insured = SubElement(root, "Insured")
 #     insured_data = dict(application_request.insured)
 #     insured_data["uid"] = insured_data["uid"] or "PLACEHOLDER_UID"
 #     for key, value in insured_data.items():
 #         if value is not None:
-#             add_child_element(insured, key, str(value))
+#             add_child_element(this_insured, key, str(value))
 
 #     # Carrier
 #     if application_request.carrier:
@@ -216,12 +222,12 @@ async def post_application(
 #     if application_request.intermediaries:
 #         intermediaries = SubElement(root, "Intermediaries")
 #         for interm in application_request.intermediaries:
-#             intermediary = SubElement(intermediaries, "Intermediary")
+#             this_intermediary = SubElement(intermediaries, "Intermediary")
 #             interm_data = dict(interm)
 #             interm_data["uid"] = interm_data["uid"] or "PLACEHOLDER_UID"
 #             for key, value in interm_data.items():
 #                 if value is not None:
-#                     add_child_element(intermediary, key, str(value))
+#                     add_child_element(this_intermediary, key, str(value))
 
 #     # Policies
 #     policies = SubElement(root, "Policies")

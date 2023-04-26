@@ -1,9 +1,17 @@
 from fastapi import HTTPException
 from psycopg.rows import dict_row
-from app.api.api_v1.models.internal.carrier import CarrierDTO
+from phoenix.app.api.api_v1.models.carrier import CarrierDTO
 from app.utils import db
 from ksuid import KsuidMs
 from typing import Dict, Optional, Any
+
+
+def save_carrier():
+    """
+    Apparently this is imported a bunch of places as db.NewCarrier.save_carrier.
+    I just figured I'd add it here for now.
+    """
+    pass
 
 
 # def save_carrier(newCarrier: NewCarrier) -> str:
@@ -25,26 +33,6 @@ from typing import Dict, Optional, Any
 #                 insert_new_carrier(cur, newCarrier)
 #     except Exception as e:
 #         raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
-
-
-# def find_existing_carrier(cur, newCarrier: NewCarrier) -> Optional[Dict[str, Any]]:
-#     query = """
-#         SELECT carrier_uid, carrier_name, naic_code, carrier_address
-#         FROM reference.carrier
-#         WHERE naic_code = %(naic_code)s
-#             OR (
-#                     carrier_name = %(carrier_name)s
-#                 AND left(carrier_address ->> 'zip', 5) = left(%(zip)s, 5)
-#                 AND carrier_address ->> 'canonical' = %(canonical)s
-#             );
-#     """
-#     params = {
-#         "naic_code": newCarrier.naicCode,
-#         "carrier_name": newCarrier.name,
-#         "zip": newCarrier.address.zip,
-#         "canonical": newCarrier.address.canonical,
-#     }
-#     return cur.execute(query, params).fetchone()
 
 
 # def update_new_carrier_from_existing_record(

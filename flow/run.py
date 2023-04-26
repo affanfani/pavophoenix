@@ -13,9 +13,10 @@ def main():
     # user sends a Pavo application to get a set of indicative quotes.
     # in the response, 4 fields are defaulted: minimumEarnedPercent, daysToCancel, hasShortRateTerms, and hasFilings.
     # they're underneath the quote in case different providers want to set up different defaults.
+    # Dais may not have any intermediaries, but otherwise the request and response should be about the same.
     actual = post("application", "01-send-application-request.json")
     expected = read("01-send-application-response.json")
-    assert check(actual, expected)
+    assert check(actual.json(), expected)
 
     # user sends a patch to the policy to update it with required information.
     # at launch the info will always be the same
@@ -27,20 +28,20 @@ def main():
         "02a-verify-policy-details-request.json",
     )
     expected = read("02a-verify-policy-details-response.json")
-    assert check(actual, expected)
+    assert check(actual.json(), expected)
 
     # user refreshes the quote, now that they updated the policy as required
     # we will not request the quote from *our* provider until you send this request
     actual = get("quote/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9")
     expected = read("03-refresh-quote-response.json")
-    assert check(actual, expected)
+    assert check(actual.json(), expected)
 
     # similar, but the user actually wants to go back and see *all* the quote options again.
     # when you send this request, we ask our providers for updated versions of any quotes that are stale.
     # at launch, since our providers all ask for the same fields, the quotes will all come back verified!
     actual = get("application/app_2Nkgf7l3rHqmnTXyye0eT5fY4Tc")
     expected = read("04-refresh-all-quotes-response.json")
-    assert check(actual, expected)
+    assert check(actual.json(), expected)
 
     # the user wants to see the premium finance agreement PDF.
     # right now there's just one version available, the unsigned one.
@@ -48,7 +49,7 @@ def main():
     # notice the UID in the URL is just the UID of the quote.
     actual = get("agreement/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9")
     expected = read("05a-get-contract-response.json")
-    assert check(actual, expected)
+    assert check(actual.json(), expected)
 
     # the user has paid and Dais has bound the policy!
     # in a moment we'll kick off the signature flow.
@@ -60,16 +61,13 @@ def main():
         "05b-add-policy-number-request.json",
     )
     expected = read("05b-add-policy-number-response.json")
-    assert check(actual, expected)
+    assert check(actual.json(), expected)
 
     # all right it's go-time!
     # notice the UID in the URL is just the UID of the quote.
-    # for now there is no request body and no response body!
-    # feel free to inform that choice and suggest things that might go here
-    actual = post("acceptance/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9")
-
-    # TODO asdf Benjamin come back and fix the payment part of the flow
-    # this includes figuring out just sending back 200 instead of a body
+    # I tried to use nouns for all my endpoint names, but :shrug:
+    actual = post("sign/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9")
+    assert actual.status_code == 204
 
     # or, shoot. the insured decided to go a different way.
     # if you can think of a reason to want to mark the whole application as abandoned, that's possible.
@@ -79,7 +77,7 @@ def main():
         "02b-abandon-application-request.json",
     )
     expected = read("02b-abandon-application-response.json")
-    assert check(actual, expected)
+    assert check(actual.json(), expected)
 
 
 def post(endpoint: str, request_file: Optional[str]) -> dict:
@@ -91,7 +89,7 @@ def post(endpoint: str, request_file: Optional[str]) -> dict:
         with open(here / request_file, "r") as f:
             d["data"] = f.read()
     response = requests.post(**d)
-    return response.json()
+    return response
 
 
 def patch(endpoint: str, request_file: str) -> dict:
@@ -100,14 +98,14 @@ def patch(endpoint: str, request_file: str) -> dict:
     with open(here / request_file, "r") as f:
         request = f.read()
     response = requests.patch(url, data=request, headers=headers)
-    return response.json()
+    return response
 
 
 def get(endpoint: str) -> dict:
     url = domain + endpoint
     headers = {"Content-Type": "application/json"}
     response = requests.get(url, headers=headers)
-    return response.json()
+    return response
 
 
 def read(response_file: str) -> dict:

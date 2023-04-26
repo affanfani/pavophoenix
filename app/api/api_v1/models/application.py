@@ -18,26 +18,37 @@
 
 
 from typing import Literal, Optional
-from app.api.api_v1.models.insured import InsuredRequestDTO
-from app.api.api_v1.models.internal.carrier import CarrierDTO
-from app.api.api_v1.models.internal.intermediary import IntermediaryRequestDTO
-from app.api.api_v1.models.policy import PolicyRequestDTO
-from app.utils.io import PavoBase
+from . import carrier as internal_carrier, intermediary as internal_intermediary
+from pydantic import Field, validator
+from ..models import base, insured, policy
 
 
-class ApplicationRequestDTO(PavoBase):
-    partner: Optional[str]  # we may have some free-floating agencies later
-    agency: str
+class ApplicationRequestDTO(base.PavoBase):
+    # currently call calls come from Dais
+    # in the near future, all calls will come from partners
+    # long-term, some may not; so partner_uid is optional.
+    partner_uid: Optional[str] = Field(alias="partnerUID")
+    agency_uid: str = Field(alias="agencyUID")
     type: Literal["Commercial", "Personal"]
-    insured: InsuredRequestDTO
-    carrier: Optional[CarrierDTO]
-    intermediaries: Optional[list[IntermediaryRequestDTO]]
-    policies: list[PolicyRequestDTO]
+    insured: insured.InsuredRequestDTO
+    carrier: Optional[internal_carrier.CarrierDTO]
+    intermediaries: Optional[list[internal_intermediary.IntermediaryRequestDTO]]
+    policies: list[policy.PolicyRequestDTO]
     # TODO have hard coded these here as the sample request doesn't quite give us enough to populate this. Please check Benjamin
 
+    @validator("intermediaries")
+    def validate_intermediary_numbering(cls, v):
+        placements = sorted([intermediary.placement for intermediary in v])
+        if placements == list(range(1, placements[-1] + 1)):
+            return v
+        else:
+            raise ValueError(
+                "multiple intermediaries should be numbered sequentially from 1"
+            )
 
-class InternalApplication(PavoBase):
-    partner_uid: Optional[str]  # we may have some free-floating agencies later
+
+class InternalApplication(base.PavoBase):
+    partner_uid: Optional[str]
     agency_uid: str
     type: Literal["Commercial", "Personal"]
     insured_uid: str
@@ -53,7 +64,6 @@ class InternalApplication(PavoBase):
 
 # from pydantic import PrivateAttr
 
-# from app.utils.io import PavoBase
 # from app.utils.models import (
 #     NewPolicy,
 #     RequestCarrier,
@@ -65,7 +75,7 @@ class InternalApplication(PavoBase):
 # class NewApplication(PavoBase):
 #     partner: Optional[str]  # we may have some free-floating agencies later
 #     agency: str
-#     type: Literal["Commercial", "Personal"]
+
 #     insured: RequestInsured
 #     carrier: Optional[RequestCarrier]
 #     intermediaries: Optional[list[RequestIntermediary]]
@@ -217,7 +227,7 @@ class InternalApplication(PavoBase):
 # class Application(base.PavoBase):
 #     agency: Agency
 #     insured: insured.Insured
-#     type: str
+
 #     fees: list[fee.ApplicationLevelFee]
 #     policies: list[policy.Policy]
 
@@ -313,7 +323,7 @@ class InternalApplication(PavoBase):
 #         intermediaries = []
 #         if request_dto.intermediaries:
 #             for inter in request_dto.intermediaries:
-#                 intermediary = IntermediaryRequestDTO(**dict(inter))
+#                 intermediary = internal_intermediary.IntermediaryRequestDTO(**dict(inter))
 #                 intermediaries.append(intermediary)
 
 #         policy = policy.Policy(
@@ -359,7 +369,7 @@ class InternalApplication(PavoBase):
 #     abandoned: Optional[bool]
 #     _agency: Optional[str] = PrivateAttr()
 #     _type: Optional[str] = PrivateAttr()
-#     _insured: Optional[insured.InsuredRequestDTO] = PrivateAttr()
+#     _insured: Optional[insured.insured.InsuredRequestDTO] = PrivateAttr()
 #     _partner: Optional[str] = PrivateAttr()
 #     _partner_uid: Optional[str] = PrivateAttr()
 #     _ga: Optional[str] = PrivateAttr()
@@ -391,7 +401,7 @@ class InternalApplication(PavoBase):
 #                 self._pleaseVerify = existing_record["please_verify"]
 #                 self._agency = existing_record["agency_uid"]
 #                 self._type = existing_record["application_type"]
-#                 self._insured = insured.InsuredRequestDTO(
+#                 self._insured = insured.insured.InsuredRequestDTO(
 #                     uid=existing_record["insured_uid"]
 #                 )
 #                 if "insured" in data:
@@ -498,7 +508,7 @@ class InternalApplication(PavoBase):
 #         str
 #     ]  # in today's code, this is the partner *name*. we want it to be the partner *uid*, throughout the application classes. STILL OPTIONAL.
 #     agency_uid: str  # as before this is the UID. required.
-#     type: Literal["Commercial", "Personal"]
+
 #     # likely, as long as Edin doesn't veto, change insured to insured_uid
 #     # and then make a whole new call as part of the process: POST /insured
 #     # this would need to be added to the docs and to the Dais sample flows

@@ -1,14 +1,13 @@
-import pytest
-from app.utils.io import PavoBase, FixJSON, PatchXml
-from pydantic import BaseModel
 from decimal import Decimal
 from datetime import datetime
-from zeep import Client
 from lxml import etree
+import pytest
+from app.utils.io import PatchXml
+from app.api.api_v1.models import base
 
 
 # Test models for PavoBase
-class SampleModel(PavoBase):
+class SampleModel(base.PavoBase):
     a: str
     b: int
     c: float
@@ -19,7 +18,7 @@ def plugin():
     return PatchXml()
 
 
-# Test PavoBase.dict() method
+# Test base.PavoBase.dict() method
 def test_pavo_base_dict():
     test_data = SampleModel(a="hello", b=5, c=3.5)
     expected_output = {"a": "hello", "b": 5, "c": 3.5}
@@ -30,7 +29,7 @@ def test_pavo_base_dict():
 
 # Test FixJSON.default() method
 def test_fix_json_default():
-    fix_json = FixJSON()
+    fix_json = base.FixJSON()
 
     # Test Decimal conversion to float
     decimal_value = Decimal("5.5")

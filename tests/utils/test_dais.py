@@ -1,6 +1,7 @@
 import pytest
 from datetime import date
-from app.utils import models, address
+from phoenix.app.api.api_v1.models import address
+from app.utils import models
 from app.utils.dais import DaisApplication, Intake, Answer
 
 

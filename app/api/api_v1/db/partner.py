@@ -5,6 +5,10 @@ from psycopg.rows import dict_row
 
 # If this clears we just carry on.
 async def check_partner_in_db(partner_uid: str):
+    if not partner_uid:
+        # if there is no partner UID, no need to check
+        return
+
     with db.pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             # Only need to check it exists

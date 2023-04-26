@@ -1,10 +1,322 @@
+from typing import Optional, Any, Union
+from pydantic import validator, PrivateAttr, Field
+from ksuid import KsuidMs
+from psycopg.rows import dict_row
+from app.utils import db
+from . import base, fee, carrier, intermediary
+from ..db import lob as db_lob
+
+
+class BasePolicy(base.PavoBase):
+    # policy and application UIDs added in subclasses
+    carrier_same_as_application: Optional[bool]
+    # carrier added in subclasses
+    policy_number: Optional[str]
+    lob: Optional[str]
+    intermediaries_same_as_application: Optional[bool]
+    # intermediaries added in subclasses
+    inception_date: Optional[date]
+    expiration_date: Optional[date]
+    policy_term: Optional[int]
+    policy_term_unit: Optional[Literal["days", "months", "years"]]
+    premium: Optional[decimal.Decimal]
+    # fees added in subclasses
+    minimum_earned_percent: Optional[decimal.Decimal]
+    days_to_cancel: Optional[int]
+    has_short_rate_terms: Optional[bool]
+    has_filings: Optional[bool]
+    custom_guid: Optional[str]
+
+
+class NewPolicyDTO(BasePolicy):
+    carrier_same_as_application: Optional[bool] = Field(
+        alias="carrierSameAsApplication"
+    )
+    carrier: Optional[carrier.CarrierRequestDTO]
+    policy_number: Optional[str] = Field(alias="policyNumber", default="TBD")
+    lob: str
+    intermediaries_same_as_application: Optional[bool] = Field(
+        alias="intermediariesSameAsApplication"
+    )
+    intermediaries: Optional[list[intermediary.IntermediaryRequestDTO]]
+    inception_date: date = Field(alias="inceptionDate")
+    expiration_date: date = Field(alias="expirationDate")
+    policy_term: int = Field(alias="policyTerm")  # usually 12, but required
+    policy_term_unit: Optional[Literal["days", "months", "years"]] = Field(
+        alias="policyTermUnit", default="months"
+    )
+    premium: decimal.Decimal
+    fees: Optional[list[fee.PolicyLevelFeeRequestDTO]]
+    minimum_earned_percent: Optional[decimal.Decimal] = Field(
+        alias="minimumEarnedPercent"
+    )
+    days_to_cancel: Optional[int] = Field(alias="daysToCancel")
+    has_short_rate_terms: Optional[bool] = Field(alias="hasShortRateTerms")
+    has_filings: Optional[bool] = Field(alias="hasFilings")
+    custom_guid: Optional[str] = Field(alias="customGUID")
+    _lob_uid: Optional[str] = PrivateAttr()
+
+    # TODO in DB validation code: must have carrier if missing at application level
+    @validator("carrier")
+    def has_carrier(cls, v, values):
+        if values["carrier_same_as_application"]:
+            # ignored if same as application
+            return None
+        if not v:
+            raise ValueError("WTF")  # TODO
+        return v
+
+    @validator("intermediaries")
+    def ignore_if_same_as_application(cls, v, values):
+        if values["intermediaries_same_as_application"]:
+            # ignored if same as application
+            return None
+        return v
+
+    def __init__(self, **data):
+        super().__init__(**data)
+        # if I'm going to hit the DB to validate the line of business (LOB),
+        # I might as well pick up the LOB UID while I'm there.
+        self._lob_uid = db_lob.ensure_existing_lob_and_retrieve_uid(self.lob)
+
+    @property
+    def lob_uid(self):
+        return self._lob_uid
+
+
+class PolicyResponseDTO(BasePolicy):
+    # same as NewPolicyDTO, but add UID and make everything else optional
+    # this allows us to reuse the field definitions in PatchPolicyDTO
+    uid: str
+    carrier_same_as_application: Optional[bool] = Field(
+        alias="carrierSameAsApplication"
+    )
+    carrier: Optional[carrier.CarrierRequestDTO]
+    policy_number: Optional[str] = Field(alias="policyNumber")
+    lob: Optional[str]
+    intermediaries_same_as_application: Optional[bool] = Field(
+        alias="intermediariesSameAsApplication"
+    )
+    intermediaries: Optional[list[intermediary.IntermediaryRequestDTO]]
+    inception_date: Optional[date] = Field(alias="inceptionDate")
+    expiration_date: Optional[date] = Field(alias="expirationDate")
+    policy_term: Optional[int] = Field(alias="policyTerm")  # usually 12, but required
+    policy_term_unit: Optional[Literal["days", "months", "years"]] = Field(
+        alias="policyTermUnit"
+    )
+    premium: Optional[decimal.Decimal]
+    fees: Optional[list[fee.PolicyLevelFeeRequestDTO]]
+    minimum_earned_percent: Optional[decimal.Decimal] = Field(
+        alias="minimumEarnedPercent"
+    )
+    days_to_cancel: Optional[int] = Field(alias="daysToCancel")
+    has_short_rate_terms: Optional[bool] = Field(alias="hasShortRateTerms")
+    has_filings: Optional[bool] = Field(alias="hasFilings")
+    custom_guid: Optional[str] = Field(alias="customGUID")
+
+
+class PatchPolicyDTO(PolicyResponseDTO):
+    # same as PolicyResponseDTO but add defaults, lob_uid, and validation
+    policy_number: Optional[str] = Field(alias="policyNumber", default="TBD")
+    policy_term_unit: Optional[Literal["days", "months", "years"]] = Field(
+        alias="policyTermUnit", default="months"
+    )
+    _lob_uid: Optional[str] = PrivateAttr()
+
+    # TODO in DB validation code: must have carrier if missing at application level
+    @validator("carrier")
+    def has_carrier(cls, v, values):
+        if values["carrier_same_as_application"]:
+            # ignored if same as application
+            return None
+        if not v:
+            raise ValueError("WTF")  # TODO
+        return v
+
+    @validator("intermediaries")
+    def ignore_if_same_as_application(cls, v, values):
+        if values["intermediaries_same_as_application"]:
+            # ignored if same as application
+            return None
+        return v
+
+    def __init__(self, **data):
+        super().__init__(**data)
+        # if I'm going to hit the DB to validate the line of business (LOB),
+        # I might as well pick up the LOB UID while I'm there.
+        if self.lob:
+            self._lob_uid = db_lob.ensure_existing_lob_and_retrieve_uid(self.lob)
+        else:
+            self._lob_uid = None
+
+    @property
+    def lob_uid(self):
+        return self._lob_uid
+
+
+class Policy(BasePolicy):
+    # fields not included in BasePolicy:
+    uid: Optional[str]
+    application_uid: Optional[str]
+    carrier: Optional[carrier.Carrier]
+    intermediaries: Optional[intermediary.Intermediary]
+    fees: Optional[list[fee.PolicyLevelFee]]
+    # lob_uid probably does not need to be a private attribute
+    # it just made database queries and such easy in the moment
+    # feel free to rethink, I'm not attached to it
+    _lob_uid: Optional[str] = PrivateAttr()
+    _has_new_uid: bool = PrivateAttr()
+
+    @classmethod
+    def from_dto(cls, obj: Union[NewPolicyDTO, PatchPolicyDTO]):
+        """Create an Policy object out of an incoming DTO."""
+        if isinstance(obj, NewPolicyDTO) and not obj.uid:
+            result = cls(uid=f"pol_{KsuidMs()}", **obj.dict())
+            result._lob_uid = obj.lob_uid
+            result._has_new_uid = True
+        else:
+            result = cls(**obj.dict())
+            result._lob_uid = obj.lob_uid
+            result._has_new_uid = False
+        return result
+
+    def to_dto(self) -> PolicyResponseDTO:
+        """Create a response DTO out of this object."""
+        return PolicyResponseDTO(**self.dict())
+
+    @classmethod
+    async def from_uid(cls, uid: str):
+        policy = cls(uid=uid)
+        policy_record = await policy.get_record()
+        policy.update_from_record(policy_record)
+        return policy
+
+    @classmethod
+    def from_record(cls, record: dict):
+        """
+        If you have a dictionary shaped like a database record,
+        use this to turn it into an Policy object.
+        self.get_record() will also include application_uid and lob_uid;
+        if your dictionary includes that, Policy.from_record() will add it to the object.
+        """
+        translations = {"policy_uid": "uid", "lob_name": "lob"}
+        d = {translations.get(k, k): v for k, v in record.items()}
+        d["carrier"] = carrier.Carrier.from_uid(d.pop("carrier_uid"))
+        result = cls(**d)
+        result._lob_uid = d["lob_uid"]
+        # TODO!! post-MVP, figure out intermediaries on a policy
+        return result
+
+    def update_from_record(self, record: dict):
+        """
+        If you have an Policy object, and a dictionary shaped like a database record,
+        use this to udpate your Policy object with the values in the dictionary.
+        self.get_record() will also include application_uid and lob_uid;
+        if your dictionary includes that, self.update_from_record() will add it to the object.
+        """
+        # TODO consider: this is modify-in-place. do we want that?
+        # used above in Policy.from_uid(uid)
+        translations = {"policy_uid": "uid", "lob_name": "lob", "lob_uid": "_lob_uid"}
+        d = {translations.get(k, k): v for k, v in record.items()}
+        d["carrier"] = carrier.Carrier.from_uid(d.pop("carrier_uid"))
+        # TODO!! post-MVP, figure out intermediaries on a policy
+        for k, v in d.items():
+            setattr(self, k, v)
+
+    async def get_record(self) -> Optional[dict]:
+        """
+        Get any existing database record for this object (as a dictionary).
+        If there is none returns None.
+        """
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                if self._has_new_uid:
+                    # is it really new? or have we seen this person before?
+                    # NOTE!! we are very explicit here that, unlike with some other classes
+                    # we do not currently and do not plan to do any fuzzy matching with policies
+                    # it's just too fraught with difficulty
+                    # we do include a custom_guid field for that reason. "feel free to send your own!"
+                    if not self.custom_guid:
+                        return None
+
+                    record = cursor.execute(
+                        """
+                        select p.*, l.lob_name
+                        from funnel.policy p
+                            left join reference.lob l
+                                on p.lob_uid = l.lob_uid
+                        where p.custom_guid = %(custom_guid)s
+                        """,
+                        {"custom_guid": self.custom_guid},
+                    ).fetchone()
+                    return record
+
+                record = cursor.execute(
+                    """
+                    select p.*, l.lob_name
+                    from funnel.policy p
+                        left join reference.lob l
+                            on p.lob_uid = l.lob_uid
+                    where policy_uid = %(uid)s;
+                    """,
+                    {"uid": self.uid},
+                ).fetchone()
+                return record
+
+    def to_record(self) -> Any:
+        """Create a dictionary shaped like a database record out of this object."""
+        d = super().to_record()
+        for k, v in {"policy_uid": "uid", "lob_name": "lob"}.items():
+            d[k] = d.pop(v)
+        d["carrier_uid"] = d.pop("carrier")["uid"]
+        d["fees"] = fee.fees_to_record(d["fees"])
+        d["lob_uid"] = self.lob_uid
+        # TODO!! post-MVP, figure out intermediaries on a policy
+        d.pop("intermediaries", None)
+        return d
+
+    async def save_to_db(self):
+        """
+        Save a new record to the database from this object.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a new policy.
+        """
+        record = self.to_record()
+        record.pop("lob_name", None)
+        query = db.insert(record.keys(), "funnel", "policy")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
+        self._has_new_uid = False
+        return
+
+    async def update_db(self):
+        """
+        Update the database, based on this object and its UID.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a patch policy.
+        """
+        record = self.to_record()
+        query = db.update(record.keys(), "policy_uid", "funnel", "policy")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
+        return
+
+    @property
+    def has_new_uid(self):
+        return self._has_new_uid
+
+
 from datetime import date
 import decimal
 from typing import Literal, Optional
 
 from pydantic import PrivateAttr
 from app.api.api_v1.db.lob import ensure_existing_lob_and_retrieve_uid
-from app.utils.io import PavoBase
+from . import base
 
 # from datetime import date
 # import decimal
@@ -24,7 +336,7 @@ from app.utils.io import PavoBase
 # )
 
 
-class PolicyRequestDTO(PavoBase):
+class PolicyRequestDTO(base.PavoBase):
     carrierSameAsApplication: bool
     # Alias these
     policyNumber: str
@@ -40,7 +352,7 @@ class PolicyRequestDTO(PavoBase):
     customGuid: str
 
 
-# class Policy(PavoBase):
+# class Policy(base.PavoBase):
 #     # new policies are only created by POSTs to the /application endpoint
 #     # for NewPolicy, application_uid and has_ga are set there
 #     # for PatchPolicy, they're set via a database call
@@ -74,47 +386,13 @@ class PolicyRequestDTO(PavoBase):
 #     policyTerm: int
 #     premium: decimal.Decimal
 #     # 3 fields added
-#     carrier: Optional[RequestCarrier]
+#     carrier: Optional[CarrierRequestDTO]
 #     intermediaries: Optional[list[Intermediary]]
 #     fees: Optional[list[PolicyLevelFee]]
 
 #     uid: Optional[str]
 
 
-# # class Policy(PavoBase):
-# #     lob: str
-# #     inceptionDate: date
-# #     expirationDate: date
-# #     policyTerm: int
-# #     premium: decimal.Decimal
-# #     # 3 fields added
-# #     carrier: Optional[CarrierRequestDTO]
-# #     intermediaries: Optional[list[Intermediary]]
-# #     fees: Optional[list[PolicyLevelFee]]
-# #     id: Optional[str]
-
-
-# class BasePolicy(PavoBase):
-#     # new policies are only created by POSTs to the /application endpoint
-#     # for NewPolicy, application_uid and has_ga are set there
-#     # for PatchPolicy, they're set via a database call
-#     carrierSameAsApplication: Optional[bool]
-#     # carrier is added in subclasses
-#     policyNumber: Optional[str] = "TBD"
-#     lob: Optional[str]
-#     intermediariesSameAsApplication: Optional[bool]
-#     # intermediaries are added in subclasses
-#     inceptionDate: Optional[date]
-#     expirationDate: Optional[date]
-#     policyTerm: Optional[int]  # usually 12, but required
-#     policyTermUnit: Optional[Literal["days", "months", "years"]] = "months"
-#     premium: Optional[decimal.Decimal]
-#     # fees are added in subclasses
-#     minimumEarnedPercent: Optional[decimal.Decimal]
-#     daysToCancel: Optional[int]
-#     hasShortRateTerms: Optional[bool]
-#     hasFilings: Optional[bool]
-#     customGuid: Optional[str]
 #     # TODO could do _defaults as a class attribute,
 #     # as long as it's not added to .json() and .dict()
 #     _defaults: Optional[dict] = PrivateAttr()
