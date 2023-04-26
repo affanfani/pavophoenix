@@ -3,6 +3,8 @@ import boto3
 from botocore.config import Config
 
 
+# I have kept my code further down commented out as its not fully tested yet and i thought it would be better to leave yours in until i can validate that it works as it should. Unit testing AWS
+# Stuff can be tricky so thats really my bottle neck currently.
 # TODO PSEUDOCODE, will not work yet until you code it :)
 async def get_parameters(prefix: str, params: list, parameter_store=None) -> dict:
     fields = [f"{prefix}/{field}" for field in params]
