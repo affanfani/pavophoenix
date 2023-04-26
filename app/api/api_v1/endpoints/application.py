@@ -3,8 +3,9 @@ from fastapi import APIRouter, HTTPException
 from ksuid import KsuidMs
 from ..db import partner, policy
 from ..models import application as app, agency, insured, carrier, intermediary
-
+from app.utils import io
 from app.utils.fp import get_quote_request, get_soap_headers
+
 
 router = APIRouter()
 
@@ -113,6 +114,13 @@ async def post_application(application: app.ApplicationRequestDTO):
         key=os.environ.get("PARTNER_STETSON_ALT_KEY"),
         password=os.environ.get("PARTNER_STETSON_ALT_PASSWORD"),
     )
+
+    # TODO somewhere in here do something like this:
+    provider = "stetson"
+    provider_dto_class = io.get_class(
+        f"models.providers.{provider}.ProviderDTO", leading_dots=2
+    )
+    # then go from there!
 
     # quote_request = get_quote_request(
     #     application=internal_application,

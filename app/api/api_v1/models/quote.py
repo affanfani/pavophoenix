@@ -197,6 +197,7 @@ class Quote(BaseQuote):
     quote_terms = Optional[QuoteTerms]
     dirty: Optional[bool]
     ga_intermediary_uid: Optional[str]
+    ga_short_name: Optional[str]
     external_id: Optional[str]
     _has_new_uid: bool = PrivateAttr()
 
@@ -225,10 +226,11 @@ class Quote(BaseQuote):
         d["application"] = deepcopy(obj)
         d["provider_uid"] = quote_params.provider_uid
         d["parameters"] = deepcopy(quote_params)
-        # TODO in the appl.InternalApplication code, add ga_intermediary_uid from the agency
+        # TODO in the appl.InternalApplication code, add ga_intermediary_uid and ga_short_name from the agency
         # maybe as a PrivateAttr, maybe not
         # if not you can remove the line below
         d["ga_intermediary_uid"] = obj.ga_intermediary_uid
+        d["ga_short_name"] = obj.ga_short_name
         # external_id is set by the provider, as are quote terms of course
         # leave please_verify for after retrieving quote
         # TODO open question, in postgres how are nulls counted in boolean fields?
@@ -298,6 +300,7 @@ class Quote(BaseQuote):
                     """
                     select q.*
                         , ga.intermediary_uid as ga_intermediary_uid
+                        , ga.short_name as ga_short_name
                     from funnel.quote q
                         left join funnel.application app
                             on q.application_uid = app.application_uid
@@ -351,7 +354,8 @@ class Quote(BaseQuote):
         Generally for when this is a new policy.
         """
         record = self.to_record()
-        record.pop("ga_intermediary_uid", None)
+        for skip in ["ga_intermediary_uid", "ga_short_name"]:
+            record.pop(skip, None)
         query = db.insert(record.keys(), "funnel", "quote")
         with db.pool.connection() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
@@ -369,7 +373,8 @@ class Quote(BaseQuote):
         Generally for when this is a patch policy.
         """
         record = self.to_record()
-        record.pop("ga_intermediary_uid", None)
+        for skip in ["ga_intermediary_uid", "ga_short_name"]:
+            record.pop(skip, None)
         query = db.update(record.keys(), "quote_uid", "funnel", "quote")
         with db.pool.connection() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
