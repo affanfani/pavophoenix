@@ -525,10 +525,10 @@ class PolicyDTO(Base):
                 d[k] = amount
         # NOTE add entities
         d.update(cls.get_entities(obj, policy_uid))
-        result = cls(**d)
+        this = cls(**d)
         # NOTE remember which fields have been defaulted
-        result._defaulted = defaulted
-        return result
+        this._defaulted = defaulted
+        return this
 
     @classmethod
     def get_entities(
@@ -653,6 +653,12 @@ class PolicyDTO(Base):
             "ActivatedPolicyID",
         ]
 
+    @property
+    def defaulted(self):
+        if not hasattr(self, "_defaulted"):
+            return []
+        return self._defaulted
+
 
 class QuoteDTO(Base):
     # TODO QUESTION on EffectiveDate and FirstPaymentDue:
@@ -736,6 +742,12 @@ class QuoteDTO(Base):
             if amount is not None:
                 d[k] = amount
         return cls(**d)
+
+    def get_policy(self, policy_uid: str) -> Optional[PolicyDTO]:
+        if not self.Policies:
+            return None
+        these = {this.ReferenceNumber: this for this in self.Policies}
+        return these.get(policy_uid, None)
 
     @classmethod
     def get_classes(cls):
@@ -900,7 +912,62 @@ class Connector:
         return
 
     def update_quote(self, q: quote.Quote):
-        pass
+        # start verified; update if something needs verification; set at end
+        verified = True
+        q.please_verify = None
+
+        # TODO!! SOON what happens if a quote is declined?
+        # TODO!! SOON how will I handle errors if any arise?
+        # (hopefully we'll have sorted out things that cause errors *proactively*)
+        incoming = self.data.quote_response.Quote
+        qt = {
+            "due_at_signing": incoming.DownPayment,
+            "amount_financed": incoming.AmountFinanced,
+            "number_of_payments": incoming.NumberOfPayments,
+            "payment_amount": incoming.PaymentAmount,
+            "first_payment_due": incoming.FirstPaymentDue,
+            "base_interest_rate": incoming.BaseInterestRate,
+            "interest_rate": incoming.InterestRate,
+            "finance_charge": incoming.FinanceCharge,
+            "effective_apr": incoming.EffectiveAPR,
+        }
+        if q.parent.fees:
+            qt["fees"] = [
+                fee.ApplicationLevelFeeQuote.from_fee(fee_amount)
+                for fee_amount in q.parent.fees
+            ]
+        q.quote_terms = quote.QuoteTerms(**qt)
+        if self.data.agreement_url:
+            if q.agreements:
+                q.agreements.unsigned = self.data.agreement_url
+                if q.agreements.signed:
+                    q.agreements.signed = None
+        q.external_id = self.data.quote_response.Quote.QuoteNumber
+        for response_policy in self.data.quote_response.Quote.Policies:
+            uid = response_policy.ReferenceNumber
+            request_policy = self.data.quote_request.get_policy(uid)
+            policy_quote = q.get_policy_quote(uid)
+            if not request_policy or not policy_quote:
+                # TODO! NOW QUESTION not really sure if this is how it works
+                # I've asked Capital whether we get to set the ReferenceNumber
+                # and use it to match incoming policies with outgoing ones
+                raise Exception(
+                    f"FinancePro policy ReferenceNumber not recognized: {uid}"
+                )
+            policy_quote.due_at_signing = response_policy.DownPayment
+            policy_quote.amount_financed = response_policy.AmountFinanced
+            policy_quote.defaulted = request_policy.defaulted
+            if len(request_policy.defaulted):
+                verified = False
+                if not q.please_verify:
+                    q.please_verify = {}
+                endpoint = f"/policy/{uid}"
+                q.please_verify[endpoint] = request_policy.defaulted
+        q.refreshed = True
+        q.verified = verified
+        q.accepted = False
+        q._synced_with_db = False
+        return
 
     async def to_lake(
         self,
