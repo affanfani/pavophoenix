@@ -303,6 +303,26 @@ class Quote(BaseQuote):
         return self._synced_with_db
 
 
+async def get_agreements(quote_uid: str) -> Agreements:
+    """
+    Get any agreements (signed and/or unsigned) associated with this quote in the db.
+    If none exist, returns an empty Agreements object.
+    """
+    # TODO MAYBE reconsider Agreement vs Agreements and so on.
+    # I like it for our external-facing API but then it gets confusing internally.
+    # consider another word internally?
+    async with db.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
+            # view the query: print(query.as_string(cursor))
+            record = await cursor.execute(
+                "select * from funnel.quote where quote_uid = %(quote_uid)s;",
+                {"quote_uid": quote_uid},
+            ).fetchone()
+    if record:
+        return Agreements(**record["agreements"])
+    return Agreements()
+
+
 async def get_quote_records(application_uid: str) -> list[dict[str, Any]]:
     """
     Get all the quote records in the database associated with this application.
