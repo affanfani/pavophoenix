@@ -149,10 +149,11 @@ class Quote(BaseQuote):
         """
         record = self.to_record()
         query = db.insert(record.keys(), "funnel", "quote")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         for policy_quote in self.policies:
             policy_quote.save_to_db_and_update_object_id()
         self._new = False
@@ -167,10 +168,11 @@ class Quote(BaseQuote):
         """
         record = self.to_record()
         query = db.update(record.keys(), "quote_uid", "funnel", "quote")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         for policy_quote in self.policies:
             policy_quote.update_db()
         self._new = False
@@ -190,7 +192,7 @@ class Quote(BaseQuote):
         d = {translations.get(k, k): v for k, v in record.items()}
         result = cls(**d)
         pq_records = await result.get_policy_quote_records()
-        if pq_records:
+        if len(pq_records):
             result.update_policy_quotes_from_records(pq_records)
         return result
 
@@ -221,7 +223,11 @@ class Quote(BaseQuote):
         use this to update your Quote object with the policy quotes from those records.
         Unsets `_synced_with_db`; technically we can't know this from a detached record.
         """
-        self.policies = [pq.PolicyQuote.from_record(record) for record in records]
+        self.policies = (
+            [pq.PolicyQuote.from_record(record) for record in records]
+            if len(records)
+            else None
+        )
         self._synced_with_db = None
         return
 
@@ -231,9 +237,9 @@ class Quote(BaseQuote):
         If there is none returns None.
         """
         assert self.uid is not None, "must have quote UID to populate from DB"
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                record = cursor.execute(
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                record = await cursor.execute(
                     "select * from funnel.quote where quote_uid = %(uid)s;",
                     {"uid": self.uid},
                 ).fetchone()
@@ -243,14 +249,14 @@ class Quote(BaseQuote):
         """
         Get an list of any existing database records of policy quotes
         associated with this object in the DB.
-        Returns None if there are none.
+        If none exist, returns an empty list.
         """
         assert (
             self.uid is not None
         ), "must have quote UID to retrieve quote policy records from the database"
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                records = cursor.execute(
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                records = await cursor.execute(
                     "select * from funnel.policy_quote where quote_uid = %(uid)s;",
                     {"uid": self.uid},
                 ).fetchall()

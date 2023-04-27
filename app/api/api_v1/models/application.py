@@ -181,10 +181,11 @@ class Application(base.PavoBase):
         """
         record = self.to_record()
         query = db.insert(record.keys(), "funnel", "application")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         self.insured.save_to_db()
         if self.carrier:
             self.carrier.save_to_db()
@@ -214,10 +215,11 @@ class Application(base.PavoBase):
         """
         record = self.to_record()
         query = db.update(record.keys(), "application_uid", "funnel", "application")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         if update_intermediaries_list:
             inty.delete_numbered_intermediaries(self.uid, "Application")
             if self.intermediaries:
@@ -329,9 +331,9 @@ class Application(base.PavoBase):
         If there is none returns None.
         """
         assert self.uid is not None, "must have application UID to populate from DB"
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                record = cursor.execute(
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                record = await cursor.execute(
                     """
                     select *
                     from funnel.application
@@ -580,9 +582,9 @@ class Application(base.PavoBase):
 #     _pleaseVerify: Optional[dict] = PrivateAttr()
 
 #     def __init__(self, **data):
-#         with db.pool.connection() as conn:
-#             with conn.cursor(row_factory=dict_row) as cur:
-#                 existing_record = cur.execute(
+#         async with db.pool.connection() as conn:
+#             async with conn.cursor(row_factory=dict_row) as cur:
+#                 existing_record = await cur.execute(
 #                     """
 #                     select app.*
 #                         , ag.agency_uid
@@ -626,8 +628,8 @@ class Application(base.PavoBase):
 #                         p["application_uid"] = self.uid
 #                         p["has_ga"] = self.ga is not None
 #         super().__init__(**data)
-#         with db.pool.connection() as conn:
-#             with conn.cursor(row_factory=dict_row) as cur:
+#         async with db.pool.connection() as conn:
+#             async with conn.cursor(row_factory=dict_row) as cur:
 #                 # NOTE any new policies are added to the database in super().__init__(**data)
 #                 # NOTE if they're trying to change details on a carrier or intermediary,
 #                 # just ignore them; I'm not even bothering to send an error there.
@@ -635,7 +637,7 @@ class Application(base.PavoBase):
 #                 if self.carrier:
 #                     # NOTE not making a way to remove a carrier from the application altogether
 #                     if self.carrier.uid != existing_record["carrier_uid"]:
-#                         cur.execute(
+#                         await cur.execute(
 #                             """
 #                             update funnel.application
 #                             set carrier_uid = %(carrier_uid)s
@@ -643,27 +645,30 @@ class Application(base.PavoBase):
 #                             """,
 #                             {"carrier_uid": self.carrier.uid, "uid": self.uid},
 #                         )
+#                         await conn.commit()
 #                 if self.intermediaries:
 #                     if not len(self.intermediaries):
-#                         cur.execute(
+#                         await cur.execute(
 #                             """
 #                             delete from funnel.application_intermediary
 #                             where application_uid = %(uid)s;
 #                             """,
 #                             {"uid": self.uid},
 #                         )
+#                         await conn.commit()
 
 #                     if any(p.carrierSameAsApplication for p in self.policies):
 #                         # oops! carrier is not specified for one or more policies.
 #                         # roll back all records (postgres cascade delete)
 #                         # and make the caller re-submit the application.
-#                         cur.execute(
+#                         await cur.execute(
 #                             """
 #                             delete from funnel.application
 #                             where application_uid = %(uid)s;
 #                             """,
 #                             {"uid": self.uid},
 #                         )
+#                         await conn.commit()
 #                         raise ValueError(
 #                             "if carrier is not specified at the application level, "
 #                             "it must be specified for each policy. "

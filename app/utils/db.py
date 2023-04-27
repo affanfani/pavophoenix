@@ -1,11 +1,11 @@
 import os
 from typing import Iterable
 from psycopg import sql
-from psycopg_pool import ConnectionPool
+from psycopg_pool import AsyncConnectionPool
 
 
-def create_pool() -> ConnectionPool:
-    pool = ConnectionPool(
+def create_pool() -> AsyncConnectionPool:
+    pool = AsyncConnectionPool(
         f"postgresql://{os.environ.get('DB_USER')}:{os.environ.get('DB_PWORD')}@{os.environ.get('DB_HOST')}:5432",
         open=False,
     )

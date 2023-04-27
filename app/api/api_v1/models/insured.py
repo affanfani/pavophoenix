@@ -98,10 +98,11 @@ class Insured(BaseInsured):
         """
         record = self.to_record()
         query = db.insert(record.keys(), "reference", "insured")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         self._new = False
         self._synced_with_db = True
         return
@@ -114,10 +115,11 @@ class Insured(BaseInsured):
         """
         record = self.to_record()
         query = db.update(record.keys(), "insured_uid", "reference", "insured")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         self._new = False
         self._synced_with_db = True
         return
@@ -157,8 +159,8 @@ class Insured(BaseInsured):
         """
         # JONAH I thought of also implementing a self.exists() after this but why
         # best pattern would be just record = insured.get_record() and then if not record etc.
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 if self._new:
                     # is it really new? or have we seen this person before?
                     business = self.addresses.business
@@ -167,7 +169,7 @@ class Insured(BaseInsured):
                         if self.addresses.risk_matches_business_address
                         else self.addresses.risk
                     )
-                    record = cursor.execute(
+                    record = await cursor.execute(
                         """
                         select * from reference.insured
                         where insured_name = %(name)s
@@ -188,7 +190,7 @@ class Insured(BaseInsured):
                     ).fetchone()
                     return record
 
-                record = cursor.execute(
+                record = await cursor.execute(
                     "select * from reference.insured where insured_uid = %(uid)s;",
                     {"uid": self.uid},
                 ).fetchone()

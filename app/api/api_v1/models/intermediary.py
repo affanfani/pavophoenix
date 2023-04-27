@@ -115,10 +115,11 @@ class Intermediary(BaseIntermediary):
         """
         record = self.to_record()
         query = db.insert(record.keys(), "reference", "intermediary")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         self._new = False
         self._synced_with_db = True
         return
@@ -133,10 +134,11 @@ class Intermediary(BaseIntermediary):
         query = db.update(
             record.keys(), "intermediary_uid", "reference", "intermediary"
         )
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         self._new = False
         self._synced_with_db = True
         return
@@ -174,11 +176,11 @@ class Intermediary(BaseIntermediary):
         Get any existing database record for this object (as a dictionary).
         If there is none returns None.
         """
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 if self._new:
                     # is it really new? or have we seen this person before?
-                    record = cursor.execute(
+                    record = await cursor.execute(
                         """
                         SELECT *
                         FROM reference.intermediary
@@ -194,7 +196,7 @@ class Intermediary(BaseIntermediary):
                     ).fetchone()
                     return record
 
-                record = cursor.execute(
+                record = await cursor.execute(
                     "select * from reference.intermediary where intermediary_uid = %(uid)s;",
                     {"uid": self.uid},
                 ).fetchone()
@@ -292,10 +294,10 @@ class NumberedIntermediary(base.PavoBase):
             sql.Identifier("placement"),
             sql.Placeholder(name="placement"),
         )
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                record = cursor.execute(
+                record = await cursor.execute(
                     sql_statement, {"parent_uid": parent_uid, "placement": placement}
                 ).fetchone()
         return record
@@ -316,10 +318,11 @@ class NumberedIntermediary(base.PavoBase):
         """
         record = self.to_record()
         query = db.insert(record.keys(), "funnel", f"{self.level.lower()}_intermediary")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         self._new = False
         self._synced_with_db = True
         return
@@ -346,16 +349,17 @@ async def get_numbered_records(
 ) -> list[dict[str, Any]]:
     """
     Get all the intermediary records in the database associated with this object.
+    If none exist, returns an empty list.
     """
     sql_statement = sql.SQL("select * from funnel.{} where {} = {};").format(
         sql.Identifier(f"{level.lower()}_intermediary"),
         sql.Identifier(f"{level.lower()}_uid"),
         sql.Placeholder(name="parent_uid"),
     )
-    with db.pool.connection() as connection:
-        with connection.cursor(row_factory=dict_row) as cursor:
+    async with db.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
             # view the query: print(query.as_string(cursor))
-            records = cursor.execute(
+            records = await cursor.execute(
                 sql_statement, {"parent_uid": parent_uid}
             ).fetchall()
     return records
@@ -372,7 +376,8 @@ async def delete_numbered_intermediaries(
         sql.Identifier(f"{level.lower()}_uid"),
         sql.Placeholder(name="parent_uid"),
     )
-    with db.pool.connection() as connection:
-        with connection.cursor(row_factory=dict_row) as cursor:
+    async with db.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
             # view the query: print(query.as_string(cursor))
-            cursor.execute(sql_statement, {"parent_uid": parent_uid})
+            await cursor.execute(sql_statement, {"parent_uid": parent_uid})
+            await connection.commit()

@@ -117,8 +117,8 @@ class Agency(base.PavoBase):
         Get any existing database record for this object (as a dictionary).
         If there is none returns None.
         """
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 if self._new:
                     # TODO consider any checks whether the agent already exists
                     # skipping for now
@@ -126,7 +126,7 @@ class Agency(base.PavoBase):
                     # for now, if it's new, there's no record to get
                     pass
                 else:
-                    record = cursor.execute(
+                    record = await cursor.execute(
                         """
                         select a.*, ga.intermediary_uid
                         from reference.agency a
@@ -156,10 +156,11 @@ class Agency(base.PavoBase):
         """
         record = self.to_record()
         query = db.insert(record.keys(), "reference", "agency")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         self._new = False
         self._synced_with_db = True
         return

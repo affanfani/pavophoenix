@@ -131,11 +131,11 @@ class Carrier(BaseCarrier):
         Get any existing database record for this object (as a dictionary).
         If there is none returns None.
         """
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 if self._has_new_uid:
                     # is it really new? or have we seen this person before?
-                    record = cursor.execute(
+                    record = await cursor.execute(
                         """
                         SELECT *
                         FROM reference.carrier
@@ -155,7 +155,7 @@ class Carrier(BaseCarrier):
                     ).fetchone()
                     return record
 
-                record = cursor.execute(
+                record = await cursor.execute(
                     "select * from reference.carrier where carrier_uid = %(uid)s;",
                     {"uid": self.uid},
                 ).fetchone()
@@ -176,10 +176,11 @@ class Carrier(BaseCarrier):
         """
         record = self.to_record()
         query = db.insert(record.keys(), "reference", "carrier")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         self._new = False
         self._synced_with_db = True
         return
@@ -192,10 +193,11 @@ class Carrier(BaseCarrier):
         """
         record = self.to_record()
         query = db.update(record.keys(), "carrier_uid", "reference", "carrier")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         self._new = False
         self._synced_with_db = True
         return

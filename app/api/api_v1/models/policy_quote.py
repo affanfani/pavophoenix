@@ -92,10 +92,11 @@ class PolicyQuote(PolicyQuoteResponseDTO):
         record = self.to_record()
         record.pop("policy_quote_id", None)
         query = db.insert(record.keys(), "funnel", "policy_quote")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                self.id = cursor.execute(query, record).fetchone()["policy_quote_id"]
+                saved_record = await cursor.execute(query, record).fetchone()
+                self.id = saved_record["policy_quote_id"]
         self._new = False
         self._synced_with_db = True
         return
@@ -108,10 +109,11 @@ class PolicyQuote(PolicyQuoteResponseDTO):
         """
         record = self.to_record()
         query = db.update(record.keys(), "policy_quote_id", "funnel", "policy_quote")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         self._new = False
         self._synced_with_db = True
         return
@@ -150,10 +152,10 @@ class PolicyQuote(PolicyQuoteResponseDTO):
         Get any existing database record for this object (as a dictionary).
         If there is none returns None.
         """
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 if self.id:
-                    record = cursor.execute(
+                    record = await cursor.execute(
                         """
                         select *
                         from funnel.policy_quote
@@ -175,9 +177,9 @@ class PolicyQuote(PolicyQuoteResponseDTO):
 
     @classmethod
     async def get_record_from_uids(cls, quote_uid: str, policy_uid: str):
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                record = cursor.execute(
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                record = await cursor.execute(
                     """
                     select *
                     from funnel.policy_quote

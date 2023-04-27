@@ -180,9 +180,9 @@ class AgencyDTO(BaseCompanyDTO):
 
     @classmethod
     async def get_search_code(cls, agency_uid: str, provider_short_name: str):
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                record = cursor.execute(
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                record = await cursor.execute(
                     """
                     select pa.*
                     from mapping.provider_agency pa
@@ -271,9 +271,9 @@ class IntermediaryDTO(BaseCompanyDTO):
 
     @classmethod
     async def get_record(uid: str, provider_short_name: str):
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                record = cursor.execute(
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                record = await cursor.execute(
                     """
                     select pi.*
                     from mapping.provider_intermediary pi
@@ -328,9 +328,9 @@ class InsuranceCompanyDTO(BaseCompanyDTO):
 
     @classmethod
     async def get_record(uid: str, provider_short_name: str):
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                record = cursor.execute(
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                record = await cursor.execute(
                     """
                     select pc.*
                     from mapping.provider_carrier pc
@@ -571,9 +571,9 @@ class PolicyDTO(Base):
 
     @classmethod
     async def get_lob_alias(cls, lob_uid: str, provider_short_name: str) -> str:
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                record = cursor.execute(
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                record = await cursor.execute(
                     """
                     select pl.*
                     from mapping.provider_lob pl

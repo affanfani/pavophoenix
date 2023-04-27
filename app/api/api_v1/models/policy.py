@@ -235,10 +235,11 @@ class Policy(BasePolicy):
         record = self.to_record()
         record.pop("lob_name", None)
         query = db.insert(record.keys(), "funnel", "policy")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         if self.carrier:
             self.carrier.save_to_db()
         if self.intermediaries:
@@ -257,10 +258,11 @@ class Policy(BasePolicy):
         record = self.to_record()
         record.pop("lob_name", None)
         query = db.update(record.keys(), "policy_uid", "funnel", "policy")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
+                await cursor.execute(query, record)
+                await connection.commit()
         if update_intermediaries_list:
             inty.delete_numbered_intermediaries(self.uid, "Policy")
             if self.intermediaries:
@@ -354,8 +356,8 @@ class Policy(BasePolicy):
         Get any existing database record for this object (as a dictionary).
         If there is none returns None.
         """
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 if self._new:
                     # NOTE!! we are very explicit here that, unlike with some other classes
                     # we do not currently and do not plan to do any fuzzy matching with policies
@@ -364,7 +366,7 @@ class Policy(BasePolicy):
                     if not self.custom_guid:
                         return None
 
-                    record = cursor.execute(
+                    record = await cursor.execute(
                         """
                         select p.*, l.lob_name
                         from funnel.policy p
@@ -376,7 +378,7 @@ class Policy(BasePolicy):
                     ).fetchone()
                     return record
 
-                record = cursor.execute(
+                record = await cursor.execute(
                     """
                     select p.*, l.lob_name
                     from funnel.policy p
@@ -428,11 +430,12 @@ class Policy(BasePolicy):
 async def get_policy_records(application_uid: str) -> list[dict[str, Any]]:
     """
     Get all the policy records in the database associated with this application.
+    If none exist, returns an empty list.
     """
-    with db.pool.connection() as connection:
-        with connection.cursor(row_factory=dict_row) as cursor:
+    async with db.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
             # view the query: print(query.as_string(cursor))
-            records = cursor.execute(
+            records = await cursor.execute(
                 "select * from funnel.policy where application_uid = %(application_uid)s;",
                 {"application_uid": application_uid},
             ).fetchall()
@@ -618,9 +621,9 @@ from . import base
 #     def __init__(self, **data):
 #         super().__init__(**data)
 #         skip_db = ["uid", "carrier", "intermediaries", "lob", "fees"]
-#         with db.pool.connection() as conn:
-#             with conn.cursor(row_factory=dict_row) as cur:
-#                 existing_record = cur.execute(
+#         async with db.pool.connection() as conn:
+#             async with conn.cursor(row_factory=dict_row) as cur:
+#                 existing_record = await cur.execute(
 #                     # TODO test; SQL dialects can be squirrely about aliases and asterisks
 #                     """
 #                     select p.*
@@ -666,7 +669,7 @@ from . import base
 #                     # if the carrier *is* set at the application level,
 #                     # remove it at the policy level
 #                     self.carrier = None
-#                     cur.execute(
+#                     await cur.execute(
 #                         """
 #                         update funnel.policy
 #                         set carrier_same_as_application = true
@@ -675,9 +678,10 @@ from . import base
 #                         """,
 #                         {"uid": self.uid},
 #                     )
+#                     await conn.commit()
 #                 elif self.carrier:
 #                     # if user is updating the carrier, change it in the DB
-#                     cur.execute(
+#                     await cur.execute(
 #                         """
 #                         update funnel.policy
 #                         set carrier_uid = %(carrier_uid)s
@@ -685,6 +689,7 @@ from . import base
 #                         """,
 #                         {"uid": self.uid, "carrier_uid": self.carrier.uid},
 #                     )
+#                     await conn.commit()
 #                 elif existing_record["carrier_uid"]:
 #                     # if there was a carrier set before, set it here as well
 #                     self.carrier = RequestCarrier(uid=existing_record["carrier_uid"])
@@ -694,7 +699,7 @@ from . import base
 #                     # intermediaries are ignored when same as application
 #                     self.intermediaries = None
 #                     # NOTE deleting leaves holes in the numbering, and I'm AOK with that
-#                     cur.execute(
+#                     await cur.execute(
 #                         """
 #                         -- update policy table
 #                         update funnel.policy
@@ -706,6 +711,7 @@ from . import base
 #                         """,
 #                         {"uid": self.uid},
 #                     )
+#                     await conn.commit()
 #                 elif self.intermediaries:
 #                     max_intermediaries = 1 if self.has_ga else 2
 #                     if len(self.intermediaries) > max_intermediaries:
@@ -715,15 +721,16 @@ from . import base
 #                         )
 
 #                     # NOTE that deleting and re-inserting leaves holes in the numbering, and I'm AOK with that
-#                     cur.execute(
+#                     await cur.execute(
 #                         """
 #                         delete from funnel.policy_intermediary
 #                         where policy_uid = %(uid)s;
 #                         """,
 #                         {"uid": self.uid, "intermediary_uid": self.intermediary.uid},
 #                     )
+#                     await conn.commit()
 #                     for intermediary in self.intermediaries:
-#                         cur.execute(
+#                         await cur.execute(
 #                             """
 #                             insert into funnel.policy_intermediary (policy_uid, intermediary_uid, placement)
 #                             values (%(uid)s, %(intermediary_uid)s, %(placement)s);
@@ -734,8 +741,9 @@ from . import base
 #                                 "placement": intermediary.placement,
 #                             },
 #                         )
+#                       await conn.commit()
 #                 else:
-#                     existing_intermediaries = cur.execute(
+#                     existing_intermediaries = await cur.execute(
 #                         """
 #                         select * from funnel.policy_intermediary
 #                         where policy_uid = %(uid)s;
@@ -751,7 +759,7 @@ from . import base
 #                             for intermediary in existing_intermediaries
 #                         ]
 #                 if self.lob_uid:
-#                     cur.execute(
+#                     await cur.execute(
 #                         """
 #                         update funnel.policy
 #                         set lob_uid = %(lob_uid)s
@@ -759,6 +767,7 @@ from . import base
 #                         """,
 #                         {"uid": self.uid, "lob_uid": self.lob_uid},
 #                     )
+#                     await conn.commit()
 #                 else:
 #                     self.lob = existing_record["lob_name"]
 #                     self._lob_uid = existing_record["lob_uid"]
@@ -767,7 +776,7 @@ from . import base
 #                 # there's also no way to unset one of the "defaulted" fields, and add it back to "pleaseVerify"
 #                 # but I'm not aprticularly worried about that one at the moment.
 #                 if self.fees:
-#                     cur.execute(
+#                     await cur.execute(
 #                         """
 #                         update funnel.policy
 #                         set fees = %(fees)s
@@ -780,6 +789,7 @@ from . import base
 #                             + "]",
 #                         },
 #                     )
+#                     await conn.commit()
 #                 elif existing_record["fees"]:
 #                     self.fees = [
 #                         # NOTE again surprised that it's already a list
@@ -802,7 +812,7 @@ from . import base
 #                         self._pleaseVerify.remove(f)
 #                         something_new_verified = True
 #                     # was set in this patch; add it to the database
-#                     cur.execute(
+#                     await cur.execute(
 #                         sql.SQL(
 #                             """
 #                             update funnel.policy
@@ -812,10 +822,11 @@ from . import base
 #                         ).format(field=sql.Identifier(field)),
 #                         {"uid": self.uid, "value": v},
 #                     )
+#                     await conn.commit()
 #                 if something_new_verified:
 #                     if not len(self.pleaseVerify):
 #                         self._pleaseVerify = None
-#                     cur.execute(
+#                     await cur.execute(
 #                         """
 #                         update funnel.policy
 #                         set please_verify = %(pleaseVerify)s
@@ -828,8 +839,9 @@ from . import base
 #                             else json.dumps(self.pleaseVerify),
 #                         },
 #                     )
+#                     await conn.commit()
 #                     application_please_verify = (
-#                         cur.execute(
+#                         await cur.execute(
 #                             """
 #                             select please_verify
 #                             from funnel.application
@@ -845,7 +857,7 @@ from . import base
 #                         application_please_verify[
 #                             f"/policy/{self.uid}"
 #                         ] = self._pleaseVerify
-#                     cur.execute(
+#                     await cur.execute(
 #                         """
 #                         update funnel.application
 #                         set please_verify = %(application_please_verify)s
@@ -858,6 +870,7 @@ from . import base
 #                             else json.dumps(application_please_verify),
 #                         },
 #                     )
+#                     await conn.commit()
 #         return
 
 

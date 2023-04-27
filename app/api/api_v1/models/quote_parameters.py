@@ -15,9 +15,9 @@ class QuoteParameters(base.PavoBase):
 
 async def generate_quote_parameters(application: Any) -> Generator[QuoteParameters]:
     # TODO FUTURE we may vary the quote parameters based on the application
-    with db.pool.connection() as connection:
-        with connection.cursor(row_factory=dict_row) as cursor:
-            providers = cursor.execute(
+    async with db.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
+            providers = await cursor.execute(
                 """
                 select provider_uid
                     , provider_name
@@ -25,6 +25,6 @@ async def generate_quote_parameters(application: Any) -> Generator[QuoteParamete
                 from reference.provider
                 """
             ).fetchall()
-    assert providers is not None, "reference.provider table should be populated"
+    assert len(providers), "reference.provider table should be populated"
     for provider in providers:
         yield QuoteParameters(**provider)
