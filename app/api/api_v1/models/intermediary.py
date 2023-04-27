@@ -107,13 +107,47 @@ class Intermediary(BaseIntermediary):
         this._synced_with_db = True
         return this
 
+    async def save_to_db(self):
+        """
+        Save a new record to the database from this object.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a new intermediary.
+        """
+        record = self.to_record()
+        query = db.insert(record.keys(), "reference", "intermediary")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
+        self._new = False
+        self._synced_with_db = True
+        return
+
+    async def update_db(self):
+        """
+        Update the database, based on this object and its UID.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a patch intermediary.
+        """
+        record = self.to_record()
+        query = db.update(
+            record.keys(), "intermediary_uid", "reference", "intermediary"
+        )
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
+        self._new = False
+        self._synced_with_db = True
+        return
+
     @classmethod
     def from_record(cls, record: dict):
         """
         If you have a dictionary shaped like a database record,
         use this to turn it into an Intermediary object.
-        Does not set either `_new` or `_synced_with_db`;
-        technically we can't know either of these from a detached record.
+        Does not set `_parent`, `_new` or `_synced_with_db`;
+        technically we can't know any of these from a detached record.
         """
         translations = {f"intermediary_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
@@ -172,40 +206,6 @@ class Intermediary(BaseIntermediary):
         for k in ["uid", "name"]:
             record[f"intermediary_{k}"] = record.pop(k)
         return record
-
-    async def save_to_db(self):
-        """
-        Save a new record to the database from this object.
-        First calls self.to_record(); you don't need to call that separately.
-        Generally for when this is a new intermediary.
-        """
-        record = self.to_record()
-        query = db.insert(record.keys(), "reference", "intermediary")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
-        self._new = False
-        self._synced_with_db = True
-        return
-
-    async def update_db(self):
-        """
-        Update the database, based on this object and its UID.
-        First calls self.to_record(); you don't need to call that separately.
-        Generally for when this is a patch intermediary.
-        """
-        record = self.to_record()
-        query = db.update(
-            record.keys(), "intermediary_uid", "reference", "intermediary"
-        )
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
-        self._new = False
-        self._synced_with_db = True
-        return
 
     @property
     def new(self):
