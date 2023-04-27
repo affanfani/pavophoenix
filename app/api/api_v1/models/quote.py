@@ -12,6 +12,7 @@ from . import (
     fee,
     policy as pol,
     quote_parameters as qp,
+    policy_quote as pq,
 )
 
 
@@ -40,161 +41,6 @@ class QuoteTerms(QuoteTermsResponseDTO):
         return self.json()
 
 
-class BasePolicyQuote(base.PavoBase):
-    policy_uid: Optional[str] = Field(alias="policyUID")
-    due_at_signing: Optional[decimal.Decimal] = Field(alias="dueAtSigning")
-    amount_financed: Optional[decimal.Decimal] = Field(alias="amountFinanced")
-    defaulted: Optional[dict[str, Any]]
-
-
-class PolicyQuoteResponseDTO(BasePolicyQuote):
-    fees: Optional[list[fee.PolicyLevelFeeQuote]]
-
-
-class PolicyQuote(BasePolicyQuote):
-    id: Optional[str]
-    quote_uid: Optional[str]
-    _quote: Optional[Any]  # really a Quote, defined below
-    _synced_with_db: Optional[bool] = PrivateAttr()
-
-    def to_dto(self) -> PolicyQuoteResponseDTO:
-        d = self.dict()
-        # NOTE currently the financing rules are very simple for policy-level fees
-        # hence the simple rule here
-        # but I want this to be able to vary by provider in the future,
-        # should we so choose
-        if not self.fees:
-            d["fees"] = [
-                fee.PolicyLevelFeeQuote.from_fee(fee_amount)
-                # TODO!! implement quote.application and application.get_policy()
-                for fee_amount in self.quote.application.get_policy(
-                    self.policy_uid
-                ).fees
-            ]
-        return PolicyQuoteResponseDTO(**d)
-
-    @classmethod
-    def from_quote(
-        cls, obj: Any, policy_uid: str
-    ):  # obj is really a Quote, defined below
-        d = {"policy_uid": policy_uid, "quote_uid": obj.uid}
-        result = cls(**d)
-        result._quote = obj
-        result._synced_with_db = False
-        return result
-
-    @classmethod
-    async def from_id(cls, id: int):
-        """
-        Creates a PolicyQuote from the database given a policy_quote_id.
-        **Does not** populate the `_quote` field;
-        the constructors are defined further down in the Python file.
-        You will have to do that yourself.
-        """
-        policy_quote = cls(id=id)
-        policy_quote_record = await policy_quote.get_record()
-        policy_quote.update_from_record(policy_quote_record, update_policy=True)
-        policy_quote._quote = None
-        policy_quote._synced_with_db = True
-        return policy_quote
-
-    async def save_to_db_and_update_object_id(self):
-        """
-        Save a new record to the database from this object.
-        First calls self.to_record(); you don't need to call that separately.
-        Generally for when this is a new policy.
-        """
-        record = self.to_record()
-        record.pop("policy_quote_id", None)
-        query = db.insert(record.keys(), "funnel", "policy_quote")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
-                self.id = cursor.execute(query, record).fetchone()["policy_quote_id"]
-        self._synced_with_db = True
-        return
-
-    async def update_db(self):
-        """
-        Update the database, based on this object and its ID.
-        First calls self.to_record(); you don't need to call that separately.
-        Generally for when this is a patch policy.
-        """
-        record = self.to_record()
-        query = db.update(record.keys(), "policy_quote_id", "funnel", "policy_quote")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
-        self._new = False
-        self._synced_with_db = True
-        return
-
-    @classmethod
-    def from_record(cls, record: dict):
-        """
-        If you have a dictionary shaped like a database record,
-        use this to turn it into an PolicyQuote object.
-        **Does not** populate the `_quote` field;
-        the constructors are defined further down in the Python file.
-        You will have to do that yourself.
-        """
-        # NOTE QUESTION not entirely sure when we'd use this
-        translations = {"policy_quote_id": "id"}
-        d = {translations.get(k, k): v for k, v in record.items()}
-        result = cls(**d)
-        result._quote = None
-        # NOTE unknown w/in this function whether it's technically synced with the DB
-        result._synced_with_db = None
-        return result
-
-    async def update_from_record(self, record: dict):
-        """
-        If you have an PolicyQuote object, and a dictionary shaped like a database record,
-        use this to udpate your PolicyQuote object with the values in the dictionary.
-        Unsets `_synced_with_db`; technically we can't know this from a detached record.
-        """
-        translations = {"policy_quote_id": "id"}
-        d = {translations.get(k, k): v for k, v in record.items()}
-        for k, v in d.items():
-            setattr(self, k, v)
-        self._synced_with_db = None
-        return
-
-    async def get_record(self) -> Optional[dict]:
-        """
-        Get any existing database record for this object (as a dictionary).
-        If there is none returns None.
-        """
-        assert self.id is not None, "must have policy quote ID to populate from DB"
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                record = cursor.execute(
-                    """
-                    select *
-                    from funnel.policy_quote
-                    where policy_quote_id = %(id)s;
-                    """,
-                    {"id": self.id},
-                ).fetchone()
-                return record
-
-    def to_record(self) -> Any:
-        """Create a dictionary shaped like a database record out of this object."""
-        d = super().to_record()
-        d["policy_quote_id"] = d.pop("id")
-        d["fees"] = fee.fees_to_record(d["fees"])
-        return d
-
-    @property
-    def quote(self):
-        return self._quote
-
-    @property
-    def synced_with_db(self):
-        return self._synced_with_db
-
-
 class Agreement(base.PavoBase):
     url: Optional[HttpUrl]
 
@@ -213,7 +59,7 @@ class BaseQuote(base.PavoBase):
 
 
 class QuoteResponseDTO(BaseQuote):
-    policies: Optional[list[PolicyQuoteResponseDTO]]
+    policies: Optional[list[pq.PolicyQuoteResponseDTO]]
     provider: Optional[str]
     quote_terms = Optional[QuoteTermsResponseDTO] = Field(alias="quoteTerms")
 
@@ -223,7 +69,7 @@ class Quote(BaseQuote):
     application: Optional[appl.InternalApplication]
     provider_uid: Optional[str]  # convenience
     parameters: Optional[qp.QuoteParameters]
-    policies: Optional[list[PolicyQuote]]
+    policies: Optional[list[pq.PolicyQuote]]
     declined: Optional[bool]
     declination_details: Optional[Any]
     errored: Optional[bool]
@@ -243,7 +89,9 @@ class Quote(BaseQuote):
                     fee.ApplicationLevelFeeQuote.from_fee(fee_amount)
                     for fee_amount in self.application.fees
                 ]
-        d["policies"] = [PolicyQuoteResponseDTO(**policy) for policy in d["policies"]]
+        d["policies"] = [
+            pq.PolicyQuoteResponseDTO(**policy) for policy in d["policies"]
+        ]
         d["provider"] = self.parameters.provider_name
         return QuoteResponseDTO(**d)
 
@@ -260,7 +108,7 @@ class Quote(BaseQuote):
         d = {
             "uid": f"qt_{KsuidMs()}",
             "verified": False,  # default to False until proven otherwise
-            "policies": [PolicyQuote.from_policy(policy) for policy in obj.policies],
+            "policies": [pq.PolicyQuote.from_policy(policy) for policy in obj.policies],
             "application_uid": obj.uid,
             "application": deepcopy(obj),
             "provider_uid": quote_params.provider_uid,
@@ -371,7 +219,7 @@ class Quote(BaseQuote):
         return
 
     def update_policy_quotes_from_records(self, records: dict):
-        self.policies = [PolicyQuote.from_record(record) for record in records]
+        self.policies = [pq.PolicyQuote.from_record(record) for record in records]
         # NOTE unknown w/in this function whether it's technically synced with the DB
         # but if it was, it's changed now lol
         self._synced_with_db = None
