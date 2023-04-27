@@ -4,7 +4,7 @@ from datetime import date
 from pydantic import Field, PrivateAttr, HttpUrl
 from psycopg.rows import dict_row
 from ksuid import KsuidMs
-from app.utils import db
+from app.utils import db, io
 from . import (
     base,
     fee,
@@ -92,6 +92,9 @@ class Quote(BaseQuote):
             d["quote_terms"] = QuoteTerms.to_dto(self.quote_terms)
         if self.policies:
             d["policies"] = [pq.PolicyQuote.to_dto(policy) for policy in self.policies]
+        if isinstance(self.please_verify, dict):
+            for v in self.please_verify.values():
+                v = [io.snake_to_camel(field) for field in v]
         return QuoteResponseDTO(**d)
 
     # NOTE no from_dto() method; there is no request DTO.
@@ -298,3 +301,18 @@ class Quote(BaseQuote):
         if not hasattr(self, "_synced_with_db"):
             return None
         return self._synced_with_db
+
+
+async def get_quote_records(application_uid: str) -> list[dict[str, Any]]:
+    """
+    Get all the quote records in the database associated with this application.
+    If none exist, returns an empty list.
+    """
+    async with db.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
+            # view the query: print(query.as_string(cursor))
+            records = await cursor.execute(
+                "select * from funnel.quote where application_uid = %(application_uid)s;",
+                {"application_uid": application_uid},
+            ).fetchall()
+    return records

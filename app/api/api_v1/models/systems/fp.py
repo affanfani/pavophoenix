@@ -3,7 +3,6 @@
 from typing import Optional, Any, Literal, Generator
 import decimal, re, json
 from datetime import datetime, date
-from copy import deepcopy
 from pydantic import PrivateAttr
 from lxml import etree
 from zeep import xsd, helpers, Plugin, AsyncClient
@@ -812,7 +811,7 @@ class Data(Base):
     @classmethod
     async def from_quote(cls, obj: quote.Quote):
         classes = cls.get_classes()
-        d = {"quote": deepcopy(obj), "quote_request": classes["Quote"].from_quote(obj)}
+        d = {"quote": obj, "quote_request": classes["Quote"].from_quote(obj)}
         return cls(**d)
 
     def for_lake(self):
@@ -858,7 +857,7 @@ class Connector:
 
     @classmethod
     def from_data_object(cls, obj: Data):
-        return cls(data=deepcopy(obj))
+        return cls(data=obj)
 
     def get_quote_request_xml(self) -> str:
         """

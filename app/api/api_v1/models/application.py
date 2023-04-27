@@ -205,17 +205,18 @@ class Application(base.PavoBase):
         if self.intermediaries:
             for this in self.intermediaries:
                 this.save_to_db()
-        for policy in self.policies:
-            policy.save_to_db()
-        # NOTE leave quotes for the way back, I think?
+        if self.policies:
+            for policy in self.policies:
+                policy.save_to_db()
+        if self.quotes:
+            for quote in self.quotes:
+                quote.save_to_db_and_update_policy_quote_ids()
         self._new = False
         self._synced_with_db = True
         return
 
     async def update_db(
-        self,
-        update_intermediaries_list: bool = True,
-        insert_new_policies: bool = True,
+        self, update_intermediaries_list: bool = True, insert_new_policies: bool = True
     ):
         """
         Update the database, based on this object and its UID.
@@ -234,15 +235,19 @@ class Application(base.PavoBase):
                 await cursor.execute(query, record)
                 await connection.commit()
         if update_intermediaries_list:
+            # NOTE intermediaries is a numbered list.
+            # if it's changed, we simply delete any records and reinsert them.
             inty.delete_numbered_intermediaries(self.uid, "Application")
             if self.intermediaries:
                 for this in self.intermediaries:
                     this.save_to_db()
         if insert_new_policies:
+            # NOTE here we only insert *new* policies.
+            # *changing existing* policies should be left for patches to that endpoint.
             if self.policies:
                 for policy in self.policies:
                     policy.save_to_db()
-        # NOTE leave quotes for the way back, I think?
+        await self.unrefresh_quotes()
         self._new = False
         self._synced_with_db = True
         return
@@ -277,6 +282,12 @@ class Application(base.PavoBase):
                 await pol.Policy.from_record(policy_record)
                 for policy_record in policy_records
             ]
+        quote_records = await qt.get_quote_records(record["application_uid"])
+        if len(quote_records):
+            this.quotes = [
+                await qt.Quote.from_record(quote_record)
+                for quote_record in quote_records
+            ]
 
         # tell all the children about their parent
         this.insured._parent = this
@@ -285,8 +296,12 @@ class Application(base.PavoBase):
         if this.intermediaries:
             for intermediary in this.intermediaries:
                 intermediary._parent = this
-        for policy in this.policies:
-            policy._parent = this
+        if this.policies:
+            for policy in this.policies:
+                policy._parent = this
+        if this.quotes:
+            for quote in this.quotes:
+                quote._parent = this
         this._new = None
         this._synced_with_db = None
         return this
@@ -324,6 +339,13 @@ class Application(base.PavoBase):
                 await pol.Policy.from_record(policy_record)
                 for policy_record in policy_records
             ]
+        self.quotes = None
+        quote_records = await qt.get_quote_records(record["application_uid"])
+        if len(quote_records):
+            self.quotes = [
+                await qt.Quote.from_record(quote_record)
+                for quote_record in quote_records
+            ]
 
         # tell all the children about their parent
         self.insured._parent = self
@@ -335,9 +357,10 @@ class Application(base.PavoBase):
         if self.policies:
             for policy in self.policies:
                 policy._parent = self
+        if self.quotes:
+            for quote in self.quotes:
+                quote._parent = self
         self._synced_with_db = None
-
-        # NOTE leave quotes for another time, I think?
         return
 
     async def get_record(self) -> Optional[dict]:
@@ -373,6 +396,24 @@ class Application(base.PavoBase):
             record[f"{field}_uid"] = getattr(self, field).uid
         record["fees"] = fee.fees_to_record(self.fees)
         return record
+
+    async def unrefresh_quotes(self):
+        """
+        Mark any quotes for this application as "not refreshed."
+        For use then the application is patched.
+        """
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                await cursor.execute(
+                    """
+                    update funnel.quote
+                    set refreshed = False
+                    where application_uid = %(uid)s
+                    """,
+                    {"uid": self.uid},
+                )
+                await connection.commit()
+        return
 
     def get_policy(self, policy_uid: str) -> Optional[pol.Policy]:
         if not self.policies:

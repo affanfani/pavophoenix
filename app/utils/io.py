@@ -20,3 +20,9 @@ def get_function(fun: str, leading_dots: int = 0) -> Any:
     I hope it works. :)
     """
     return get_class(cls=fun, leading_dots=leading_dots)
+
+
+def snake_to_camel(snake_str: str) -> str:
+    components = snake_str.split("_")
+    # We capitalize the first letter of each component except the first one
+    return components[0] + "".join(x.title() for x in components[1:])

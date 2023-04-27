@@ -2,7 +2,7 @@ import decimal, json
 from typing import Optional, Any, Generator
 from pydantic import Field, PrivateAttr
 from psycopg.rows import dict_row
-from app.utils import db
+from app.utils import db, io
 from . import base, fee
 
 
@@ -21,7 +21,12 @@ class PolicyQuote(PolicyQuoteResponseDTO):
     _synced_with_db: Optional[bool] = PrivateAttr()
 
     def to_dto(self) -> PolicyQuoteResponseDTO:
-        return PolicyQuoteResponseDTO(**self.dict())
+        d = self.dict()
+        if isinstance(self.defaulted, dict):
+            d["defaulted"] = {
+                io.snake_to_camel(k): v for k, v in d["defaulted"].items()
+            }
+        return PolicyQuoteResponseDTO(**d)
 
     # NOTE no from_dto() method; there is no request DTO.
     # we generate these ourselves.
