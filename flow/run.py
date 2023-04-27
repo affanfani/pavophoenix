@@ -66,18 +66,15 @@ def main():
     # all right it's go-time!
     # notice the UID in the URL is just the UID of the quote.
     # I tried to use nouns for all my endpoint names, but :shrug:
-    actual = post("sign/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9")
+    actual = post("accept/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9")
     assert actual.status_code == 204
 
     # or, shoot. the insured decided to go a different way.
     # if you can think of a reason to want to mark the whole application as abandoned, that's possible.
     # if nothing else, it would be useful for our metrics, whether or not it's useful or practical on your side.
-    actual = patch(
-        "application/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9",
-        "02b-abandon-application-request.json",
-    )
-    expected = read("02b-abandon-application-response.json")
-    assert check(actual.json(), expected)
+    # notice the UID in the URL is just the UID of the quote.
+    actual = post("abandon/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9")
+    assert actual.status_code == 204
 
 
 def post(endpoint: str, request_file: Optional[str]) -> dict:

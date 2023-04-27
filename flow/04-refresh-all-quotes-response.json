@@ -90,7 +90,7 @@
             "quoteTerms": {
                 "dueAtSigning": 2420,
                 "amountFinanced": 9600,
-                "numberPayments": 9,
+                "numberOfPayments": 9,
                 "paymentAmount": 1920,
                 "firstPaymentDue": "2023-06-01"
             },
@@ -117,7 +117,7 @@
             "quoteTerms": {
                 "dueAtSigning": 2420,
                 "amountFinanced": 9600,
-                "numberPayments": 9,
+                "numberOfPayments": 9,
                 "paymentAmount": 1920,
                 "firstPaymentDue": "2023-06-01"
             },
@@ -144,7 +144,7 @@
             "quoteTerms": {
                 "dueAtSigning": 2420,
                 "amountFinanced": 9600,
-                "numberPayments": 9,
+                "numberOfPayments": 9,
                 "paymentAmount": 1920,
                 "firstPaymentDue": "2023-06-01"
             },
