@@ -1,26 +1,30 @@
 from typing import Optional, Any, Generator
-import decimal
+import decimal, json
 from datetime import date
-from copy import deepcopy
 from pydantic import Field, PrivateAttr, HttpUrl
 from psycopg.rows import dict_row
 from ksuid import KsuidMs
 from app.utils import db
 from . import (
     base,
-    application as appl,
     fee,
-    policy as pol,
     quote_parameters as qp,
     policy_quote as pq,
+    application as appl,
 )
+
+# NOTE the usual pattern I've followed is to only import down the tree
+# application can import policy, which can import carrier, which can import address
+# that way I don't get into hot water with circular imports.
+# following on that, then, the `_parent` attribute always has to be an Any type.
+# but quotes import applications. at least that's what I'm trying for the moment.
 
 
 class QuoteTermsResponseDTO(base.PavoBase):
     fees: Optional[list[fee.ApplicationLevelFeeQuote]]
     due_at_signing: Optional[decimal.Decimal] = Field(alias="dueAtSigning")
     amount_financed: Optional[decimal.Decimal] = Field(alias="amountFinanced")
-    # TODO change this from number_payments to number_of_payments
+    # TODO NOW change this from number_payments to number_of_payments
     # and let Dais know about the change
     number_of_payments: Optional[int] = Field(alias="numberOfPayments")
     payment_amount: Optional[decimal.Decimal] = Field(alias="paymentAmount")
@@ -52,97 +56,98 @@ class Agreements(base.PavoBase):
 
 class BaseQuote(base.PavoBase):
     uid: Optional[str]
+    # NOTE provider, quote terms, and policies left for subclasses
     verified: Optional[bool]
-    # policies and quote terms left for subclasses
     please_verify: Optional[dict[str, list[str]]]
+    accepted: Optional[bool]
     agreements: Optional[Agreements]
 
 
 class QuoteResponseDTO(BaseQuote):
-    policies: Optional[list[pq.PolicyQuoteResponseDTO]]
     provider: Optional[str]
     quote_terms = Optional[QuoteTermsResponseDTO] = Field(alias="quoteTerms")
+    policies: Optional[list[pq.PolicyQuoteResponseDTO]]
 
 
 class Quote(BaseQuote):
-    application_uid: Optional[str]
-    application: Optional[appl.InternalApplication]
     provider_uid: Optional[str]  # convenience
     parameters: Optional[qp.QuoteParameters]
-    policies: Optional[list[pq.PolicyQuote]]
     declined: Optional[bool]
     declination_details: Optional[Any]
     errored: Optional[bool]
     error_details: Optional[Any]
+    refreshed: Optional[bool]
     quote_terms = Optional[QuoteTerms]
-    dirty: Optional[bool]
-    ga_intermediary_uid: Optional[str]
-    ga_short_name: Optional[str]
+    policies: Optional[list[pq.PolicyQuote]]
+    # NOTE external_id is from the provider, not the client
     external_id: Optional[str]
+    _parent: Optional[appl.Application] = PrivateAttr()
+    _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
 
     def to_dto(self) -> QuoteResponseDTO:
         d = self.dict()
-        if self.application:
-            if self.application.fees:
-                d["fees"] = [
-                    fee.ApplicationLevelFeeQuote.from_fee(fee_amount)
-                    for fee_amount in self.application.fees
-                ]
-        d["policies"] = [
-            pq.PolicyQuoteResponseDTO(**policy) for policy in d["policies"]
-        ]
         d["provider"] = self.parameters.provider_name
+        if self.quote_terms:
+            d["quote_terms"] = QuoteTerms.to_dto(self.quote_terms)
+        if self.policies:
+            d["policies"] = [pq.PolicyQuote.to_dto(policy) for policy in self.policies]
         return QuoteResponseDTO(**d)
 
+    # NOTE no from_dto() method; there is no request DTO.
+    # we generate these ourselves. (see below!)
+
     @classmethod
-    async def yield_from_application(cls, obj: appl.InternalApplication) -> Generator:
-        for quote_parameters in qp.generate_quote_parameters(obj):
+    async def yield_from_application(cls, obj: appl.Application) -> Generator:
+        # NOTE I'm not entirely sure I'm using `async for` correctly here
+        # BUT also note that `qp.generate_quote_parameters()` is not async each time
+        # it's async at startup to pull the records, and the rest just loops through them
+        async for quote_parameters in qp.generate_quote_parameters(obj):
             yield cls.from_application(obj, quote_params=quote_parameters)
 
     @classmethod
-    async def from_application(
-        cls, obj: appl.InternalApplication, quote_params: qp.QuoteParameters
-    ):
-        """Create a Quote object out of an application and quote parameters."""
+    def from_application(cls, obj: appl.Application, quote_params: qp.QuoteParameters):
+        """
+        Create a Quote object out of an application and quote parameters.
+        """
+        uid = f"qt_{KsuidMs()}"
         d = {
-            "uid": f"qt_{KsuidMs()}",
-            "verified": False,  # default to False until proven otherwise
-            "policies": [pq.PolicyQuote.from_policy(policy) for policy in obj.policies],
-            "application_uid": obj.uid,
-            "application": deepcopy(obj),
+            "uid": uid,
             "provider_uid": quote_params.provider_uid,
-            "parameters": deepcopy(quote_params),
-            # TODO in the appl.InternalApplication code, add ga_intermediary_uid and ga_short_name from the agency
-            # maybe as a PrivateAttr, maybe not
-            # if not you can remove the line below
-            "ga_intermediary_uid": obj.ga_intermediary_uid,
-            "ga_short_name": obj.ga_short_name,
-            # external_id is set by the provider, as are quote terms of course
-            # leave please_verify for after retrieving quote
+            "parameters": quote_params,
+            "refreshed": False,
+            "policies": list(pq.PolicyQuote.yield_from_application(obj, quote_uid=uid)),
+            "verified": False,  # default to False until proven otherwise
+            # after we refresh the quote from the provider, we will have
+            # declined, declination_details, errored, error_deatils, quote_terms, please_verify, and external_id
+            # policies are refreshed at that time as well of course
+            # later we get/update agreements, and set accepted to true
             # TODO open question, in postgres how are nulls counted in boolean fields?
             # depending on the answer, maybe set the booleans here or in the defaults above.
         }
-        result = cls(**d)
-        result._synced_with_db = False
+        this = cls(**d)
+        this._parent = obj
+        this._new = True
+        this._synced_with_db = False
+        return this
 
     @classmethod
-    async def from_id(cls, uid: str):
-        quote = cls(uid=uid)
-        quote_record = await quote.get_record()
-        await quote.update_from_record(quote_record, update_application=True)
-        quote._synced_with_db = True
-        return quote
+    async def from_uid(cls, uid: str):
+        this = cls(uid=uid)
+        this_record = await this.get_record()
+        await this.update_from_record(this_record)
+        this._new = False
+        this._synced_with_db = True
+        return this
 
     async def save_to_db_and_update_policy_quote_ids(self):
         """
         Save a new record to the database from this object.
         First calls self.to_record(); you don't need to call that separately.
-        Generally for when this is a new policy.
+        Generally for when this is a new quote.
+        Also saves all its policy quote children and populates their IDs from the DB.
         """
         record = self.to_record()
-        for skip in ["ga_intermediary_uid", "ga_short_name"]:
-            record.pop(skip, None)
         query = db.insert(record.keys(), "funnel", "quote")
         with db.pool.connection() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
@@ -150,6 +155,7 @@ class Quote(BaseQuote):
                 cursor.execute(query, record)
         for policy_quote in self.policies:
             policy_quote.save_to_db_and_update_object_id()
+        self._new = False
         self._synced_with_db = True
         return
 
@@ -157,11 +163,9 @@ class Quote(BaseQuote):
         """
         Update the database, based on this object and its UID.
         First calls self.to_record(); you don't need to call that separately.
-        Generally for when this is a patch policy.
+        Also updates the policy quotes.
         """
         record = self.to_record()
-        for skip in ["ga_intermediary_uid", "ga_short_name"]:
-            record.pop(skip, None)
         query = db.update(record.keys(), "quote_uid", "funnel", "quote")
         with db.pool.connection() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
@@ -178,24 +182,22 @@ class Quote(BaseQuote):
         """
         If you have a dictionary shaped like a database record,
         use this to turn it into a Quote object.
+        Does not set `_parent`, `_new` or `_synced_with_db`;
+        technically we can't know any of these from a detached record.
         """
         # NOTE QUESTION not entirely sure when we'd use this
         translations = {"quote_uid": "uid", "quote_parameters": "parameters"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        d["application"] = await appl.InternalApplication.from_uid(d["application_uid"])
         result = cls(**d)
         pq_records = await result.get_policy_quote_records()
         if pq_records:
             result.update_policy_quotes_from_records(pq_records)
-        # NOTE unknown w/in this function whether it's technically synced with the DB
-        result._synced_with_db = None
         return result
 
     async def update_from_record(
         self,
         record: dict,
         update_policy_quotes: bool = True,
-        update_application: bool = False,
     ):
         """
         If you have a Quote object, and a dictionary shaped like a database record,
@@ -204,24 +206,22 @@ class Quote(BaseQuote):
         """
         translations = {"quote_uid": "uid", "quote_parameters": "parameters"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        if update_application:
-            d["application"] = await appl.InternalApplication.from_uid(
-                d["application_uid"]
-            )
         for k, v in d.items():
             setattr(self, k, v)
         if update_policy_quotes:
-            records = self.get_policy_quote_records()
+            records = await self.get_policy_quote_records()
             self.update_policy_quotes_from_records(records)
-        # NOTE unknown w/in this function whether it's technically synced with the DB
-        # but if it was, it's changed now lol
         self._synced_with_db = None
         return
 
     def update_policy_quotes_from_records(self, records: dict):
+        """
+        If you have a Quote object, and a list of dictionaries
+        each shaped like a policy_quote database record,
+        use this to update your Quote object with the policy quotes from those records.
+        Unsets `_synced_with_db`; technically we can't know this from a detached record.
+        """
         self.policies = [pq.PolicyQuote.from_record(record) for record in records]
-        # NOTE unknown w/in this function whether it's technically synced with the DB
-        # but if it was, it's changed now lol
         self._synced_with_db = None
         return
 
@@ -234,19 +234,7 @@ class Quote(BaseQuote):
         with db.pool.connection() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
                 record = cursor.execute(
-                    """
-                    select q.*
-                        , ga.intermediary_uid as ga_intermediary_uid
-                        , ga.short_name as ga_short_name
-                    from funnel.quote q
-                        left join funnel.application app
-                            on q.application_uid = app.application_uid
-                        left join reference.agency agcy
-                            on app.agency_uid = agcy.agency_uid
-                        left join reference.general_agency ga
-                            on agcy.ga_uid = ga.ga_uid
-                    where quote_uid = %(uid)s;
-                    """,
+                    "select * from funnel.quote where quote_uid = %(uid)s;",
                     {"uid": self.uid},
                 ).fetchone()
                 return record
@@ -257,15 +245,13 @@ class Quote(BaseQuote):
         associated with this object in the DB.
         Returns None if there are none.
         """
-        assert self.uid is not None, "must have quote UID to populate from DB"
+        assert (
+            self.uid is not None
+        ), "must have quote UID to retrieve quote policy records from the database"
         with db.pool.connection() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
                 records = cursor.execute(
-                    """
-                    select *
-                    from funnel.policy_quote
-                    where quote_uid = %(uid)s;
-                    """,
+                    "select * from funnel.policy_quote where quote_uid = %(uid)s;",
                     {"uid": self.uid},
                 ).fetchall()
         return None if not len(records) else records
@@ -276,14 +262,33 @@ class Quote(BaseQuote):
         translations = {"quote_uid": "uid", "quote_parameters": "parameters"}
         for k, v in translations.items():
             d[k] = d.pop(v)
-        for skip in ["application", "policies"]:
-            d.pop(skip, None)
+        d.pop("policies", None)
+        if self.parent:
+            d["application_uid"] = self.parent.uid
+        if self.please_verify:
+            d["please_verify"] = json.dumps(self.please_verify, cls=base.FixJSON)
         return d
 
-    def to_policy_quote_records(self) -> list[dict[str, Any]]:
-        """Create a list of dictionaries shaped like a database recordset out of this object's policy quotes."""
-        return [policy_quote.to_record() for policy_quote in self.policies]
+    def get_policy_quote(self, policy_uid: str) -> Optional[pq.PolicyQuote]:
+        if not self.policies:
+            return None
+        these = {this.policy_uid: this for this in self.policies}
+        return these.get(policy_uid, None)
+
+    @property
+    def parent(self):
+        if not hasattr(self, "_parent"):
+            return None
+        return self._parent
+
+    @property
+    def new(self):
+        if not hasattr(self, "_new"):
+            return None
+        return self._new
 
     @property
     def synced_with_db(self):
+        if not hasattr(self, "_synced_with_db"):
+            return None
         return self._synced_with_db

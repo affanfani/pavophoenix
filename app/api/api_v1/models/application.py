@@ -237,8 +237,8 @@ class Application(base.PavoBase):
         """
         If you have a dictionary shaped like a database record,
         use this to turn it into an Application object.
-        Does not set either `_new` or `_synced_with_db`;
-        technically we can't know either of these from a detached record.
+        Does not set `_parent`, `_new` or `_synced_with_db`;
+        technically we can't know any of these from a detached record.
         """
         # NOTE QUESTION not entirely sure when we'd use this
         translations = {"application_uid": "uid", "application_type": "type"}
@@ -361,13 +361,13 @@ class Application(base.PavoBase):
         if not self.policies:
             return None
         these = {this.policy_uid: this for this in self.policies}
-        return these[policy_uid]
+        return these.get(policy_uid, None)
 
     def get_intermediary(self, placement: int) -> Optional[inty.NumberedIntermediary]:
         if not self.intermediaries:
             return None
         these = {this.placement: this.intermediary for this in self.intermediaries}
-        return these[placement]
+        return these.get(placement, None)
 
     def get_fee(self, fee_type: fee.ApplicationLevelFeeType):
         if not self.fees:

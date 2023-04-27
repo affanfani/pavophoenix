@@ -1,5 +1,5 @@
 import decimal, json
-from typing import Optional, Any
+from typing import Optional, Any, Generator
 from pydantic import Field, PrivateAttr
 from psycopg.rows import dict_row
 from app.utils import db
@@ -27,10 +27,17 @@ class PolicyQuote(PolicyQuoteResponseDTO):
     # we generate these ourselves.
 
     @classmethod
-    def from_quote(cls, obj: Any, policy_uid: str):
-        this_policy = obj.parent.get_policy(policy_uid)
+    def yield_from_application(cls, obj: Any, quote_uid: str) -> Generator:
+        for policy in obj.policies:
+            yield cls.from_application(obj, policy_uid=policy.uid, quote_uid=quote_uid)
+
+    @classmethod
+    def from_application(cls, obj: Any, policy_uid: str, quote_uid: str):
+        this_policy = obj.get_policy(policy_uid)
         if not this_policy:
-            raise Exception(f"there is no policy '{policy_uid}' for quote '{obj.uid}'")
+            raise Exception(
+                f"there is no policy '{policy_uid}' for application '{obj.uid}'"
+            )
         # NOTE currently the financing rules are very simple for policy-level fees
         # hence the simple rule here
         # but I want to be able to vary this by provider in the future if we want
@@ -43,7 +50,7 @@ class PolicyQuote(PolicyQuoteResponseDTO):
             if this_policy.fees
             else None
         )
-        this = cls(policy_uid=policy_uid, fees=fees)
+        this = cls(quote_uid=quote_uid, policy_uid=policy_uid, fees=fees)
         this._parent = obj
         this._new = True
         this._synced_with_db = False
