@@ -642,7 +642,7 @@ components:
           type: boolean
           description: Does the policy have any DOT filings? Required for a verified response.
           example: false
-        customGuid:
+        customGUID:
           type: string
           description: If you assign the policy a GUID, we will echo that back in our responses (along with the Pavo GUID) to match it up to your system. This can be especially helpful in larger bundles of policies.
           example: 17fe553b-8a50-4751-afd4-bd79b83664cd

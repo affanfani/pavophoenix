@@ -490,7 +490,7 @@ from . import base
 #     daysToCancel: Optional[int]
 #     hasShortRateTerms: Optional[bool]
 #     hasFilings: Optional[bool]
-#     customGuid: Optional[str]
+#     customGUID: Optional[str]
 #     # TODO could do _defaults as a class attribute,
 #     # as long as it's not added to .json() and .dict()
 #     defaults: Optional[dict]

@@ -244,7 +244,7 @@ async def post_application(
 #     for policy in application_request.policies:
 #         policy_element = SubElement(policies, "Policy")
 #         policy_data = dict(policy)
-#         policy_data["customGuid"] = policy_data["customGuid"] or "PLACEHOLDER_UID"
+#         policy_data["customGUID"] = policy_data["customGUID"] or "PLACEHOLDER_UID"
 #         for key, value in policy_data.items():
 #             if value is not None:
 #                 add_child_element(policy_element, key, str(value))

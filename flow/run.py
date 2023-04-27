@@ -25,9 +25,9 @@ def main():
     # it should go under the quote, in case what's required varies in the future from quote to quote.
     actual = patch(
         "policy/pol_2NkhCeOLd5ObU0qjxmEUdH5vEU5",
-        "02a-verify-policy-details-request.json",
+        "02-verify-policy-details-request.json",
     )
-    expected = read("02a-verify-policy-details-response.json")
+    expected = read("02-verify-policy-details-response.json")
     assert check(actual.json(), expected)
 
     # user refreshes the quote, now that they updated the policy as required
