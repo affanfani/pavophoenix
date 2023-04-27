@@ -1,9 +1,13 @@
-import logging
 from fastapi import HTTPException
 from psycopg.rows import dict_row
 from app.utils import db
 from ..models import address, agency
+from aws_lambda_powertools import Metrics, Logger, Tracer
 
+# Set up logger
+logger = Logger()
+tracer = Tracer()
+metrics = Metrics()
 
 # def save_new_agency(new_agency: NewAgency) -> None:
 #     try:
@@ -71,7 +75,7 @@ from ..models import address, agency
 #                     """
 #                 cur.execute(query, {"uid": new_agency.uid, **query_params})
 #     except Exception as e:
-#         logging.error(f"An error occurred: {e}")
+#         logger.error(f"An error occurred: {e}")
 #         raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
 
 
@@ -101,7 +105,7 @@ def get_agency_for_xml_from_db(agency_uid: str) -> agency.AgencyForXML:
                 )
                 return agency.AgencyForXML(**agency_record)
     except Exception as e:
-        logging.error(f"An error occurred: {e}")
+        logger.error(f"An error occurred: {e}")
         raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
 
 
@@ -119,7 +123,7 @@ def check_agency_agency_exists(agency_uid: str) -> bool:
                 ).fetchone()
                 return existing_record is not None
     except Exception as e:
-        logging.error(f"An error occurred: {e}")
+        logger.error(f"An error occurred: {e}")
         raise HTTPException(status_code=500, detail=f"An error occurred: {e}")
 
 
