@@ -62,7 +62,7 @@ class Carrier(BaseCarrier):
         return CarrierResponseDTO(**self.dict())
 
     @classmethod
-    def from_dto(cls, obj: Union[NewCarrierDTO, CarrierRequestDTO, None]):
+    async def from_dto(cls, obj: Union[NewCarrierDTO, CarrierRequestDTO, None]):
         """
         Create a Carrier object from a request DTO.
         Does not set `_parent`.
@@ -77,14 +77,14 @@ class Carrier(BaseCarrier):
         else:
             # there is no patch request
             # so incoming carrier requests can just be read from the database
-            starter = cls(**obj.dict())
-            record = starter.get_record()
+            this = cls(**obj.dict())
+            record = await this.get_record()
             if not record:
                 raise HTTPException(
                     status_code=404,
-                    detail=f"carrier not found: {starter.json(indent=4)}",
+                    detail=f"carrier not found: {this.json(indent=4)}",
                 )
-            this = cls.from_record(record)
+            this.update_from_record(record)
             this._new = False
             this._synced_with_db = True
         return this

@@ -36,7 +36,7 @@ class Agency(base.PavoBase):
     Then there are GA records that link to those.
     This way we don't inadvertently expose GA UIDs to other clients,
     and allow them to create agencies on that GA's behalf.
-    `_ga_intermediary_uid` is the UID of the agency's GA, *as an intermediary*.
+    `ga_intermediary_uid` is the UID of the agency's GA, *as an intermediary*.
     """
 
     uid: Optional[str]
@@ -44,7 +44,8 @@ class Agency(base.PavoBase):
     addresses: Optional[address.Addresses]
     contact: Optional[contact.ReachableContact]
     ga_uid: Optional[str]
-    _ga_intermediary_uid: Optional[str] = PrivateAttr()
+    ga_intermediary_uid: Optional[str] = PrivateAttr()
+    ga_short_name: Optional[str] = PrivateAttr()
     _parent: Optional[Any] = PrivateAttr()
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
@@ -59,7 +60,7 @@ class Agency(base.PavoBase):
         Create an Agency object from a request DTO.
         Does not set `_parent` or `_ga_intermediary_uid`.
         """
-        this = cls(uid=f"agecy_{KsuidMs()}", **obj.dict())
+        this = cls(uid=f"agcy_{KsuidMs()}", **obj.dict())
         this._new = True
         this._synced_with_db = False
         return this
@@ -83,13 +84,14 @@ class Agency(base.PavoBase):
         `self.get_record()` -- for comparison -- will also include `intermediary_uid`;
         if your dictionary includes that, `Agency.from_record()` will add it to the object.
         """
-        translations = {f"agency_{field}": field for field in ["uid", "name"]}
+        translations = {
+            "agency_uid": "uid",
+            "agency_name": "name",
+            "intermediary_uid": "ga_intermediary_uid",
+            "short_name": "ga_short_name",
+        }
         d = {translations.get(k, k): v for k, v in record.items()}
         this = cls(**d)
-        if "intermediary_uid" in d:
-            this._ga_intermediary_uid = d["intermediary_uid"]
-        else:
-            this._ga_intermediary_uid = None
         this._new = None
         this._synced_with_db = None
         return this
@@ -105,7 +107,8 @@ class Agency(base.PavoBase):
         translations = {
             "agency_uid": "uid",
             "agency_name": "name",
-            "intermediary_uid": "_ga_intermediary_uid",
+            "intermediary_uid": "ga_intermediary_uid",
+            "short_name": "ga_short_name",
         }
         d = {translations.get(k, k): v for k, v in record.items()}
         for k, v in d.items():
@@ -128,7 +131,7 @@ class Agency(base.PavoBase):
                 else:
                     record = await cursor.execute(
                         """
-                        select a.*, ga.intermediary_uid
+                        select a.*, ga.intermediary_uid, ga.short_name
                         from reference.agency a
                             left join reference.general_agency ga
                                 on a.ga_uid = ga.ga_uid
@@ -144,8 +147,14 @@ class Agency(base.PavoBase):
         Does not include the intermediary_uid of the GA.
         """
         record = super().to_record()
-        for k in ["uid", "name"]:
-            record[f"agency_{k}"] = record.pop(k)
+        translations = {
+            "agency_uid": "uid",
+            "agency_name": "name",
+            "intermediary_uid": "ga_intermediary_uid",
+            "short_name": "ga_short_name",
+        }
+        for k, v in translations.items():
+            record[k] = record.pop(v)
         return record
 
     async def save_to_db(self):
@@ -155,6 +164,8 @@ class Agency(base.PavoBase):
         Generally for when this is a new agency.
         """
         record = self.to_record()
+        for skip in ["intermediary_uid", "short_name"]:
+            record.pop(skip, None)
         query = db.insert(record.keys(), "reference", "agency")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
@@ -168,10 +179,6 @@ class Agency(base.PavoBase):
     async def update_db(self):
         # TODO much later, add code to patch agencies
         raise NotImplementedError(f"patches to agencies have not yet been implemented")
-
-    @property
-    def ga_intermediary_uid(self):
-        return self._ga_intermediary_uid
 
     @property
     def parent(self):

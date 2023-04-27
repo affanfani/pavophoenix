@@ -27,6 +27,14 @@ class PavoBase(BaseModel):
         Many subclasses will need to override this; some will not.
         Sometimes a class is always stored as a JSON string in a Postgres field (e.g. addresses, contact).
         In those cases `to_record()` will in fact yield a string instead of a dictionary.
+
+        **A warning** about the asymmetry of JSON fields in Postgres and psycopg3.
+        To put them *in* the database, you have to make them into a JSON string.
+        When you pull them *out* of the database, they're miraculously a Python object.
+        Usually, we use `obj.to_record()` to create a record that can be inserted *into* the database.
+        Usually, we pull something *out* of the database and use it for updating and creating objects.
+        It may not work to try `cls.from_record(obj.to_record())`.
+        The method will expect a Python object and get a string instead.
         """
         result = {k: v for k, v in self.__record_items()}
         return result

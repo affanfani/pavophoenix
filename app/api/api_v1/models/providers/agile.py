@@ -1,6 +1,5 @@
 # NOTE all files in this directory should implement Connector
 # for FinancePro that also means implementing Data, get_headers, and get_quote_request
-from copy import deepcopy
 from app.utils import params
 from .. import quote
 from ..systems import fp
@@ -10,8 +9,8 @@ class Data(fp.Data):
     @classmethod
     def from_quote(cls, q: quote.Quote):
         d = {}
-        d["quote"] = deepcopy(q)
-        d["quote_request"] = get_quote_request(q)
+        d["quote"] = q
+        d["quote_request"] = fp.QuoteDTO.from_quote(q)
         d["headers"] = get_headers(q)
         return cls(**d)
 
@@ -29,7 +28,7 @@ def get_headers(q: quote.Quote) -> fp.AuthHeaderDTO:
     # for other cases it depends on the GA as well
     # we pass in the whole quote to make this logic flexible and future-proof
     # we use q.parameters.provider_short_name to help avoid copy-paste errors
-    key_prefix = f"{q.parameters.provider_short_name}/{q.ga_short_name}"
+    key_prefix = f"{q.parameters.provider_short_name}/{q.parent.ga_short_name}"
     login = params.get_parameters(
         key_prefix,
         [
@@ -48,8 +47,3 @@ def get_headers(q: quote.Quote) -> fp.AuthHeaderDTO:
     )
     credentials["Login"] = login
     return fp.AuthHeaderDTO(**credentials)
-
-
-def get_quote_request(q: quote.Quote) -> fp.QuoteDTO:
-    # TODO here implement a translation function from quote.Quote
-    return

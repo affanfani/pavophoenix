@@ -66,7 +66,7 @@ class Intermediary(BaseIntermediary):
         return IntermediaryResponseDTO(**self.dict())
 
     @classmethod
-    def from_dto(
+    async def from_dto(
         cls,
         obj: Union[
             NewIntermediaryDTO,
@@ -86,14 +86,14 @@ class Intermediary(BaseIntermediary):
         else:
             # there is no patch request
             # so incoming intermediary requests can just be read from the database
-            starter = cls(**obj.dict())
-            record = starter.get_record()
+            this = cls(**obj.dict())
+            record = await this.get_record()
             if not record:
                 raise HTTPException(
                     status_code=404,
-                    detail=f"intermediary not found: {starter.json(indent=4)}",
+                    detail=f"intermediary not found: {this.json(indent=4)}",
                 )
-            this = cls.from_record(record)
+            this.update_from_record(record)
             this._new = False
             this._synced_with_db = True
         return this
@@ -258,6 +258,22 @@ class NumberedIntermediary(base.PavoBase):
         this._synced_with_db = True
         return this
 
+    async def save_to_db(self):
+        """
+        Save a new record to the database from this object.
+        First calls self.to_record(); you don't need to call that separately.
+        """
+        record = self.to_record()
+        query = db.insert(record.keys(), "funnel", f"{self.level.lower()}_intermediary")
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                await cursor.execute(query, record)
+                await connection.commit()
+        self._new = False
+        self._synced_with_db = True
+        return
+
     @classmethod
     async def from_record(cls, record: dict, level: Literal["Application", "Policy"]):
         """
@@ -310,22 +326,6 @@ class NumberedIntermediary(base.PavoBase):
             "placement": self.placement,
         }
         return record
-
-    async def save_to_db(self):
-        """
-        Save a new record to the database from this object.
-        First calls self.to_record(); you don't need to call that separately.
-        """
-        record = self.to_record()
-        query = db.insert(record.keys(), "funnel", f"{self.level.lower()}_intermediary")
-        async with db.pool.connection() as connection:
-            async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
-                await cursor.execute(query, record)
-                await connection.commit()
-        self._new = False
-        self._synced_with_db = True
-        return
 
     @property
     def parent(self):

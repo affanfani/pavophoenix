@@ -11,6 +11,7 @@ from ..models import (
     carrier as carr,
     quote as qt,
     fee,
+    agency as agcy,
 )
 
 # NOTE originally had a BaseApplication
@@ -80,6 +81,7 @@ class Application(base.PavoBase):
     fees: Optional[list[fee.ApplicationLevelFee]]
     quotes: Optional[list[qt.Quote]]
     abandoned: Optional[bool]
+    ga_short_name: Optional[str]
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
 
@@ -104,15 +106,20 @@ class Application(base.PavoBase):
     async def from_dto(cls, obj: Union[NewApplicationDTO, PatchApplicationDTO]):
         """Create an Application object from a request DTO."""
         if isinstance(obj, NewApplicationDTO):
+            # verify the agent UID and snag the GA short name if there is one
+            # it comes handy for grabbing credentials when we get the quote
+            agency = agcy.Agency.from_dto(obj.agency_uid)
+
             # populate a dictionary and create the object
             d = dict(obj)
+            d["ga_short_name"] = agency.ga_short_name
             d["uid"] = f"app_{KsuidMs()}"
             d["insured"] = insd.Insured.from_dto(obj.insured)
             if obj.carrier:
-                d["carrier"] = carr.Carrier.from_dto(obj.carrier)
+                d["carrier"] = await carr.Carrier.from_dto(obj.carrier)
             if obj.intermediaries:
                 d["intermediaries"] = [
-                    inty.NumberedIntermediary.from_dto(this)
+                    await inty.NumberedIntermediary.from_dto(this)
                     for this in obj.intermediaries
                 ]
             d["policies"] = [pol.Policy.from_dto(this) for this in obj.policies]
@@ -178,17 +185,23 @@ class Application(base.PavoBase):
         Save a new record to the database from this object.
         First calls self.to_record(); you don't need to call that separately.
         Generally for when this is a new application.
+        Saves the insured to the database if new and not already synced to the db.
+        Does *not* save the carrier, per se, because it's simply saving a carrier uid.
+        *Does* save the list of intermediaries.
+        But that's not the intermediary details themselves (name, address, contact info);
+        it's just a pointer to which intermediaries are placed how on the application.
         """
         record = self.to_record()
+        record.pop("ga_short_name", None)
         query = db.insert(record.keys(), "funnel", "application")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
-        self.insured.save_to_db()
-        if self.carrier:
-            self.carrier.save_to_db()
+        if self.insured:
+            if self.insured.new and not self.insured.synced_with_db:
+                self.insured.save_to_db()
         if self.intermediaries:
             for this in self.intermediaries:
                 this.save_to_db()
@@ -224,11 +237,11 @@ class Application(base.PavoBase):
             inty.delete_numbered_intermediaries(self.uid, "Application")
             if self.intermediaries:
                 for this in self.intermediaries:
-                    this.update_db()
+                    this.save_to_db()
         if insert_new_policies:
             if self.policies:
                 for policy in self.policies:
-                    policy.update_db()
+                    policy.save_to_db()
         # NOTE leave quotes for the way back, I think?
         self._new = False
         self._synced_with_db = True
@@ -304,6 +317,7 @@ class Application(base.PavoBase):
                 )
                 for intermediary_record in intermediary_records
             ]
+        self.policies = None
         policy_records = await pol.get_policy_records(record["application_uid"])
         if len(policy_records):
             self.policies = [
@@ -318,8 +332,9 @@ class Application(base.PavoBase):
         if self.intermediaries:
             for intermediary in self.intermediaries:
                 intermediary._parent = self
-        for policy in self.policies:
-            policy._parent = self
+        if self.policies:
+            for policy in self.policies:
+                policy._parent = self
         self._synced_with_db = None
 
         # NOTE leave quotes for another time, I think?
@@ -345,19 +360,19 @@ class Application(base.PavoBase):
 
     def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
-        simple_fields = {
-            "uid": "application_uid",
-            "type": "application_type",
-            "partner_uid": "partner_uid",
-            "agency_uid": "agency_uid",
-            "abandoned": "abandoned",
-        }
+        # all the fields we need, split out. except fees; that's handled separately below.
+        simple_fields = ["partner_uid", "agency_uid", "abandoned"]
+        renamed_fields = {"uid": "application_uid", "type": "application_type"}
         need_uids = ["insured", "carrier"]
-        d = {v: getattr(self, k) for k, v in simple_fields.items()}
+
+        # build the record, and return it
+        record = {field: getattr(self, field) for field in simple_fields}
+        for k, v in renamed_fields:
+            record[v] = getattr(self, k)
         for field in need_uids:
-            d[f"{field}_uid"] = getattr(self, field).uid
-        d["fees"] = fee.fees_to_record(self.fees)
-        return d
+            record[f"{field}_uid"] = getattr(self, field).uid
+        record["fees"] = fee.fees_to_record(self.fees)
+        return record
 
     def get_policy(self, policy_uid: str) -> Optional[pol.Policy]:
         if not self.policies:

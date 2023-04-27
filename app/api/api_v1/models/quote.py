@@ -264,16 +264,16 @@ class Quote(BaseQuote):
 
     def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
-        d = super().to_record()
+        record = super().to_record()
         translations = {"quote_uid": "uid", "quote_parameters": "parameters"}
         for k, v in translations.items():
-            d[k] = d.pop(v)
-        d.pop("policies", None)
+            record[k] = record.pop(v)
+        record.pop("policies", None)
         if self.parent:
-            d["application_uid"] = self.parent.uid
+            record["application_uid"] = self.parent.uid
         if self.please_verify:
-            d["please_verify"] = json.dumps(self.please_verify, cls=base.FixJSON)
-        return d
+            record["please_verify"] = json.dumps(self.please_verify, cls=base.FixJSON)
+        return record
 
     def get_policy_quote(self, policy_uid: str) -> Optional[pq.PolicyQuote]:
         if not self.policies:
