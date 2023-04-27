@@ -899,6 +899,9 @@ class Connector:
         await self.to_lake("GetQuoteAgreementURL", "response")
         return
 
+    def update_quote(self, q: quote.Quote):
+        pass
+
     async def to_lake(
         self,
         method: Literal["SubmitQuote", "GetQuoteAgreementURL"],

@@ -54,7 +54,7 @@ class PolicyQuoteResponseDTO(BasePolicyQuote):
 class PolicyQuote(BasePolicyQuote):
     id: Optional[str]
     quote_uid: Optional[str]
-    policy: Optional[pol.Policy]
+    _quote: Optional[Any]  # really a Quote, defined below
     _synced_with_db: Optional[bool] = PrivateAttr()
 
     def to_dto(self) -> PolicyQuoteResponseDTO:
@@ -66,28 +66,35 @@ class PolicyQuote(BasePolicyQuote):
         if not self.fees:
             d["fees"] = [
                 fee.PolicyLevelFeeQuote.from_fee(fee_amount)
-                for fee_amount in self.policy.fees
+                # TODO!! implement quote.application and application.get_policy()
+                for fee_amount in self.quote.application.get_policy(
+                    self.policy_uid
+                ).fees
             ]
-        d["policies"] = [
-            PolicyQuoteResponseDTO(**each_policy) for each_policy in d["policies"]
-        ]
         return PolicyQuoteResponseDTO(**d)
 
     @classmethod
-    def from_policy(cls, obj: pol.Policy, quote_uid: str):
-        d = {}
-        d["policy_uid"] = obj.uid
-        d["quote_uid"] = quote_uid
-        d["policy"] = deepcopy(obj)
+    def from_quote(
+        cls, obj: Any, policy_uid: str
+    ):  # obj is really a Quote, defined below
+        d = {"policy_uid": policy_uid, "quote_uid": obj.uid}
         result = cls(**d)
+        result._quote = obj
         result._synced_with_db = False
         return result
 
     @classmethod
     async def from_id(cls, id: int):
+        """
+        Creates a PolicyQuote from the database given a policy_quote_id.
+        **Does not** populate the `_quote` field;
+        the constructors are defined further down in the Python file.
+        You will have to do that yourself.
+        """
         policy_quote = cls(id=id)
         policy_quote_record = await policy_quote.get_record()
         policy_quote.update_from_record(policy_quote_record, update_policy=True)
+        policy_quote._quote = None
         policy_quote._synced_with_db = True
         return policy_quote
 
@@ -98,8 +105,7 @@ class PolicyQuote(BasePolicyQuote):
         Generally for when this is a new policy.
         """
         record = self.to_record()
-        for field in ["policy_quote_id", "policy"]:
-            record.pop(field, None)
+        record.pop("policy_quote_id", None)
         query = db.insert(record.keys(), "funnel", "policy_quote")
         with db.pool.connection() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
@@ -115,45 +121,43 @@ class PolicyQuote(BasePolicyQuote):
         Generally for when this is a patch policy.
         """
         record = self.to_record()
-        record.pop("policy", None)
         query = db.update(record.keys(), "policy_quote_id", "funnel", "policy_quote")
         with db.pool.connection() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
                 cursor.execute(query, record)
+        self._new = False
         self._synced_with_db = True
         return
 
     @classmethod
-    async def from_record(cls, record: dict):
+    def from_record(cls, record: dict):
         """
         If you have a dictionary shaped like a database record,
         use this to turn it into an PolicyQuote object.
+        **Does not** populate the `_quote` field;
+        the constructors are defined further down in the Python file.
+        You will have to do that yourself.
         """
         # NOTE QUESTION not entirely sure when we'd use this
         translations = {"policy_quote_id": "id"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        d["policy"] = await pol.Policy.from_uid(d["policy_uid"])
         result = cls(**d)
+        result._quote = None
         # NOTE unknown w/in this function whether it's technically synced with the DB
         result._synced_with_db = None
         return result
 
-    async def update_from_record(self, record: dict, update_policy: bool = False):
+    async def update_from_record(self, record: dict):
         """
         If you have an PolicyQuote object, and a dictionary shaped like a database record,
         use this to udpate your PolicyQuote object with the values in the dictionary.
+        Unsets `_synced_with_db`; technically we can't know this from a detached record.
         """
-        # TODO consider: this is modify-in-place. do we want that?
-        # used above in PolicyQuote.from_uid(uid)
         translations = {"policy_quote_id": "id"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        if update_policy:
-            d["policy"] = await pol.Policy.from_uid(d["policy_uid"])
         for k, v in d.items():
             setattr(self, k, v)
-        # NOTE unknown w/in this function whether it's technically synced with the DB
-        # but if it was, it's changed now lol
         self._synced_with_db = None
         return
 
@@ -181,6 +185,10 @@ class PolicyQuote(BasePolicyQuote):
         d["policy_quote_id"] = d.pop("id")
         d["fees"] = fee.fees_to_record(d["fees"])
         return d
+
+    @property
+    def quote(self):
+        return self._quote
 
     @property
     def synced_with_db(self):
@@ -313,6 +321,7 @@ class Quote(BaseQuote):
                 cursor.execute(query, record)
         for policy_quote in self.policies:
             policy_quote.update_db()
+        self._new = False
         self._synced_with_db = True
         return
 
@@ -343,9 +352,8 @@ class Quote(BaseQuote):
         """
         If you have a Quote object, and a dictionary shaped like a database record,
         use this to update your Quote object with the values in the dictionary.
+        Unsets `_synced_with_db`; technically we can't know this from a detached record.
         """
-        # TODO consider: this is modify-in-place. do we want that?
-        # used above in Quote.from_uid(uid)
         translations = {"quote_uid": "uid", "quote_parameters": "parameters"}
         d = {translations.get(k, k): v for k, v in record.items()}
         if update_application:
