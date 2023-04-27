@@ -33,14 +33,14 @@ class InsuredRequestDTO(BaseInsured):
 
 
 class InsuredPatchDTO(BaseInsured):
+    """
+    When patching addresses or contact information,
+    please patch *all addresses* or the *entire contact* at once.
+    We do not support partial updates to these,
+    and you will erase the values in whatever fields you omit.
+    """
+
     uid: str
-    # JONAH here's a fiddly thing.
-    # if they patch, and they just want to change the contact phone, or line 2 of the address
-    # here maybe we just say dude change the whole thing or none of it
-    # no deep patches
-    # do you think we can ask people to do that? do you think we can pull it off without it being ugly?
-    # BENJAMIN I think that the general practice is to patch the entire entry
-    # because if we can pull it off, I think I really like this formulation
     addresses: Optional[address.InsuredAddressesRequestDTO]
     contact: Optional[contact.ReachableContactRequestDTO]
 
@@ -54,53 +54,101 @@ class InsuredResponseDTO(BaseInsured):
 class Insured(BaseInsured):
     addresses: Optional[address.InsuredAddresses]
     contact: Optional[contact.ReachableContact]
-    _has_new_uid: bool = PrivateAttr()
-
-    @classmethod
-    def from_dto(cls, obj: Union[InsuredRequestDTO, InsuredPatchDTO]):
-        """Create an Insured object out of an incoming DTO."""
-        if isinstance(obj, InsuredRequestDTO) and not obj.uid:
-            result = cls(uid=f"insd_{KsuidMs()}", **obj.dict())
-            result._has_new_uid = True
-        else:
-            result = cls(**obj.dict())
-            result._has_new_uid = False
-        return result
+    _parent: Optional[Any] = PrivateAttr()
+    _new: Optional[bool] = PrivateAttr()
+    _synced_with_db: Optional[bool] = PrivateAttr()
 
     def to_dto(self) -> InsuredResponseDTO:
-        """Create a response DTO out of this object."""
-        # if there was ever some conversion to think about with contacts, we'd do it here
-        # otherwise it's very very simple
+        """Create a response DTO from this object."""
         return InsuredResponseDTO(**self.dict())
 
     @classmethod
+    def from_dto(cls, obj: Union[InsuredRequestDTO, InsuredPatchDTO, None]):
+        """
+        Create an Insured object from a request DTO.
+        Does not set `_parent`; you will have to do that.
+        """
+        if obj is None:
+            return None
+
+        if isinstance(obj, InsuredRequestDTO) and not obj.uid:
+            this = cls(uid=f"insd_{KsuidMs()}", **obj.dict())
+            this._new = True
+            this._synced_with_db = False
+        else:
+            this = cls(**obj.dict())
+            this._new = False
+            this._synced_with_db = False
+        return this
+
+    @classmethod
     async def from_uid(cls, uid: str):
-        insured = cls(uid=uid)
-        insured_record = await insured.get_record()
-        insured.update_from_record(insured_record)
-        return insured
+        this = cls(uid=uid)
+        this_record = await this.get_record()
+        this.update_from_record(this_record)
+        this._new = False
+        this._synced_with_db = True
+        return this
+
+    async def save_to_db(self):
+        """
+        Save a new record to the database from this object.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a new insured.
+        """
+        record = self.to_record()
+        query = db.insert(record.keys(), "reference", "insured")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
+        self._new = False
+        self._synced_with_db = True
+        return
+
+    async def update_db(self):
+        """
+        Update the database, based on this object and its UID.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a patch insured.
+        """
+        record = self.to_record()
+        query = db.update(record.keys(), "insured_uid", "reference", "insured")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
+        self._new = False
+        self._synced_with_db = True
+        return
 
     @classmethod
     def from_record(cls, record: dict):
         """
         If you have a dictionary shaped like a database record,
         use this to turn it into an Insured object.
+        Does not set `_parent`, `_new`, or `_synced_with_db`;
+        technically we can't know any of these from a detached record.
         """
         translations = {f"insured_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
-        return cls(**d)
+        this = cls(**d)
+        this._new = None
+        this._synced_with_db = None
+        return this
 
     def update_from_record(self, record: dict):
         """
         If you have an Insured object, and a dictionary shaped like a database record,
         use this to udpate your Insured object with the values in the dictionary.
+        Unsets `_synced_with_db`; technically we can't know this from a detached record.
         """
-        # TODO consider: this is modify-in-place. do we want that?
-        # used above in Insured.from_uid(uid)
         translations = {f"insured_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
         for k, v in d.items():
             setattr(self, k, v)
+        self._synced_with_db = None
+        return
 
     async def get_record(self) -> Optional[dict]:
         """
@@ -111,7 +159,7 @@ class Insured(BaseInsured):
         # best pattern would be just record = insured.get_record() and then if not record etc.
         with db.pool.connection() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
-                if self._has_new_uid:
+                if self._new:
                     # is it really new? or have we seen this person before?
                     business = self.addresses.business
                     risk = (
@@ -148,41 +196,19 @@ class Insured(BaseInsured):
 
     def to_record(self) -> Any:
         """Create a dictionary shaped like a database record out of this object."""
-        d = super().to_record()
+        record = super().to_record()
         for k in ["uid", "name"]:
-            # JONAH I pretty consistently in the DB called things "insured_uid" and "insured_name", etc.
-            d[f"insured_{k}"] = d.pop(k)
-        return d
-
-    async def save_to_db(self):
-        """
-        Save a new record to the database from this object.
-        First calls self.to_record(); you don't need to call that separately.
-        Generally for when this is a new insured.
-        """
-        record = self.to_record()
-        query = db.insert(record.keys(), "reference", "insured")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
-        self._has_new_uid = False
-        return
-
-    async def update_db(self):
-        """
-        Update the database, based on this object and its UID.
-        First calls self.to_record(); you don't need to call that separately.
-        Generally for when this is a patch insured.
-        """
-        record = self.to_record()
-        query = db.update(record.keys(), "insured_uid", "reference", "insured")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
-        return
+            record[f"insured_{k}"] = record.pop(k)
+        return record
 
     @property
-    def has_new_uid(self):
-        return self._has_new_uid
+    def parent(self):
+        return self._parent
+
+    @property
+    def new(self):
+        return self._new
+
+    @property
+    def synced_with_db(self):
+        return self._synced_with_db

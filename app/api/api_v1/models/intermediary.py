@@ -1,14 +1,8 @@
-class IntermediaryRequestDTO(base.PavoBase):
-    uid: Optional[str]
-    name: Optional[str]
-    addresses: Optional[address.EntityAddresses]
-    contact: Optional[contact.Contact]
-    placement: Optional[int] = 1  # numbering starts from the agent
-
-
-from typing import Optional, Any, Union
-from pydantic import validator, PrivateAttr, Field
+from typing import Optional, Any, Union, Literal
+from pydantic import validator, PrivateAttr
+from fastapi import HTTPException
 from ksuid import KsuidMs
+from psycopg import sql
 from psycopg.rows import dict_row
 from app.utils import db
 from . import base, address, contact
@@ -33,7 +27,6 @@ class IntermediaryRequestDTO(BaseIntermediary):
     # *placement* only comes into play within policies and applications
     uid: Optional[str]
     addresses: Optional[address.AddressDTO]
-    placement: Optional[int] = 1  # numbering starts from the agent
 
     @validator("name", "addresses")
     def has_values(cls, v, values):
@@ -45,65 +38,102 @@ class IntermediaryRequestDTO(BaseIntermediary):
         return v
 
 
+class NumberedIntermediaryRequestDTO(IntermediaryRequestDTO):
+    placement: Optional[int] = 1  # numbering starts from the agent
+
+
 class IntermediaryResponseDTO(BaseIntermediary):
     uid: str
     name: str
     addresses: address.AddressesDTO
     contact: contact.ContactResponseDTO
+
+
+class NumberedIntermediaryResponseDTO(IntermediaryResponseDTO):
     placement: Optional[int]
 
 
 class Intermediary(BaseIntermediary):
+    # NOTE no _parent field; only numbered intermediaries have parents
     uid: Optional[str]
     addresses: Optional[address.Addresses]
     contact: Optional[contact.Contact]
-    _has_new_uid: bool = PrivateAttr()
-
-    @classmethod
-    def from_dto(cls, obj: Union[NewIntermediaryDTO, IntermediaryRequestDTO]):
-        """Create an Intermediary object out of an incoming DTO."""
-        if isinstance(obj, NewIntermediaryDTO):
-            result = cls(uid=f"int_{KsuidMs()}", **obj.dict())
-            result._has_new_uid = True
-        else:
-            result = cls(**obj.dict())
-            result._has_new_uid = False
-        return result
+    _new: Optional[bool] = PrivateAttr()
+    _synced_with_db: Optional[bool] = PrivateAttr()
 
     def to_dto(self) -> IntermediaryResponseDTO:
         """Create a response DTO out of this object."""
-        # if there was ever some conversion to think about with contacts, we'd do it here
-        # otherwise it's very very simple
         return IntermediaryResponseDTO(**self.dict())
 
     @classmethod
+    def from_dto(
+        cls,
+        obj: Union[
+            NewIntermediaryDTO,
+            IntermediaryRequestDTO,
+            NumberedIntermediaryRequestDTO,
+            None,
+        ],
+    ):
+        """Create an Carrier object from a request DTO."""
+        if not obj:
+            return None
+
+        if isinstance(obj, NewIntermediaryDTO):
+            this = cls(uid=f"int_{KsuidMs()}", **obj.dict())
+            this._new = True
+            this._synced_with_db = False
+        else:
+            # there is no patch request
+            # so incoming intermediary requests can just be read from the database
+            starter = cls(**obj.dict())
+            record = starter.get_record()
+            if not record:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"intermediary not found: {starter.json(indent=4)}",
+                )
+            this = cls.from_record(record)
+            this._new = False
+            this._synced_with_db = True
+        return this
+
+    @classmethod
     async def from_uid(cls, uid: str):
-        intermediary = cls(uid=uid)
-        intermediary_record = await intermediary.get_record()
-        intermediary.update_from_record(intermediary_record)
-        return intermediary
+        this = cls(uid=uid)
+        this_record = await this.get_record()
+        this.update_from_record(this_record)
+        this._new = False
+        this._synced_with_db = True
+        return this
 
     @classmethod
     def from_record(cls, record: dict):
         """
         If you have a dictionary shaped like a database record,
         use this to turn it into an Intermediary object.
+        Does not set either `_new` or `_synced_with_db`;
+        technically we can't know either of these from a detached record.
         """
         translations = {f"intermediary_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
-        return cls(**d)
+        this = cls(**d)
+        this._new = None
+        this._synced_with_db = None
+        return this
 
     def update_from_record(self, record: dict):
         """
         If you have an Intermediary object, and a dictionary shaped like a database record,
         use this to udpate your Intermediary object with the values in the dictionary.
+        Unsets `_synced_with_db`; technically we can't know this from a detached record.
         """
-        # TODO consider: this is modify-in-place. do we want that?
-        # used above in Intermediary.from_uid(uid)
         translations = {f"intermediary_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
         for k, v in d.items():
             setattr(self, k, v)
+        self._synced_with_db = None
+        return
 
     async def get_record(self) -> Optional[dict]:
         """
@@ -112,7 +142,7 @@ class Intermediary(BaseIntermediary):
         """
         with db.pool.connection() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
-                if self._has_new_uid:
+                if self._new:
                     # is it really new? or have we seen this person before?
                     record = cursor.execute(
                         """
@@ -138,10 +168,10 @@ class Intermediary(BaseIntermediary):
 
     def to_record(self) -> Any:
         """Create a dictionary shaped like a database record out of this object."""
-        d = super().to_record()
+        record = super().to_record()
         for k in ["uid", "name"]:
-            d[f"intermediary_{k}"] = d.pop(k)
-        return d
+            record[f"intermediary_{k}"] = record.pop(k)
+        return record
 
     async def save_to_db(self):
         """
@@ -155,7 +185,8 @@ class Intermediary(BaseIntermediary):
             with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
                 cursor.execute(query, record)
-        self._has_new_uid = False
+        self._new = False
+        self._synced_with_db = True
         return
 
     async def update_db(self):
@@ -172,8 +203,176 @@ class Intermediary(BaseIntermediary):
             with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
                 cursor.execute(query, record)
+        self._new = False
+        self._synced_with_db = True
         return
 
     @property
-    def has_new_uid(self):
-        return self._has_new_uid
+    def new(self):
+        return self._new
+
+    @property
+    def synced_with_db(self):
+        return self._synced_with_db
+
+
+class NumberedIntermediary(base.PavoBase):
+    id: Optional[int]
+    intermediary: Optional[Intermediary]
+    placement: Optional[int]
+    _parent: Optional[Any] = PrivateAttr()
+    _new: Optional[bool] = PrivateAttr()
+    _synced_with_db: Optional[bool] = PrivateAttr()
+
+    def to_dto(self) -> NumberedIntermediaryResponseDTO:
+        """Create a response DTO out of this object."""
+        d = {**self.intermediary.dict(), "placement": self.placement}
+        return NumberedIntermediaryResponseDTO(**d)
+
+    @classmethod
+    def from_dto(cls, obj: Optional[NumberedIntermediaryRequestDTO]):
+        """
+        Create a NumberedIntermediary object from a request DTO.
+        Does not set `_parent`.
+        """
+        if not obj:
+            return None
+
+        d = {"intermediary": Intermediary.from_dto(obj), "placement": obj.placement}
+        this = cls(**d)
+        this._new = True
+        this._synced_with_db = False
+        return this
+
+    @classmethod
+    async def from_uid(
+        cls, parent_uid: str, level: Literal["Application", "Policy"], placement: int
+    ):
+        record = await cls.get_record(
+            parent_uid=parent_uid, level=level, placement=placement
+        )
+        this = cls.from_record(record, level=level)
+        this._new = False
+        this._synced_with_db = True
+        return this
+
+    @classmethod
+    async def from_record(cls, record: dict, level: Literal["Application", "Policy"]):
+        """
+        If you have a dictionary shaped like a database record,
+        use this to turn it into a NumberedIntermediary object.
+        Does not set `_parent`, `_new`, or `_synced_with_db`;
+        technically we can't know any of these from a detached record.
+        """
+        d = {
+            "id": record[f"{level.lower()}_intermediary_uid"],
+            "intermediary": Intermediary.from_uid(record["intermediary_uid"]),
+            "placement": record["placement"],
+        }
+        this = cls(**d)
+        this._new = None
+        this._synced_with_db = None
+        return this
+
+    @classmethod
+    async def get_record(
+        cls, parent_uid: str, level: Literal["Application", "Policy"], placement: int
+    ):
+        sql_statement = sql.SQL(
+            """
+            select *
+            from funnel.{}
+            where {} = {}
+                and {} = {};
+            """
+        ).format(
+            sql.Identifier(f"{level.lower()}_intermediary"),
+            sql.Identifier(f"{level.lower()}_uid"),
+            sql.Placeholder(name="parent_uid"),
+            sql.Identifier("placement"),
+            sql.Placeholder(name="placement"),
+        )
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                record = cursor.execute(
+                    sql_statement, {"parent_uid": parent_uid, "placement": placement}
+                ).fetchone()
+        return record
+
+    def to_record(self) -> dict:
+        field = f"{self.level.lower()}_uid"
+        record = {
+            field: self.parent.uid,
+            "intermediary_uid": self.intermediary.uid,
+            "placement": self.placement,
+        }
+        return record
+
+    async def save_to_db(self):
+        """
+        Save a new record to the database from this object.
+        First calls self.to_record(); you don't need to call that separately.
+        """
+        record = self.to_record()
+        query = db.insert(record.keys(), "funnel", f"{self.level.lower()}_intermediary")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
+        self._new = False
+        self._synced_with_db = True
+        return
+
+    @property
+    def parent(self):
+        return self._parent
+
+    @property
+    def level(self):
+        return type(self.parent).__name__
+
+    @property
+    def new(self):
+        return self._new
+
+    @property
+    def synced_with_db(self):
+        return self._synced_with_db
+
+
+async def get_numbered_records(
+    parent_uid: str, level: Literal["Application", "Policy"]
+) -> list[dict[str, Any]]:
+    """
+    Get all the intermediary records in the database associated with this object.
+    """
+    sql_statement = sql.SQL("select * from funnel.{} where {} = {};").format(
+        sql.Identifier(f"{level.lower()}_intermediary"),
+        sql.Identifier(f"{level.lower()}_uid"),
+        sql.Placeholder(name="parent_uid"),
+    )
+    with db.pool.connection() as connection:
+        with connection.cursor(row_factory=dict_row) as cursor:
+            # view the query: print(query.as_string(cursor))
+            records = cursor.execute(
+                sql_statement, {"parent_uid": parent_uid}
+            ).fetchall()
+    return records
+
+
+async def delete_numbered_intermediaries(
+    parent_uid: str, level: Literal["Application", "Policy"]
+):
+    """
+    Delete all the intermediary records in the database associated with this object.
+    """
+    sql_statement = sql.SQL("delete from funnel.{} where {} = {};").format(
+        sql.Identifier(f"{level.lower()}_intermediary"),
+        sql.Identifier(f"{level.lower()}_uid"),
+        sql.Placeholder(name="parent_uid"),
+    )
+    with db.pool.connection() as connection:
+        with connection.cursor(row_factory=dict_row) as cursor:
+            # view the query: print(query.as_string(cursor))
+            cursor.execute(sql_statement, {"parent_uid": parent_uid})

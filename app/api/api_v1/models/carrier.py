@@ -1,5 +1,6 @@
 from typing import Optional, Any, Union
 from pydantic import validator, PrivateAttr, Field
+from fastapi import HTTPException
 from ksuid import KsuidMs
 from psycopg.rows import dict_row
 from app.utils import db
@@ -52,53 +53,78 @@ class CarrierResponseDTO(BaseCarrier):
 class Carrier(BaseCarrier):
     uid: Optional[str]
     addresses: Optional[address.Addresses]
-    _has_new_uid: bool = PrivateAttr()
-
-    @classmethod
-    def from_dto(cls, obj: Union[NewCarrierDTO, CarrierRequestDTO]):
-        """Create an Carrier object out of an incoming DTO."""
-        if isinstance(obj, NewCarrierDTO):
-            result = cls(uid=f"carr_{KsuidMs()}", **obj.dict())
-            result._has_new_uid = True
-        else:
-            result = cls(**obj.dict())
-            result._has_new_uid = False
-        return result
+    _parent: Optional[Any] = PrivateAttr()
+    _new: Optional[bool] = PrivateAttr()
+    _synced_with_db: Optional[bool] = PrivateAttr()
 
     def to_dto(self) -> CarrierResponseDTO:
         """Create a response DTO out of this object."""
-        # if there was ever some conversion to think about with contacts, we'd do it here
-        # otherwise it's very very simple
         return CarrierResponseDTO(**self.dict())
 
     @classmethod
+    def from_dto(cls, obj: Union[NewCarrierDTO, CarrierRequestDTO, None]):
+        """
+        Create a Carrier object from a request DTO.
+        Does not set `_parent`.
+        """
+        if obj is None:
+            return None
+
+        if isinstance(obj, NewCarrierDTO):
+            this = cls(uid=f"carr_{KsuidMs()}", **obj.dict())
+            this._new = True
+            this._synced_with_db = False
+        else:
+            # there is no patch request
+            # so incoming carrier requests can just be read from the database
+            starter = cls(**obj.dict())
+            record = starter.get_record()
+            if not record:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"carrier not found: {starter.json(indent=4)}",
+                )
+            this = cls.from_record(record)
+            this._new = False
+            this._synced_with_db = True
+        return this
+
+    @classmethod
     async def from_uid(cls, uid: str):
-        carrier = cls(uid=uid)
-        carrier_record = await carrier.get_record()
-        carrier.update_from_record(carrier_record)
-        return carrier
+        this = cls(uid=uid)
+        this_record = await this.get_record()
+        this.update_from_record(this_record)
+        this._new = False
+        this._synced_with_db = True
+        return this
 
     @classmethod
     def from_record(cls, record: dict):
         """
         If you have a dictionary shaped like a database record,
-        use this to turn it into an Carrier object.
+        use this to turn it into a Carrier object.
+        Does not set `_parent`, `_new`, or `_synced_with_db`;
+        technically we can't know any of these from a detached record.
         """
         translations = {f"carrier_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
-        return cls(**d)
+        this = cls(**d)
+        this._new = None
+        this._synced_with_db = None
+        return this
 
     def update_from_record(self, record: dict):
         """
-        If you have an Carrier object, and a dictionary shaped like a database record,
+        If you have a Carrier object, and a dictionary shaped like a database record,
         use this to udpate your Carrier object with the values in the dictionary.
+        Unsets `_synced_with_db`; technically we can't know this from a detached record.
         """
-        # TODO consider: this is modify-in-place. do we want that?
-        # used above in Carrier.from_uid(uid)
         translations = {f"carrier_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
         for k, v in d.items():
             setattr(self, k, v)
+        self._synced_with_db = None
+        return
 
     async def get_record(self) -> Optional[dict]:
         """
@@ -133,14 +159,14 @@ class Carrier(BaseCarrier):
                     "select * from reference.carrier where carrier_uid = %(uid)s;",
                     {"uid": self.uid},
                 ).fetchone()
-                return record
+        return record
 
     def to_record(self) -> Any:
         """Create a dictionary shaped like a database record out of this object."""
-        d = super().to_record()
+        record = super().to_record()
         for k in ["uid", "name"]:
-            d[f"carrier_{k}"] = d.pop(k)
-        return d
+            record[f"carrier_{k}"] = record.pop(k)
+        return record
 
     async def save_to_db(self):
         """
@@ -154,7 +180,8 @@ class Carrier(BaseCarrier):
             with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
                 cursor.execute(query, record)
-        self._has_new_uid = False
+        self._new = False
+        self._synced_with_db = True
         return
 
     async def update_db(self):
@@ -169,8 +196,22 @@ class Carrier(BaseCarrier):
             with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
                 cursor.execute(query, record)
+        self._new = False
+        self._synced_with_db = True
         return
 
     @property
-    def has_new_uid(self):
-        return self._has_new_uid
+    def parent(self):
+        return self._parent
+
+    @property
+    def level(self):
+        return type(self.parent).__name__
+
+    @property
+    def new(self):
+        return self._new
+
+    @property
+    def synced_with_db(self):
+        return self._synced_with_db

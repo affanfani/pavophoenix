@@ -1,188 +1,392 @@
-# # NOTE application classes might be refactored in the future
-# # to include a BaseApplication superclass
-# # but currently most if not all fields vary slightly from one class to the next
-# # JONAH I just went through adding imports so I didn't get the annoying VS Code "PROBLEMS" and squiggly lines
-# # Python built-ins
-# from datetime import date
-# import decimal
-# from typing import List, Literal, Optional
+from typing import Literal, Optional, Any, Union
+from pydantic import Field, validator, PrivateAttr
+from psycopg.rows import dict_row
+from ksuid import KsuidMs
+from app.utils import db
+from ..models import (
+    base,
+    insured as insd,
+    policy as pol,
+    intermediary as inty,
+    carrier as carr,
+    quote as qt,
+    fee,
+)
 
-# # external libraries
-# from pydantic import PrivateAttr, Field
-# from psycopg.rows import dict_row
-
-# # absolute references
-# from app.utils import db
-
-# # relative to this API version
-
-
-from typing import Literal, Optional
-from . import carrier as internal_carrier, intermediary as internal_intermediary
-from pydantic import Field, validator
-from ..models import base, insured, policy
+# NOTE originally had a BaseApplication
+# but everything changed from one subclass to the next
 
 
-class ApplicationRequestDTO(base.PavoBase):
+class NewApplicationDTO(base.PavoBase):
     # currently call calls come from Dais
     # in the near future, all calls will come from partners
     # long-term, some may not; so partner_uid is optional.
     partner_uid: Optional[str] = Field(alias="partnerUID")
     agency_uid: str = Field(alias="agencyUID")
     type: Literal["Commercial", "Personal"]
-    insured: insured.InsuredRequestDTO
-    carrier: Optional[internal_carrier.CarrierDTO]
-    intermediaries: Optional[list[internal_intermediary.IntermediaryRequestDTO]]
-    policies: list[policy.PolicyRequestDTO]
-    # TODO have hard coded these here as the sample request doesn't quite give us enough to populate this. Please check Benjamin
+    insured: insd.InsuredRequestDTO
+    carrier: Optional[carr.CarrierRequestDTO]
+    intermediaries: Optional[list[inty.NumberedIntermediaryRequestDTO]]
+    policies: list[pol.NewPolicyDTO]
+    fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
 
     @validator("intermediaries")
     def validate_intermediary_numbering(cls, v):
-        placements = sorted([intermediary.placement for intermediary in v])
-        if placements == list(range(1, placements[-1] + 1)):
-            return v
-        else:
-            raise ValueError(
-                "multiple intermediaries should be numbered sequentially from 1"
-            )
+        return check_intermediary_numbering(v)
 
 
-class InternalApplication(base.PavoBase):
+class PatchApplicationDTO(base.PavoBase):
+    uid: str
+    # NOTE they cannot update the agency_uid, the partner_uid, the type, or the insured
+    # that would be ridiculous
+    # if they want to update an insured or a policy,
+    # they send a patch request to that endpoint
+    # they can however add new policies here
+    # at least as we've conceived of this today
+    carrier: Optional[carr.CarrierRequestDTO]
+    intermediaries: Optional[list[inty.NumberedIntermediaryRequestDTO]]
+    policies: Optional[list[pol.NewPolicyDTO]]
+    abandoned: Optional[bool]
+    fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
+
+    @validator("intermediaries")
+    def validate_intermediary_numbering(cls, v):
+        return check_intermediary_numbering(v)
+
+
+class ApplicationResponseDTO(base.PavoBase):
+    uid: Optional[str]
     partner_uid: Optional[str]
-    agency_uid: str
-    type: Literal["Commercial", "Personal"]
-    insured_uid: str
-    carrier_uid: Optional[str]
-    intermediary_uids: Optional[list[str]]  # list of intermediary uids
-    policy_uids: list[str]  # list of policy uids
+    agency_uid: Optional[str]
+    type: Optional[Literal["Commercial", "Personal"]]
+    insured: Optional[insd.InsuredResponseDTO]
+    carrier: Optional[carr.CarrierResponseDTO]
+    intermediaries: Optional[list[inty.NumberedIntermediaryResponseDTO]]
+    policies: Optional[list[pol.PolicyResponseDTO]]
+    fees: Optional[list[fee.ApplicationLevelFeeResponseDTO]]
+    quotes: Optional[list[qt.QuoteResponseDTO]]
+    abandoned: Optional[bool]
 
 
-# NOTE application classes might be refactored in the future
-# to include a BaseApplication superclass
-# but currently most if not all fields vary slightly from one class to the next
-# from typing import Literal, Optional
+class Application(base.PavoBase):
+    uid: Optional[str]
+    partner_uid: Optional[str]
+    agency_uid: Optional[str]
+    type: Optional[Literal["Commercial", "Personal"]]
+    insured: Optional[insd.Insured]
+    carrier: Optional[carr.Carrier]
+    intermediaries: Optional[list[inty.NumberedIntermediary]]
+    policies: Optional[list[pol.Policy]]
+    fees: Optional[list[fee.ApplicationLevelFee]]
+    quotes: Optional[list[qt.Quote]]
+    abandoned: Optional[bool]
+    _new: Optional[bool] = PrivateAttr()
+    _synced_with_db: Optional[bool] = PrivateAttr()
 
-# from pydantic import PrivateAttr
+    def to_dto(self) -> ApplicationResponseDTO:
+        """Create a response DTO from an Application object."""
+        d = self.dict()
+        d["insured"] = self.insured.to_dto()
+        if self.carrier:
+            d["carrier"] = self.carrier.to_dto()
+        if self.intermediaries:
+            d["intermediaries"] = [
+                intermediary.to_dto() for intermediary in self.intermediaries
+            ]
+        d["policies"] = [policy.to_dto() for policy in self.policies]
+        if self.abandoned:
+            d.pop("quotes", None)
+        else:
+            d["quotes"] = [quote.to_dto() for quote in self.quotes]
+        return ApplicationResponseDTO(**d)
 
-# from app.utils.models import (
-#     NewPolicy,
-#     RequestCarrier,
-#     RequestInsured,
-#     RequestIntermediary,
-# )
+    @classmethod
+    async def from_dto(cls, obj: Union[NewApplicationDTO, PatchApplicationDTO]):
+        """Create an Application object from a request DTO."""
+        if isinstance(obj, NewApplicationDTO):
+            # populate a dictionary and create the object
+            d = dict(obj)
+            d["uid"] = f"app_{KsuidMs()}"
+            d["insured"] = insd.Insured.from_dto(obj.insured)
+            if obj.carrier:
+                d["carrier"] = carr.Carrier.from_dto(obj.carrier)
+            if obj.intermediaries:
+                d["intermediaries"] = [
+                    inty.NumberedIntermediary.from_dto(this)
+                    for this in obj.intermediaries
+                ]
+            d["policies"] = [pol.Policy.from_dto(this) for this in obj.policies]
+            this = cls(**d)
 
+            # tell all the children about their parent
+            this.insured._parent = this
+            if this.carrier:
+                this.carrier._parent = this
+            if this.intermediaries:
+                for intermediary in this.intermediaries:
+                    intermediary._parent = this
+            for policy in this.policies:
+                policy._parent = this
+            this._new = True
+            this._synced_with_db = False
+        else:
+            assert isinstance(
+                obj, PatchApplicationDTO
+            ), "application DTO should be POST or PATCH"
 
-# class NewApplication(PavoBase):
-#     partner: Optional[str]  # we may have some free-floating agencies later
-#     agency: str
+            # populate a dictionary and create the object
+            d = {k: v for k, v in dict(obj).items() if v is not None}
+            if obj.insured:
+                d["insured"] = insd.Insured.from_dto(obj.insured)
+            if obj.carrier:
+                d["carrier"] = carr.Carrier.from_dto(obj.carrier)
+            if obj.intermediaries:
+                d["intermediaries"] = [
+                    inty.NumberedIntermediary.from_dto(this)
+                    for this in obj.intermediaries
+                ]
+            if obj.policies:
+                d["policies"] = [pol.Policy.from_dto(this) for this in obj.policies]
+            this = cls(**d)
 
-#     insured: RequestInsured
-#     carrier: Optional[RequestCarrier]
-#     intermediaries: Optional[list[RequestIntermediary]]
-#     policies: list[NewPolicy]
-#     _uid: Optional[str] = PrivateAttr()
-#     _partner_uid: Optional[str] = PrivateAttr()
-#     _ga: Optional[str] = PrivateAttr()
-#     _pleaseVerify: Optional[dict] = PrivateAttr()
+            # tell all the children about their parent
+            if this.insured:
+                this.insured._parent = this
+            if this.carrier:
+                this.carrier._parent = this
+            if this.intermediaries:
+                for intermediary in this.intermediaries:
+                    intermediary._parent = this
+            if this.policies:
+                for policy in this.policies:
+                    policy._parent = this
+            this._new = False
+            this._synced_with_db = False
+        return this
 
-#     @property
-#     def uid(self):
-#         return self._uid
+    @classmethod
+    async def from_uid(cls, uid: str):
+        this = cls(uid=uid)
+        this_record = await this.get_record()
+        await this.update_from_record(this_record)
+        this._new = False
+        this._synced_with_db = True
+        return this
 
-#     @property
-#     def partner_uid(self):
-#         return self._partner_uid
+    async def save_to_db(self):
+        """
+        Save a new record to the database from this object.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a new application.
+        """
+        record = self.to_record()
+        query = db.insert(record.keys(), "funnel", "application")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
+        self.insured.save_to_db()
+        if self.carrier:
+            self.carrier.save_to_db()
+        if self.intermediaries:
+            for this in self.intermediaries:
+                this.save_to_db()
+        for policy in self.policies:
+            policy.save_to_db()
+        # NOTE leave quotes for the way back, I think?
+        self._new = False
+        self._synced_with_db = True
+        return
 
-#     @property
-#     def ga(self):
-#         return self._ga
+    async def update_db(
+        self,
+        update_intermediaries_list: bool = True,
+        insert_new_policies: bool = True,
+    ):
+        """
+        Update the database, based on this object and its UID.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a patch application.
+        **Does not update insured or carrier details in the database**;
+        that should be left for patches to the individual resources.
+        But the lists of intermediaries and policies are in separate tables,
+        so those *are* handled here. (At least as currently conceived.)
+        """
+        record = self.to_record()
+        query = db.update(record.keys(), "application_uid", "funnel", "application")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
+        if update_intermediaries_list:
+            inty.delete_numbered_intermediaries(self.uid, "Application")
+            if self.intermediaries:
+                for this in self.intermediaries:
+                    this.update_db()
+        if insert_new_policies:
+            if self.policies:
+                for policy in self.policies:
+                    policy.update_db()
+        # NOTE leave quotes for the way back, I think?
+        self._new = False
+        self._synced_with_db = True
+        return
 
-#     @property
-#     def pleaseVerify(self):
-#         return self._pleaseVerify
+    @classmethod
+    async def from_record(cls, record: dict):
+        """
+        If you have a dictionary shaped like a database record,
+        use this to turn it into an Application object.
+        Does not set either `_new` or `_synced_with_db`;
+        technically we can't know either of these from a detached record.
+        """
+        # NOTE QUESTION not entirely sure when we'd use this
+        translations = {"application_uid": "uid", "application_type": "type"}
+        d = {translations.get(k, k): v for k, v in record.items()}
+        d["insured"] = await insd.Insured.from_uid(record["insured_uid"])
+        d["carrier"] = await carr.Carrier.from_uid(record["carrier_uid"])
+        this = cls(**d)
+        intermediary_records = await inty.get_numbered_records(
+            record["application_uid"], level="Application"
+        )
+        if len(intermediary_records):
+            this.intermediaries = [
+                await inty.NumberedIntermediary.from_record(
+                    intermediary_record, level="Application"
+                )
+                for intermediary_record in intermediary_records
+            ]
+        policy_records = await pol.get_policy_records(record["application_uid"])
+        if len(policy_records):
+            this.policies = [
+                await pol.Policy.from_record(policy_record)
+                for policy_record in policy_records
+            ]
+
+        # tell all the children about their parent
+        this.insured._parent = this
+        if this.carrier:
+            this.carrier._parent = this
+        if this.intermediaries:
+            for intermediary in this.intermediaries:
+                intermediary._parent = this
+        for policy in this.policies:
+            policy._parent = this
+        this._new = None
+        this._synced_with_db = None
+        return this
+
+    async def update_from_record(self, record: dict):
+        """
+        If you have an Application object, and a dictionary shaped like a database record,
+        use this to update your Application object with the values in the dictionary.
+        Unsets `_synced_with_db`; technically we can't know this from a detached record.
+        """
+        translations = {"application_uid": "uid", "application_type": "type"}
+        d = {translations.get(k, k): v for k, v in record.items()}
+        d["insured"] = await insd.Insured.from_uid(record["insured_uid"])
+        d["carrier"] = await carr.Carrier.from_uid(record["carrier_uid"])
+        if d["fees"]:
+            d["fees"] = [fee.ApplicationLevelFee(this) for this in d["fees"]]
+        for k, v in d.items():
+            setattr(self, k, v)
+
+        self.intermediaries = None
+        intermediary_records = await inty.get_numbered_records(
+            record["application_uid"], level="Application"
+        )
+        if len(intermediary_records):
+            self.intermediaries = [
+                await inty.NumberedIntermediary.from_record(
+                    intermediary_record, level="Application"
+                )
+                for intermediary_record in intermediary_records
+            ]
+        policy_records = await pol.get_policy_records(record["application_uid"])
+        if len(policy_records):
+            self.policies = [
+                await pol.Policy.from_record(policy_record)
+                for policy_record in policy_records
+            ]
+
+        # tell all the children about their parent
+        self.insured._parent = self
+        if self.carrier:
+            self.carrier._parent = self
+        if self.intermediaries:
+            for intermediary in self.intermediaries:
+                intermediary._parent = self
+        for policy in self.policies:
+            policy._parent = self
+        self._synced_with_db = None
+
+        # NOTE leave quotes for another time, I think?
+        return
+
+    async def get_record(self) -> Optional[dict]:
+        """
+        Get any existing database record for this object (as a dictionary).
+        If there is none returns None.
+        """
+        assert self.uid is not None, "must have application UID to populate from DB"
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                record = cursor.execute(
+                    """
+                    select *
+                    from funnel.application
+                    where application_uid = %(uid)s;
+                    """,
+                    {"uid": self.uid},
+                ).fetchone()
+                return record
+
+    def to_record(self) -> dict[str, Any]:
+        """Create a dictionary shaped like a database record out of this object."""
+        simple_fields = {
+            "uid": "application_uid",
+            "type": "application_type",
+            "partner_uid": "partner_uid",
+            "agency_uid": "agency_uid",
+            "abandoned": "abandoned",
+        }
+        need_uids = ["insured", "carrier"]
+        d = {v: getattr(self, k) for k, v in simple_fields.items()}
+        for field in need_uids:
+            d[f"{field}_uid"] = getattr(self, field).uid
+        d["fees"] = fee.fees_to_record(self.fees)
+        return d
+
+    def get_policy(self, policy_uid: str) -> Optional[pol.Policy]:
+        if not self.policies:
+            return None
+        these = {this.policy_uid: this for this in self.policies}
+        return these[policy_uid]
+
+    def get_intermediary(self, placement: int) -> Optional[inty.NumberedIntermediary]:
+        if not self.intermediaries:
+            return None
+        these = {this.placement: this.intermediary for this in self.intermediaries}
+        return these[placement]
+
+    def get_fee(self, fee_type: fee.ApplicationLevelFeeType):
+        if not self.fees:
+            return None
+        for each_fee in self.fees:
+            if each_fee.type == fee_type:
+                return each_fee.amount
+        return None
+
+    @property
+    def new(self):
+        return self._new
+
+    @property
+    def synced_with_db(self):
+        return self._synced_with_db
 
 
 # # All response here can be the same.
-
-# # We are doing things in line and then will refactor them out.
-# # {
-# #     "partner": "part_2NhNBJJgGFaYPEWXkpLOM1U2xiy",
-# #     "agency": "agcy_2NkivulRIAIdbNqOdEZlyv9kFtP",
-# #     "type": "Commercial",
-# #     "insured": {
-# #         "name": "Sherman Dentistry",
-# #         "dba": "The Office from Finding Nemo",
-# #         "addresses": {
-# #             "business": {
-# #                 "address1": "42 Wallaby Way",
-# #                 "address2": "Suite 200",
-# #                 "city": "Sydney",
-# #                 "state": "FL",
-# #                 "zip": "33587"
-# #             },
-# #             "riskMatchesBusinessAddress": true
-# #         },
-# #         "contact": {
-# #             "name": "Philip Sherman",
-# #             "phone": "(202) 555-1212",
-# #             "email": "p.sherman@42wallabyway.com"
-# #         },
-# #         "uid": "insd_2NvCxe1ziQN5iXsdc0U3rNZ8niT"
-# #     },
-# #     "carrier": {
-# #         "name": "The Hartford",
-# #         "naicCode": "19682",
-# #         "addresses": {
-# #             "business": {
-# #                 "address1": "One Hartford Plaza",
-# #                 "city": "Hartford",
-# #                 "state": "CT",
-# #                 "zip": "06155"
-# #             }
-# #         },
-# #         "uid": "car_2NhP8pD3AKhJ6ER6bP4LftRtfmB"
-# #     },
-# #     "intermediaries": [
-# #         {
-# #             "uid": "int_2NhP8pFQsaI5aLnHbrPrpjgREly",
-# #             "name": "Amwins Los Angeles",
-# #             "addresses": {
-# #                 "business": {
-# #                     "address1": "725 South Figueroa Street",
-# #                     "address2": "Suite 1900",
-# #                     "city": "Los Angeles",
-# #                     "state": "CA",
-# #                     "zip": "90017"
-# #                 }
-# #             },
-# #             "contact": {
-# #                 "name": "Philip Sherman",
-# #                 "phone": "(202) 555-1212",
-# #                 "email": "p.sherman@42wallabyway.com"
-# #             }
-# #         }
-# #     ],
-# #     "policies": [
-# #         {
-# #             "carrierSameAsApplication": true,
-# #             "policyNumber": "TBD",
-# #             "lob": "BOP",
-# #             "intermediariesSameAsApplication": true,
-# #             "inceptionDate": "2023-05-01",
-# #             "expirationDate": "2024-05-01",
-# #             "policyTermUnit": "months",
-# #             "policyTerm": 12,
-# #             "premium": 12000,
-# #             "fees": [
-# #                 {
-# #                     "type": "Policy Fee",
-# #                     "amount": 20
-# #                 }
-# #             ],
-# #             "customGuid": "17fe553b-8a50-4751-afd4-bd79b83664cd"
-# #         }
-# #     ]
-# # }
 
 
 #     # JONAH I have please_verify on the policy level only as a convenience for us
@@ -360,7 +564,7 @@ class InternalApplication(base.PavoBase):
 #     return application
 
 
-# class PatchApplication(base.PavoBase):
+# class PatchApplicationDTO(base.PavoBase):
 #     uid: str
 #     # disallowing changes to the partner and agency for now
 #     carrier: Optional[carrier.RequestCarrier]
@@ -469,85 +673,14 @@ class InternalApplication(base.PavoBase):
 #                 # this is critical, but really want to wait to do this until refactoring.
 #                 # see very temporary workaround in ResponseApplication.create_response()
 
-#     @property
-#     def partner(self):
-#         return self._partner
 
-#     @property
-#     def partner_uid(self):
-#         return self._partner_uid
-
-#     @property
-#     def ga(self):
-#         return self._ga
-
-#     @property
-#     def pleaseVerify(self):
-#         return self._pleaseVerify
-
-#     @property
-#     def agency(self):
-#         return self._agency
-
-#     @property
-#     def type(self):
-#         return self._type
-
-#     @property
-#     def insured(self):
-#         return self._insured
-
-
-# class ResponseApplication(base.PavoBase):
-#     # keeping uid for response.
-#     uid: str
-#     # notice that we are adding "_uid" to the end there. make this change throughout.
-#     # also for all DTOs remember to alias them with camelCase
-#     # and for acronyms like UID we'll make it all uppercase, not like partnerUid
-#     partner_uid: Optional[
-#         str
-#     ]  # in today's code, this is the partner *name*. we want it to be the partner *uid*, throughout the application classes. STILL OPTIONAL.
-#     agency_uid: str  # as before this is the UID. required.
-
-#     # likely, as long as Edin doesn't veto, change insured to insured_uid
-#     # and then make a whole new call as part of the process: POST /insured
-#     # this would need to be added to the docs and to the Dais sample flows
-#     # and it would happen earlier in the application flow
-#     insured: insured.InsuredResponseDTO
-#     carrier: Optional[carrier.ResponseCarrier]
-#     intermediaries: Optional[list[intermediary.ResponseIntermediary]]
-#     policies: list[policy.ResponsePolicy]
-#     abandoned: Optional[bool]
-#     verified: bool
-#     pleaseVerify: Optional[dict]  # we changed this to snake case, alias to camel
-#     # TODO asdf add quotes!
-
-#     @classmethod
-#     def create_response(cls, obj):
-#         d = obj.dict()
-#         d["uid"] = obj.uid
-#         d["partner"] = obj.partner
-#         d["partner_uid"] = obj.partner_uid
-#         d["ga"] = obj.ga
-#         d["verified"] = not any(len(v) for v in (obj.pleaseVerify or {}).values())
-#         d["pleaseVerify"] = obj.pleaseVerify
-#         d["agency"] = obj.agency
-#         d["type"] = obj.type
-#         d["insured"] = obj.insured
-#         # TODO do we want to keep these carrier and intermediary blocks?
-#         # are they needed?
-#         if obj.carrier:
-#             d["carrier"] = carrier.ResponseCarrier(**obj.carrier.dict())
-#         if obj.intermediaries:
-#             d["intermediaries"] = [
-#                 intermediary.ResponseIntermediary(**intermediary.dict())
-#                 for intermediary in obj.intermediaries
-#             ]
-#         d["policies"] = [
-#             # TODO the "or" should not be possible here!
-#             # fix this as we refactor
-#             policy.ResponsePolicy.create_response(policy)
-#             for policy in (obj.policies or [])
-#         ]
-#         response = cls(**d)
-#         return response
+def check_intermediary_numbering(
+    intermediaries: Optional[list[inty.IntermediaryRequestDTO]],
+) -> Optional[list[inty.IntermediaryRequestDTO]]:
+    placements = sorted([intermediary.placement for intermediary in intermediaries])
+    if placements == list(range(1, placements[-1] + 1)):
+        return intermediaries
+    else:
+        raise ValueError(
+            "multiple intermediaries should be numbered sequentially from 1"
+        )

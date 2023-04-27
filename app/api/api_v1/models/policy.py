@@ -3,7 +3,7 @@ from pydantic import validator, PrivateAttr, Field
 from ksuid import KsuidMs
 from psycopg.rows import dict_row
 from app.utils import db
-from . import base, fee, carrier, intermediary
+from . import base, fee, carrier as carr, intermediary as inty
 from ..db import lob as db_lob
 
 
@@ -32,13 +32,13 @@ class NewPolicyDTO(BasePolicy):
     carrier_same_as_application: Optional[bool] = Field(
         alias="carrierSameAsApplication"
     )
-    carrier: Optional[carrier.CarrierRequestDTO]
+    carrier: Optional[carr.CarrierRequestDTO]
     policy_number: Optional[str] = Field(alias="policyNumber", default="TBD")
     lob: str
     intermediaries_same_as_application: Optional[bool] = Field(
         alias="intermediariesSameAsApplication"
     )
-    intermediaries: Optional[list[intermediary.IntermediaryRequestDTO]]
+    intermediaries: Optional[list[inty.IntermediaryRequestDTO]]
     inception_date: date = Field(alias="inceptionDate")
     expiration_date: date = Field(alias="expirationDate")
     policy_term: int = Field(alias="policyTerm")  # usually 12, but required
@@ -54,16 +54,17 @@ class NewPolicyDTO(BasePolicy):
     has_short_rate_terms: Optional[bool] = Field(alias="hasShortRateTerms")
     has_filings: Optional[bool] = Field(alias="hasFilings")
     custom_guid: Optional[str] = Field(alias="customGUID")
-    _lob_uid: Optional[str] = PrivateAttr()
 
-    # TODO in DB validation code: must have carrier if missing at application level
     @validator("carrier")
     def has_carrier(cls, v, values):
         if values["carrier_same_as_application"]:
             # ignored if same as application
             return None
         if not v:
-            raise ValueError("WTF")  # TODO
+            raise ValueError(
+                "if `carrier_same_as_application` is not True, "
+                "you have to specify a carrier for the policy."
+            )
         return v
 
     @validator("intermediaries")
@@ -79,10 +80,6 @@ class NewPolicyDTO(BasePolicy):
         # I might as well pick up the LOB UID while I'm there.
         self._lob_uid = db_lob.ensure_existing_lob_and_retrieve_uid(self.lob)
 
-    @property
-    def lob_uid(self):
-        return self._lob_uid
-
 
 class PolicyResponseDTO(BasePolicy):
     # same as NewPolicyDTO, but add UID and make everything else optional
@@ -91,21 +88,21 @@ class PolicyResponseDTO(BasePolicy):
     carrier_same_as_application: Optional[bool] = Field(
         alias="carrierSameAsApplication"
     )
-    carrier: Optional[carrier.CarrierRequestDTO]
+    carrier: Optional[carr.CarrierResponseDTO]
     policy_number: Optional[str] = Field(alias="policyNumber")
     lob: Optional[str]
     intermediaries_same_as_application: Optional[bool] = Field(
         alias="intermediariesSameAsApplication"
     )
-    intermediaries: Optional[list[intermediary.IntermediaryRequestDTO]]
+    intermediaries: Optional[list[inty.IntermediaryResponseDTO]]
     inception_date: Optional[date] = Field(alias="inceptionDate")
     expiration_date: Optional[date] = Field(alias="expirationDate")
-    policy_term: Optional[int] = Field(alias="policyTerm")  # usually 12, but required
+    policy_term: Optional[int] = Field(alias="policyTerm")
     policy_term_unit: Optional[Literal["days", "months", "years"]] = Field(
         alias="policyTermUnit"
     )
     premium: Optional[decimal.Decimal]
-    fees: Optional[list[fee.PolicyLevelFeeRequestDTO]]
+    fees: Optional[list[fee.PolicyLevelFeeResponseDTO]]
     minimum_earned_percent: Optional[decimal.Decimal] = Field(
         alias="minimumEarnedPercent"
     )
@@ -116,21 +113,23 @@ class PolicyResponseDTO(BasePolicy):
 
 
 class PatchPolicyDTO(PolicyResponseDTO):
-    # same as PolicyResponseDTO but add defaults, lob_uid, and validation
+    # same as PolicyResponseDTO but add defaults and validation
+    # hence the otherwise unexpected order in the code
     policy_number: Optional[str] = Field(alias="policyNumber", default="TBD")
     policy_term_unit: Optional[Literal["days", "months", "years"]] = Field(
         alias="policyTermUnit", default="months"
     )
-    _lob_uid: Optional[str] = PrivateAttr()
 
-    # TODO in DB validation code: must have carrier if missing at application level
     @validator("carrier")
     def has_carrier(cls, v, values):
         if values["carrier_same_as_application"]:
             # ignored if same as application
             return None
         if not v:
-            raise ValueError("WTF")  # TODO
+            raise ValueError(
+                "if `carrier_same_as_application` is not True, "
+                "you have to specify a carrier for the policy."
+            )
         return v
 
     @validator("intermediaries")
@@ -140,88 +139,215 @@ class PatchPolicyDTO(PolicyResponseDTO):
             return None
         return v
 
-    def __init__(self, **data):
-        super().__init__(**data)
-        # if I'm going to hit the DB to validate the line of business (LOB),
-        # I might as well pick up the LOB UID while I'm there.
-        if self.lob:
-            self._lob_uid = db_lob.ensure_existing_lob_and_retrieve_uid(self.lob)
-        else:
-            self._lob_uid = None
-
-    @property
-    def lob_uid(self):
-        return self._lob_uid
-
 
 class Policy(BasePolicy):
     # fields not included in BasePolicy:
     uid: Optional[str]
     application_uid: Optional[str]
-    carrier: Optional[carrier.Carrier]
-    intermediaries: Optional[intermediary.Intermediary]
+    carrier: Optional[carr.Carrier]
+    intermediaries: Optional[list[inty.NumberedIntermediary]]
     fees: Optional[list[fee.PolicyLevelFee]]
-    # lob_uid probably does not need to be a private attribute
-    # it just made database queries and such easy in the moment
-    # feel free to rethink, I'm not attached to it
-    _lob_uid: Optional[str] = PrivateAttr()
-    _has_new_uid: bool = PrivateAttr()
-
-    @classmethod
-    def from_dto(cls, obj: Union[NewPolicyDTO, PatchPolicyDTO]):
-        """Create an Policy object out of an incoming DTO."""
-        if isinstance(obj, NewPolicyDTO) and not obj.uid:
-            result = cls(uid=f"pol_{KsuidMs()}", **obj.dict())
-            result._lob_uid = obj.lob_uid
-            result._has_new_uid = True
-        else:
-            result = cls(**obj.dict())
-            result._lob_uid = obj.lob_uid
-            result._has_new_uid = False
-        return result
+    lob_uid: Optional[str]
+    _parent: Optional[Any] = PrivateAttr()
+    _new: bool = PrivateAttr()
+    _synced_with_db: Optional[bool] = PrivateAttr()
 
     def to_dto(self) -> PolicyResponseDTO:
         """Create a response DTO out of this object."""
-        return PolicyResponseDTO(**self.dict())
+        d = self.dict()
+        if self.carrier:
+            d["carrier"] = self.carrier.to_dto()
+        if self.intermediaries:
+            d["intermediaries"] = [
+                intermediary.to_dto() for intermediary in self.intermediaries
+            ]
+        return PolicyResponseDTO(**d)
+
+    @classmethod
+    async def from_dto(cls, obj: Union[NewPolicyDTO, PatchPolicyDTO]):
+        """
+        Create a Policy object from a request DTO.
+        Does not set `_parent`.
+        """
+        if isinstance(obj, NewPolicyDTO):
+            # populate a dictionary and create the object
+            d = dict(obj)
+            d["uid"] = f"pol_{KsuidMs()}"
+            if obj.carrier:
+                d["carrier"] = carr.Carrier.from_dto(obj.carrier)
+            if obj.intermediaries:
+                d["intermediaries"] = [
+                    inty.NumberedIntermediary.from_dto(this)
+                    for this in obj.intermediaries
+                ]
+            d["lob_uid"] = db_lob.ensure_existing_lob_and_retrieve_uid(obj.lob)
+            this = cls(**d)
+
+            # tell all the children about their parent
+            if this.carrier:
+                this.carrier._parent = this
+            if this.intermediaries:
+                for intermediary in this.intermediaries:
+                    intermediary._parent = this
+            this._new = True
+            this._synced_with_db = False
+        else:
+            assert isinstance(obj, PatchPolicyDTO), "policy DTO should be POST or PATCH"
+
+            # populate a dictionary and create the object
+            d = {k: v for k, v in dict(obj).items() if v is not None}
+            if obj.carrier:
+                d["carrier"] = carr.Carrier.from_dto(obj.carrier)
+            if obj.intermediaries:
+                d["intermediaries"] = [
+                    inty.NumberedIntermediary.from_dto(this)
+                    for this in obj.intermediaries
+                ]
+            if obj.lob:
+                d["lob_uid"] = db_lob.ensure_existing_lob_and_retrieve_uid(obj.lob)
+            this = cls(**d)
+
+            # tell all the children about their parent
+            if this.carrier:
+                this.carrier._parent = this
+            if this.intermediaries:
+                for intermediary in this.intermediaries:
+                    intermediary._parent = this
+            this._new = False
+            this._synced_with_db = False
+        return this
 
     @classmethod
     async def from_uid(cls, uid: str):
-        policy = cls(uid=uid)
-        policy_record = await policy.get_record()
-        policy.update_from_record(policy_record)
-        return policy
+        this = cls(uid=uid)
+        this_record = await this.get_record()
+        await this.update_from_record(this_record)
+        this._new = False
+        this._synced_with_db = True
+        return this
+
+    async def save_to_db(self):
+        """
+        Save a new record to the database from this object.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a new policy.
+        """
+        record = self.to_record()
+        record.pop("lob_name", None)
+        query = db.insert(record.keys(), "funnel", "policy")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
+        if self.carrier:
+            self.carrier.save_to_db()
+        if self.intermediaries:
+            for this in self.intermediaries:
+                this.save_to_db()
+        self._new = False
+        self._synced_with_db = True
+        return
+
+    async def update_db(self, update_intermediaries_list: bool = True):
+        """
+        Update the database, based on this object and its UID.
+        First calls self.to_record(); you don't need to call that separately.
+        Generally for when this is a patch policy.
+        """
+        record = self.to_record()
+        record.pop("lob_name", None)
+        query = db.update(record.keys(), "policy_uid", "funnel", "policy")
+        with db.pool.connection() as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                # view the query: print(query.as_string(cursor))
+                cursor.execute(query, record)
+        if update_intermediaries_list:
+            inty.delete_numbered_intermediaries(self.uid, "Policy")
+            if self.intermediaries:
+                for this in self.intermediaries:
+                    this.update_db()
+
+        # tell all the children about their parent
+        if this.carrier:
+            this.carrier._parent = this
+        if this.intermediaries:
+            for intermediary in this.intermediaries:
+                intermediary._parent = this
+        self._new = False
+        self._synced_with_db = True
+        return
 
     @classmethod
-    def from_record(cls, record: dict):
+    async def from_record(cls, record: dict):
         """
         If you have a dictionary shaped like a database record,
         use this to turn it into an Policy object.
+        Does not set either `_new` or `_synced_with_db`;
+        technically we can't know either of these from a detached record.
         self.get_record() will also include application_uid and lob_uid;
         if your dictionary includes that, Policy.from_record() will add it to the object.
         """
         translations = {"policy_uid": "uid", "lob_name": "lob"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        d["carrier"] = carrier.Carrier.from_uid(d.pop("carrier_uid"))
-        result = cls(**d)
-        result._lob_uid = d["lob_uid"]
-        # TODO!! post-MVP, figure out intermediaries on a policy
-        return result
+        d["carrier"] = carr.Carrier.from_uid(d.pop("carrier_uid"))
+        this = cls(**d)
+        intermediary_records = await inty.get_numbered_records(
+            record["application_uid"], level="Policy"
+        )
+        if len(intermediary_records):
+            this.intermediaries = [
+                await inty.NumberedIntermediary.from_record(
+                    intermediary_record, level="Policy"
+                )
+                for intermediary_record in intermediary_records
+            ]
 
-    def update_from_record(self, record: dict):
+        # tell all the children about their parent
+        if this.carrier:
+            this.carrier._parent = this
+        if this.intermediaries:
+            for intermediary in this.intermediaries:
+                intermediary._parent = this
+        this._new = None
+        this._synced_with_db = None
+        return this
+
+    async def update_from_record(self, record: dict):
         """
         If you have an Policy object, and a dictionary shaped like a database record,
         use this to udpate your Policy object with the values in the dictionary.
+        Unsets `_synced_with_db`; technically we can't know this from a detached record.
         self.get_record() will also include application_uid and lob_uid;
         if your dictionary includes that, self.update_from_record() will add it to the object.
         """
-        # TODO consider: this is modify-in-place. do we want that?
-        # used above in Policy.from_uid(uid)
-        translations = {"policy_uid": "uid", "lob_name": "lob", "lob_uid": "_lob_uid"}
+        translations = {"policy_uid": "uid", "lob_name": "lob"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        d["carrier"] = carrier.Carrier.from_uid(d.pop("carrier_uid"))
-        # TODO!! post-MVP, figure out intermediaries on a policy
+        d["carrier"] = carr.Carrier.from_uid(d.pop("carrier_uid"))
+        if d["fees"]:
+            d["fees"] = [fee.PolicyLevelFee(this) for this in d["fees"]]
         for k, v in d.items():
             setattr(self, k, v)
+
+        self.intermediaries = None
+        intermediary_records = await inty.get_numbered_records(
+            record["application_uid"], level="Policy"
+        )
+        if len(intermediary_records):
+            self.intermediaries = [
+                await inty.NumberedIntermediary.from_record(
+                    intermediary_record, level="Policy"
+                )
+                for intermediary_record in intermediary_records
+            ]
+
+        # tell all the children about their parent
+        if self.carrier:
+            self.carrier._parent = self
+        if self.intermediaries:
+            for intermediary in self.intermediaries:
+                intermediary._parent = self
+        self._synced_with_db = None
+        return
 
     async def get_record(self) -> Optional[dict]:
         """
@@ -230,8 +356,7 @@ class Policy(BasePolicy):
         """
         with db.pool.connection() as connection:
             with connection.cursor(row_factory=dict_row) as cursor:
-                if self._has_new_uid:
-                    # is it really new? or have we seen this person before?
+                if self._new:
                     # NOTE!! we are very explicit here that, unlike with some other classes
                     # we do not currently and do not plan to do any fuzzy matching with policies
                     # it's just too fraught with difficulty
@@ -265,45 +390,19 @@ class Policy(BasePolicy):
 
     def to_record(self) -> Any:
         """Create a dictionary shaped like a database record out of this object."""
-        d = super().to_record()
+        record = dict(self)
         for k, v in {"policy_uid": "uid", "lob_name": "lob"}.items():
-            d[k] = d.pop(v)
-        d["carrier_uid"] = d.pop("carrier")["uid"]
-        d["fees"] = fee.fees_to_record(d["fees"])
-        d["lob_uid"] = self.lob_uid
-        # TODO!! post-MVP, figure out intermediaries on a policy
-        d.pop("intermediaries", None)
-        return d
+            record[k] = record.pop(v)
+        record["carrier_uid"] = record.pop("carrier")["uid"]
+        record.pop("intermediaries", None)
+        record["fees"] = fee.fees_to_record(record["fees"])
+        return record
 
-    async def save_to_db(self):
-        """
-        Save a new record to the database from this object.
-        First calls self.to_record(); you don't need to call that separately.
-        Generally for when this is a new policy.
-        """
-        record = self.to_record()
-        record.pop("lob_name", None)
-        query = db.insert(record.keys(), "funnel", "policy")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
-        self._has_new_uid = False
-        return
-
-    async def update_db(self):
-        """
-        Update the database, based on this object and its UID.
-        First calls self.to_record(); you don't need to call that separately.
-        Generally for when this is a patch policy.
-        """
-        record = self.to_record()
-        query = db.update(record.keys(), "policy_uid", "funnel", "policy")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
-        return
+    def get_intermediary(self, placement: int) -> Optional[inty.NumberedIntermediary]:
+        if not self.intermediaries:
+            return None
+        these = {this.placement: this.intermediary for this in self.intermediaries}
+        return these[placement]
 
     def get_fee(self, fee_type: fee.PolicyLevelFeeType):
         if not self.fees:
@@ -314,13 +413,33 @@ class Policy(BasePolicy):
         return None
 
     @property
+    def parent(self):
+        return self._parent
+
+    @property
     def lob_uid(self):
         return self._lob_uid
 
     @property
-    def has_new_uid(self):
-        return self._has_new_uid
+    def new(self):
+        return self._new
 
+
+async def get_policy_records(application_uid: str) -> list[dict[str, Any]]:
+    """
+    Get all the policy records in the database associated with this application.
+    """
+    with db.pool.connection() as connection:
+        with connection.cursor(row_factory=dict_row) as cursor:
+            # view the query: print(query.as_string(cursor))
+            records = cursor.execute(
+                "select * from funnel.policy where application_uid = %(application_uid)s;",
+                {"application_uid": application_uid},
+            ).fetchall()
+    return records
+
+
+# TODO SOON database logic for DELETE method on /policy endpoint
 
 from datetime import date
 import decimal
@@ -346,22 +465,6 @@ from . import base
 #     ResponseCarrier,
 #     ResponseIntermediary,
 # )
-
-
-class PolicyRequestDTO(base.PavoBase):
-    carrierSameAsApplication: bool
-    # Alias these
-    policyNumber: str
-    lob: str
-    lob_uid: str = "lob_2NhNKTOm140PHTjp7qNCFrj7Sbu"  # BENJAMIN also hard coded this now as one thing missing from flow is saving / loading lOB dynamically as i dont know the business reqs around it
-    intermediariesSameAsApplication: bool
-    inceptionDate: str
-    expirationDate: str
-    policyTermUnit: str
-    policyTerm: int
-    premium: int
-    fees: list[dict[str, str]]  # Note we arent even enforcing this too much
-    customGuid: str
 
 
 # class Policy(base.PavoBase):
