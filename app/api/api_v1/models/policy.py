@@ -249,11 +249,14 @@ class Policy(BasePolicy):
         self._synced_with_db = True
         return
 
-    async def update_db(self, update_intermediaries_list: bool = True):
+    async def update_db(
+        self, update_intermediaries_list: bool = True, unrefresh_quotes: bool = True
+    ):
         """
         Update the database, based on this object and its UID.
         First calls self.to_record(); you don't need to call that separately.
         Generally for when this is a patch policy.
+        If the client is patching a policy, all the quotes are now no longer refreshed.
         """
         record = self.to_record()
         record.pop("lob_name", None)
@@ -275,9 +278,33 @@ class Policy(BasePolicy):
         if this.intermediaries:
             for intermediary in this.intermediaries:
                 intermediary._parent = this
+
+        # your quotes are no longer good here
+        if unrefresh_quotes:
+            await self.unrefresh_related_quotes()
+
         self._new = False
         self._synced_with_db = True
         return
+
+    async def unrefresh_related_quotes(self):
+        # NOTE for fear of circularity, I'm adapting this from application.py
+        # rather than trying to import that module
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                await cursor.execute(
+                    """
+                    update funnel.quote
+                    set refreshed = False
+                    where application_uid in (
+                        select application_uid
+                        from funnel.policy
+                        where policy_uid = %(uid)s
+                    );
+                    """,
+                    {"uid": self.uid},
+                )
+                await connection.commit()
 
     @classmethod
     async def from_record(cls, record: dict):
@@ -313,6 +340,14 @@ class Policy(BasePolicy):
         this._new = None
         this._synced_with_db = None
         return this
+
+    async def update_from_db(self):
+        record = self.get_record()
+        if record:
+            self.update_from_record(record)
+        self._new = False
+        self._synced_with_db = True
+        return
 
     async def update_from_record(self, record: dict):
         """

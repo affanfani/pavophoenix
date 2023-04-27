@@ -1,8 +1,7 @@
-# from fastapi import APIRouter
+from fastapi import APIRouter
+from ..models import policy as pol
 
-# router = APIRouter()
-
-# #
+router = APIRouter()
 
 
 # @router.get("/{uid}")
@@ -14,13 +13,13 @@
 #     return response
 
 
-# @router.patch("/{uid}")
-# async def patch_policy(uid: str, policy: dict) -> ResponsePolicy:
-#     # workaround, since I accidentally included UID in the class itself
-#     patch_policy = PatchPolicy(uid=uid, **policy)
-#     response = ResponsePolicy.create_response(patch_policy)
-#     # remember to mark the application as needing refreshed quotes
-#     return response
+@router.patch("/{uid}")
+async def patch_policy(uid: str, policy: pol.PatchPolicyDTO) -> pol.PolicyResponseDTO:
+    partial_policy = pol.Policy.from_dto(policy)
+    await partial_policy.update_db()
+    await partial_policy.update_from_db()
+    policy_response = partial_policy.to_dto()
+    return policy_response
 
 
 # @router.delete("/{uid}")
