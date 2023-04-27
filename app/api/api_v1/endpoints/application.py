@@ -38,6 +38,27 @@ async def post_application(
     response_application = new_application.to_dto()
     return response_application
 
+
+@router.get("/{uid}")
+async def get_application(uid: str):
+    application = await app.Application.from_uid(uid)
+
+    # TODO MEDIUM-PRIORITY should an async loop be done any differently?
+    if application.quotes:
+        for quote in application.quotes:
+            if not quote.refreshed:
+                connector_class = io.get_class(
+                    f"models.providers.{quote.parameters.provider_short_name}.Connector",
+                    leading_dots=2,
+                )
+                connector = await connector_class.from_quote(quote)
+                await connector.get_quote()
+                connector.update_quote(quote)
+                await quote.update_db()
+
+    response_application = application.to_dto()
+    return response_application
+
     # # TODO start building up the response again
     # application_uid = f"app_{KsuidMs()}"
 
