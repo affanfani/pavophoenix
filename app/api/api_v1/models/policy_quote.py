@@ -6,45 +6,44 @@ from app.utils import db
 from . import base, fee
 
 
-class BasePolicyQuote(base.PavoBase):
+class PolicyQuoteResponseDTO(base.PavoBase):
     policy_uid: Optional[str] = Field(alias="policyUID")
+    fees: Optional[list[fee.PolicyLevelFeeQuote]]
     due_at_signing: Optional[decimal.Decimal] = Field(alias="dueAtSigning")
     amount_financed: Optional[decimal.Decimal] = Field(alias="amountFinanced")
     defaulted: Optional[dict[str, Any]]
 
 
-class PolicyQuoteResponseDTO(BasePolicyQuote):
-    fees: Optional[list[fee.PolicyLevelFeeQuote]]
-
-
-class PolicyQuote(BasePolicyQuote):
+class PolicyQuote(PolicyQuoteResponseDTO):
     id: Optional[str]
     _parent: Optional[Any] = PrivateAttr()
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
 
     def to_dto(self) -> PolicyQuoteResponseDTO:
-        d = self.dict()
-        # NOTE currently the financing rules are very simple for policy-level fees
-        # hence the simple rule here
-        # but I want this to be able to vary by provider in the future,
-        # should we so choose
-        if not self.fees:
-            d["fees"] = [
-                fee.PolicyLevelFeeQuote.from_fee(fee_amount)
-                # TODO!! implement quote.application and application.get_policy()
-                for fee_amount in self.quote.application.get_policy(
-                    self.policy_uid
-                ).fees
-            ]
-        return PolicyQuoteResponseDTO(**d)
+        return PolicyQuoteResponseDTO(**self.dict())
 
     # NOTE no from_dto() method; there is no request DTO.
     # we generate these ourselves.
 
     @classmethod
     def from_quote(cls, obj: Any, policy_uid: str):
-        this = cls(policy_uid=policy_uid)
+        this_policy = obj.parent.get_policy(policy_uid)
+        if not this_policy:
+            raise Exception(f"there is no policy '{policy_uid}' for quote '{obj.uid}'")
+        # NOTE currently the financing rules are very simple for policy-level fees
+        # hence the simple rule here
+        # but I want to be able to vary this by provider in the future if we want
+        # so the answer to "is this fee financed or not?" lives in the policy quote, not the policy
+        fees = (
+            [
+                fee.PolicyLevelFeeQuote.from_fee(fee_amount)
+                for fee_amount in this_policy.fees
+            ]
+            if this_policy.fees
+            else None
+        )
+        this = cls(policy_uid=policy_uid, fees=fees)
         this._parent = obj
         this._new = True
         this._synced_with_db = False
@@ -120,8 +119,7 @@ class PolicyQuote(BasePolicyQuote):
         """
         translations = {"policy_quote_id": "id"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        this = cls(**d)
-        return this
+        return cls(**d)
 
     async def update_from_record(self, record: dict):
         """
@@ -131,6 +129,10 @@ class PolicyQuote(BasePolicyQuote):
         """
         translations = {"policy_quote_id": "id"}
         d = {translations.get(k, k): v for k, v in record.items()}
+        if d["fees"]:
+            d["fees"] = [
+                fee.PolicyLevelFeeQuote(fee_amount) for fee_amount in d["fees"]
+            ]
         for k, v in d.items():
             setattr(self, k, v)
         self._synced_with_db = None
@@ -160,7 +162,7 @@ class PolicyQuote(BasePolicyQuote):
                     raise Exception(
                         "must have either policy_quote_id "
                         "or both quote_uid and policy_uid "
-                        "to populate from DB"
+                        "to retrieve a policy_quote record from the database"
                     )
                 return record
 
