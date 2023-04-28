@@ -444,6 +444,17 @@ class Application(base.PavoBase):
         return self._synced_with_db
 
 
+async def mark_application_abandoned(uid):
+    async with db.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
+            await cursor.execute(
+                "update funnel.application set abandoned = True where application_uid = %(uid)s;",
+                {"uid": uid},
+            )
+            await connection.commit()
+    return
+
+
 # # All response here can be the same.
 
 
