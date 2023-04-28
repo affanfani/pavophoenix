@@ -30,7 +30,7 @@ class AgencyResponseDTO(base.PavoBase):
 
 class Agency(base.PavoBase):
     """
-    A note on how the `ga_uid` and `_ga_intermediary_uid` fields work:
+    A note on how the `ga_uid` and `ga_intermediary_uid` fields work:
     All general agencies (GAs) are also intermediaries.
     That's how they're stored in the database primarily, with intermediary UIDs.
     Then there are GA records that link to those.
@@ -44,8 +44,8 @@ class Agency(base.PavoBase):
     addresses: Optional[address.Addresses]
     contact: Optional[contact.ReachableContact]
     ga_uid: Optional[str]
-    ga_intermediary_uid: Optional[str] = PrivateAttr()
-    ga_short_name: Optional[str] = PrivateAttr()
+    ga_intermediary_uid: Optional[str]
+    ga_short_name: Optional[str]
     _parent: Optional[Any] = PrivateAttr()
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()

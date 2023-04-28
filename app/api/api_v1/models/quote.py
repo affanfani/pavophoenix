@@ -81,9 +81,13 @@ class Quote(BaseQuote):
     policies: Optional[list[pq.PolicyQuote]]
     # NOTE external_id is from the provider, not the client
     external_id: Optional[str]
-    _parent: Optional[appl.Application] = PrivateAttr()
+    _parent: Optional[Any] = PrivateAttr()
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
+
+    class Config:
+        # NOTE required because _parent is type Any
+        arbitrary_types_allowed = True
 
     def to_dto(self) -> QuoteResponseDTO:
         d = self.dict()
@@ -101,7 +105,7 @@ class Quote(BaseQuote):
     # we generate these ourselves. (see below!)
 
     @classmethod
-    async def yield_from_application(cls, obj: appl.Application) -> Generator:
+    async def yield_from_application(cls, obj: Any) -> Generator:
         # NOTE I'm not entirely sure I'm using `async for` correctly here
         # BUT also note that `qp.generate_quote_parameters()` is not async each time
         # it's async at startup to pull the records, and the rest just loops through them
@@ -109,7 +113,7 @@ class Quote(BaseQuote):
             yield cls.from_application(obj, quote_params=quote_parameters)
 
     @classmethod
-    def from_application(cls, obj: appl.Application, quote_params: qp.QuoteParameters):
+    def from_application(cls, obj: Any, quote_params: qp.QuoteParameters):
         """
         Create a Quote object out of an application and quote parameters.
         """
