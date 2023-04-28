@@ -459,6 +459,18 @@ async def mark_application_abandoned(uid):
     return
 
 
+def check_intermediary_numbering(
+    intermediaries: Optional[list[inty.IntermediaryRequestDTO]],
+) -> Optional[list[inty.IntermediaryRequestDTO]]:
+    placements = sorted([intermediary.placement for intermediary in intermediaries])
+    if placements == list(range(1, placements[-1] + 1)):
+        return intermediaries
+    else:
+        raise ValueError(
+            "multiple intermediaries should be numbered sequentially from 1"
+        )
+
+
 # # All response here can be the same.
 
 
@@ -748,15 +760,3 @@ async def mark_application_abandoned(uid):
 #                 # TODO need to add policies in here.
 #                 # this is critical, but really want to wait to do this until refactoring.
 #                 # see very temporary workaround in ResponseApplication.create_response()
-
-
-def check_intermediary_numbering(
-    intermediaries: Optional[list[inty.IntermediaryRequestDTO]],
-) -> Optional[list[inty.IntermediaryRequestDTO]]:
-    placements = sorted([intermediary.placement for intermediary in intermediaries])
-    if placements == list(range(1, placements[-1] + 1)):
-        return intermediaries
-    else:
-        raise ValueError(
-            "multiple intermediaries should be numbered sequentially from 1"
-        )
