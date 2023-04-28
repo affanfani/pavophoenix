@@ -3,9 +3,10 @@ from fastapi import APIRouter
 # from .endpoints.internal import agency, carrier, general_agency, intermediary, hello
 
 from .endpoints import (
+    hello,
     application,
-    quote,
     policy,
+    quote,
     agreement,
     accept,
     abandon,
@@ -15,7 +16,7 @@ from .endpoints import (
 # so for now I've used the pattern of including an `add_uid()` method to remember to add the UID
 
 router = APIRouter()
-# router.include_router(hello.router, prefix="/hello", tags=["Greeting"])
+router.include_router(hello.router, prefix="/hello", tags=["Greeting"])
 router.include_router(application.router, prefix="/application", tags=["Applications"])
 router.include_router(quote.router, prefix="/quote", tags=["Quotes"])
 router.include_router(policy.router, prefix="/policy", tags=["Policies"])
