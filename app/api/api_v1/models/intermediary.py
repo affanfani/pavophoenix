@@ -211,10 +211,14 @@ class Intermediary(BaseIntermediary):
 
     @property
     def new(self):
+        if not hasattr(self, "_new"):
+            return None
         return self._new
 
     @property
     def synced_with_db(self):
+        if not hasattr(self, "_synced_with_db"):
+            return None
         return self._synced_with_db
 
 
@@ -329,6 +333,8 @@ class NumberedIntermediary(base.PavoBase):
 
     @property
     def parent(self):
+        if not hasattr(self, "_parent"):
+            return None
         return self._parent
 
     @property
@@ -337,10 +343,14 @@ class NumberedIntermediary(base.PavoBase):
 
     @property
     def new(self):
+        if not hasattr(self, "_new"):
+            return None
         return self._new
 
     @property
     def synced_with_db(self):
+        if not hasattr(self, "_synced_with_db"):
+            return None
         return self._synced_with_db
 
 

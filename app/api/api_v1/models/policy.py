@@ -463,14 +463,20 @@ class Policy(BasePolicy):
 
     @property
     def parent(self):
+        if not hasattr(self, "_parent"):
+            return None
         return self._parent
 
     @property
     def lob_uid(self):
+        if not hasattr(self, "_lob_uid"):
+            return None
         return self._lob_uid
 
     @property
     def new(self):
+        if not hasattr(self, "_new"):
+            return None
         return self._new
 
 
