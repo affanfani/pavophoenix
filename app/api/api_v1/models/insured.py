@@ -40,9 +40,12 @@ class InsuredPatchDTO(BaseInsured):
     and you will erase the values in whatever fields you omit.
     """
 
-    uid: str
+    uid: Optional[str]
     addresses: Optional[address.InsuredAddressesRequestDTO]
     contact: Optional[contact.ReachableContactRequestDTO]
+
+    def add_uid(self, uid: str):
+        self.uid = uid
 
 
 class InsuredResponseDTO(BaseInsured):
@@ -76,6 +79,7 @@ class Insured(BaseInsured):
             this._new = True
             this._synced_with_db = False
         else:
+            assert obj.uid is not None, "must add uid before creating an Insured"
             this = cls(**obj.dict())
             this._new = False
             this._synced_with_db = False

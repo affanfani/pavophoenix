@@ -9,6 +9,9 @@ from .endpoints import (
     agreement,
 )
 
+# TODO design oversight: I keep writing the Patch Request classes to require a UID
+# so for now I've used the pattern of including an `add_uid()` method to remember to add the UID
+
 router = APIRouter()
 # router.include_router(hello.router, prefix="/hello", tags=["Greeting"])
 router.include_router(application.router, prefix="/application", tags=["Applications"])

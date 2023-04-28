@@ -1,4 +1,6 @@
-from typing import Optional, Any, Union
+import decimal
+from typing import Optional, Literal, Any, Union
+from datetime import date
 from pydantic import validator, PrivateAttr, Field
 from ksuid import KsuidMs
 from psycopg.rows import dict_row
@@ -82,9 +84,9 @@ class NewPolicyDTO(BasePolicy):
 
 
 class PolicyResponseDTO(BasePolicy):
-    # same as NewPolicyDTO, but add UID and make everything else optional
+    # same as NewPolicyDTO, but add UID and make everything optional
     # this allows us to reuse the field definitions in PatchPolicyDTO
-    uid: str
+    uid: Optional[str]
     carrier_same_as_application: Optional[bool] = Field(
         alias="carrierSameAsApplication"
     )
@@ -138,6 +140,15 @@ class PatchPolicyDTO(PolicyResponseDTO):
             # ignored if same as application
             return None
         return v
+
+    def add_uid(self, uid: str):
+        self.uid = uid
+        return
+
+    @property
+    def is_only_policy_number(self):
+        d = self.dict()
+        return len(d) == 1 and "policy_number" in d
 
 
 class Policy(BasePolicy):
@@ -193,6 +204,7 @@ class Policy(BasePolicy):
             this._synced_with_db = False
         else:
             assert isinstance(obj, PatchPolicyDTO), "policy DTO should be POST or PATCH"
+            assert obj.uid is not None, "must add uid before creating a Policy"
 
             # populate a dictionary and create the object
             d = {k: v for k, v in dict(obj).items() if v is not None}
@@ -273,11 +285,11 @@ class Policy(BasePolicy):
                     this.update_db()
 
         # tell all the children about their parent
-        if this.carrier:
-            this.carrier._parent = this
-        if this.intermediaries:
-            for intermediary in this.intermediaries:
-                intermediary._parent = this
+        if self.carrier:
+            self.carrier._parent = self
+        if self.intermediaries:
+            for intermediary in self.intermediaries:
+                intermediary._parent = self
 
         # your quotes are no longer good here
         if unrefresh_quotes:
@@ -477,15 +489,35 @@ async def get_policy_records(application_uid: str) -> list[dict[str, Any]]:
     return records
 
 
+async def update_policy_number(policy_uid: str, policy_number: str):
+    """
+    Update just the policy number on an existing policy in the database.
+    Implementing this as a separate function to keep things slim.
+    Implementing it as a separate *endpoint* to capture the intent of the user.
+    This does not in any case affect or invalidate the quotes on the application,
+    the way other changes to the policy do.
+    """
+    async with db.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
+            # view the query: print(query.as_string(cursor))
+            await cursor.execute(
+                "update funnel.policy set policy_number = %(policy_number)s where policy_uid = %(policy_uid)s;",
+                {"policy_uid": policy_uid, "policy_number": policy_number},
+            )
+            await cursor.commit()
+    return
+
+
 # TODO SOON database logic for DELETE method on /policy endpoint
 
-from datetime import date
-import decimal
-from typing import Literal, Optional
 
-from pydantic import PrivateAttr
-from app.api.api_v1.db.lob import ensure_existing_lob_and_retrieve_uid
-from . import base
+# from datetime import date
+# import decimal
+# from typing import Literal, Optional
+#
+# from pydantic import PrivateAttr
+# from app.api.api_v1.db.lob import ensure_existing_lob_and_retrieve_uid
+# from . import base
 
 # from datetime import date
 # import decimal
