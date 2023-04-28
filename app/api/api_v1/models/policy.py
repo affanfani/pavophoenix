@@ -481,7 +481,6 @@ async def get_policy_records(application_uid: str) -> list[dict[str, Any]]:
     """
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            # view the query: print(query.as_string(cursor))
             records = await cursor.execute(
                 "select * from funnel.policy where application_uid = %(application_uid)s;",
                 {"application_uid": application_uid},
@@ -499,7 +498,6 @@ async def update_policy_number(policy_uid: str, policy_number: str):
     """
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            # view the query: print(query.as_string(cursor))
             await cursor.execute(
                 "update funnel.policy set policy_number = %(policy_number)s where policy_uid = %(policy_uid)s;",
                 {"policy_uid": policy_uid, "policy_number": policy_number},
