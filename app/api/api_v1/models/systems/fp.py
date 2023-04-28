@@ -79,11 +79,6 @@ class Base(base.PavoBase):
     def required(self):
         return []
 
-    def to_provider_dto(self, application: Optional[appl.InternalApplication]) -> Any:
-        if not application:
-            # TODO of course implement appl.InternalApplication.from_uid()
-            application = appl.InternalApplication.from_uid(self.application_uid)
-
 
 class LoginDTO(Base):
     FirstName: Optional[str]
@@ -104,16 +99,6 @@ class AuthHeaderDTO(Base):
     Login: Optional[LoginDTO]
     SiteID: Optional[int]
     LogImport: Optional[bool] = True
-
-    @classmethod
-    def from_quote(cls, q: quote.Quote):
-        # TODO PSEUDOCODE, should work if you code get_parameters in params.py
-        # and if io.get_function works correctly
-        get_credentials_dict_function = io.get_function(
-            f"{q.parameters.provider_short_name}.get_credentials_dict", leading_dots=2
-        )
-        credentials_dict = get_credentials_dict_function(q)
-        return cls(**credentials_dict)
 
     @property
     def required(self):
@@ -810,11 +795,8 @@ class Data(Base):
     headers: Optional[AuthHeaderDTO]
     agreement_url: Optional[str]
 
-    @classmethod
-    async def from_quote(cls, obj: quote.Quote):
-        classes = cls.get_classes()
-        d = {"quote": obj, "quote_request": classes["Quote"].from_quote(obj)}
-        return cls(**d)
+    # NOTE subclasses do well to implement the `from_quote()` class method
+    # see pattern established in, e.g., `../providers/stetson.py`
 
     def for_lake(self):
         result = self.dict()
@@ -836,16 +818,12 @@ class Data(Base):
         ), "must have a quote before requesting a PFA"
         return {"quoteID": self.quote_response.QuoteID, "_soapheaders": self.headers}
 
-    @classmethod
-    def get_classes(cls):
-        """
-        Override this to use your own classes.
-        """
-        return {"Quote": QuoteDTO}
-
 
 class Connector:
     data: Optional[Data]
+
+    # NOTE subclasses must implement the `from_quote()` class method
+    # see pattern established in, e.g., `../providers/stetson.py`
 
     def __init__(self):
         self.url = "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl"

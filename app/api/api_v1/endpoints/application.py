@@ -27,8 +27,7 @@ async def post_application(
     # TODO MEDIUM-PRIORITY should an async loop be done any differently?
     for quote in new_application.quotes:
         connector_class = io.get_class(
-            f"models.providers.{quote.parameters.provider_short_name}.Connector",
-            leading_dots=2,
+            f"..models.providers.{quote.parameters.provider_short_name}.Connector"
         )
         connector = await connector_class.from_quote(quote)
         await connector.get_quote()
@@ -48,8 +47,7 @@ async def get_application(uid: str):
         for quote in application.quotes:
             if not quote.refreshed:
                 connector_class = io.get_class(
-                    f"models.providers.{quote.parameters.provider_short_name}.Connector",
-                    leading_dots=2,
+                    f"..models.providers.{quote.parameters.provider_short_name}.Connector"
                 )
                 connector = await connector_class.from_quote(quote)
                 await connector.get_quote()
