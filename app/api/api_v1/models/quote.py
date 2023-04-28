@@ -313,7 +313,6 @@ async def get_agreements(quote_uid: str) -> Agreements:
     # consider another word internally?
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            # view the query: print(query.as_string(cursor))
             record = await cursor.execute(
                 "select * from funnel.quote where quote_uid = %(quote_uid)s;",
                 {"quote_uid": quote_uid},
@@ -330,9 +329,22 @@ async def get_quote_records(application_uid: str) -> list[dict[str, Any]]:
     """
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            # view the query: print(query.as_string(cursor))
             records = await cursor.execute(
                 "select * from funnel.quote where application_uid = %(application_uid)s;",
                 {"application_uid": application_uid},
             ).fetchall()
     return records
+
+
+async def mark_quote_accepted(quote_uid: str):
+    """
+    Mark a quote as accepted in the database.
+    """
+    async with db.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
+            await cursor.execute(
+                "update funnel.quote set accepted = True where quote_uid = %(quote_uid)s;",
+                {"quote_uid": quote_uid},
+            )
+            await cursor.commit()
+    return

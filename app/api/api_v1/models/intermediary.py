@@ -296,7 +296,7 @@ class NumberedIntermediary(base.PavoBase):
     async def get_record(
         cls, parent_uid: str, level: Literal["Application", "Policy"], placement: int
     ):
-        sql_statement = sql.SQL(
+        query = sql.SQL(
             """
             select *
             from funnel.{}
@@ -314,7 +314,7 @@ class NumberedIntermediary(base.PavoBase):
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
                 record = await cursor.execute(
-                    sql_statement, {"parent_uid": parent_uid, "placement": placement}
+                    query, {"parent_uid": parent_uid, "placement": placement}
                 ).fetchone()
         return record
 
@@ -351,7 +351,7 @@ async def get_numbered_records(
     Get all the intermediary records in the database associated with this object.
     If none exist, returns an empty list.
     """
-    sql_statement = sql.SQL("select * from funnel.{} where {} = {};").format(
+    query = sql.SQL("select * from funnel.{} where {} = {};").format(
         sql.Identifier(f"{level.lower()}_intermediary"),
         sql.Identifier(f"{level.lower()}_uid"),
         sql.Placeholder(name="parent_uid"),
@@ -359,9 +359,7 @@ async def get_numbered_records(
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             # view the query: print(query.as_string(cursor))
-            records = await cursor.execute(
-                sql_statement, {"parent_uid": parent_uid}
-            ).fetchall()
+            records = await cursor.execute(query, {"parent_uid": parent_uid}).fetchall()
     return records
 
 
@@ -371,7 +369,7 @@ async def delete_numbered_intermediaries(
     """
     Delete all the intermediary records in the database associated with this object.
     """
-    sql_statement = sql.SQL("delete from funnel.{} where {} = {};").format(
+    query = sql.SQL("delete from funnel.{} where {} = {};").format(
         sql.Identifier(f"{level.lower()}_intermediary"),
         sql.Identifier(f"{level.lower()}_uid"),
         sql.Placeholder(name="parent_uid"),
@@ -379,5 +377,5 @@ async def delete_numbered_intermediaries(
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             # view the query: print(query.as_string(cursor))
-            await cursor.execute(sql_statement, {"parent_uid": parent_uid})
+            await cursor.execute(query, {"parent_uid": parent_uid})
             await connection.commit()

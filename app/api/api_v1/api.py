@@ -7,6 +7,7 @@ from .endpoints import (
     quote,
     policy,
     agreement,
+    accept,
 )
 
 # TODO design oversight: I keep writing the Patch Request classes to require a UID
@@ -18,6 +19,7 @@ router.include_router(application.router, prefix="/application", tags=["Applicat
 router.include_router(quote.router, prefix="/quote", tags=["Quotes"])
 router.include_router(policy.router, prefix="/policy", tags=["Policies"])
 router.include_router(agreement.router, prefix="/agreement", tags=["Agreements"])
+router.include_router(accept.router, prefix="/accept", tags=["Offer Acceptance"])
 # router.include_router(insured.router, prefix="/insured", tags=["Insureds"])
 # router.include_router(general_agency.router, prefix="/generalAgency", tags=["Entities"])
 # router.include_router(agency.router, prefix="/agency", tags=["Entities"])
