@@ -37,7 +37,7 @@ class NewApplicationDTO(base.PavoBase):
 
 
 class PatchApplicationDTO(base.PavoBase):
-    uid: str
+    uid: Optional[str]
     # NOTE they cannot update the agency_uid, the partner_uid, the type, or the insured
     # that would be ridiculous
     # if they want to update an insured or a policy,
@@ -53,6 +53,10 @@ class PatchApplicationDTO(base.PavoBase):
     @validator("intermediaries")
     def validate_intermediary_numbering(cls, v):
         return check_intermediary_numbering(v)
+
+    def add_uid(self, uid: str):
+        self.uid = uid
+        return
 
 
 class ApplicationResponseDTO(base.PavoBase):
@@ -82,6 +86,7 @@ class Application(base.PavoBase):
     quotes: Optional[list[qt.Quote]]
     abandoned: Optional[bool]
     ga_short_name: Optional[str]
+    ga_intermediary_uid: Optional[str]
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
 
@@ -124,6 +129,7 @@ class Application(base.PavoBase):
             # populate a dictionary and create the object
             d = dict(obj)
             d["ga_short_name"] = agency.ga_short_name
+            d["ga_intermediary_uid"] = agency.ga_intermediary_uid
             d["uid"] = f"app_{KsuidMs()}"
             d["insured"] = insd.Insured.from_dto(obj.insured)
             if obj.carrier:
@@ -151,6 +157,9 @@ class Application(base.PavoBase):
             assert isinstance(
                 obj, PatchApplicationDTO
             ), "application DTO should be POST or PATCH"
+            assert (
+                obj.uid is not None
+            ), "must add uid before creating an Application object"
 
             # populate a dictionary and create the object
             d = {k: v for k, v in dict(obj).items() if v is not None}
@@ -202,7 +211,8 @@ class Application(base.PavoBase):
         it's just a pointer to which intermediaries are placed how on the application.
         """
         record = self.to_record()
-        record.pop("ga_short_name", None)
+        for skip in ["ga_short_name", "ga_intermediary_uid"]:
+            record.pop(skip, None)
         query = db.insert(record.keys(), "funnel", "application")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
@@ -238,6 +248,8 @@ class Application(base.PavoBase):
         so those *are* handled here. (At least as currently conceived.)
         """
         record = self.to_record()
+        for skip in ["ga_short_name", "ga_intermediary_uid"]:
+            record.pop(skip, None)
         query = db.update(record.keys(), "application_uid", "funnel", "application")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
@@ -383,9 +395,15 @@ class Application(base.PavoBase):
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
                     """
-                    select *
-                    from funnel.application
-                    where application_uid = %(uid)s;
+                    select app.*
+                        , ga.short_name as ga_short_name
+                        , ga.intermediary_uid as ga_intermediary_uid
+                    from funnel.application app
+                        left join reference.agency agcy
+                            on app.agency_uid = agcy.agency_uid
+                        left join reference.general_agency ga
+                            on agcy.ga_uid = ga.ga_uid
+                    where app.application_uid = %(uid)s;
                     """,
                     {"uid": self.uid},
                 )
