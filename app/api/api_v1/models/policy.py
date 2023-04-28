@@ -204,7 +204,7 @@ class Policy(BasePolicy):
             this._synced_with_db = False
         else:
             assert isinstance(obj, PatchPolicyDTO), "policy DTO should be POST or PATCH"
-            assert obj.uid is not None, "must add uid before creating a Policy"
+            assert obj.uid is not None, "must add uid before creating a Policy object"
 
             # populate a dictionary and create the object
             d = {k: v for k, v in dict(obj).items() if v is not None}
