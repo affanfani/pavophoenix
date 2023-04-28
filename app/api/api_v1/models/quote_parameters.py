@@ -13,7 +13,9 @@ class QuoteParameters(base.PavoBase):
     # or number of payments
 
 
-async def generate_quote_parameters(application: Any) -> Generator[QuoteParameters]:
+async def generate_quote_parameters(
+    application: Any,
+) -> Generator[QuoteParameters, None, None]:
     # TODO FUTURE we may vary the quote parameters based on the application
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:

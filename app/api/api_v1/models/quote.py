@@ -65,7 +65,7 @@ class BaseQuote(base.PavoBase):
 
 class QuoteResponseDTO(BaseQuote):
     provider: Optional[str]
-    quote_terms = Optional[QuoteTermsResponseDTO] = Field(alias="quoteTerms")
+    quote_terms: Optional[QuoteTermsResponseDTO] = Field(alias="quoteTerms")
     policies: Optional[list[pq.PolicyQuoteResponseDTO]]
 
 
