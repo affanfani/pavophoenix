@@ -85,6 +85,17 @@ class Application(base.PavoBase):
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
 
+    def __init__(self, **data):
+        """
+        This class is internal-only.
+        So there is no harm in allowing its constructor to set private attributes.
+        """
+        super().__init__(**data)
+        for private_attribute in ["new", "synced_with_db"]:
+            if private_attribute in data:
+                setattr(self, f"_{private_attribute}", data[private_attribute])
+        return
+
     def to_dto(self) -> ApplicationResponseDTO:
         """Create a response DTO from an Application object."""
         d = self.dict()
@@ -173,10 +184,9 @@ class Application(base.PavoBase):
 
     @classmethod
     async def from_uid(cls, uid: str):
-        this = cls(uid=uid)
+        this = cls(uid=uid, new=False)
         this_record = await this.get_record()
         await this.update_from_record(this_record)
-        this._new = False
         this._synced_with_db = True
         return this
 
@@ -371,15 +381,15 @@ class Application(base.PavoBase):
         assert self.uid is not None, "must have application UID to populate from DB"
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                record = await cursor.execute(
+                await cursor.execute(
                     """
                     select *
                     from funnel.application
                     where application_uid = %(uid)s;
                     """,
                     {"uid": self.uid},
-                ).fetchone()
-                return record
+                )
+                return await cursor.fetchone()
 
     def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""

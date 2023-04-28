@@ -20,6 +20,17 @@ class PolicyQuote(PolicyQuoteResponseDTO):
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
 
+    def __init__(self, **data):
+        """
+        This class is internal-only.
+        So there is no harm in allowing its constructor to set private attributes.
+        """
+        super().__init__(**data)
+        for private_attribute in ["parent", "new", "synced_with_db"]:
+            if private_attribute in data:
+                setattr(self, f"_{private_attribute}", data[private_attribute])
+        return
+
     def to_dto(self) -> PolicyQuoteResponseDTO:
         d = self.dict()
         if isinstance(self.defaulted, dict):
@@ -81,10 +92,9 @@ class PolicyQuote(PolicyQuoteResponseDTO):
         **Does not** populate the `_parent` field.
         You will have to do that yourself with the resulting object.
         """
-        this = cls(id=id)
+        this = cls(id=id, new=False)
         this_record = await this.get_record()
         this.update_from_record(this_record)
-        this._new = False
         this._synced_with_db = True
         return this
 
@@ -100,7 +110,8 @@ class PolicyQuote(PolicyQuoteResponseDTO):
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                saved_record = await cursor.execute(query, record).fetchone()
+                await cursor.execute(query, record)
+                saved_record = await cursor.fetchone()
                 self.id = saved_record["policy_quote_id"]
         self._new = False
         self._synced_with_db = True
@@ -160,14 +171,15 @@ class PolicyQuote(PolicyQuoteResponseDTO):
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 if self.id:
-                    record = await cursor.execute(
+                    await cursor.execute(
                         """
                         select *
                         from funnel.policy_quote
                         where policy_quote_id = %(id)s;
                         """,
                         {"id": self.id},
-                    ).fetchone()
+                    )
+                    record = await cursor.fetchone()
                 elif self.parent and self.policy_uid:
                     record = await PolicyQuote.get_record_from_uids(
                         self.parent.uid, self.policy_uid
@@ -184,7 +196,7 @@ class PolicyQuote(PolicyQuoteResponseDTO):
     async def get_record_from_uids(cls, quote_uid: str, policy_uid: str):
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                record = await cursor.execute(
+                await cursor.execute(
                     """
                     select *
                     from funnel.policy_quote
@@ -192,7 +204,8 @@ class PolicyQuote(PolicyQuoteResponseDTO):
                         and policy_uid = %(policy_uid)s;
                     """,
                     {"quote_uid": quote_uid, "policy_uid": policy_uid},
-                ).fetchone()
+                )
+                record = await cursor.fetchone()
         return record
 
     def to_record(self) -> dict[str, Any]:

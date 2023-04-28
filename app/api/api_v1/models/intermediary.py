@@ -61,6 +61,17 @@ class Intermediary(BaseIntermediary):
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
 
+    def __init__(self, **data):
+        """
+        This class is internal-only.
+        So there is no harm in allowing its constructor to set private attributes.
+        """
+        super().__init__(**data)
+        for private_attribute in ["new", "synced_with_db"]:
+            if private_attribute in data:
+                setattr(self, f"_{private_attribute}", data[private_attribute])
+        return
+
     def to_dto(self) -> IntermediaryResponseDTO:
         """Create a response DTO out of this object."""
         return IntermediaryResponseDTO(**self.dict())
@@ -100,10 +111,9 @@ class Intermediary(BaseIntermediary):
 
     @classmethod
     async def from_uid(cls, uid: str):
-        this = cls(uid=uid)
+        this = cls(uid=uid, new=False)
         this_record = await this.get_record()
         this.update_from_record(this_record)
-        this._new = False
         this._synced_with_db = True
         return this
 
@@ -178,9 +188,9 @@ class Intermediary(BaseIntermediary):
         """
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                if self._new:
+                if self.new:
                     # is it really new? or have we seen this person before?
-                    record = await cursor.execute(
+                    await cursor.execute(
                         """
                         SELECT *
                         FROM reference.intermediary
@@ -193,14 +203,14 @@ class Intermediary(BaseIntermediary):
                             "zip": self.addresses.business.zip,
                             "canonical": self.addresses.business.canonical,
                         },
-                    ).fetchone()
-                    return record
+                    )
+                    return await cursor.fetchone()
 
-                record = await cursor.execute(
+                await cursor.execute(
                     "select * from reference.intermediary where intermediary_uid = %(uid)s;",
                     {"uid": self.uid},
-                ).fetchone()
-                return record
+                )
+                return await cursor.fetchone()
 
     def to_record(self) -> Any:
         """Create a dictionary shaped like a database record out of this object."""
@@ -229,6 +239,17 @@ class NumberedIntermediary(base.PavoBase):
     _parent: Optional[Any] = PrivateAttr()
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
+
+    def __init__(self, **data):
+        """
+        This class is internal-only.
+        So there is no harm in allowing its constructor to set private attributes.
+        """
+        super().__init__(**data)
+        for private_attribute in ["parent", "new", "synced_with_db"]:
+            if private_attribute in data:
+                setattr(self, f"_{private_attribute}", data[private_attribute])
+        return
 
     def to_dto(self) -> NumberedIntermediaryResponseDTO:
         """Create a response DTO out of this object."""
@@ -317,10 +338,10 @@ class NumberedIntermediary(base.PavoBase):
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                record = await cursor.execute(
+                await cursor.execute(
                     query, {"parent_uid": parent_uid, "placement": placement}
-                ).fetchone()
-        return record
+                )
+                return await cursor.fetchone()
 
     def to_record(self) -> dict:
         field = f"{self.level.lower()}_uid"
@@ -369,8 +390,8 @@ async def get_numbered_records(
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             # view the query: print(query.as_string(cursor))
-            records = await cursor.execute(query, {"parent_uid": parent_uid}).fetchall()
-    return records
+            await cursor.execute(query, {"parent_uid": parent_uid})
+            return await cursor.fetchall()
 
 
 async def delete_numbered_intermediaries(

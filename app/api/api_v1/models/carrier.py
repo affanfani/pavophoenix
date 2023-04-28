@@ -57,6 +57,17 @@ class Carrier(BaseCarrier):
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
 
+    def __init__(self, **data):
+        """
+        This class is internal-only.
+        So there is no harm in allowing its constructor to set private attributes.
+        """
+        super().__init__(**data)
+        for private_attribute in ["parent", "new", "synced_with_db"]:
+            if private_attribute in data:
+                setattr(self, f"_{private_attribute}", data[private_attribute])
+        return
+
     def to_dto(self) -> CarrierResponseDTO:
         """Create a response DTO out of this object."""
         return CarrierResponseDTO(**self.dict())
@@ -91,10 +102,9 @@ class Carrier(BaseCarrier):
 
     @classmethod
     async def from_uid(cls, uid: str):
-        this = cls(uid=uid)
+        this = cls(uid=uid, new=False)
         this_record = await this.get_record()
         this.update_from_record(this_record)
-        this._new = False
         this._synced_with_db = True
         return this
 
@@ -135,7 +145,7 @@ class Carrier(BaseCarrier):
             async with connection.cursor(row_factory=dict_row) as cursor:
                 if self._has_new_uid:
                     # is it really new? or have we seen this person before?
-                    record = await cursor.execute(
+                    await cursor.execute(
                         """
                         SELECT *
                         FROM reference.carrier
@@ -152,14 +162,14 @@ class Carrier(BaseCarrier):
                             "business_zip": self.addresses.business.zip,
                             "business_canonical": self.addresses.business.canonical,
                         },
-                    ).fetchone()
-                    return record
+                    )
+                    return await cursor.fetchone()
 
-                record = await cursor.execute(
+                await cursor.execute(
                     "select * from reference.carrier where carrier_uid = %(uid)s;",
                     {"uid": self.uid},
-                ).fetchone()
-        return record
+                )
+                return await cursor.fetchone()
 
     def to_record(self) -> Any:
         """Create a dictionary shaped like a database record out of this object."""

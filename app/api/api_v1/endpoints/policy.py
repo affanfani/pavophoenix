@@ -28,8 +28,8 @@ async def patch_policy(uid: str, policy: pol.PatchPolicyDTO) -> pol.PolicyRespon
         partial_policy = pol.Policy.from_dto(policy)
         await partial_policy.update_db()
     await partial_policy.update_from_db()
-    policy_response = partial_policy.to_dto()
-    return policy_response
+    response = partial_policy.to_dto()
+    return response
 
 
 # @router.delete("/{uid}")

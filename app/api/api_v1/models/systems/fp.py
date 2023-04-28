@@ -12,10 +12,8 @@ from .. import (
     base,
     application as appl,
     quote,
-    quote_parameters as qp,
     agency as agcy,
     insured as insd,
-    policy as pol,
     fee,
 )
 
@@ -181,7 +179,7 @@ class AgencyDTO(BaseCompanyDTO):
     async def get_search_code(cls, agency_uid: str, provider_short_name: str):
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                record = await cursor.execute(
+                await cursor.execute(
                     """
                     select pa.*
                     from mapping.provider_agency pa
@@ -194,7 +192,8 @@ class AgencyDTO(BaseCompanyDTO):
                         "agency_uid": agency_uid,
                         "provider_short_name": provider_short_name,
                     },
-                ).fetchone()
+                )
+                record = await cursor.fetchone()
                 if not record:
                     raise NotFoundError(
                         f"no SearchCode found for agency '{agency_uid}' "
@@ -272,7 +271,7 @@ class IntermediaryDTO(BaseCompanyDTO):
     async def get_record(uid: str, provider_short_name: str):
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                record = await cursor.execute(
+                await cursor.execute(
                     """
                     select pi.*
                     from mapping.provider_intermediary pi
@@ -282,7 +281,8 @@ class IntermediaryDTO(BaseCompanyDTO):
                         and pi.intermediary_uid = %(uid)s;
                     """,
                     {"uid": uid, "provider_short_name": provider_short_name},
-                ).fetchone()
+                )
+                record = await cursor.fetchone()
                 if not record:
                     raise NotFoundError(
                         f"no mapping found for intermediary '{uid}' "
@@ -329,7 +329,7 @@ class InsuranceCompanyDTO(BaseCompanyDTO):
     async def get_record(uid: str, provider_short_name: str):
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                record = await cursor.execute(
+                await cursor.execute(
                     """
                     select pc.*
                     from mapping.provider_carrier pc
@@ -339,7 +339,8 @@ class InsuranceCompanyDTO(BaseCompanyDTO):
                         and pi.carrier_uid = %(uid)s;
                     """,
                     {"uid": uid, "provider_short_name": provider_short_name},
-                ).fetchone()
+                )
+                record = await cursor.fetchone()
                 if not record:
                     raise NotFoundError(
                         f"no mapping found for carrier '{uid}' "
@@ -572,7 +573,7 @@ class PolicyDTO(Base):
     async def get_lob_alias(cls, lob_uid: str, provider_short_name: str) -> str:
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                record = await cursor.execute(
+                await cursor.execute(
                     """
                     select pl.*
                     from mapping.provider_lob pl
@@ -585,7 +586,8 @@ class PolicyDTO(Base):
                         "lob_uid": lob_uid,
                         "provider_short_name": provider_short_name,
                     },
-                ).fetchone()
+                )
+                record = await cursor.fetchone()
                 if not record:
                     raise NotFoundError(
                         f"no mapping found for line of business '{lob_uid}' "

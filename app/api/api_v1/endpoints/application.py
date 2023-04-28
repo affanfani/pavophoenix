@@ -35,8 +35,8 @@ async def post_application(
         connector.update_quote(quote)
         await quote.update_db()
 
-    response_application = new_application.to_dto()
-    return response_application
+    response = new_application.to_dto()
+    return response
 
 
 @router.get("/{uid}")
@@ -56,8 +56,8 @@ async def get_application(uid: str):
                 connector.update_quote(quote)
                 await quote.update_db()
 
-    response_application = application.to_dto()
-    return response_application
+    response = application.to_dto()
+    return response
 
     # # TODO start building up the response again
     # application_uid = f"app_{KsuidMs()}"

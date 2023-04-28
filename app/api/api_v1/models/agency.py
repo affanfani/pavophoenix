@@ -23,7 +23,7 @@ class NewAgencyDTO(base.PavoBase):
 class AgencyResponseDTO(base.PavoBase):
     uid: str
     name: str
-    addresses: address.AddressDTO
+    addresses: address.AddressesDTO
     contact: contact.ReachableContactResponseDTO
     ga_uid: Optional[str] = Field(alias="generalAgencyUID")
 
@@ -50,6 +50,17 @@ class Agency(base.PavoBase):
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
 
+    def __init__(self, **data):
+        """
+        This class is internal-only.
+        So there is no harm in allowing its constructor to set private attributes.
+        """
+        super().__init__(**data)
+        for private_attribute in ["parent", "new", "synced_with_db"]:
+            if private_attribute in data:
+                setattr(self, f"_{private_attribute}", data[private_attribute])
+        return
+
     def to_dto(self) -> AgencyResponseDTO:
         """Create a response DTO out of this object."""
         return AgencyResponseDTO(**self.dict())
@@ -67,10 +78,9 @@ class Agency(base.PavoBase):
 
     @classmethod
     async def from_uid(cls, uid: str):
-        this = cls(uid=uid)
+        this = cls(uid=uid, new=False)
         this_record = await this.get_record()
         this.update_from_record(this_record)
-        this._new = False
         this._synced_with_db = True
         return this
 
@@ -122,14 +132,14 @@ class Agency(base.PavoBase):
         """
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                if self._new:
+                if self.new:
                     # TODO consider any checks whether the agent already exists
                     # skipping for now
                     # but Todd at Capital Finance really cares about this actually
                     # for now, if it's new, there's no record to get
                     pass
                 else:
-                    record = await cursor.execute(
+                    await cursor.execute(
                         """
                         select a.*, ga.intermediary_uid, ga.short_name
                         from reference.agency a
@@ -138,7 +148,8 @@ class Agency(base.PavoBase):
                         where a.agency_uid = %(uid)s;
                         """,
                         {"uid": self.uid},
-                    ).fetchone()
+                    )
+                    record = await cursor.fetchone()
         return record
 
     def to_record(self) -> Any:

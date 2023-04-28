@@ -17,19 +17,19 @@ logging.info("FastAPI app initialized")
 # lifespan events from FastAPI docs (@asynccontextmanager; see https://fastapi.tiangolo.com/advanced/events/#lifespan) did not work
 # see notes at https://github.com/PavoInsuranceSolutions/phoenix/issues/6
 @app.on_event("startup")
-def open_pool():
+async def open_pool():
     if db.pool is None:
         db.pool = db.create_pool()
         logging.info("Re-created non-existent database pool")
-    db.pool.open()
+    await db.pool.open()
     logging.info("Database pool opened")
 
 
 @app.on_event("shutdown")
-def close_pool():
-    # db.pool.close()
+async def close_pool():
+    await db.pool.close()
     logging.info("Database pool closed")
-    # db.pool = None
+    db.pool = None
     logging.info("Database pool destroyed")
 
 

@@ -61,6 +61,17 @@ class Insured(BaseInsured):
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
 
+    def __init__(self, **data):
+        """
+        This class is internal-only.
+        So there is no harm in allowing its constructor to set private attributes.
+        """
+        super().__init__(**data)
+        for private_attribute in ["parent", "new", "synced_with_db"]:
+            if private_attribute in data:
+                setattr(self, f"_{private_attribute}", data[private_attribute])
+        return
+
     def to_dto(self) -> InsuredResponseDTO:
         """Create a response DTO from this object."""
         return InsuredResponseDTO(**self.dict())
@@ -87,10 +98,9 @@ class Insured(BaseInsured):
 
     @classmethod
     async def from_uid(cls, uid: str):
-        this = cls(uid=uid)
+        this = cls(uid=uid, new=False)
         this_record = await this.get_record()
         this.update_from_record(this_record)
-        this._new = False
         this._synced_with_db = True
         return this
 
@@ -165,7 +175,7 @@ class Insured(BaseInsured):
         # best pattern would be just record = insured.get_record() and then if not record etc.
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                if self._new:
+                if self.new:
                     # is it really new? or have we seen this person before?
                     business = self.addresses.business
                     risk = (
@@ -173,7 +183,7 @@ class Insured(BaseInsured):
                         if self.addresses.risk_matches_business_address
                         else self.addresses.risk
                     )
-                    record = await cursor.execute(
+                    await cursor.execute(
                         """
                         select * from reference.insured
                         where insured_name = %(name)s
@@ -191,14 +201,14 @@ class Insured(BaseInsured):
                             "risk_zip": risk.zip,
                             "risk_canonical": risk.canonical,
                         },
-                    ).fetchone()
-                    return record
+                    )
+                    return await cursor.fetchone()
 
-                record = await cursor.execute(
+                await cursor.execute(
                     "select * from reference.insured where insured_uid = %(uid)s;",
                     {"uid": self.uid},
-                ).fetchone()
-                return record
+                )
+                return await cursor.fetchone()
 
     def to_record(self) -> Any:
         """Create a dictionary shaped like a database record out of this object."""

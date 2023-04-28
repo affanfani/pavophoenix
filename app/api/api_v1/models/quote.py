@@ -89,6 +89,17 @@ class Quote(BaseQuote):
         # NOTE required because _parent is type Any
         arbitrary_types_allowed = True
 
+    def __init__(self, **data):
+        """
+        This class is internal-only.
+        So there is no harm in allowing its constructor to set private attributes.
+        """
+        super().__init__(**data)
+        for private_attribute in ["parent", "new", "synced_with_db"]:
+            if private_attribute in data:
+                setattr(self, f"_{private_attribute}", data[private_attribute])
+        return
+
     def to_dto(self) -> QuoteResponseDTO:
         d = self.dict()
         d["provider"] = self.parameters.provider_name
@@ -140,10 +151,9 @@ class Quote(BaseQuote):
 
     @classmethod
     async def from_uid(cls, uid: str):
-        this = cls(uid=uid)
+        this = cls(uid=uid, new=False)
         this_record = await this.get_record()
         await this.update_from_record(this_record)
-        this._new = False
         this._synced_with_db = True
         return this
 
@@ -246,11 +256,11 @@ class Quote(BaseQuote):
         assert self.uid is not None, "must have quote UID to populate from DB"
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                record = await cursor.execute(
+                await cursor.execute(
                     "select * from funnel.quote where quote_uid = %(uid)s;",
                     {"uid": self.uid},
-                ).fetchone()
-                return record
+                )
+                return await cursor.fetchone()
 
     async def get_policy_quote_records(self) -> Optional[dict]:
         """
@@ -263,11 +273,11 @@ class Quote(BaseQuote):
         ), "must have quote UID to retrieve quote policy records from the database"
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                records = await cursor.execute(
+                await cursor.execute(
                     "select * from funnel.policy_quote where quote_uid = %(uid)s;",
                     {"uid": self.uid},
-                ).fetchall()
-        return None if not len(records) else records
+                )
+                return await cursor.fetchall()
 
     def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
@@ -317,10 +327,11 @@ async def get_agreements(quote_uid: str) -> Agreements:
     # consider another word internally?
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            record = await cursor.execute(
+            await cursor.execute(
                 "select * from funnel.quote where quote_uid = %(quote_uid)s;",
                 {"quote_uid": quote_uid},
-            ).fetchone()
+            )
+            record = cursor.fetchone()
     if record:
         return Agreements(**record["agreements"])
     return Agreements()
@@ -333,11 +344,11 @@ async def get_quote_records(application_uid: str) -> list[dict[str, Any]]:
     """
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            records = await cursor.execute(
+            await cursor.execute(
                 "select * from funnel.quote where application_uid = %(application_uid)s;",
                 {"application_uid": application_uid},
-            ).fetchall()
-    return records
+            )
+            return await cursor.fetchall()
 
 
 async def mark_quote_accepted(quote_uid: str):

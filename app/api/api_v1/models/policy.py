@@ -405,7 +405,7 @@ class Policy(BasePolicy):
         """
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                if self._new:
+                if self.new:
                     # NOTE!! we are very explicit here that, unlike with some other classes
                     # we do not currently and do not plan to do any fuzzy matching with policies
                     # it's just too fraught with difficulty
@@ -413,7 +413,7 @@ class Policy(BasePolicy):
                     if not self.custom_guid:
                         return None
 
-                    record = await cursor.execute(
+                    await cursor.execute(
                         """
                         select p.*, l.lob_name
                         from funnel.policy p
@@ -422,10 +422,10 @@ class Policy(BasePolicy):
                         where p.custom_guid = %(custom_guid)s
                         """,
                         {"custom_guid": self.custom_guid},
-                    ).fetchone()
-                    return record
+                    )
+                    return await cursor.fetchone()
 
-                record = await cursor.execute(
+                await cursor.execute(
                     """
                     select p.*, l.lob_name
                     from funnel.policy p
@@ -434,8 +434,8 @@ class Policy(BasePolicy):
                     where policy_uid = %(uid)s;
                     """,
                     {"uid": self.uid},
-                ).fetchone()
-                return record
+                )
+                return await cursor.fetchone()
 
     def to_record(self) -> Any:
         """Create a dictionary shaped like a database record out of this object."""
@@ -487,11 +487,11 @@ async def get_policy_records(application_uid: str) -> list[dict[str, Any]]:
     """
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            records = await cursor.execute(
+            await cursor.execute(
                 "select * from funnel.policy where application_uid = %(application_uid)s;",
                 {"application_uid": application_uid},
-            ).fetchall()
-    return records
+            )
+            return await cursor.fetchall()
 
 
 async def update_policy_number(policy_uid: str, policy_number: str):

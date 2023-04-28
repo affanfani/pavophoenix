@@ -19,14 +19,15 @@ async def generate_quote_parameters(
     # TODO FUTURE we may vary the quote parameters based on the application
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            providers = await cursor.execute(
+            await cursor.execute(
                 """
                 select provider_uid
                     , provider_name
                     , short_name as provider_short_name
                 from reference.provider
                 """
-            ).fetchall()
+            )
+            providers = await cursor.fetchall()
     assert len(providers), "reference.provider table should be populated"
     for provider in providers:
         yield QuoteParameters(**provider)
