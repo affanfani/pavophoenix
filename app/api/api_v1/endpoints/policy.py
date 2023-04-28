@@ -1,8 +1,7 @@
-# from fastapi import APIRouter
+from fastapi import APIRouter
+from ..models import policy as pol
 
-# router = APIRouter()
-
-# #
+router = APIRouter()
 
 
 # @router.get("/{uid}")
@@ -14,13 +13,23 @@
 #     return response
 
 
-# @router.patch("/{uid}")
-# async def patch_policy(uid: str, policy: dict) -> ResponsePolicy:
-#     # workaround, since I accidentally included UID in the class itself
-#     patch_policy = PatchPolicy(uid=uid, **policy)
-#     response = ResponsePolicy.create_response(patch_policy)
-#     # remember to mark the application as needing refreshed quotes
-#     return response
+@router.patch("/{uid}")
+async def patch_policy(uid: str, policy: pol.PatchPolicyDTO) -> pol.PolicyResponseDTO:
+    if policy.is_only_policy_number:
+        # TODO SOON we need a manual workaround for this case
+        # or automated in another way from re-submitting the quote
+        # because by this point the insured has *already purchased*!
+        # BUT no matter what we do update our database with the policy number:
+        await pol.update_policy_number(uid, partial_policy.policy_number)
+        policy.add_uid(uid)
+        partial_policy = pol.Policy.from_dto(policy)
+    else:
+        policy.add_uid(uid)
+        partial_policy = pol.Policy.from_dto(policy)
+        await partial_policy.update_db()
+    await partial_policy.update_from_db()
+    policy_response = partial_policy.to_dto()
+    return policy_response
 
 
 # @router.delete("/{uid}")

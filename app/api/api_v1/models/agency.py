@@ -29,89 +29,109 @@ class AgencyResponseDTO(base.PavoBase):
 
 
 class Agency(base.PavoBase):
+    """
+    A note on how the `ga_uid` and `_ga_intermediary_uid` fields work:
+    All general agencies (GAs) are also intermediaries.
+    That's how they're stored in the database primarily, with intermediary UIDs.
+    Then there are GA records that link to those.
+    This way we don't inadvertently expose GA UIDs to other clients,
+    and allow them to create agencies on that GA's behalf.
+    `ga_intermediary_uid` is the UID of the agency's GA, *as an intermediary*.
+    """
+
     uid: Optional[str]
     name: Optional[str]
     addresses: Optional[address.Addresses]
     contact: Optional[contact.ReachableContact]
     ga_uid: Optional[str]
-    # all GAs are also intermediaries
-    # they have UIDs as intermediaries as well
-    # that way we don't inadvertently expose GA UIDs to other clients
-    # and they can create agencies on that GA's behalf
-    # _ga_intermediary_uid is the intermediary UID of the agency's GA
-    _ga_intermediary_uid: Optional[str] = PrivateAttr()
-    _has_new_uid: bool = PrivateAttr()
-
-    @classmethod
-    def from_dto(cls, obj: NewAgencyDTO):
-        """Create an Agency object out of an incoming DTO."""
-        result = cls(uid=f"agecy_{KsuidMs()}", **obj.dict())
-        result._has_new_uid = True
-        return result
+    ga_intermediary_uid: Optional[str] = PrivateAttr()
+    ga_short_name: Optional[str] = PrivateAttr()
+    _parent: Optional[Any] = PrivateAttr()
+    _new: Optional[bool] = PrivateAttr()
+    _synced_with_db: Optional[bool] = PrivateAttr()
 
     def to_dto(self) -> AgencyResponseDTO:
         """Create a response DTO out of this object."""
-        # if there was ever some conversion to think about with contacts, we'd do it here
-        # otherwise it's very very simple
         return AgencyResponseDTO(**self.dict())
 
     @classmethod
+    def from_dto(cls, obj: Optional[NewAgencyDTO]):
+        """
+        Create an Agency object from a request DTO.
+        Does not set `_parent` or `_ga_intermediary_uid`.
+        """
+        this = cls(uid=f"agcy_{KsuidMs()}", **obj.dict())
+        this._new = True
+        this._synced_with_db = False
+        return this
+
+    @classmethod
     async def from_uid(cls, uid: str):
-        agency = cls(uid=uid)
-        agency_record = await agency.get_record()
-        agency.update_from_record(agency_record)
-        return agency
+        this = cls(uid=uid)
+        this_record = await this.get_record()
+        this.update_from_record(this_record)
+        this._new = False
+        this._synced_with_db = True
+        return this
 
     @classmethod
     def from_record(cls, record: dict):
         """
         If you have a dictionary shaped like a database record,
         use this to turn it into an Agency object.
-        self.get_record() will also include intermediary_uid;
-        if your dictionary includes that, Agency.from_record() will add it to the object.
+        Does not set `_parent`, `_new`, or `_synced_with_db`;
+        technically we can't know any of these from a detached record.
+        `self.get_record()` -- for comparison -- will also include `intermediary_uid`;
+        if your dictionary includes that, `Agency.from_record()` will add it to the object.
         """
-        translations = {f"agency_{field}": field for field in ["uid", "name"]}
+        translations = {
+            "agency_uid": "uid",
+            "agency_name": "name",
+            "intermediary_uid": "ga_intermediary_uid",
+            "short_name": "ga_short_name",
+        }
         d = {translations.get(k, k): v for k, v in record.items()}
-        result = cls(**d)
-        if "intermediary_uid" in d:
-            result._ga_intermediary_uid = d["intermediary_uid"]
-        return result
+        this = cls(**d)
+        this._new = None
+        this._synced_with_db = None
+        return this
 
     def update_from_record(self, record: dict):
         """
         If you have an Agency object, and a dictionary shaped like a database record,
         use this to udpate your Agency object with the values in the dictionary.
-        self.get_record() will also include intermediary_uid;
-        if your dictionary includes that, self.update_from_record() will add it to the object.
+        Unsets `_synced_with_db`; technically we can't know this from a detached record.
+        `self.get_record()` -- for comparison -- will also include `intermediary_uid`;
+        if your dictionary includes that, `self.update_from_record()` will add it to the object.
         """
-        # TODO consider: this is modify-in-place. do we want that?
-        # used above in Agency.from_uid(uid)
         translations = {
-            f"agency_uid": "uid",
+            "agency_uid": "uid",
             "agency_name": "name",
-            "intermediary_uid": "_ga_intermediary_uid",
+            "intermediary_uid": "ga_intermediary_uid",
+            "short_name": "ga_short_name",
         }
         d = {translations.get(k, k): v for k, v in record.items()}
         for k, v in d.items():
             setattr(self, k, v)
+        return
 
     async def get_record(self) -> Optional[dict]:
         """
         Get any existing database record for this object (as a dictionary).
         If there is none returns None.
         """
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
-                if self._has_new_uid:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                if self._new:
                     # TODO consider any checks whether the agent already exists
                     # skipping for now
                     # but Todd at Capital Finance really cares about this actually
                     # for now, if it's new, there's no record to get
                     pass
                 else:
-                    record = cursor.execute(
+                    record = await cursor.execute(
                         """
-                        select a.*, ga.intermediary_uid
+                        select a.*, ga.intermediary_uid, ga.short_name
                         from reference.agency a
                             left join reference.general_agency ga
                                 on a.ga_uid = ga.ga_uid
@@ -119,17 +139,23 @@ class Agency(base.PavoBase):
                         """,
                         {"uid": self.uid},
                     ).fetchone()
-                    return record
+        return record
 
     def to_record(self) -> Any:
         """
         Create a dictionary shaped like a database record out of this object.
         Does not include the intermediary_uid of the GA.
         """
-        d = super().to_record()
-        for k in ["uid", "name"]:
-            d[f"agency_{k}"] = d.pop(k)
-        return d
+        record = super().to_record()
+        translations = {
+            "agency_uid": "uid",
+            "agency_name": "name",
+            "intermediary_uid": "ga_intermediary_uid",
+            "short_name": "ga_short_name",
+        }
+        for k, v in translations.items():
+            record[k] = record.pop(v)
+        return record
 
     async def save_to_db(self):
         """
@@ -138,12 +164,16 @@ class Agency(base.PavoBase):
         Generally for when this is a new agency.
         """
         record = self.to_record()
+        for skip in ["intermediary_uid", "short_name"]:
+            record.pop(skip, None)
         query = db.insert(record.keys(), "reference", "agency")
-        with db.pool.connection() as connection:
-            with connection.cursor(row_factory=dict_row) as cursor:
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: print(query.as_string(cursor))
-                cursor.execute(query, record)
-        self._has_new_uid = False
+                await cursor.execute(query, record)
+                await connection.commit()
+        self._new = False
+        self._synced_with_db = True
         return
 
     async def update_db(self):
@@ -151,16 +181,19 @@ class Agency(base.PavoBase):
         raise NotImplementedError(f"patches to agencies have not yet been implemented")
 
     @property
-    def ga_intermediary_uid(self):
-        return self._ga_intermediary_uid
+    def parent(self):
+        if not hasattr(self, "_parent"):
+            return None
+        return self._parent
 
     @property
-    def has_new_uid(self):
-        return self._has_new_uid
+    def new(self):
+        if not hasattr(self, "_new"):
+            return None
+        return self._new
 
-
-class AgencyForXML(base.PavoBase):
-    name: str
-    addresses: address.EntityAddresses
-    contact: contact.ReachableContact
-    uid: str
+    @property
+    def synced_with_db(self):
+        if not hasattr(self, "_synced_with_db"):
+            return None
+        return self._synced_with_db
