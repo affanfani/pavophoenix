@@ -1,5 +1,5 @@
 from typing import Optional, Any, Union
-from pydantic import validator, PrivateAttr
+from pydantic import PrivateAttr
 from ksuid import KsuidMs
 from psycopg.rows import dict_row
 from app.utils import db
@@ -89,13 +89,25 @@ class Insured(BaseInsured):
         if obj is None:
             return None
 
+        # take advantage of the explicit from_dto() methods of these models
+        # otherwise addresses, for example, will not populate its canonical form
+        models = {}
+        if obj.addresses:
+            models["addresses"] = address.InsuredAddresses.from_dto(obj.addresses)
+        if obj.contact:
+            models["contact"] = contact.ReachableContact.from_dto(obj.contact)
+
         if isinstance(obj, InsuredRequestDTO) and not obj.uid:
-            this = cls(uid=f"insd_{KsuidMs()}", **obj.dict())
+            d = {"uid": f"insd_{KsuidMs()}", **dict(obj)}
+            d.update(models)
+            this = cls(**d)
             this._new = True
             this._synced_with_db = False
         else:
             assert obj.uid is not None, "must add uid before creating an Insured"
-            this = cls(**obj.dict())
+            d = dict(obj)
+            d.update(models)
+            this = cls(**d)
             this._new = False
             this._synced_with_db = False
         return this
@@ -166,7 +178,7 @@ class Insured(BaseInsured):
         translations = {f"insured_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
         if d.get("addresses", None):
-            d["addresses"] = address.Addresses(**d["addresses"])
+            d["addresses"] = address.InsuredAddresses(**d["addresses"])
         if d.get("contact", None):
             d["contact"] = contact.Contact(**d["contact"])
         for k, v in d.items():

@@ -75,6 +75,12 @@ class ApplicationResponseDTO(base.PavoBase):
 
 
 class Application(base.PavoBase):
+    # TODO!! validate somewhere that every policy has a carrier
+    # on either the policy level or (with carrier_same_as_application=True) the application level
+    # I wish this could just be a rule like you'd have with a rules engine
+    # maybe set it as a database trigger when either the application or the policy table is changed
+    # if all else fails, we really could just change tacks and always store it at the policy level
+    # it would be annoying though because the user is thinking of it differently; I don't like that
     uid: Optional[str]
     partner_uid: Optional[str]
     agency_uid: Optional[str]
@@ -141,6 +147,8 @@ class Application(base.PavoBase):
                     for this in obj.intermediaries
                 ]
             d["policies"] = [await pol.Policy.from_dto(this) for this in obj.policies]
+            if obj.fees:
+                d["fees"] = [fee.ApplicationLevelFee(this) for this in obj.fees]
             this = cls(**d)
 
             # tell all the children about their parent
@@ -152,6 +160,7 @@ class Application(base.PavoBase):
                     intermediary._parent = this
             for policy in this.policies:
                 policy._parent = this
+                policy.application_uid = this.uid
             this._new = True
             this._synced_with_db = False
         else:
@@ -177,6 +186,8 @@ class Application(base.PavoBase):
                 d["policies"] = [
                     await pol.Policy.from_dto(this) for this in obj.policies
                 ]
+            if obj.fees:
+                d["fees"] = [fee.ApplicationLevelFee(this) for this in obj.fees]
             this = cls(**d)
 
             # tell all the children about their parent
@@ -423,7 +434,7 @@ class Application(base.PavoBase):
 
         # build the record, and return it
         record = {field: getattr(self, field) for field in simple_fields}
-        for k, v in renamed_fields:
+        for k, v in renamed_fields.items():
             record[v] = getattr(self, k)
         for field in need_uids:
             record[f"{field}_uid"] = getattr(self, field).uid

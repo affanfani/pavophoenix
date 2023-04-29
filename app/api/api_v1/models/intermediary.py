@@ -86,7 +86,7 @@ class Intermediary(BaseIntermediary):
         obj: Union[
             NewIntermediaryDTO,
             IntermediaryRequestDTO,
-            NumberedIntermediaryRequestDTO,
+            NumberedIntermediaryRequestDTO,  # for NumberedIntermediaryRequest.from_dto()
             None,
         ],
     ):
@@ -94,14 +94,26 @@ class Intermediary(BaseIntermediary):
         if not obj:
             return None
 
+        # take advantage of the explicit from_dto() methods of these models
+        # otherwise addresses, for example, will not populate its canonical form
+        models = {}
+        if obj.addresses:
+            models["addresses"] = address.Addresses.from_dto(obj.addresses)
+        if obj.contact:
+            models["contact"] = contact.ReachableContact.from_dto(obj.contact)
+
         if isinstance(obj, NewIntermediaryDTO):
-            this = cls(uid=f"int_{KsuidMs()}", **obj.dict())
+            d = {"uid": f"int_{KsuidMs()}", **dict(obj)}
+            d.update(models)
+            this = cls(**d)
             this._new = True
             this._synced_with_db = False
         else:
             # there is no patch request
             # so incoming intermediary requests can just be read from the database
-            this = cls(**obj.dict())
+            d = dict(obj)
+            d.update(models)
+            this = cls(**d)
             record = await this.get_record()
             if not record:
                 raise HTTPException(

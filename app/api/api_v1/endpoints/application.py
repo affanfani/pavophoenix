@@ -34,7 +34,7 @@ async def post_application(
     print("Generated quotes for application:")
     print(new_application.quotes)
 
-    new_application.save_to_db()
+    await new_application.save_to_db()
     print("Saved application to database")
 
     # TODO MEDIUM-PRIORITY should an async loop be done any differently?

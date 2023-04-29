@@ -77,7 +77,7 @@ class Quote(BaseQuote):
     errored: Optional[bool]
     error_details: Optional[Any]
     refreshed: Optional[bool]
-    quote_terms = Optional[QuoteTerms]
+    quote_terms: Optional[QuoteTerms]
     policies: Optional[list[pq.PolicyQuote]]
     # NOTE external_id is from the provider, not the client
     external_id: Optional[str]
@@ -136,6 +136,8 @@ class Quote(BaseQuote):
             # depending on the answer, maybe set the booleans here or in the defaults above.
         }
         this = cls(**d)
+        for policy_quote in this.policies:
+            policy_quote._parent = this
         this._parent = obj
         this._new = True
         this._synced_with_db = False

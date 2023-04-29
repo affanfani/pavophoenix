@@ -17,12 +17,7 @@ class PavoBase(BaseModel):
             )
         super().__init__(**data)
         if os.environ.get("VERBOSE", None):
-            try:
-                json_message = f": {self.json(indent=4)}"
-            except:
-                # it's OK, this is just for logging. try to ignore it for now.
-                json_message = ""
-            print(f"validated {type(self).__name__}{json_message}")
+            print(f"validated {type(self).__name__}: {self.json(indent=4)}")
 
     def dict(self, *args, **kwargs) -> dict[str, Any]:
         """

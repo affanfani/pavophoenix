@@ -85,13 +85,19 @@ class Carrier(BaseCarrier):
             return None
 
         if isinstance(obj, NewCarrierDTO):
-            this = cls(uid=f"carr_{KsuidMs()}", **obj.dict())
+            d = {"uid": f"carr_{KsuidMs()}", **dict(obj)}
+            if obj.addresses:
+                d["addresses"] = address.Addresses.from_dto(obj.addresses)
+            this = cls(**d)
             this._new = True
             this._synced_with_db = False
         else:
             # there is no patch request
             # so incoming carrier requests can just be read from the database
-            this = cls(**obj.dict())
+            d = dict(obj)
+            if obj.addresses:
+                d["addresses"] = address.Addresses.from_dto(obj.addresses)
+            this = cls(**d)
             record = await this.get_record()
             if not record:
                 raise HTTPException(

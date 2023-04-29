@@ -224,12 +224,14 @@ class InsuredAddressesRequestDTO(AddressesDTO):
 
 class InsuredAddressesResponseDTO(AddressesDTO):
     # no validators needed on response, so splitting this out
-    risk_matches_business_address: bool = Field(alias="riskMatchesBusinessAddress")
+    risk_matches_business_address: Optional[bool] = Field(
+        alias="riskMatchesBusinessAddress"
+    )
     risk: Optional[AddressDTO]
 
 
 class Addresses(base.PavoBase):
-    business: Address
+    business: Optional[Address]
     mailing: Optional[Address]
 
     @classmethod
@@ -256,7 +258,7 @@ class Addresses(base.PavoBase):
 
 class InsuredAddresses(Addresses):
     # note that saveable is inherited from Addresses
-    risk_matches_business_address: bool
+    risk_matches_business_address: Optional[bool]
     risk: Optional[Address]
 
     @classmethod

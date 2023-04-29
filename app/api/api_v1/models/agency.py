@@ -71,7 +71,17 @@ class Agency(base.PavoBase):
         Create an Agency object from a request DTO.
         Does not set `_parent` or `_ga_intermediary_uid`.
         """
-        this = cls(uid=f"agcy_{KsuidMs()}", **obj.dict())
+        # take advantage of the explicit from_dto() methods of these models
+        # otherwise addresses, for example, will not populate its canonical form
+        models = {}
+        if obj.addresses:
+            models["addresses"] = address.Addresses.from_dto(obj.addresses)
+        if obj.contact:
+            models["contact"] = contact.ReachableContact.from_dto(obj.contact)
+
+        d = {"uid": f"agcy_{KsuidMs()}", **dict(obj)}
+        d.update(models)
+        this = cls(**d)
         this._new = True
         this._synced_with_db = False
         return this

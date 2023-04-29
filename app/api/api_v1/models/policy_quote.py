@@ -14,8 +14,18 @@ class PolicyQuoteResponseDTO(base.PavoBase):
     defaulted: Optional[dict[str, Any]]
 
 
-class PolicyQuote(PolicyQuoteResponseDTO):
+class PolicyQuote(base.PavoBase):
+    # NOTE yes you can generally find quote_uid by self.parent.uid
+    # but at inital creation there generally is no quote yet, even
+    # we create the policy quotes on the way to creating it.
+    # so it's nice and clean to include quote_uid here.
     id: Optional[str]
+    quote_uid: Optional[str]
+    policy_uid: Optional[str]
+    fees: Optional[list[fee.PolicyLevelFeeQuote]]
+    due_at_signing: Optional[decimal.Decimal]
+    amount_financed: Optional[decimal.Decimal]
+    defaulted: Optional[dict[str, Any]]
     _parent: Optional[Any] = PrivateAttr()
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
@@ -49,6 +59,7 @@ class PolicyQuote(PolicyQuoteResponseDTO):
 
     @classmethod
     def from_application(cls, obj: Any, policy_uid: str, quote_uid: str):
+        """Does not set the parent quote object. At this point there generally is none yet."""
         this_policy = obj.get_policy(policy_uid)
         if not this_policy:
             raise Exception(
@@ -67,7 +78,6 @@ class PolicyQuote(PolicyQuoteResponseDTO):
             else None
         )
         this = cls(quote_uid=quote_uid, policy_uid=policy_uid, fees=fees)
-        this._parent = obj
         this._new = True
         this._synced_with_db = False
         return this

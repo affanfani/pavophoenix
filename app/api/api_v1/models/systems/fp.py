@@ -2,6 +2,7 @@
 # for some reason I couldn't get the imports to work
 from typing import Optional, Any, Literal, Generator
 import decimal, re, json
+from copy import deepcopy
 from datetime import datetime, date
 from pathlib import Path
 from pydantic import PrivateAttr
@@ -116,7 +117,8 @@ class AuthHeaderDTO(Base):
 
     @classmethod
     async def from_quote(cls, obj: qt.Quote):
-        return cls(**cls.get_credentials(obj))
+        credentials = await cls.get_credentials(obj)
+        return cls(**credentials)
 
     @classmethod
     async def get_credentials(cls, obj: qt.Quote):
@@ -141,7 +143,7 @@ class AuthHeaderDTO(Base):
                 "UserID",
             ],
         )
-        credentials = params.get_parameters(
+        credentials = await params.get_parameters(
             key_prefix,
             ["Key", "SiteID", "LogImport"],
         )
@@ -204,10 +206,9 @@ class IntermediaryDTO(BaseCompanyDTO):
             "City": record["addresses"]["business"]["city"],
             "State": record["addresses"]["business"]["state"],
             "Zip": record["addresses"]["business"]["zip"],
-            # TODO!! not sure FinancePro will take our UIDs as GUIDs
+            # FinancePro will not take our UIDs as GUIDs
             # they're listed in the XML schema as actual "GUIDs"
-            # which may mean they have to be RFC-4122
-            "ExternalCompanyGuid": uid,
+            # and they have to be RFC-4122 (especially all hex characters)
         }
         return cls(**d)
 
@@ -283,10 +284,9 @@ class InsuranceCompanyDTO(BaseCompanyDTO):
             "City": record["addresses"]["business"]["city"],
             "State": record["addresses"]["business"]["state"],
             "Zip": record["addresses"]["business"]["zip"],
-            # TODO!! not sure FinancePro will take our UIDs as GUIDs
+            # FinancePro will not take our UIDs as GUIDs
             # they're listed in the XML schema as actual "GUIDs"
-            # which may mean they have to be RFC-4122
-            "ExternalCompanyGuid": uid,
+            # and they have to be RFC-4122 (especially all hex characters)
         }
         return cls(**d)
 
@@ -310,9 +310,9 @@ class InsuranceCompanyDTO(BaseCompanyDTO):
                     select pc.*
                     from mapping.provider_carrier pc
                         join reference.provider p
-                            on pi.provider_uid = p.provider_uid
+                            on pc.provider_uid = p.provider_uid
                     where p.short_name = %(provider_short_name)s
-                        and pi.carrier_uid = %(uid)s;
+                        and pc.carrier_uid = %(uid)s;
                     """,
                     {"uid": uid, "provider_short_name": provider_short_name},
                 )
@@ -358,10 +358,9 @@ class AgencyDTO(BaseCompanyDTO):
             "City": obj.addresses.business.city,
             "State": obj.addresses.business.state,
             "Zip": obj.addresses.business.zip,
-            # TODO!! not sure FinancePro will take our UIDs as GUIDs
+            # FinancePro will not take our UIDs as GUIDs
             # they're listed in the XML schema as actual "GUIDs"
-            # which may mean they have to be RFC-4122
-            "ExternalCompanyGuid": obj.uid,
+            # and they have to be RFC-4122 (especially all hex characters)
         }
         if obj.ga_uid:
             d["OwnerSearchCode"] = await cls.get_classes()[
@@ -471,7 +470,6 @@ class InsuredDTO(Base):
         d = {
             # NOTE skipping FEIN, DateOfBirth, DUNS, AgentCustomerID (though this could be our uid?), YearsInBusiness, Notes
             # NOTE Todd at Capital says it's *preferred* we use our own UIDs as insured search codes
-            # I'm following the pattern of also using it as ExternalCompanyGuid
             "SearchCode": obj.uid,
             "Name": obj.name,
             "Address1": obj.addresses.business.address1,
@@ -484,10 +482,9 @@ class InsuredDTO(Base):
             "Email": obj.contact.email,
             "DBAName": obj.dba,
             "ContactName": obj.contact.name,
-            # TODO!! not sure FinancePro will take our UIDs as GUIDs
+            # FinancePro will not take our UIDs as GUIDs
             # they're listed in the XML schema as actual "GUIDs"
-            # which may mean they have to be RFC-4122
-            "ExternalCompanyGuid": obj.uid,
+            # and they have to be RFC-4122 (especially all hex characters)
         }
         return cls(**d)
 
@@ -566,15 +563,18 @@ class PolicyDTO(Base):
     async def from_quote(cls, obj: qt.Quote, policy_uid: str):
         print(policy_uid)
         p = obj.parent.get_policy(policy_uid)
+        print(p)
         if p.policy_term_unit != "months":
             raise NotImplementedError(
                 "currently all policy terms are measured in months"
             )
         # NOTE: these do not ever make sense to be defaulted
+        carrier = obj.parent.carrier if p.carrier_same_as_application else p.carrier
         d = {
             "ReferenceNumber": policy_uid,
             "InsuranceCompany": await cls.get_classes()["InsuranceCompany"].from_uid(
-                p.carrier.uid, obj.parameters.provider_short_name
+                carrier.uid,
+                obj.parameters.provider_short_name,
             ),
             "CoverageType": await cls.get_lob_alias(
                 p.lob_uid, obj.parameters.provider_short_name
@@ -622,12 +622,13 @@ class PolicyDTO(Base):
             "BrokerFee": fee.PolicyLevelFeeType.BROKER_FEE,
             "InspectionFee": fee.PolicyLevelFeeType.INSPECTION_FEE,
         }
-        for k, v in fee_types:
+        for k, v in fee_types.items():
             amount = p.get_fee(v)
             if amount is not None:
                 d[k] = amount
         # NOTE add entities
-        d.update(cls.get_entities(obj, policy_uid))
+        entities = await cls.get_entities(obj, policy_uid)
+        d.update(**entities)
         this = cls(**d)
         # NOTE remember which fields have been defaulted
         this._defaulted = defaulted
@@ -674,6 +675,7 @@ class PolicyDTO(Base):
 
     @classmethod
     async def get_lob_alias(cls, lob_uid: str, provider_short_name: str) -> str:
+        print(lob_uid)
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
@@ -681,9 +683,9 @@ class PolicyDTO(Base):
                     select pl.*
                     from mapping.provider_lob pl
                         join reference.provider p
-                            on pa.provider_uid = p.provider_uid
+                            on pl.provider_uid = p.provider_uid
                     where p.short_name = %(provider_short_name)s
-                        and pa.lob_uid = %(lob_uid)s;
+                        and pl.lob_uid = %(lob_uid)s;
                     """,
                     {
                         "lob_uid": lob_uid,
@@ -759,6 +761,10 @@ class PolicyDTO(Base):
         return classes
 
 
+class ArrayOfPolicyDTO(Base):
+    Policy: list[PolicyDTO]
+
+
 class QuoteDTO(Base):
     """
     If subclassing QuoteDTO, also subclass Data with this snippet:
@@ -821,7 +827,7 @@ class QuoteDTO(Base):
     EffectiveDate: Optional[date]
     FinanceCharge: Optional[decimal.Decimal]
     AgentCompensation: Optional[decimal.Decimal]
-    Policies: Optional[list[PolicyDTO]]
+    Policies: Optional[ArrayOfPolicyDTO]
     SaveQuote: Optional[bool] = True
     PrevailFee: Optional[decimal.Decimal]
     FundingDelayDays: Optional[int]
@@ -836,13 +842,12 @@ class QuoteDTO(Base):
         async for policy in policy_class.yield_from_quote(obj):
             policies.append(policy)
         d = {
-            # NOTE skipping ExternalQuoteGuid; using ReferenceNumber instead
             "Agency": await agency_class.from_agency(
                 agency, provider_short_name=obj.parameters.provider_short_name
             ),
             "Insured": await insured_class.from_insured(obj.parent.insured),
             "ReferenceNumber": obj.uid,
-            "Policies": policies,
+            "Policies": ArrayOfPolicyDTO(Policy=policies),
         }
         # NOTE currently none of these are implemented
         # but they're all possible now! 🎉
@@ -850,7 +855,7 @@ class QuoteDTO(Base):
             "TaxStampFee": fee.ApplicationLevelFeeType.SETUP_FEE,
             "PolicyFee": fee.ApplicationLevelFeeType.DOC_STAMP_FEE,
         }
-        for k, v in fee_types:
+        for k, v in fee_types.items():
             amount = obj.parent.get_fee(v)
             if amount is not None:
                 d[k] = amount
@@ -941,7 +946,7 @@ class Data(Base):
         d = {}
         d["quote"] = obj
         d["quote_request"] = await quote_class.from_quote(obj)
-        obj["headers"] = await header_class.from_quote(obj)
+        d["headers"] = await header_class.from_quote(obj)
         return cls(**d)
 
     def for_lake(self):
@@ -952,7 +957,7 @@ class Data(Base):
     @property
     def quote_request_params(self) -> dict:
         return {
-            "q": self.quote.for_xml(),
+            "q": self.quote_request.for_xml(),
             "replaceExisting": xsd.SkipValue,
             "_soapheaders": {"AuthHeader": self.headers.for_xml()},
         }
@@ -988,13 +993,11 @@ class Connector:
 
     @classmethod
     async def from_quote(cls, obj: qt.Quote):
-        print(obj.parent)
         data = await Data.from_quote(obj)
         return cls.from_data_object(data)
 
     @classmethod
     def from_data_object(cls, obj: Data):
-        print(obj.parent)
         return cls(data=obj)
 
     def get_quote_request_xml(self) -> str:
@@ -1002,6 +1005,7 @@ class Connector:
         View the content of the quote request XML message going out.
         For debugging.
         """
+        print(self.data.quote_request_params)
         request_message = self.client.create_message(
             self.service, "SubmitQuote", **self.data.quote_request_params
         )
@@ -1151,8 +1155,7 @@ class Connector:
 
     @classmethod
     def get_classes(cls):
-        classes = super().get_classes()
-        classes["QuoteResponse"] = QuoteResponseDTO
+        classes = {"QuoteResponse": QuoteResponseDTO}
         return classes
 
 

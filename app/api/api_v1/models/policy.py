@@ -1,7 +1,7 @@
 import decimal
 from typing import Optional, Literal, Any, Union
 from datetime import date
-from pydantic import validator, PrivateAttr, Field
+from pydantic import PrivateAttr, Field
 from ksuid import KsuidMs
 from psycopg.rows import dict_row
 from app.utils import db
@@ -184,6 +184,8 @@ class Policy(BasePolicy):
                 d["lob_uid"] = await db_lob.ensure_existing_lob_and_retrieve_uid(
                     obj.lob
                 )
+            if obj.fees:
+                d["fees"] = [fee.PolicyLevelFee(**this.dict()) for this in obj.fees]
             this = cls(**d)
 
             # tell all the children about their parent
@@ -211,6 +213,8 @@ class Policy(BasePolicy):
                 d["lob_uid"] = await db_lob.ensure_existing_lob_and_retrieve_uid(
                     obj.lob
                 )
+            if obj.fees:
+                d["fees"] = [fee.PolicyLevelFee(this) for this in obj.fees]
             this = cls(**d)
 
             # tell all the children about their parent
@@ -461,12 +465,6 @@ class Policy(BasePolicy):
         if not hasattr(self, "_parent"):
             return None
         return self._parent
-
-    @property
-    def lob_uid(self):
-        if not hasattr(self, "_lob_uid"):
-            return None
-        return self._lob_uid
 
     @property
     def new(self):
