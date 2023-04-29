@@ -3,6 +3,7 @@
 from typing import Optional, Any, Literal, Generator
 import decimal, re, json
 from datetime import datetime, date
+from pathlib import Path
 from pydantic import PrivateAttr
 from lxml import etree
 from zeep import xsd, helpers, Plugin, AsyncClient
@@ -23,22 +24,6 @@ class NotFoundError(Exception):
     """
 
     pass
-
-
-class Classes:
-    def __init__(self, **classes):
-        self.Login = LoginDTO
-        self.AuthHeader = AuthHeaderDTO
-        self.BaseCompany = BaseCompanyDTO
-        self.Agency = AgencyDTO
-        self.Intermediary = IntermediaryDTO
-        self.InsuranceCompany = InsuranceCompanyDTO
-        self.Insured = InsuredDTO
-        self.Policy = PolicyDTO
-        self.Quote = QuoteDTO
-        self.QuoteResponse = QuoteResponseDTO
-        for k, v in classes.items():
-            setattr(self, k, v)
 
 
 class Base(base.PavoBase):
@@ -94,6 +79,10 @@ class Base(base.PavoBase):
     def required(self):
         return []
 
+    @classmethod
+    def get_classes(cls):
+        return {}
+
 
 class LoginDTO(Base):
     FirstName: Optional[str]
@@ -110,6 +99,16 @@ class LoginDTO(Base):
 
 
 class AuthHeaderDTO(Base):
+    """
+    If subclassing AuthHeaderDTO, also subclass Data with this snippet:
+        @classmethod
+        def get_classes(cls):
+            classes = super().get_classes()
+            # 📝 along with any other classes you're changing here...
+            classes["AuthHeader"] = AuthHeaderDTO  # 🚨 where AuthHeaderDTO points to *your* class of course
+            return classes
+    """
+
     Key: Optional[str]
     Login: Optional[LoginDTO]
     SiteID: Optional[int]
@@ -127,7 +126,9 @@ class AuthHeaderDTO(Base):
         for other cases it depends on the GA as well.
         We pass in the whole quote to make this logic flexible and future-proof.
         """
-        key_prefix = f"{obj.parameters.provider_short_name}/{obj.parent.ga_short_name}"
+        key_prefix = (
+            f"providers/{obj.parameters.provider_short_name}/{obj.parent.ga_short_name}"
+        )
         login = await params.get_parameters(
             key_prefix,
             [
@@ -177,19 +178,172 @@ class BaseCompanyDTO(Base):
         ]
 
 
+class IntermediaryDTO(BaseCompanyDTO):
+    """
+    If subclassing IntermediaryDTO, also subclass AgencyDTO with this snippet:
+        @classmethod
+        def get_classes(cls):
+            classes = super().get_classes()
+            # 📝 along with any other classes you're changing here...
+            classes["Intermediary"] = IntermediaryDTO  # 🚨 where IntermediaryDTO points to *your* class of course
+            return classes
+    """
+
+    @classmethod
+    async def from_uid(cls, uid: str, provider_short_name: str):
+        record = await cls.get_record(uid, provider_short_name)
+        d = {
+            "Name": record["intermediary_name"],
+            "SearchCode": cls.__get_search_code_from_record(record),
+            "ContactName": record["contact"].get("name", None),
+            "Phone": record["contact"].get("phone", None),
+            "Fax": record["contact"].get("fax", None),
+            "Email": record["contact"].get("email", None),
+            "Address1": record["addresses"]["business"]["address1"],
+            "Address2": record["addresses"]["business"].get("address2", None),
+            "City": record["addresses"]["business"]["city"],
+            "State": record["addresses"]["business"]["state"],
+            "Zip": record["addresses"]["business"]["zip"],
+            # TODO!! not sure FinancePro will take our UIDs as GUIDs
+            # they're listed in the XML schema as actual "GUIDs"
+            # which may mean they have to be RFC-4122
+            "ExternalCompanyGuid": uid,
+        }
+        return cls(**d)
+
+    @classmethod
+    async def get_search_code(cls, uid: str, provider_short_name: str):
+        """
+        Pulls just the search code for a given intermediary UID.
+        Chiefly for setting Agency.OwnerSearchCode.
+        Hits the database, so if you are also getting the whole record,
+        just use `cls.get_record()`.
+        """
+        record = await cls.get_record(uid, provider_short_name)
+        return cls.__get_search_code_from_record(record)
+
+    @classmethod
+    def __get_search_code_from_record(cls, record: dict) -> str:
+        credentials = record["intermediary_creds"]
+        assert isinstance(
+            credentials, dict
+        ), "intermediary credentials should be a dictionary"
+        assert (
+            "SearchCode" in credentials
+        ), "intermediary credentials dictionary should have a SearchCode key"
+        return credentials["SearchCode"]
+
+    @classmethod
+    async def get_record(cls, uid: str, provider_short_name: str):
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                await cursor.execute(
+                    """
+                    select pi.*
+                    from mapping.provider_intermediary pi
+                        join reference.provider p
+                            on pi.provider_uid = p.provider_uid
+                    where p.short_name = %(provider_short_name)s
+                        and pi.intermediary_uid = %(uid)s;
+                    """,
+                    {"uid": uid, "provider_short_name": provider_short_name},
+                )
+                record = await cursor.fetchone()
+                if not record:
+                    raise NotFoundError(
+                        f"no mapping found for intermediary '{uid}' "
+                        f"and provider '{provider_short_name}'"
+                    )
+        return record
+
+
+class InsuranceCompanyDTO(BaseCompanyDTO):
+    """
+    If subclassing InsuranceCompanyDTO, also subclass PolicyDTO with this snippet:
+        @classmethod
+        def get_classes(cls):
+            classes = super().get_classes()
+            # 📝 along with any other classes you're changing here...
+            classes["InsuranceCompany"] = InsuranceCompanyDTO  # 🚨 where InsuranceCompanyDTO points to *your* class of course
+            return classes
+    """
+
+    @classmethod
+    async def from_uid(cls, uid: str, provider_short_name: str):
+        record = await cls.get_record(uid, provider_short_name)
+        d = {
+            "Name": record["carrier_name"],
+            "SearchCode": cls.__get_search_code_from_record(record),
+            "ContactName": record["contact"].get("name", None),
+            "Phone": record["contact"].get("phone", None),
+            "Fax": record["contact"].get("fax", None),
+            "Email": record["contact"].get("email", None),
+            "Address1": record["addresses"]["business"]["address1"],
+            "Address2": record["addresses"]["business"].get("address2", None),
+            "City": record["addresses"]["business"]["city"],
+            "State": record["addresses"]["business"]["state"],
+            "Zip": record["addresses"]["business"]["zip"],
+            # TODO!! not sure FinancePro will take our UIDs as GUIDs
+            # they're listed in the XML schema as actual "GUIDs"
+            # which may mean they have to be RFC-4122
+            "ExternalCompanyGuid": uid,
+        }
+        return cls(**d)
+
+    @classmethod
+    def __get_search_code_from_record(cls, record: dict) -> str:
+        credentials = record["carrier_creds"]
+        assert isinstance(
+            credentials, dict
+        ), "carrier credentials should be a dictionary"
+        assert (
+            "SearchCode" in credentials
+        ), "carrier credentials dictionary should have a SearchCode key"
+        return credentials["SearchCode"]
+
+    @classmethod
+    async def get_record(cls, uid: str, provider_short_name: str):
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                await cursor.execute(
+                    """
+                    select pc.*
+                    from mapping.provider_carrier pc
+                        join reference.provider p
+                            on pi.provider_uid = p.provider_uid
+                    where p.short_name = %(provider_short_name)s
+                        and pi.carrier_uid = %(uid)s;
+                    """,
+                    {"uid": uid, "provider_short_name": provider_short_name},
+                )
+                record = await cursor.fetchone()
+                if not record:
+                    raise NotFoundError(
+                        f"no mapping found for carrier '{uid}' "
+                        f"and provider '{provider_short_name}'"
+                    )
+        return record
+
+
 class AgencyDTO(BaseCompanyDTO):
+    """
+    If subclassing AgencyDTO, also subclass QuoteDTO with this snippet:
+        @classmethod
+        def get_classes(cls):
+            classes = super().get_classes()
+            # 📝 along with any other classes you're changing here...
+            classes["Agency"] = AgencyDTO  # 🚨 where AgencyDTO points to *your* class of course
+            return classes
+    """
+
     AddIfNotFound: Optional[bool] = True
     OwnerSearchCode: Optional[str]
 
     @classmethod
     async def from_agency(
-        cls,
-        obj: agcy.Agency,
-        provider_short_name: str,
-        add_if_not_found: bool = True,
-        classes: Classes = Classes(),
-        **kwargs,
+        cls, obj: agcy.Agency, provider_short_name: str, add_if_not_found: bool = True
     ):
+        print(obj)
         d = {
             "Name": obj.name,
             "SearchCode": await cls.get_search_code(
@@ -210,14 +364,14 @@ class AgencyDTO(BaseCompanyDTO):
             "ExternalCompanyGuid": obj.uid,
         }
         if obj.ga_uid:
-            d["OwnerSearchCode"] = await classes["Intermediary"].get_search_code(
-                obj.ga_intermediary_uid, provider_short_name
-            )
+            d["OwnerSearchCode"] = await cls.get_classes()[
+                "Intermediary"
+            ].get_search_code(obj.ga_intermediary_uid, provider_short_name)
         return cls(**d)
 
     @classmethod
     async def get_search_code(
-        cls, agency_uid: str, provider_short_name: str, add_if_not_found: bool, **kwargs
+        cls, agency_uid: str, provider_short_name: str, add_if_not_found: bool
     ):
         """
         Returns a SearchCode if we have one for the given agency and provider.
@@ -263,135 +417,24 @@ class AgencyDTO(BaseCompanyDTO):
         result.append("AddIfNotFound")
         return result
 
-
-class IntermediaryDTO(BaseCompanyDTO):
     @classmethod
-    async def from_uid(cls, uid: str, provider_short_name: str, **kwargs):
-        record = await cls.get_record(uid, provider_short_name)
-        d = {
-            "Name": record["intermediary_name"],
-            "SearchCode": cls.__get_search_code_from_record(record),
-            "ContactName": record["contact"].get("name", None),
-            "Phone": record["contact"].get("phone", None),
-            "Fax": record["contact"].get("fax", None),
-            "Email": record["contact"].get("email", None),
-            "Address1": record["addresses"]["business"]["address1"],
-            "Address2": record["addresses"]["business"].get("address2", None),
-            "City": record["addresses"]["business"]["city"],
-            "State": record["addresses"]["business"]["state"],
-            "Zip": record["addresses"]["business"]["zip"],
-            # TODO!! not sure FinancePro will take our UIDs as GUIDs
-            # they're listed in the XML schema as actual "GUIDs"
-            # which may mean they have to be RFC-4122
-            "ExternalCompanyGuid": uid,
-        }
-        return cls(**d)
-
-    @classmethod
-    async def get_search_code(cls, uid: str, provider_short_name: str, **kwargs):
-        """
-        Pulls just the search code for a given intermediary UID.
-        Chiefly for setting Agency.OwnerSearchCode.
-        Hits the database, so if you are also getting the whole record,
-        just use `cls.get_record()`.
-        """
-        record = await cls.get_record(uid, provider_short_name)
-        return cls.__get_search_code_from_record(record)
-
-    @classmethod
-    def __get_search_code_from_record(cls, record: dict, **kwargs) -> str:
-        credentials = record["intermediary_creds"]
-        assert isinstance(
-            credentials, dict
-        ), "intermediary credentials should be a dictionary"
-        assert (
-            "SearchCode" in credentials
-        ), "intermediary credentials dictionary should have a SearchCode key"
-        return credentials["SearchCode"]
-
-    @classmethod
-    async def get_record(uid: str, provider_short_name: str, **kwargs):
-        async with db.pool.connection() as connection:
-            async with connection.cursor(row_factory=dict_row) as cursor:
-                await cursor.execute(
-                    """
-                    select pi.*
-                    from mapping.provider_intermediary pi
-                        join reference.provider p
-                            on pi.provider_uid = p.provider_uid
-                    where p.short_name = %(provider_short_name)s
-                        and pi.intermediary_uid = %(uid)s;
-                    """,
-                    {"uid": uid, "provider_short_name": provider_short_name},
-                )
-                record = await cursor.fetchone()
-                if not record:
-                    raise NotFoundError(
-                        f"no mapping found for intermediary '{uid}' "
-                        f"and provider '{provider_short_name}'"
-                    )
-        return record
-
-
-class InsuranceCompanyDTO(BaseCompanyDTO):
-    @classmethod
-    async def from_uid(cls, uid: str, provider_short_name: str, **kwargs):
-        record = await cls.get_record(uid, provider_short_name)
-        d = {
-            "Name": record["carrier_name"],
-            "SearchCode": cls.__get_search_code_from_record(record),
-            "ContactName": record["contact"].get("name", None),
-            "Phone": record["contact"].get("phone", None),
-            "Fax": record["contact"].get("fax", None),
-            "Email": record["contact"].get("email", None),
-            "Address1": record["addresses"]["business"]["address1"],
-            "Address2": record["addresses"]["business"].get("address2", None),
-            "City": record["addresses"]["business"]["city"],
-            "State": record["addresses"]["business"]["state"],
-            "Zip": record["addresses"]["business"]["zip"],
-            # TODO!! not sure FinancePro will take our UIDs as GUIDs
-            # they're listed in the XML schema as actual "GUIDs"
-            # which may mean they have to be RFC-4122
-            "ExternalCompanyGuid": uid,
-        }
-        return cls(**d)
-
-    @classmethod
-    def __get_search_code_from_record(cls, record: dict, **kwargs) -> str:
-        credentials = record["carrier_creds"]
-        assert isinstance(
-            credentials, dict
-        ), "carrier credentials should be a dictionary"
-        assert (
-            "SearchCode" in credentials
-        ), "carrier credentials dictionary should have a SearchCode key"
-        return credentials["SearchCode"]
-
-    @classmethod
-    async def get_record(uid: str, provider_short_name: str, **kwargs):
-        async with db.pool.connection() as connection:
-            async with connection.cursor(row_factory=dict_row) as cursor:
-                await cursor.execute(
-                    """
-                    select pc.*
-                    from mapping.provider_carrier pc
-                        join reference.provider p
-                            on pi.provider_uid = p.provider_uid
-                    where p.short_name = %(provider_short_name)s
-                        and pi.carrier_uid = %(uid)s;
-                    """,
-                    {"uid": uid, "provider_short_name": provider_short_name},
-                )
-                record = await cursor.fetchone()
-                if not record:
-                    raise NotFoundError(
-                        f"no mapping found for carrier '{uid}' "
-                        f"and provider '{provider_short_name}'"
-                    )
-        return record
+    def get_classes(cls):
+        classes = super().get_classes()
+        classes["Intermediary"] = IntermediaryDTO
+        return classes
 
 
 class InsuredDTO(Base):
+    """
+    If subclassing InsuredDTO, also subclass QuoteDTO with this snippet:
+        @classmethod
+        def get_classes(cls):
+            classes = super().get_classes()
+            # 📝 along with any other classes you're changing here...
+            classes["Insured"] = InsuredDTO  # 🚨 where InsuredDTO points to *your* class of course
+            return classes
+    """
+
     SearchCode: Optional[str]
     Name: Optional[str]
     Address1: Optional[str]
@@ -421,7 +464,7 @@ class InsuredDTO(Base):
     RiskZip: Optional[str]
 
     @classmethod
-    async def from_insured(cls, obj: insd.Insured, **kwargs):
+    async def from_insured(cls, obj: insd.Insured):
         """
         Not actually asynchronous, but making it async for consistency and ease.
         """
@@ -459,6 +502,16 @@ class InsuredDTO(Base):
 
 
 class PolicyDTO(Base):
+    """
+    If subclassing PolicyDTO, also subclass QuoteDTO with this snippet:
+        @classmethod
+        def get_classes(cls):
+            classes = super().get_classes()
+            # 📝 along with any other classes you're changing here...
+            classes["Policy"] = PolicyDTO  # 🚨 where PolicyDTO points to *your* class of course
+            return classes
+    """
+
     # TODO QUESTION on InceptionDate, ExpirationDate, DateEntered, and LastModifiedDate:
     # originally a datetime like "0001-01-01T00:00:00". will datetime.date work?
 
@@ -504,18 +557,14 @@ class PolicyDTO(Base):
     _defaulted: Optional[dict[str, Any]] = PrivateAttr()
 
     @classmethod
-    async def yield_from_quote(
-        cls, obj: qt.Quote, classes: Classes = Classes(), **kwargs
-    ) -> Generator:
+    async def yield_from_quote(cls, obj: qt.Quote) -> Generator:
         for policy_quote in obj.policies:
-            yield await cls.from_quote(
-                obj, policy_uid=policy_quote.policy_uid, classes=classes, **kwargs
-            )
+            print(policy_quote)
+            yield await cls.from_quote(obj, policy_uid=policy_quote.policy_uid)
 
     @classmethod
-    async def from_quote(
-        cls, obj: qt.Quote, policy_uid: str, classes: Classes = Classes(), **kwargs
-    ):
+    async def from_quote(cls, obj: qt.Quote, policy_uid: str):
+        print(policy_uid)
         p = obj.parent.get_policy(policy_uid)
         if p.policy_term_unit != "months":
             raise NotImplementedError(
@@ -524,7 +573,7 @@ class PolicyDTO(Base):
         # NOTE: these do not ever make sense to be defaulted
         d = {
             "ReferenceNumber": policy_uid,
-            "InsuranceCompany": await classes["InsuranceCompany"].from_uid(
+            "InsuranceCompany": await cls.get_classes()["InsuranceCompany"].from_uid(
                 p.carrier.uid, obj.parameters.provider_short_name
             ),
             "CoverageType": await cls.get_lob_alias(
@@ -586,7 +635,7 @@ class PolicyDTO(Base):
 
     @classmethod
     async def get_entities(
-        cls, obj: qt.Quote, policy_uid: str, classes: Classes = Classes(), **kwargs
+        cls, obj: qt.Quote, policy_uid: str
     ) -> dict[str, IntermediaryDTO]:
         """
         Hammer the quote's intermediaries into a format FinancePro understands.
@@ -599,7 +648,7 @@ class PolicyDTO(Base):
         entities, entity_names = [], ["GeneralAgency", "Broker"]
         if obj.parent.ga_intermediary_uid:
             entities.append(
-                await classes["Intermediary"].from_uid(
+                await cls.get_classes()["Intermediary"].from_uid(
                     obj.parent.ga_intermediary_uid, obj.parameters.provider_short_name
                 )
             )
@@ -608,7 +657,7 @@ class PolicyDTO(Base):
             if obj.parent.intermediaries:
                 for i in range(1, len(obj.parent.intermediaries) + 1):
                     entities.append(
-                        await classes["Intermediary"].from_uid(
+                        await cls.get_classes()["Intermediary"].from_uid(
                             obj.parent.get_intermediary(i),
                             obj.parameters.provider_short_name,
                         )
@@ -617,16 +666,14 @@ class PolicyDTO(Base):
             if p.intermediaries:
                 for i in range(1, len(p.intermediaries) + 1):
                     entities.append(
-                        await classes["Intermediary"].from_uid(
+                        await cls.get_classes()["Intermediary"].from_uid(
                             p.get_intermediary(i), obj.parameters.provider_short_name
                         )
                     )
         return dict(zip(entity_names[: len(entities)], entities))
 
     @classmethod
-    async def get_lob_alias(
-        cls, lob_uid: str, provider_short_name: str, **kwargs
-    ) -> str:
+    async def get_lob_alias(cls, lob_uid: str, provider_short_name: str) -> str:
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
@@ -652,7 +699,7 @@ class PolicyDTO(Base):
                 return record["lob_alias"]
 
     @classmethod
-    def get_defaults(cls, obj: qt.Quote, policy_uid: str, **kwargs) -> Optional[dict]:
+    def get_defaults(cls, obj: qt.Quote, policy_uid: str) -> Optional[dict]:
         lobs_with_filings = []
         return {
             "minimum_earned_percent": 0,
@@ -704,8 +751,25 @@ class PolicyDTO(Base):
             "ActivatedPolicyID",
         ]
 
+    @classmethod
+    def get_classes(cls):
+        classes = super().get_classes()
+        classes["InsuranceCompany"] = InsuranceCompanyDTO
+        classes["Intermediary"] = IntermediaryDTO
+        return classes
+
 
 class QuoteDTO(Base):
+    """
+    If subclassing QuoteDTO, also subclass Data with this snippet:
+        @classmethod
+        def get_classes(cls):
+            classes = super().get_classes()
+            # 📝 along with any other classes you're changing here...
+            classes["Quote"] = QuoteDTO  # 🚨 where QuoteDTO points to *your* class of course
+            return classes
+    """
+
     # TODO QUESTION on EffectiveDate and FirstPaymentDue:
     # originally a datetime like "0001-01-01T00:00:00". will datetime.date work?
     QuoteNumber: Optional[str]
@@ -763,21 +827,22 @@ class QuoteDTO(Base):
     FundingDelayDays: Optional[int]
 
     @classmethod
-    async def from_quote(
-        cls,
-        obj: qt.Quote,
-        classes: Classes = Classes(),
-        **kwargs,
-    ):
+    async def from_quote(cls, obj: qt.Quote):
+        agency_class = cls.get_classes()["Agency"]
+        insured_class = cls.get_classes()["Insured"]
+        policy_class = cls.get_classes()["Policy"]
         agency = await agcy.Agency.from_uid(obj.parent.agency_uid)
+        policies = []
+        async for policy in policy_class.yield_from_quote(obj):
+            policies.append(policy)
         d = {
             # NOTE skipping ExternalQuoteGuid; using ReferenceNumber instead
-            "Agency": await classes["Agency"].from_agency(
+            "Agency": await agency_class.from_agency(
                 agency, provider_short_name=obj.parameters.provider_short_name
             ),
-            "Insured": await classes["Insured"].from_insured(obj.parent.insured),
+            "Insured": await insured_class.from_insured(obj.parent.insured),
             "ReferenceNumber": obj.uid,
-            "Policies": list(await classes["Policy"].yield_from_quote(obj)),
+            "Policies": policies,
         }
         # NOTE currently none of these are implemented
         # but they're all possible now! 🎉
@@ -791,7 +856,7 @@ class QuoteDTO(Base):
                 d[k] = amount
         return cls(**d)
 
-    def get_policy(self, policy_uid: str, **kwargs) -> Optional[PolicyDTO]:
+    def get_policy(self, policy_uid: str) -> Optional[PolicyDTO]:
         if not self.Policies:
             return None
         these = {this.ReferenceNumber: this for this in self.Policies}
@@ -829,8 +894,26 @@ class QuoteDTO(Base):
             "FundingDelayDays",
         ]
 
+    @classmethod
+    def get_classes(cls):
+        classes = super().get_classes()
+        classes["Agency"] = AgencyDTO
+        classes["Insured"] = InsuredDTO
+        classes["Policy"] = PolicyDTO
+        return classes
+
 
 class QuoteResponseDTO(Base):
+    """
+    If subclassing QuoteResponseDTO, also subclass Connector with this snippet:
+        @classmethod
+        def get_classes(cls):
+            classes = super().get_classes()
+            # 📝 along with any other classes you're changing here...
+            classes["QuoteResponse"] = QuoteResponseDTO  # 🚨 where QuoteResponseDTO points to *your* class of course
+            return classes
+    """
+
     QuoteID: Optional[int]
     ImportID: Optional[int]
     Errors: Optional[list]  # docs: ArrayOfError
@@ -851,11 +934,14 @@ class Data(Base):
     agreement_url: Optional[str]
 
     @classmethod
-    async def from_quote(cls, q: qt.Quote, classes: Classes = Classes()):
+    async def from_quote(cls, obj: qt.Quote):
+        print(obj)
+        quote_class = cls.get_classes()["Quote"]
+        header_class = cls.get_classes()["AuthHeader"]
         d = {}
-        d["quote"] = q
-        d["quote_request"] = await classes["Quote"].from_quote(q, classes=classes)
-        q["headers"] = await classes["AuthHeader"].from_quote(q)
+        d["quote"] = obj
+        d["quote_request"] = await quote_class.from_quote(obj)
+        obj["headers"] = await header_class.from_quote(obj)
         return cls(**d)
 
     def for_lake(self):
@@ -878,13 +964,19 @@ class Data(Base):
         ), "must have a quote before requesting a PFA"
         return {"quoteID": self.quote_response.QuoteID, "_soapheaders": self.headers}
 
+    @classmethod
+    def get_classes(cls):
+        classes = super().get_classes()
+        classes["Quote"] = QuoteDTO
+        classes["AuthHeader"] = AuthHeaderDTO
+        return classes
+
 
 class Connector:
     data: Optional[Data]
 
-    def __init__(self, data: Data = None, classes: Classes = Classes(), **kwargs):
+    def __init__(self, data: Data = None):
         self.data = data
-        self.classes = classes
         self.url = "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl"
         self.patch = PatchXml()
         self.client = AsyncClient(wsdl=self.url, plugins=[self.patch])
@@ -895,13 +987,15 @@ class Connector:
         return
 
     @classmethod
-    async def from_quote(cls, obj: qt.Quote, classes: Classes = Classes(), **kwargs):
-        data = await Data.from_quote(obj, classes=classes, **kwargs)
-        return cls.from_data_object(data, classes=classes, **kwargs)
+    async def from_quote(cls, obj: qt.Quote):
+        print(obj.parent)
+        data = await Data.from_quote(obj)
+        return cls.from_data_object(data)
 
     @classmethod
-    def from_data_object(cls, obj: Data, classes: Classes = Classes(), **kwargs):
-        return cls(data=obj, classes=classes, **kwargs)
+    def from_data_object(cls, obj: Data):
+        print(obj.parent)
+        return cls(data=obj)
 
     def get_quote_request_xml(self) -> str:
         """
@@ -920,12 +1014,23 @@ class Connector:
         """
         Grab the quote, and update this object with the result!
         """
+        quote_response_class = Connector.get_classes()["QuoteResponse"]
         await self.to_lake("SubmitQuote", "request")
+        with open(
+            Path(__file__).parents[5] / "logs" / f"{self.data.quote.uid}_request.xml",
+            "w+",
+        ) as f:
+            f.write(self.get_quote_request_xml())
         response_message = await self.service.SubmitQuote(
             **self.data.quote_request_params
         )
         response_dict = helpers.serialize_object(response_message)
-        self.data.quote_response = self.classes["QuoteResponse"](**response_dict)
+        with open(
+            Path(__file__).parents[5] / "logs" / f"{self.data.quote.uid}_response.json",
+            "w+",
+        ) as f:
+            json.dump(response_dict, f, cls=base.FixJSON, indent=4)
+        self.data.quote_response = quote_response_class(**response_dict)
         await self.to_lake("SubmitQuote", "response")
         return
 
@@ -954,7 +1059,7 @@ class Connector:
         await self.to_lake("GetQuoteAgreementURL", "response")
         return
 
-    def update_quote(self, q: qt.Quote):
+    def update_object(self, q: qt.Quote):
         # start verified; update if something needs verification; set at end
         verified = True
         q.please_verify = None
@@ -1043,6 +1148,12 @@ class Connector:
         # TODO maybe there's a better word than "type"?
         # that word is so overused.
         return d
+
+    @classmethod
+    def get_classes(cls):
+        classes = super().get_classes()
+        classes["QuoteResponse"] = QuoteResponseDTO
+        return classes
 
 
 async def update_agency_search_code(

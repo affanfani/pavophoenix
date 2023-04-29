@@ -1,3 +1,4 @@
+import json
 from typing import Literal, Optional, Any, Union
 from pydantic import Field, validator, PrivateAttr
 from psycopg.rows import dict_row
@@ -124,7 +125,7 @@ class Application(base.PavoBase):
         if isinstance(obj, NewApplicationDTO):
             # verify the agent UID and snag the GA short name if there is one
             # it comes handy for grabbing credentials when we get the quote
-            agency = agcy.Agency.from_dto(obj.agency_uid)
+            agency = await agcy.Agency.from_uid(obj.agency_uid)
 
             # populate a dictionary and create the object
             d = dict(obj)
@@ -139,7 +140,7 @@ class Application(base.PavoBase):
                     await inty.NumberedIntermediary.from_dto(this)
                     for this in obj.intermediaries
                 ]
-            d["policies"] = [pol.Policy.from_dto(this) for this in obj.policies]
+            d["policies"] = [await pol.Policy.from_dto(this) for this in obj.policies]
             this = cls(**d)
 
             # tell all the children about their parent
@@ -173,7 +174,9 @@ class Application(base.PavoBase):
                     for this in obj.intermediaries
                 ]
             if obj.policies:
-                d["policies"] = [pol.Policy.from_dto(this) for this in obj.policies]
+                d["policies"] = [
+                    await pol.Policy.from_dto(this) for this in obj.policies
+                ]
             this = cls(**d)
 
             # tell all the children about their parent
@@ -336,9 +339,11 @@ class Application(base.PavoBase):
         """
         translations = {"application_uid": "uid", "application_type": "type"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        d["insured"] = await insd.Insured.from_uid(record["insured_uid"])
-        d["carrier"] = await carr.Carrier.from_uid(record["carrier_uid"])
-        if d["fees"]:
+        if d.get("insured", None):
+            d["insured"] = await insd.Insured.from_uid(record["insured_uid"])
+        if d.get("carrier", None):
+            d["carrier"] = await carr.Carrier.from_uid(record["carrier_uid"])
+        if d.get("fees", None):
             d["fees"] = [fee.ApplicationLevelFee(this) for this in d["fees"]]
         for k, v in d.items():
             setattr(self, k, v)
@@ -446,8 +451,8 @@ class Application(base.PavoBase):
     def get_policy(self, policy_uid: str) -> Optional[pol.Policy]:
         if not self.policies:
             return None
-        these = {this.policy_uid: this for this in self.policies}
-        return these.get(policy_uid, None)
+        policies = {policy.uid: policy for policy in self.policies}
+        return policies.get(policy_uid, None)
 
     def get_intermediary(self, placement: int) -> Optional[inty.NumberedIntermediary]:
         if not self.intermediaries:

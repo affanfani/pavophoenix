@@ -28,14 +28,18 @@ class IntermediaryRequestDTO(BaseIntermediary):
     uid: Optional[str]
     addresses: Optional[address.AddressDTO]
 
-    @validator("name", "addresses")
-    def has_values(cls, v, values):
-        if not values.get("uid", None):
-            if not v:
-                raise ValueError(
-                    "intermediary name and address(es) are required unless you have a UID"
-                )
-        return v
+    def __init__(self, **data):
+        # TODO CLEANING consider how to do multi-field validation nicely
+        # the way I was doing validation was not working here
+        # the `values` argument only includes fields that have already been validated
+        # https://docs.pydantic.dev/usage/validators/
+        super().__init__(**data)
+        if self.uid:
+            for field in ["name", "addresses"]:
+                if not getattr(self, field):
+                    raise ValueError(
+                        "intermediary name and address(es) are required unless you have a UID"
+                    )
 
 
 class NumberedIntermediaryRequestDTO(IntermediaryRequestDTO):
@@ -176,6 +180,10 @@ class Intermediary(BaseIntermediary):
         """
         translations = {f"intermediary_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
+        if d.get("addresses", None):
+            d["addresses"] = address.Addresses(**d["addresses"])
+        if d.get("contact", None):
+            d["contact"] = contact.Contact(**d["contact"])
         for k, v in d.items():
             setattr(self, k, v)
         self._synced_with_db = None

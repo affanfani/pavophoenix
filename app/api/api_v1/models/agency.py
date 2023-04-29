@@ -121,6 +121,10 @@ class Agency(base.PavoBase):
             "short_name": "ga_short_name",
         }
         d = {translations.get(k, k): v for k, v in record.items()}
+        if d.get("addresses", None):
+            d["addresses"] = address.Addresses(**d["addresses"])
+        if d.get("contact", None):
+            d["contact"] = contact.Contact(**d["contact"])
         for k, v in d.items():
             setattr(self, k, v)
         return

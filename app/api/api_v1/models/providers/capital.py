@@ -1,23 +1,16 @@
-# NOTE all files in this directory must implement Connector
-from .. import quote as qt
+# NOTE all files in this directory should implement Connector
 from ..systems import fp
 
 
-# NOTE if you need to change any default FinancePro translator classes,
-# subclass them here, and add them to the `classes` dictionary as shown below.
-class QuoteDTO(fp.QuoteDTO):
-    pass
-
-
-classes = fp.Classes(Quote=QuoteDTO)
+# NOTE if you need to change any default FinancePro translator classes, subclass them here.
+# be sure to check the docstring for the superclass for any other required changes.
+# they will be very clearly outlined.
 
 
 class Connector(fp.Connector):
     """
-    You should not need to change this class definition,
-    but you are free to do so.
+    If anything is different about how this particular provider works,
+    subclass it here.
     """
 
-    @classmethod
-    async def from_quote(cls, obj: qt.Quote, classes=classes, **kwargs):
-        return await super().from_quote(obj, classes, **kwargs)
+    pass

@@ -1,5 +1,5 @@
 from typing import Optional, Any, Generator
-import decimal, json
+import decimal, json, asyncio
 from datetime import date
 from pydantic import Field, PrivateAttr, HttpUrl
 from psycopg.rows import dict_row
@@ -116,14 +116,6 @@ class Quote(BaseQuote):
     # we generate these ourselves. (see below!)
 
     @classmethod
-    async def yield_from_application(cls, obj: Any) -> Generator:
-        # NOTE I'm not entirely sure I'm using `async for` correctly here
-        # BUT also note that `qp.generate_quote_parameters()` is not async each time
-        # it's async at startup to pull the records, and the rest just loops through them
-        async for quote_parameters in qp.generate_quote_parameters(obj):
-            yield cls.from_application(obj, quote_params=quote_parameters)
-
-    @classmethod
     def from_application(cls, obj: Any, quote_params: qp.QuoteParameters):
         """
         Create a Quote object out of an application and quote parameters.
@@ -223,8 +215,28 @@ class Quote(BaseQuote):
         use this to update your Quote object with the values in the dictionary.
         Unsets `_synced_with_db`; technically we can't know this from a detached record.
         """
+        # NOTE LATER CONSIDER REFACTOR:
+        # throughout, I use the pattern of cls.from_uid(uid):
+        # it first creates a barebones class instance with just the UID,
+        # and then updates it with the details from a record pulled from the DB.
+        # I painted myself into this approach. 🎨
+        # I got there because I'd made self.get_record() an object method,
+        # instead of a class method.
+        # because of that I had to first create an instance of the class
+        # from which to even call self.get_record(),
+        # and then I could update that record.
+        # a much better pattern would probably be to simply make cls.get_record() a class method,
+        # and then use cls.from_record() and be done.
+        # FastAPI makes it very convenient to recursively turn a dictionary into a class.
+        # it's beautiful. ✨ (actually maybe it's pydantic that does it. tomayto tomahto. 🍅)
+        # if I'm updating the class after the fact though, I have to do all this myself.
+        # that's bad code smell 🐟, and puts more work on our code base.
         translations = {"quote_uid": "uid", "quote_parameters": "parameters"}
         d = {translations.get(k, k): v for k, v in record.items()}
+        if d.get("quote_parameters", None):
+            d["quote_parameters"] = qp.QuoteParameters(**d["quote_parameters"])
+        if d.get("quote_terms", None):
+            d["quote_terms"] = QuoteTerms(**d["quote_terms"])
         for k, v in d.items():
             setattr(self, k, v)
         if update_policy_quotes:

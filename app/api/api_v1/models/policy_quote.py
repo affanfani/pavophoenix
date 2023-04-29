@@ -154,7 +154,7 @@ class PolicyQuote(PolicyQuoteResponseDTO):
         """
         translations = {"policy_quote_id": "id"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        if d["fees"]:
+        if d.get("fees", None):
             d["fees"] = [
                 fee.PolicyLevelFeeQuote(fee_amount) for fee_amount in d["fees"]
             ]

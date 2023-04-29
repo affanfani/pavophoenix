@@ -13,7 +13,7 @@ async def get_quote(uid: str) -> qt.QuoteResponseDTO:
     )
     connector = await connector_class.from_quote(quote)
     await connector.get_quote()
-    connector.update_quote(quote)
+    connector.update_object(quote)
     await quote.update_db()
     response = quote.to_dto()
     return response

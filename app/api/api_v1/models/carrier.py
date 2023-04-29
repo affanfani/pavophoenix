@@ -23,16 +23,20 @@ class CarrierRequestDTO(BaseCarrier):
     # if they have a UID, yay they use it
     # if not, they need name and either NAIC code or address(es)
     uid: Optional[str]
-    addresses: Optional[address.AddressDTO]
+    addresses: Optional[address.AddressesDTO]
 
-    @validator("name")
-    def has_name(cls, v, values):
-        if not values.get("uid", None):
+    def __init__(self, **data):
+        # TODO CLEANING consider how to do multi-field validation nicely
+        # the way I was doing validation was not working here
+        # the `values` argument only includes fields that have already been validated
+        # https://docs.pydantic.dev/usage/validators/
+        super().__init__(**data)
+        if self.uid:
             enough = False
             for field in ["name", "naic_code"]:
-                if values.get(field, None):
+                if getattr(self, field):
                     enough = True
-            if not v:
+            if not getattr(self, "name"):
                 enough = False
             if not enough:
                 raise ValueError(
@@ -40,7 +44,6 @@ class CarrierRequestDTO(BaseCarrier):
                     "you must include a name and either its NAIC code "
                     "or its business address."
                 )
-            return v
 
 
 class CarrierResponseDTO(BaseCarrier):
@@ -131,6 +134,8 @@ class Carrier(BaseCarrier):
         """
         translations = {f"carrier_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
+        if d.get("addresses", None):
+            d["addresses"] = address.Addresses(**d["addresses"])
         for k, v in d.items():
             setattr(self, k, v)
         self._synced_with_db = None
@@ -143,7 +148,7 @@ class Carrier(BaseCarrier):
         """
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                if self._has_new_uid:
+                if self.new:
                     # is it really new? or have we seen this person before?
                     await cursor.execute(
                         """

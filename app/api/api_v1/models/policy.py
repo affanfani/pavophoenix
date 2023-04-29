@@ -57,30 +57,24 @@ class NewPolicyDTO(BasePolicy):
     has_filings: Optional[bool] = Field(alias="hasFilings")
     custom_guid: Optional[str] = Field(alias="customGUID")
 
-    @validator("carrier")
-    def has_carrier(cls, v, values):
-        if values["carrier_same_as_application"]:
+    def __init__(self, **data):
+        # TODO CLEANING consider how to do multi-field validation nicely
+        # the way I was doing validation was not working here
+        # the `values` argument only includes fields that have already been validated
+        # https://docs.pydantic.dev/usage/validators/
+        super().__init__(**data)
+        if self.carrier_same_as_application:
             # ignored if same as application
-            return None
-        if not v:
+            self.carrier = None
+        elif not self.carrier:
             raise ValueError(
                 "if `carrier_same_as_application` is not True, "
                 "you have to specify a carrier for the policy."
             )
-        return v
-
-    @validator("intermediaries")
-    def ignore_if_same_as_application(cls, v, values):
-        if values["intermediaries_same_as_application"]:
+        if self.intermediaries_same_as_application:
             # ignored if same as application
-            return None
-        return v
-
-    def __init__(self, **data):
-        super().__init__(**data)
-        # if I'm going to hit the DB to validate the line of business (LOB),
-        # I might as well pick up the LOB UID while I'm there.
-        self._lob_uid = db_lob.ensure_existing_lob_and_retrieve_uid(self.lob)
+            self.intermediaries = None
+        return
 
 
 class PolicyResponseDTO(BasePolicy):
@@ -122,24 +116,19 @@ class PatchPolicyDTO(PolicyResponseDTO):
         alias="policyTermUnit", default="months"
     )
 
-    @validator("carrier")
-    def has_carrier(cls, v, values):
-        if values["carrier_same_as_application"]:
+    def __init__(self, **data):
+        # TODO CLEANING consider how to do multi-field validation nicely
+        # the way I was doing validation was not working here
+        # the `values` argument only includes fields that have already been validated
+        # https://docs.pydantic.dev/usage/validators/
+        super().__init__(**data)
+        if self.carrier_same_as_application:
             # ignored if same as application
-            return None
-        if not v:
-            raise ValueError(
-                "if `carrier_same_as_application` is not True, "
-                "you have to specify a carrier for the policy."
-            )
-        return v
-
-    @validator("intermediaries")
-    def ignore_if_same_as_application(cls, v, values):
-        if values["intermediaries_same_as_application"]:
+            self.carrier = None
+        if self.intermediaries_same_as_application:
             # ignored if same as application
-            return None
-        return v
+            self.intermediaries = None
+        return
 
     def add_uid(self, uid: str):
         self.uid = uid
@@ -191,7 +180,10 @@ class Policy(BasePolicy):
                     inty.NumberedIntermediary.from_dto(this)
                     for this in obj.intermediaries
                 ]
-            d["lob_uid"] = db_lob.ensure_existing_lob_and_retrieve_uid(obj.lob)
+            if obj.lob:
+                d["lob_uid"] = await db_lob.ensure_existing_lob_and_retrieve_uid(
+                    obj.lob
+                )
             this = cls(**d)
 
             # tell all the children about their parent
@@ -216,7 +208,9 @@ class Policy(BasePolicy):
                     for this in obj.intermediaries
                 ]
             if obj.lob:
-                d["lob_uid"] = db_lob.ensure_existing_lob_and_retrieve_uid(obj.lob)
+                d["lob_uid"] = await db_lob.ensure_existing_lob_and_retrieve_uid(
+                    obj.lob
+                )
             this = cls(**d)
 
             # tell all the children about their parent
@@ -371,8 +365,9 @@ class Policy(BasePolicy):
         """
         translations = {"policy_uid": "uid", "lob_name": "lob"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        d["carrier"] = carr.Carrier.from_uid(d.pop("carrier_uid"))
-        if d["fees"]:
+        if d.get("carrier", None):
+            d["carrier"] = carr.Carrier.from_uid(d.pop("carrier_uid"))
+        if d.get("fees", None):
             d["fees"] = [fee.PolicyLevelFee(this) for this in d["fees"]]
         for k, v in d.items():
             setattr(self, k, v)

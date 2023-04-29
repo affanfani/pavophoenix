@@ -27,7 +27,5 @@ async def generate_quote_parameters(
                 from reference.provider
                 """
             )
-            providers = await cursor.fetchall()
-    assert len(providers), "reference.provider table should be populated"
-    for provider in providers:
-        yield QuoteParameters(**provider)
+            async for record in cursor:
+                yield QuoteParameters(**record)

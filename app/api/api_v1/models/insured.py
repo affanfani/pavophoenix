@@ -21,15 +21,19 @@ class InsuredRequestDTO(BaseInsured):
     addresses: Optional[address.InsuredAddressesRequestDTO]
     contact: Optional[contact.ReachableContactRequestDTO]
 
-    @validator("name", "addresses", "contact")
-    def has_values(cls, v, values):
-        if not values.get("uid", None):
-            if not v:
-                raise ValueError(
-                    "insured name, addresses, and contact are required for new insureds, "
-                    "or if not supplying a UID for a previous insured"
-                )
-        return v
+    def __init__(self, **data):
+        # TODO CLEANING consider how to do multi-field validation nicely
+        # the way I was doing validation was not working here
+        # the `values` argument only includes fields that have already been validated
+        # https://docs.pydantic.dev/usage/validators/
+        super().__init__(**data)
+        if self.uid:
+            for field in ["name", "addresses", "contact"]:
+                if not getattr(self, field):
+                    raise ValueError(
+                        "insured name, addresses, and contact are required for new insureds, "
+                        "or if not supplying a UID for a previous insured"
+                    )
 
 
 class InsuredPatchDTO(BaseInsured):
@@ -161,6 +165,10 @@ class Insured(BaseInsured):
         """
         translations = {f"insured_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
+        if d.get("addresses", None):
+            d["addresses"] = address.Addresses(**d["addresses"])
+        if d.get("contact", None):
+            d["contact"] = contact.Contact(**d["contact"])
         for k, v in d.items():
             setattr(self, k, v)
         self._synced_with_db = None

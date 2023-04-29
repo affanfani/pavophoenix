@@ -1,6 +1,6 @@
+import json, os
 from datetime import date, datetime
 from decimal import Decimal
-from json import JSONEncoder
 from typing import Any, Union, Generator
 from pydantic import BaseModel
 
@@ -9,6 +9,20 @@ class PavoBase(BaseModel):
     """
     A Pydantic BaseModel class with an overridden dict method that excludes None values in the response.
     """
+
+    def __init__(self, **data):
+        if os.environ.get("VERBOSE", None):
+            print(
+                f"validating {type(self).__name__}: {json.dumps(data, cls=FixJSON, indent=4)}"
+            )
+        super().__init__(**data)
+        if os.environ.get("VERBOSE", None):
+            try:
+                json_message = f": {self.json(indent=4)}"
+            except:
+                # it's OK, this is just for logging. try to ignore it for now.
+                json_message = ""
+            print(f"validated {type(self).__name__}{json_message}")
 
     def dict(self, *args, **kwargs) -> dict[str, Any]:
         """
@@ -84,7 +98,7 @@ class PavoBase(BaseModel):
 #     json.dumps(self, cls=DBEncoder)
 
 
-class FixJSON(JSONEncoder):
+class FixJSON(json.JSONEncoder):
     """
     JSONEncoder subclass that provides a custom default method to convert decimal and datetime objects to floats and strings, respectively.
     """
@@ -94,6 +108,8 @@ class FixJSON(JSONEncoder):
     # try json.dumps(thing, indent=4, cls=FixJSON)
     # if there are other classes that are tripping you up, follow the pattern below to add them here!
     def default(self, obj):
+        if isinstance(obj, PavoBase):
+            return obj.dict()
         if isinstance(obj, Decimal):
             # OK for now
             return str(obj)
@@ -103,4 +119,4 @@ class FixJSON(JSONEncoder):
             # consider other ways to render date as a string (and whether to include time zones, etc.)
             # this will do for now
             return str(obj)
-        return JSONEncoder.default(self, obj)
+        return json.JSONEncoder.default(self, obj)
