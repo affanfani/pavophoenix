@@ -8,5 +8,5 @@ router = APIRouter()
 @router.get("/{uid}")
 async def get_application(uid: str) -> qt.Agreements:
     # TODO SOON add query string where you can request the signed, the unsigned, or both
-    agreements = await qt.get_agreements(uid)
-    return agreements
+    response = await qt.get_response(uid)
+    return response

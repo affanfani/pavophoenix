@@ -1,5 +1,6 @@
+import asyncio
 from fastapi import APIRouter
-from ..models import application as app, quote as qt
+from ..models import application as app, quote as qt, quote_parameters as qp
 from app.utils import io
 
 router = APIRouter()
@@ -18,25 +19,56 @@ router = APIRouter()
 async def post_application(
     application: app.NewApplicationDTO,
 ) -> app.ApplicationResponseDTO:
+    print("Received new application:")
+    print(application)
+
     new_application = await app.Application.from_dto(application)
-    new_application.quotes = list(
-        await qt.Quote.yield_from_application(new_application)
-    )
-    new_application.save_to_db()
+    print("Created new application object:")
+    print(new_application)
+
+    new_application.quotes = []
+    async for quote_params in qp.generate_quote_parameters(new_application):
+        quote = qt.Quote.from_application(new_application, quote_params=quote_params)
+        new_application.quotes.append(quote)
+
+    print("Generated quotes for application:")
+    print(new_application.quotes)
+
+    await new_application.save_to_db()
+    print("Saved application to database")
 
     # TODO MEDIUM-PRIORITY should an async loop be done any differently?
     for quote in new_application.quotes:
-        connector_class = io.get_class(
-            f"models.providers.{quote.parameters.provider_short_name}.Connector",
-            leading_dots=2,
-        )
-        connector = await connector_class.from_quote(quote)
-        await connector.get_quote()
-        connector.update_quote(quote)
-        await quote.update_db()
+        print(f"Processing quote: {quote}")
 
-    response_application = new_application.to_dto()
-    return response_application
+        connector_class = io.get_class(
+            f"..models.providers.{quote.parameters.provider_short_name}.Connector"
+        )
+        print(f"Retrieved connector class: {connector_class}")
+
+        # try:
+        connector = await connector_class.from_quote(quote)
+        print(f"Created connector object: {connector}")
+
+        await connector.get_quote()
+        print("Retrieved quote data from provider")
+
+        connector.update_object(quote)
+        print("Updated quote object with provider data")
+
+        await quote.update_db()
+        print("Saved quote to database")
+
+        # except Exception as e:
+        #     print(f"Oops, something went wrong with this quote: {quote}")
+        #     print(f"Error message: {e}")
+        #     print("Moving on to next quote...")
+
+    response = new_application.to_dto()
+    print("Created response object:")
+    print(response)
+
+    return response
 
 
 @router.get("/{uid}")
@@ -48,16 +80,15 @@ async def get_application(uid: str):
         for quote in application.quotes:
             if not quote.refreshed:
                 connector_class = io.get_class(
-                    f"models.providers.{quote.parameters.provider_short_name}.Connector",
-                    leading_dots=2,
+                    f"..models.providers.{quote.parameters.provider_short_name}.Connector"
                 )
                 connector = await connector_class.from_quote(quote)
                 await connector.get_quote()
-                connector.update_quote(quote)
+                connector.update_object(quote)
                 await quote.update_db()
 
-    response_application = application.to_dto()
-    return response_application
+    response = application.to_dto()
+    return response
 
     # # TODO start building up the response again
     # application_uid = f"app_{KsuidMs()}"

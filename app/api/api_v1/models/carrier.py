@@ -23,16 +23,20 @@ class CarrierRequestDTO(BaseCarrier):
     # if they have a UID, yay they use it
     # if not, they need name and either NAIC code or address(es)
     uid: Optional[str]
-    addresses: Optional[address.AddressDTO]
+    addresses: Optional[address.AddressesDTO]
 
-    @validator("name")
-    def has_name(cls, v, values):
-        if not values.get("uid", None):
+    def __init__(self, **data):
+        # TODO CLEANING consider how to do multi-field validation nicely
+        # the way I was doing validation was not working here
+        # the `values` argument only includes fields that have already been validated
+        # https://docs.pydantic.dev/usage/validators/
+        super().__init__(**data)
+        if self.uid:
             enough = False
             for field in ["name", "naic_code"]:
-                if values.get(field, None):
+                if getattr(self, field):
                     enough = True
-            if not v:
+            if not getattr(self, "name"):
                 enough = False
             if not enough:
                 raise ValueError(
@@ -40,7 +44,6 @@ class CarrierRequestDTO(BaseCarrier):
                     "you must include a name and either its NAIC code "
                     "or its business address."
                 )
-            return v
 
 
 class CarrierResponseDTO(BaseCarrier):
@@ -57,6 +60,17 @@ class Carrier(BaseCarrier):
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
 
+    def __init__(self, **data):
+        """
+        This class is internal-only.
+        So there is no harm in allowing its constructor to set private attributes.
+        """
+        super().__init__(**data)
+        for private_attribute in ["parent", "new", "synced_with_db"]:
+            if private_attribute in data:
+                setattr(self, f"_{private_attribute}", data[private_attribute])
+        return
+
     def to_dto(self) -> CarrierResponseDTO:
         """Create a response DTO out of this object."""
         return CarrierResponseDTO(**self.dict())
@@ -71,13 +85,19 @@ class Carrier(BaseCarrier):
             return None
 
         if isinstance(obj, NewCarrierDTO):
-            this = cls(uid=f"carr_{KsuidMs()}", **obj.dict())
+            d = {"uid": f"carr_{KsuidMs()}", **dict(obj)}
+            if obj.addresses:
+                d["addresses"] = address.Addresses.from_dto(obj.addresses)
+            this = cls(**d)
             this._new = True
             this._synced_with_db = False
         else:
             # there is no patch request
             # so incoming carrier requests can just be read from the database
-            this = cls(**obj.dict())
+            d = dict(obj)
+            if obj.addresses:
+                d["addresses"] = address.Addresses.from_dto(obj.addresses)
+            this = cls(**d)
             record = await this.get_record()
             if not record:
                 raise HTTPException(
@@ -91,10 +111,9 @@ class Carrier(BaseCarrier):
 
     @classmethod
     async def from_uid(cls, uid: str):
-        this = cls(uid=uid)
+        this = cls(uid=uid, new=False)
         this_record = await this.get_record()
         this.update_from_record(this_record)
-        this._new = False
         this._synced_with_db = True
         return this
 
@@ -121,6 +140,8 @@ class Carrier(BaseCarrier):
         """
         translations = {f"carrier_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
+        if d.get("addresses", None):
+            d["addresses"] = address.Addresses(**d["addresses"])
         for k, v in d.items():
             setattr(self, k, v)
         self._synced_with_db = None
@@ -133,9 +154,9 @@ class Carrier(BaseCarrier):
         """
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                if self._has_new_uid:
+                if self.new:
                     # is it really new? or have we seen this person before?
-                    record = await cursor.execute(
+                    await cursor.execute(
                         """
                         SELECT *
                         FROM reference.carrier
@@ -152,14 +173,14 @@ class Carrier(BaseCarrier):
                             "business_zip": self.addresses.business.zip,
                             "business_canonical": self.addresses.business.canonical,
                         },
-                    ).fetchone()
-                    return record
+                    )
+                    return await cursor.fetchone()
 
-                record = await cursor.execute(
+                await cursor.execute(
                     "select * from reference.carrier where carrier_uid = %(uid)s;",
                     {"uid": self.uid},
-                ).fetchone()
-        return record
+                )
+                return await cursor.fetchone()
 
     def to_record(self) -> Any:
         """Create a dictionary shaped like a database record out of this object."""

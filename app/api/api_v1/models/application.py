@@ -1,3 +1,4 @@
+import json
 from typing import Literal, Optional, Any, Union
 from pydantic import Field, validator, PrivateAttr
 from psycopg.rows import dict_row
@@ -37,7 +38,7 @@ class NewApplicationDTO(base.PavoBase):
 
 
 class PatchApplicationDTO(base.PavoBase):
-    uid: str
+    uid: Optional[str]
     # NOTE they cannot update the agency_uid, the partner_uid, the type, or the insured
     # that would be ridiculous
     # if they want to update an insured or a policy,
@@ -53,6 +54,10 @@ class PatchApplicationDTO(base.PavoBase):
     @validator("intermediaries")
     def validate_intermediary_numbering(cls, v):
         return check_intermediary_numbering(v)
+
+    def add_uid(self, uid: str):
+        self.uid = uid
+        return
 
 
 class ApplicationResponseDTO(base.PavoBase):
@@ -70,6 +75,12 @@ class ApplicationResponseDTO(base.PavoBase):
 
 
 class Application(base.PavoBase):
+    # TODO!! validate somewhere that every policy has a carrier
+    # on either the policy level or (with carrier_same_as_application=True) the application level
+    # I wish this could just be a rule like you'd have with a rules engine
+    # maybe set it as a database trigger when either the application or the policy table is changed
+    # if all else fails, we really could just change tacks and always store it at the policy level
+    # it would be annoying though because the user is thinking of it differently; I don't like that
     uid: Optional[str]
     partner_uid: Optional[str]
     agency_uid: Optional[str]
@@ -82,8 +93,20 @@ class Application(base.PavoBase):
     quotes: Optional[list[qt.Quote]]
     abandoned: Optional[bool]
     ga_short_name: Optional[str]
+    ga_intermediary_uid: Optional[str]
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
+
+    def __init__(self, **data):
+        """
+        This class is internal-only.
+        So there is no harm in allowing its constructor to set private attributes.
+        """
+        super().__init__(**data)
+        for private_attribute in ["new", "synced_with_db"]:
+            if private_attribute in data:
+                setattr(self, f"_{private_attribute}", data[private_attribute])
+        return
 
     def to_dto(self) -> ApplicationResponseDTO:
         """Create a response DTO from an Application object."""
@@ -108,11 +131,12 @@ class Application(base.PavoBase):
         if isinstance(obj, NewApplicationDTO):
             # verify the agent UID and snag the GA short name if there is one
             # it comes handy for grabbing credentials when we get the quote
-            agency = agcy.Agency.from_dto(obj.agency_uid)
+            agency = await agcy.Agency.from_uid(obj.agency_uid)
 
             # populate a dictionary and create the object
             d = dict(obj)
             d["ga_short_name"] = agency.ga_short_name
+            d["ga_intermediary_uid"] = agency.ga_intermediary_uid
             d["uid"] = f"app_{KsuidMs()}"
             d["insured"] = insd.Insured.from_dto(obj.insured)
             if obj.carrier:
@@ -122,7 +146,9 @@ class Application(base.PavoBase):
                     await inty.NumberedIntermediary.from_dto(this)
                     for this in obj.intermediaries
                 ]
-            d["policies"] = [pol.Policy.from_dto(this) for this in obj.policies]
+            d["policies"] = [await pol.Policy.from_dto(this) for this in obj.policies]
+            if obj.fees:
+                d["fees"] = [fee.ApplicationLevelFee(this) for this in obj.fees]
             this = cls(**d)
 
             # tell all the children about their parent
@@ -134,12 +160,16 @@ class Application(base.PavoBase):
                     intermediary._parent = this
             for policy in this.policies:
                 policy._parent = this
+                policy.application_uid = this.uid
             this._new = True
             this._synced_with_db = False
         else:
             assert isinstance(
                 obj, PatchApplicationDTO
             ), "application DTO should be POST or PATCH"
+            assert (
+                obj.uid is not None
+            ), "must add uid before creating an Application object"
 
             # populate a dictionary and create the object
             d = {k: v for k, v in dict(obj).items() if v is not None}
@@ -153,7 +183,11 @@ class Application(base.PavoBase):
                     for this in obj.intermediaries
                 ]
             if obj.policies:
-                d["policies"] = [pol.Policy.from_dto(this) for this in obj.policies]
+                d["policies"] = [
+                    await pol.Policy.from_dto(this) for this in obj.policies
+                ]
+            if obj.fees:
+                d["fees"] = [fee.ApplicationLevelFee(this) for this in obj.fees]
             this = cls(**d)
 
             # tell all the children about their parent
@@ -173,10 +207,9 @@ class Application(base.PavoBase):
 
     @classmethod
     async def from_uid(cls, uid: str):
-        this = cls(uid=uid)
+        this = cls(uid=uid, new=False)
         this_record = await this.get_record()
         await this.update_from_record(this_record)
-        this._new = False
         this._synced_with_db = True
         return this
 
@@ -192,7 +225,8 @@ class Application(base.PavoBase):
         it's just a pointer to which intermediaries are placed how on the application.
         """
         record = self.to_record()
-        record.pop("ga_short_name", None)
+        for skip in ["ga_short_name", "ga_intermediary_uid"]:
+            record.pop(skip, None)
         query = db.insert(record.keys(), "funnel", "application")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
@@ -228,6 +262,8 @@ class Application(base.PavoBase):
         so those *are* handled here. (At least as currently conceived.)
         """
         record = self.to_record()
+        for skip in ["ga_short_name", "ga_intermediary_uid"]:
+            record.pop(skip, None)
         query = db.update(record.keys(), "application_uid", "funnel", "application")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
@@ -314,9 +350,11 @@ class Application(base.PavoBase):
         """
         translations = {"application_uid": "uid", "application_type": "type"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        d["insured"] = await insd.Insured.from_uid(record["insured_uid"])
-        d["carrier"] = await carr.Carrier.from_uid(record["carrier_uid"])
-        if d["fees"]:
+        if d.get("insured", None):
+            d["insured"] = await insd.Insured.from_uid(record["insured_uid"])
+        if d.get("carrier", None):
+            d["carrier"] = await carr.Carrier.from_uid(record["carrier_uid"])
+        if d.get("fees", None):
             d["fees"] = [fee.ApplicationLevelFee(this) for this in d["fees"]]
         for k, v in d.items():
             setattr(self, k, v)
@@ -371,15 +409,21 @@ class Application(base.PavoBase):
         assert self.uid is not None, "must have application UID to populate from DB"
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                record = await cursor.execute(
+                await cursor.execute(
                     """
-                    select *
-                    from funnel.application
-                    where application_uid = %(uid)s;
+                    select app.*
+                        , ga.short_name as ga_short_name
+                        , ga.intermediary_uid as ga_intermediary_uid
+                    from funnel.application app
+                        left join reference.agency agcy
+                            on app.agency_uid = agcy.agency_uid
+                        left join reference.general_agency ga
+                            on agcy.ga_uid = ga.ga_uid
+                    where app.application_uid = %(uid)s;
                     """,
                     {"uid": self.uid},
-                ).fetchone()
-                return record
+                )
+                return await cursor.fetchone()
 
     def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
@@ -390,7 +434,7 @@ class Application(base.PavoBase):
 
         # build the record, and return it
         record = {field: getattr(self, field) for field in simple_fields}
-        for k, v in renamed_fields:
+        for k, v in renamed_fields.items():
             record[v] = getattr(self, k)
         for field in need_uids:
             record[f"{field}_uid"] = getattr(self, field).uid
@@ -418,8 +462,8 @@ class Application(base.PavoBase):
     def get_policy(self, policy_uid: str) -> Optional[pol.Policy]:
         if not self.policies:
             return None
-        these = {this.policy_uid: this for this in self.policies}
-        return these.get(policy_uid, None)
+        policies = {policy.uid: policy for policy in self.policies}
+        return policies.get(policy_uid, None)
 
     def get_intermediary(self, placement: int) -> Optional[inty.NumberedIntermediary]:
         if not self.intermediaries:

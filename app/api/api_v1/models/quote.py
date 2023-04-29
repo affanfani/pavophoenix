@@ -1,5 +1,5 @@
 from typing import Optional, Any, Generator
-import decimal, json
+import decimal, json, asyncio
 from datetime import date
 from pydantic import Field, PrivateAttr, HttpUrl
 from psycopg.rows import dict_row
@@ -65,7 +65,7 @@ class BaseQuote(base.PavoBase):
 
 class QuoteResponseDTO(BaseQuote):
     provider: Optional[str]
-    quote_terms = Optional[QuoteTermsResponseDTO] = Field(alias="quoteTerms")
+    quote_terms: Optional[QuoteTermsResponseDTO] = Field(alias="quoteTerms")
     policies: Optional[list[pq.PolicyQuoteResponseDTO]]
 
 
@@ -77,13 +77,28 @@ class Quote(BaseQuote):
     errored: Optional[bool]
     error_details: Optional[Any]
     refreshed: Optional[bool]
-    quote_terms = Optional[QuoteTerms]
+    quote_terms: Optional[QuoteTerms]
     policies: Optional[list[pq.PolicyQuote]]
     # NOTE external_id is from the provider, not the client
     external_id: Optional[str]
-    _parent: Optional[appl.Application] = PrivateAttr()
+    _parent: Optional[Any] = PrivateAttr()
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
+
+    class Config:
+        # NOTE required because _parent is type Any
+        arbitrary_types_allowed = True
+
+    def __init__(self, **data):
+        """
+        This class is internal-only.
+        So there is no harm in allowing its constructor to set private attributes.
+        """
+        super().__init__(**data)
+        for private_attribute in ["parent", "new", "synced_with_db"]:
+            if private_attribute in data:
+                setattr(self, f"_{private_attribute}", data[private_attribute])
+        return
 
     def to_dto(self) -> QuoteResponseDTO:
         d = self.dict()
@@ -101,15 +116,7 @@ class Quote(BaseQuote):
     # we generate these ourselves. (see below!)
 
     @classmethod
-    async def yield_from_application(cls, obj: appl.Application) -> Generator:
-        # NOTE I'm not entirely sure I'm using `async for` correctly here
-        # BUT also note that `qp.generate_quote_parameters()` is not async each time
-        # it's async at startup to pull the records, and the rest just loops through them
-        async for quote_parameters in qp.generate_quote_parameters(obj):
-            yield cls.from_application(obj, quote_params=quote_parameters)
-
-    @classmethod
-    def from_application(cls, obj: appl.Application, quote_params: qp.QuoteParameters):
+    def from_application(cls, obj: Any, quote_params: qp.QuoteParameters):
         """
         Create a Quote object out of an application and quote parameters.
         """
@@ -129,6 +136,8 @@ class Quote(BaseQuote):
             # depending on the answer, maybe set the booleans here or in the defaults above.
         }
         this = cls(**d)
+        for policy_quote in this.policies:
+            policy_quote._parent = this
         this._parent = obj
         this._new = True
         this._synced_with_db = False
@@ -136,10 +145,9 @@ class Quote(BaseQuote):
 
     @classmethod
     async def from_uid(cls, uid: str):
-        this = cls(uid=uid)
+        this = cls(uid=uid, new=False)
         this_record = await this.get_record()
         await this.update_from_record(this_record)
-        this._new = False
         this._synced_with_db = True
         return this
 
@@ -209,8 +217,28 @@ class Quote(BaseQuote):
         use this to update your Quote object with the values in the dictionary.
         Unsets `_synced_with_db`; technically we can't know this from a detached record.
         """
+        # NOTE LATER CONSIDER REFACTOR:
+        # throughout, I use the pattern of cls.from_uid(uid):
+        # it first creates a barebones class instance with just the UID,
+        # and then updates it with the details from a record pulled from the DB.
+        # I painted myself into this approach. 🎨
+        # I got there because I'd made self.get_record() an object method,
+        # instead of a class method.
+        # because of that I had to first create an instance of the class
+        # from which to even call self.get_record(),
+        # and then I could update that record.
+        # a much better pattern would probably be to simply make cls.get_record() a class method,
+        # and then use cls.from_record() and be done.
+        # FastAPI makes it very convenient to recursively turn a dictionary into a class.
+        # it's beautiful. ✨ (actually maybe it's pydantic that does it. tomayto tomahto. 🍅)
+        # if I'm updating the class after the fact though, I have to do all this myself.
+        # that's bad code smell 🐟, and puts more work on our code base.
         translations = {"quote_uid": "uid", "quote_parameters": "parameters"}
         d = {translations.get(k, k): v for k, v in record.items()}
+        if d.get("quote_parameters", None):
+            d["quote_parameters"] = qp.QuoteParameters(**d["quote_parameters"])
+        if d.get("quote_terms", None):
+            d["quote_terms"] = QuoteTerms(**d["quote_terms"])
         for k, v in d.items():
             setattr(self, k, v)
         if update_policy_quotes:
@@ -242,11 +270,11 @@ class Quote(BaseQuote):
         assert self.uid is not None, "must have quote UID to populate from DB"
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                record = await cursor.execute(
+                await cursor.execute(
                     "select * from funnel.quote where quote_uid = %(uid)s;",
                     {"uid": self.uid},
-                ).fetchone()
-                return record
+                )
+                return await cursor.fetchone()
 
     async def get_policy_quote_records(self) -> Optional[dict]:
         """
@@ -259,11 +287,11 @@ class Quote(BaseQuote):
         ), "must have quote UID to retrieve quote policy records from the database"
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                records = await cursor.execute(
+                await cursor.execute(
                     "select * from funnel.policy_quote where quote_uid = %(uid)s;",
                     {"uid": self.uid},
-                ).fetchall()
-        return None if not len(records) else records
+                )
+                return await cursor.fetchall()
 
     def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
@@ -313,10 +341,11 @@ async def get_agreements(quote_uid: str) -> Agreements:
     # consider another word internally?
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            record = await cursor.execute(
+            await cursor.execute(
                 "select * from funnel.quote where quote_uid = %(quote_uid)s;",
                 {"quote_uid": quote_uid},
-            ).fetchone()
+            )
+            record = cursor.fetchone()
     if record:
         return Agreements(**record["agreements"])
     return Agreements()
@@ -329,11 +358,11 @@ async def get_quote_records(application_uid: str) -> list[dict[str, Any]]:
     """
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            records = await cursor.execute(
+            await cursor.execute(
                 "select * from funnel.quote where application_uid = %(application_uid)s;",
                 {"application_uid": application_uid},
-            ).fetchall()
-    return records
+            )
+            return await cursor.fetchall()
 
 
 async def mark_quote_accepted(quote_uid: str):
