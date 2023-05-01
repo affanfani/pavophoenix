@@ -4,4 +4,4 @@
 test/
 scrap/
 venv/
-libpostal/
+libpostal/*
