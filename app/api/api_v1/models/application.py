@@ -19,12 +19,12 @@ from ..models import (
 # but everything changed from one subclass to the next
 
 
-class NewApplicationDTO(base.PavoBase):
+class NewApplicationDTO(base.DTO):
     # currently call calls come from Dais
     # in the near future, all calls will come from partners
     # long-term, some may not; so partner_uid is optional.
-    partner_uid: Optional[str] = Field(alias="partnerUID")
-    agency_uid: str = Field(alias="agencyUID")
+    partner_uid: Optional[str]
+    agency_uid: str
     type: Literal["Commercial", "Personal"]
     insured: insd.InsuredRequestDTO
     carrier: Optional[carr.CarrierRequestDTO]
@@ -37,7 +37,7 @@ class NewApplicationDTO(base.PavoBase):
         return check_intermediary_numbering(v)
 
 
-class PatchApplicationDTO(base.PavoBase):
+class PatchApplicationDTO(base.DTO):
     uid: Optional[str]
     # NOTE they cannot update the agency_uid, the partner_uid, the type, or the insured
     # that would be ridiculous
@@ -60,7 +60,7 @@ class PatchApplicationDTO(base.PavoBase):
         return
 
 
-class ApplicationResponseDTO(base.PavoBase):
+class ApplicationResponseDTO(base.DTO):
     uid: Optional[str]
     partner_uid: Optional[str]
     agency_uid: Optional[str]
@@ -693,7 +693,7 @@ def check_intermediary_numbering(
 #     return application
 
 
-# class PatchApplicationDTO(base.PavoBase):
+# class PatchApplicationDTO(base.DTO):
 #     uid: str
 #     # disallowing changes to the partner and agency for now
 #     carrier: Optional[carrier.RequestCarrier]

@@ -21,7 +21,7 @@ class PolicyLevelFee(base.PavoBase):
     amount: Optional[decimal.Decimal]
 
 
-class PolicyLevelFeeResponseDTO(PolicyLevelFee):
+class PolicyLevelFeeResponseDTO(PolicyLevelFee, base.DTO):
     # why not subclass the internal class and add defaults?
     amount: Optional[decimal.Decimal] = 0
 
@@ -61,7 +61,7 @@ class ApplicationLevelFee(base.PavoBase):
     amount: Optional[decimal.Decimal]
 
 
-class ApplicationLevelFeeResponseDTO(ApplicationLevelFee):
+class ApplicationLevelFeeResponseDTO(ApplicationLevelFee, base.DTO):
     # why not subclass the internal class and add defaults?
     amount: Optional[decimal.Decimal] = 0
 

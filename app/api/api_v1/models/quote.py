@@ -4,7 +4,7 @@ from datetime import date
 from pydantic import Field, PrivateAttr, HttpUrl
 from psycopg.rows import dict_row
 from ksuid import KsuidMs
-from app.utils import db, io
+from app.utils import db
 from . import (
     base,
     fee,
@@ -20,19 +20,23 @@ from . import (
 # but quotes import applications. at least that's what I'm trying for the moment.
 
 
-class QuoteTermsResponseDTO(base.PavoBase):
+class QuoteTermsResponseDTO(base.DTO):
     fees: Optional[list[fee.ApplicationLevelFeeQuote]]
-    due_at_signing: Optional[decimal.Decimal] = Field(alias="dueAtSigning")
-    amount_financed: Optional[decimal.Decimal] = Field(alias="amountFinanced")
-    # TODO NOW change this from number_payments to number_of_payments
-    # and let Dais know about the change
-    number_of_payments: Optional[int] = Field(alias="numberOfPayments")
-    payment_amount: Optional[decimal.Decimal] = Field(alias="paymentAmount")
-    first_payment_due: Optional[date] = Field(alias="firstPaymentDue")
+    due_at_signing: Optional[decimal.Decimal]
+    amount_financed: Optional[decimal.Decimal]
+    number_of_payments: Optional[int]
+    payment_amount: Optional[decimal.Decimal]
+    first_payment_due: Optional[date]
 
 
-class QuoteTerms(QuoteTermsResponseDTO):
+class QuoteTerms(base.PavoBase):
     # we can always remove fields later if they're not interesting
+    fees: Optional[list[fee.ApplicationLevelFeeQuote]]
+    due_at_signing: Optional[decimal.Decimal]
+    amount_financed: Optional[decimal.Decimal]
+    number_of_payments: Optional[int]
+    payment_amount: Optional[decimal.Decimal]
+    first_payment_due: Optional[date]
     base_interest_rate: Optional[decimal.Decimal]
     interest_rate: Optional[decimal.Decimal]
     finance_charge: Optional[decimal.Decimal]
@@ -63,9 +67,9 @@ class BaseQuote(base.PavoBase):
     agreements: Optional[Agreements]
 
 
-class QuoteResponseDTO(BaseQuote):
+class QuoteResponseDTO(BaseQuote, base.DTO):
     provider: Optional[str]
-    quote_terms: Optional[QuoteTermsResponseDTO] = Field(alias="quoteTerms")
+    quote_terms: Optional[QuoteTermsResponseDTO]
     policies: Optional[list[pq.PolicyQuoteResponseDTO]]
 
 
@@ -109,7 +113,7 @@ class Quote(BaseQuote):
             d["policies"] = [pq.PolicyQuote.to_dto(policy) for policy in self.policies]
         if isinstance(self.please_verify, dict):
             for v in self.please_verify.values():
-                v = [io.snake_to_camel(field) for field in v]
+                v = [base.snake_to_camel(field) for field in v]
         return QuoteResponseDTO(**d)
 
     # NOTE no from_dto() method; there is no request DTO.

@@ -13,14 +13,14 @@ class BaseAgency:
     # addresses and contact are added in subclasses
 
 
-class NewAgencyDTO(base.PavoBase):
+class NewAgencyDTO(base.DTO):
     name: str
     addresses: address.AddressesDTO
     contact: contact.ReachableContactRequestDTO
     ga_uid: Optional[str] = Field(alias="generalAgencyUID")
 
 
-class AgencyResponseDTO(base.PavoBase):
+class AgencyResponseDTO(base.DTO):
     uid: str
     name: str
     addresses: address.AddressesDTO

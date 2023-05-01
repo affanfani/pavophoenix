@@ -38,25 +38,3 @@ def __import_this(thing: str) -> Any:
     package_name = ".".join(__name__.split(".")[:-1])
     module = importlib.import_module(module_name, package=package_name)
     return getattr(module, thing_name)
-
-
-def snake_to_camel(snake_str: str) -> str:
-    """
-    Take a string in snake_case and convert it to camelCase.
-    Will not work for dunder or sunder variable names.
-    """
-    components = snake_str.split("_")
-    # simply capitalize the first letter of each component except the first one
-    return "".join(__camel_generator(components))
-
-
-def __camel_generator(components: list[str]) -> Generator[str, None, None]:
-    yield components[0]
-    for component in components[1:]:
-        if component.upper() in __abbreviations:
-            yield component.upper()
-        else:
-            yield component.title()
-
-
-__abbreviations = ["UID", "GUID"]

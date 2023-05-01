@@ -9,17 +9,17 @@ from . import base, address
 
 class BaseCarrier(base.PavoBase):
     name: Optional[str]
-    naic_code: Optional[str] = Field(alias="naicCode")
+    naic_code: Optional[str]
     # uid and addresses are added in subclasses
 
 
-class NewCarrierDTO(base.PavoBase):
+class NewCarrierDTO(base.DTO):
     name: str
-    naic_code: str = Field(alias="naicCode")
+    naic_code: str
     addresses: address.AddressesDTO
 
 
-class CarrierRequestDTO(BaseCarrier):
+class CarrierRequestDTO(BaseCarrier, base.DTO):
     # if they have a UID, yay they use it
     # if not, they need name and either NAIC code or address(es)
     uid: Optional[str]
@@ -46,10 +46,10 @@ class CarrierRequestDTO(BaseCarrier):
                 )
 
 
-class CarrierResponseDTO(BaseCarrier):
+class CarrierResponseDTO(BaseCarrier, base.DTO):
     uid: str
     name: str
-    naic_code: str = Field(alias="naicCode")
+    naic_code: str
     addresses: address.AddressesDTO
 
 

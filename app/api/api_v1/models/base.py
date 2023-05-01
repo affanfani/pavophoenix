@@ -5,6 +5,16 @@ from typing import Any, Union, Generator
 from pydantic import BaseModel
 
 
+def snake_to_camel(snake_str: str) -> str:
+    """
+    Take a string in snake_case and convert it to camelCase.
+    Will not work for dunder or sunder variable names.
+    """
+    components = snake_str.split("_")
+    # simply capitalize the first letter of each component except the first one
+    return "".join(__camel_generator(components))
+
+
 class PavoBase(BaseModel):
     """
     A Pydantic BaseModel class with an overridden dict method that excludes None values in the response.
@@ -79,6 +89,22 @@ class PavoBase(BaseModel):
                 yield item
 
 
+class DTO(PavoBase):
+    """
+    Makes everything camelCase!
+    Without either gumming up our internals or requiring us to specify everywhere.
+    Easy to override for a particular field with `my_field: my_type = Field(alias="myAlias")`;
+    see https://docs.pydantic.dev/latest/usage/model_config/#alias-precedence
+
+    Thanks to the internet and to Ahmed Nafies:
+    https://medium.com/analytics-vidhya/camel-case-models-with-fast-api-and-pydantic-5a8acb6c0eee
+    """
+
+    class Config:
+        alias_generator = snake_to_camel
+        allow_population_by_field_name = True
+
+
 # FOR REFERENCE on self.to_record() above:
 # for objects like contact and addresses we use self.json() (see those classes for examples)
 # if that does not work, here is the backup code from my original code
@@ -115,3 +141,15 @@ class FixJSON(json.JSONEncoder):
             # this will do for now
             return str(obj)
         return json.JSONEncoder.default(self, obj)
+
+
+def __camel_generator(components: list[str]) -> Generator[str, None, None]:
+    yield components[0]
+    for component in components[1:]:
+        if component.upper() in __abbreviations:
+            yield component.upper()
+        else:
+            yield component.title()
+
+
+__abbreviations = ["UID", "GUID"]

@@ -2,15 +2,15 @@ import decimal, json
 from typing import Optional, Any, Generator
 from pydantic import Field, PrivateAttr
 from psycopg.rows import dict_row
-from app.utils import db, io
+from app.utils import db
 from . import base, fee
 
 
-class PolicyQuoteResponseDTO(base.PavoBase):
-    policy_uid: Optional[str] = Field(alias="policyUID")
+class PolicyQuoteResponseDTO(base.DTO):
+    policy_uid: Optional[str]
     fees: Optional[list[fee.PolicyLevelFeeQuote]]
-    due_at_signing: Optional[decimal.Decimal] = Field(alias="dueAtSigning")
-    amount_financed: Optional[decimal.Decimal] = Field(alias="amountFinanced")
+    due_at_signing: Optional[decimal.Decimal]
+    amount_financed: Optional[decimal.Decimal]
     defaulted: Optional[dict[str, Any]]
 
 
@@ -45,7 +45,7 @@ class PolicyQuote(base.PavoBase):
         d = self.dict()
         if isinstance(self.defaulted, dict):
             d["defaulted"] = {
-                io.snake_to_camel(k): v for k, v in d["defaulted"].items()
+                base.snake_to_camel(k): v for k, v in d["defaulted"].items()
             }
         return PolicyQuoteResponseDTO(**d)
 

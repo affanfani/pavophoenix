@@ -13,7 +13,7 @@ class BaseContact(base.PavoBase):
     email: Optional[EmailStr]
 
 
-class ContactRequestDTO(BaseContact):
+class ContactRequestDTO(BaseContact, base.DTO):
     @validator("phone", "fax")
     def check_phone(cls, v):
         return validate_phone(v)
@@ -36,7 +36,7 @@ class ReachableContactRequestDTO(ContactRequestDTO):
     email: EmailStr
 
 
-class ContactResponseDTO(BaseContact):
+class ContactResponseDTO(BaseContact, base.DTO):
     # no difference from internal really
     # JONAH genuinely curious your thinking: is there value in just following a pattern? DTOs in and out, thing itself in the middle?
     pass

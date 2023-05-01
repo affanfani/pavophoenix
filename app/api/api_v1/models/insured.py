@@ -15,7 +15,7 @@ class BaseInsured(base.PavoBase):
     # addresses and contact are added in subclasses
 
 
-class InsuredRequestDTO(BaseInsured):
+class InsuredRequestDTO(BaseInsured, base.DTO):
     # JONAH we do need to validate fields on incoming insureds
     # see below though, not hard
     addresses: Optional[address.InsuredAddressesRequestDTO]
@@ -36,7 +36,7 @@ class InsuredRequestDTO(BaseInsured):
                     )
 
 
-class InsuredPatchDTO(BaseInsured):
+class InsuredPatchDTO(BaseInsured, base.DTO):
     """
     When patching addresses or contact information,
     please patch *all addresses* or the *entire contact* at once.
@@ -52,7 +52,7 @@ class InsuredPatchDTO(BaseInsured):
         self.uid = uid
 
 
-class InsuredResponseDTO(BaseInsured):
+class InsuredResponseDTO(BaseInsured, base.DTO):
     uid: str
     addresses: Optional[address.InsuredAddressesResponseDTO]
     contact: Optional[contact.ReachableContactResponseDTO]

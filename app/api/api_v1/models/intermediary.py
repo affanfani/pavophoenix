@@ -13,14 +13,14 @@ class BaseIntermediary(base.PavoBase):
     # uid, addresses, contact, and placement are added in subclasses
 
 
-class NewIntermediaryDTO(base.PavoBase):
+class NewIntermediaryDTO(base.DTO):
     # only requiring the contact to be reachable here, on initial intake
     name: str
     addresses: address.AddressesDTO
     contact: contact.ReachableContactRequestDTO
 
 
-class IntermediaryRequestDTO(BaseIntermediary):
+class IntermediaryRequestDTO(BaseIntermediary, base.DTO):
     # if they have a UID, yay they use it
     # if not, they need name and address(es)
     # NOTE we do not check or require contact info for such cases
@@ -46,7 +46,7 @@ class NumberedIntermediaryRequestDTO(IntermediaryRequestDTO):
     placement: Optional[int] = 1  # numbering starts from the agent
 
 
-class IntermediaryResponseDTO(BaseIntermediary):
+class IntermediaryResponseDTO(BaseIntermediary, base.DTO):
     uid: str
     name: str
     addresses: address.AddressesDTO

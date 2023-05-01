@@ -30,7 +30,7 @@ class BasePolicy(base.PavoBase):
     custom_guid: Optional[str]
 
 
-class NewPolicyDTO(BasePolicy):
+class NewPolicyDTO(BasePolicy, base.DTO):
     carrier_same_as_application: Optional[bool] = Field(
         alias="carrierSameAsApplication"
     )
@@ -41,9 +41,9 @@ class NewPolicyDTO(BasePolicy):
         alias="intermediariesSameAsApplication"
     )
     intermediaries: Optional[list[inty.IntermediaryRequestDTO]]
-    inception_date: date = Field(alias="inceptionDate")
-    expiration_date: date = Field(alias="expirationDate")
-    policy_term: int = Field(alias="policyTerm")  # usually 12, but required
+    inception_date: date
+    expiration_date: date
+    policy_term: int  # usually 12, but required
     policy_term_unit: Optional[Literal["days", "months", "years"]] = Field(
         alias="policyTermUnit", default="months"
     )
@@ -52,10 +52,10 @@ class NewPolicyDTO(BasePolicy):
     minimum_earned_percent: Optional[decimal.Decimal] = Field(
         alias="minimumEarnedPercent"
     )
-    days_to_cancel: Optional[int] = Field(alias="daysToCancel")
-    has_short_rate_terms: Optional[bool] = Field(alias="hasShortRateTerms")
-    has_filings: Optional[bool] = Field(alias="hasFilings")
-    custom_guid: Optional[str] = Field(alias="customGUID")
+    days_to_cancel: Optional[int]
+    has_short_rate_terms: Optional[bool]
+    has_filings: Optional[bool]
+    custom_guid: Optional[str]
 
     def __init__(self, **data):
         # TODO CLEANING consider how to do multi-field validation nicely
@@ -77,7 +77,7 @@ class NewPolicyDTO(BasePolicy):
         return
 
 
-class PolicyResponseDTO(BasePolicy):
+class PolicyResponseDTO(BasePolicy, base.DTO):
     # same as NewPolicyDTO, but add UID and make everything optional
     # this allows us to reuse the field definitions in PatchPolicyDTO
     uid: Optional[str]
@@ -85,15 +85,15 @@ class PolicyResponseDTO(BasePolicy):
         alias="carrierSameAsApplication"
     )
     carrier: Optional[carr.CarrierResponseDTO]
-    policy_number: Optional[str] = Field(alias="policyNumber")
+    policy_number: Optional[str]
     lob: Optional[str]
     intermediaries_same_as_application: Optional[bool] = Field(
         alias="intermediariesSameAsApplication"
     )
     intermediaries: Optional[list[inty.IntermediaryResponseDTO]]
-    inception_date: Optional[date] = Field(alias="inceptionDate")
-    expiration_date: Optional[date] = Field(alias="expirationDate")
-    policy_term: Optional[int] = Field(alias="policyTerm")
+    inception_date: Optional[date]
+    expiration_date: Optional[date]
+    policy_term: Optional[int]
     policy_term_unit: Optional[Literal["days", "months", "years"]] = Field(
         alias="policyTermUnit"
     )
@@ -102,10 +102,10 @@ class PolicyResponseDTO(BasePolicy):
     minimum_earned_percent: Optional[decimal.Decimal] = Field(
         alias="minimumEarnedPercent"
     )
-    days_to_cancel: Optional[int] = Field(alias="daysToCancel")
-    has_short_rate_terms: Optional[bool] = Field(alias="hasShortRateTerms")
-    has_filings: Optional[bool] = Field(alias="hasFilings")
-    custom_guid: Optional[str] = Field(alias="customGUID")
+    days_to_cancel: Optional[int]
+    has_short_rate_terms: Optional[bool]
+    has_filings: Optional[bool]
+    custom_guid: Optional[str]
 
 
 class PatchPolicyDTO(PolicyResponseDTO):

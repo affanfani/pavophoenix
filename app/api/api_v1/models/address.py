@@ -150,7 +150,7 @@ class BaseAddress(base.PavoBase):
     zip: str
 
 
-class AddressDTO(BaseAddress):
+class AddressDTO(BaseAddress, base.DTO):
     # JONAH feel free to convince me on addresses having actual UIDs
     # to me, a UID means it also has its own place in the database
     # I just don't know that we need that for addresses?
@@ -196,13 +196,13 @@ class Address(BaseAddress):
         return AddressDTO(**self.dict())
 
 
-class AddressesDTO(base.PavoBase):
+class AddressesDTO(base.DTO):
     business: AddressDTO
     mailing: Optional[AddressDTO]
 
 
 class InsuredAddressesRequestDTO(AddressesDTO):
-    risk_matches_business_address: bool = Field(alias="riskMatchesBusinessAddress")
+    risk_matches_business_address: bool
     risk: Optional[AddressDTO]
 
     def __init__(self, **data):
