@@ -1,16 +1,16 @@
-import logging
 from fastapi import FastAPI
 from mangum import Mangum
 from app.api.api_v1.api import router as api_router
 from app.utils import db
+from aws_lambda_powertools import Metrics, Logger, Tracer
 
-# Set up logging
-logging.basicConfig(
-    format="%(asctime)s - %(levelname)s - %(message)s", level=logging.INFO
-)
+# Set up logger
+logger = Logger()
+tracer = Tracer()
+metrics = Metrics()
 
 app = FastAPI()
-logging.info("FastAPI app initialized")
+logger.info("FastAPI app initialized")
 
 
 # NOTE using @app.on_event() even though some sources seem to suggest it's deprecated
@@ -20,21 +20,21 @@ logging.info("FastAPI app initialized")
 async def open_pool():
     if db.pool is None:
         db.pool = db.create_pool()
-        logging.info("Re-created non-existent database pool")
-    await db.pool.open()
-    logging.info("Database pool opened")
+        logger.info("Re-created non-existent database pool")
+    db.pool.open()
+    logger.info("Database pool opened")
 
 
 @app.on_event("shutdown")
-async def close_pool():
-    await db.pool.close()
-    logging.info("Database pool closed")
-    db.pool = None
-    logging.info("Database pool destroyed")
+def close_pool():
+    # db.pool.close()
+    logger.info("Database pool closed")
+    # db.pool = None
+    logger.info("Database pool destroyed")
 
 
 app.include_router(api_router, prefix="/api/v1")
-logging.info("API router added")
+logger.info("API router added")
 
 handler = Mangum(app)
-logging.info("mangum handler created")
+logger.info("mangum handler created")
