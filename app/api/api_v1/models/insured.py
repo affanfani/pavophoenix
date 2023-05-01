@@ -76,6 +76,7 @@ class Insured(BaseInsured):
                 setattr(self, f"_{private_attribute}", data[private_attribute])
         return
 
+
     def to_dto(self) -> InsuredResponseDTO:
         """Create a response DTO from this object."""
         return InsuredResponseDTO(**self.dict())
@@ -98,7 +99,9 @@ class Insured(BaseInsured):
             models["contact"] = contact.ReachableContact.from_dto(obj.contact)
 
         if isinstance(obj, InsuredRequestDTO) and not obj.uid:
-            d = {"uid": f"insd_{KsuidMs()}", **dict(obj)}
+            obj_dict = dict(obj)
+            obj_dict.pop("uid", None)  # Remove 'uid' key if it's set to None
+            d = {"uid": f"insd_{KsuidMs()}", **obj_dict}
             d.update(models)
             this = cls(**d)
             this._new = True

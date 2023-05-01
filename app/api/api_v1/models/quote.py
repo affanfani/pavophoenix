@@ -1,4 +1,4 @@
-from typing import Optional, Any, Generator
+from typing import Dict, Optional, Any, Generator
 import decimal, json, asyncio
 from datetime import date
 from pydantic import Field, PrivateAttr, HttpUrl
@@ -62,7 +62,8 @@ class BaseQuote(base.PavoBase):
     uid: Optional[str]
     # NOTE provider, quote terms, and policies left for subclasses
     verified: Optional[bool]
-    please_verify: Optional[dict[str, list[str]]]
+    # please_verify: Optional[dict[str, list[str]]] for now Benjamin have a look
+    please_verify: Optional[Dict[str, Dict[str, Any]]]
     accepted: Optional[bool]
     agreements: Optional[Agreements]
 
@@ -166,7 +167,7 @@ class Quote(BaseQuote):
         query = db.insert(record.keys(), "funnel", "quote")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
+                # print("individual quote being saved",query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
         for policy_quote in self.policies:
@@ -185,7 +186,7 @@ class Quote(BaseQuote):
         query = db.update(record.keys(), "quote_uid", "funnel", "quote")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
+                # print(query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
         for policy_quote in self.policies:
@@ -349,7 +350,7 @@ async def get_agreements(quote_uid: str) -> Agreements:
                 "select * from funnel.quote where quote_uid = %(quote_uid)s;",
                 {"quote_uid": quote_uid},
             )
-            record = cursor.fetchone()
+            record = await cursor.fetchone()
     if record:
         return Agreements(**record["agreements"])
     return Agreements()

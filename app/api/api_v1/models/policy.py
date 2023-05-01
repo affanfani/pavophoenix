@@ -441,7 +441,12 @@ class Policy(BasePolicy):
         record = dict(self)
         for k, v in {"policy_uid": "uid", "lob_name": "lob"}.items():
             record[k] = record.pop(v)
-        record["carrier_uid"] = record.pop("carrier")["uid"]
+        if record["carrier"] is not None:
+            record["carrier_uid"] = record.pop("carrier")["uid"]
+        else:
+            # Handle the case where the carrier is None
+            record["carrier_uid"] = None
+            record.pop("carrier", None)
         record.pop("intermediaries", None)
         record["fees"] = fee.fees_to_record(record["fees"])
         return record

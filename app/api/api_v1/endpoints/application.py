@@ -57,7 +57,7 @@ async def post_application(
         print("Updated quote object with provider data")
 
         await quote.update_db()
-        print("Saved quote to database")
+        print("Saved quote to database", quote)
 
         # except Exception as e:
         #     print(f"Oops, something went wrong with this quote: {quote}")
@@ -65,6 +65,7 @@ async def post_application(
         #     print("Moving on to next quote...")
 
     response = new_application.to_dto()
+    
     print("Created response object:")
     print(response)
 

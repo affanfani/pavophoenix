@@ -235,16 +235,16 @@ class Application(base.PavoBase):
                 await connection.commit()
         if self.insured:
             if self.insured.new and not self.insured.synced_with_db:
-                self.insured.save_to_db()
+                await self.insured.save_to_db()
         if self.intermediaries:
             for this in self.intermediaries:
-                this.save_to_db()
+                await this.save_to_db()
         if self.policies:
             for policy in self.policies:
-                policy.save_to_db()
+                await policy.save_to_db()
         if self.quotes:
             for quote in self.quotes:
-                quote.save_to_db_and_update_policy_quote_ids()
+                await quote.save_to_db_and_update_policy_quote_ids()
         self._new = False
         self._synced_with_db = True
         return
@@ -430,7 +430,8 @@ class Application(base.PavoBase):
         # all the fields we need, split out. except fees; that's handled separately below.
         simple_fields = ["partner_uid", "agency_uid", "abandoned"]
         renamed_fields = {"uid": "application_uid", "type": "application_type"}
-        need_uids = ["insured", "carrier"]
+        # need_uids = ["insured", "carrier"]
+        need_uids = ["carrier"]
 
         # build the record, and return it
         record = {field: getattr(self, field) for field in simple_fields}
