@@ -20,11 +20,14 @@ async def generate_quote_parameters(
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
+                # TODO remove or alter the WHERE condition
+                # as we test more providers
                 """
                 select provider_uid
                     , provider_name
                     , short_name as provider_short_name
                 from reference.provider
+                where short_name = 'stetson';
                 """
             )
             async for record in cursor:

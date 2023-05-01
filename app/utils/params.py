@@ -1,7 +1,10 @@
-import os
+import os, re
 
 # import boto3
 # from botocore.config import Config
+
+# TODO THIS IS ONLY FOR WORKAROUND SEE BELOW
+__needs_underscore = re.compile("(?<!/)(ID|[A-Z][a-z])")
 
 
 # I have kept my code further down commented out as its not fully tested yet and i thought it would be better to leave yours in until i can validate that it works as it should. Unit testing AWS
@@ -15,8 +18,6 @@ async def get_parameters(prefix: str, params: list) -> dict:
 def pascal_to_macro(string):
     """
     Converts a string from PascalCase to MACRO_CASE.
-    **Just for now**, also converts `/` to `_` (while we're using `.env` rather than the parameter store).
-    See the # TODO below.
 
     Args:
         string (str): The string to convert.
@@ -24,17 +25,19 @@ def pascal_to_macro(string):
     Returns:
         str: The converted string.
     """
-    result = ""
-    for c in string:
-        if c == "/":
-            # TODO remove this initial IF statement
-            # to make it just normal pascal to macro
-            result += "_"
-        elif c.isupper():
-            result += "_" + c
-        else:
-            result += c.upper()
-    return result[1:]
+    # result = ""
+    # for c in string:
+    #     if c.isupper():
+    #         result += ("" if result.endswith("_") else "_") + c
+    #     else:
+    #         result += c.upper()
+    # return result
+    return __environ_workaround(string)
+
+
+def __environ_workaround(string):
+    result = __needs_underscore.sub(r"_\1", string).replace("/", "_").upper()
+    return result
 
 
 # session = boto3.Session(
