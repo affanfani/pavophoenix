@@ -1,45 +1,16 @@
-# NOTE all files in this directory should implement ProviderDTO, get_headers, and get_quote_request
-from app.utils import params
-from .. import quote
+# NOTE all files in this directory should implement Connector
 from ..systems import fp
 
 
-class ProviderDTO(fp.ProviderDTO):
-    @classmethod
-    def from_quote(cls, q: quote.Quote):
-        d = {}
-        d["headers"] = get_headers(q)
-        d["quote_request"] = get_quote_request(q)
-        return cls(**d)
+# NOTE if you need to change any default FinancePro translator classes, subclass them here.
+# be sure to check the docstring for the superclass for any other required changes.
+# they will be very clearly outlined.
 
 
-def get_headers(q: quote.Quote) -> fp.AuthHeaderDTO:
-    # TODO here implement a translation function from quote.Quote
-    # in some cases, for some providers, it depends only on the provider
-    # for other cases it depends on the GA as well
-    # we pass in the whole quote to make this logic flexible and future-proof
-    # we use q.parameters.provider_short_name to help avoid copy-paste errors
-    key_prefix = f"{q.parameters.provider_short_name}/{q.ga_short_name}"
-    login = params.get_parameters(
-        key_prefix,
-        [
-            "FirstName",
-            "LastName",
-            "Email",
-            "Phone",
-            "LoginName",
-            "LoginPassword",
-            "UserID",
-        ],
-    )
-    credentials = params.get_parameters(
-        key_prefix,
-        ["Key", "SiteID", "LogImport"],
-    )
-    credentials["Login"] = login
-    return fp.AuthHeaderDTO(**credentials)
+class Connector(fp.Connector):
+    """
+    If anything is different about how this particular provider works,
+    subclass it here.
+    """
 
-
-def get_quote_request(q: quote.Quote) -> fp.QuoteDTO:
-    # TODO here implement a translation function from quote.Quote
-    return
+    pass

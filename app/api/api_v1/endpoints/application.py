@@ -1,11 +1,7 @@
-import os
-from fastapi import APIRouter, HTTPException
-from ksuid import KsuidMs
-from ..db import partner, policy
-from ..models import application as app, agency, insured, carrier, intermediary
+import asyncio
+from fastapi import APIRouter
+from ..models import application as app, quote as qt, quote_parameters as qp
 from app.utils import io
-from app.utils.fp import get_quote_request, get_soap_headers
-
 
 router = APIRouter()
 
@@ -20,107 +16,173 @@ router = APIRouter()
 
 
 @router.post("/")
-async def post_application(application: app.ApplicationRequestDTO):
-    # TODO start building up the response again
-    application_uid = f"app_{KsuidMs()}"
+async def post_application(
+    application: app.NewApplicationDTO,
+) -> app.ApplicationResponseDTO:
+    print("Received new application:")
+    print(application)
 
-    # no need for a partner *object*, per se
-    # here we just check that this partner exists in the database
-    partner_uid = application.partner_uid
-    await partner.check_partner_in_db(partner_uid)
+    new_application = await app.Application.from_dto(application)
+    print("Created new application object:")
+    print(new_application)
 
-    # again here just check that the agency exists
-    # TODO: we will need to do more than that eventually.
-    # we need to know whether the agency has a general agency,
-    # and who that general agency is.
-    # because that will need to go on the policy.
-    this_agency = await agency.Agency.from_uid(application.agency_uid)
-    if not this_agency:
-        raise HTTPException(
-            status_code=404, detail=f"Agency '{application.agency_uid}' not found"
+    new_application.quotes = []
+    async for quote_params in qp.generate_quote_parameters(new_application):
+        quote = qt.Quote.from_application(new_application, quote_params=quote_params)
+        new_application.quotes.append(quote)
+
+    print("Generated quotes for application:")
+    print(new_application.quotes)
+
+    await new_application.save_to_db()
+    print("Saved application to database")
+
+    # TODO MEDIUM-PRIORITY should an async loop be done any differently?
+    for quote in new_application.quotes:
+        print(f"Processing quote: {quote}")
+
+        connector_class = io.get_class(
+            f"..models.providers.{quote.parameters.provider_short_name}.Connector"
         )
+        print(f"Retrieved connector class: {connector_class}")
 
-    type = application.type
+        # try:
+        connector = await connector_class.from_quote(quote)
+        print(f"Created connector object: {connector}")
 
-    this_insured = insured.Insured.from_dto(application.insured)
-    insured_record = this_insured.get_record()
-    if this_insured.has_new_uid:
-        if insured_record:
-            this_insured.update_from_record(insured_record)
-            this_insured.has_new_uid = False
-        else:
-            this_insured.save_to_db()
-    else:
-        this_insured.update_from_record(insured_record)
+        await connector.get_quote()
+        print("Retrieved quote data from provider")
 
-    # TODO BENJAMIN haven't checked to see what this does yet
-    get_quote_request(
-        application=app.ApplicationRequestDTO, soap_headers={}, pf_provider="Stetson"
-    )
+        connector.update_object(quote)
+        print("Updated quote object with provider data")
 
-    if application.carrier:
-        this_carrier = carrier.Carrier.from_dto(application.carrier)
-        carrier_record = this_carrier.get_record()
-        if carrier_record:
-            this_carrier.update_from_record(carrier_record)
-        else:
-            raise HTTPException(
-                status_code=404, detail=f"Carrier not found: {this_carrier.json()}"
-            )
-    else:
-        this_carrier = {"uid": None}
+        await quote.update_db()
+        print("Saved quote to database")
 
-    if application.intermediaries:
-        these_intermediaries = {
-            each_intermediary.placement: intermediary.Intermediary.from_dto(
-                each_intermediary
-            )
-            for each_intermediary in application.intermediaries
-        }
-        for v in these_intermediaries.values():
-            intermediary_record = v.get_record()
-            if intermediary_record:
-                v.update_from_record(intermediary_record)
-            else:
-                raise HTTPException(
-                    status_code=404, detail=f"Intermediary not found: {v.json()}"
+        # except Exception as e:
+        #     print(f"Oops, something went wrong with this quote: {quote}")
+        #     print(f"Error message: {e}")
+        #     print("Moving on to next quote...")
+
+    response = new_application.to_dto()
+    print("Created response object:")
+    print(response)
+
+    return response
+
+
+@router.get("/{uid}")
+async def get_application(uid: str):
+    application = await app.Application.from_uid(uid)
+
+    # TODO MEDIUM-PRIORITY should an async loop be done any differently?
+    if application.quotes:
+        for quote in application.quotes:
+            if not quote.refreshed:
+                connector_class = io.get_class(
+                    f"..models.providers.{quote.parameters.provider_short_name}.Connector"
                 )
-    else:
-        these_intermediaries = []
+                connector = await connector_class.from_quote(quote)
+                await connector.get_quote()
+                connector.update_object(quote)
+                await quote.update_db()
 
-    # These will ALWAYS come in fresh from the request or so i have been told so safe to always create them
-    # TODO BENJAMIN check for rogue attempts to patch policies
-    # TODO BENJAMIN take a look at this code
-    policy_uids = policy.save_policies_to_db(
-        application_uid=application_uid, policies=application.policies
-    )
+    response = application.to_dto()
+    return response
 
-    internal_application = app.InternalApplication(
-        partner_uid=partner_uid,
-        agency_uid=this_agency.uid,
-        type=type,
-        insured_uid=this_insured.uid,
-        carrier_uid=this_carrier.uid,
-        intermediary_uids=[
-            each_intermediary.uid for each_intermediary in these_intermediaries
-        ],
-        policy_uids=policy_uids,
-    )
+    # # TODO start building up the response again
+    # application_uid = f"app_{KsuidMs()}"
 
-    # TODO save it to the db at this stage.
+    # # no need for a partner *object*, per se
+    # # here we just check that this partner exists in the database
+    # partner_uid = application.partner_uid
+    # await partner.check_partner_in_db(partner_uid)
 
-    soap_headers = get_soap_headers(
-        login=os.environ.get("PARTNER_STETSON_ALT_LOGIN"),
-        key=os.environ.get("PARTNER_STETSON_ALT_KEY"),
-        password=os.environ.get("PARTNER_STETSON_ALT_PASSWORD"),
-    )
+    # # again here just check that the agency exists
+    # # TODO: we will need to do more than that eventually.
+    # # we need to know whether the agency has a general agency,
+    # # and who that general agency is.
+    # # because that will need to go on the policy.
+    # this_agency = await agency.Agency.from_uid(application.agency_uid)
+    # if not this_agency:
+    #     raise HTTPException(
+    #         status_code=404, detail=f"Agency '{application.agency_uid}' not found"
+    #     )
 
-    # TODO somewhere in here do something like this:
-    provider = "stetson"
-    provider_dto_class = io.get_class(
-        f"models.providers.{provider}.ProviderDTO", leading_dots=2
-    )
-    # then go from there!
+    # type = application.type
+
+    # this_insured = insured.Insured.from_dto(application.insured)
+    # insured_record = this_insured.get_record()
+    # if this_insured.has_new_uid:
+    #     if insured_record:
+    #         this_insured.update_from_record(insured_record)
+    #         this_insured.has_new_uid = False
+    #     else:
+    #         this_insured.save_to_db()
+    # else:
+    #     this_insured.update_from_record(insured_record)
+
+    # # TODO BENJAMIN haven't checked to see what this does yet
+    # get_quote_request(
+    #     application=app.ApplicationRequestDTO, soap_headers={}, pf_provider="Stetson"
+    # )
+
+    # if application.carrier:
+    #     this_carrier = carrier.Carrier.from_dto(application.carrier)
+    #     carrier_record = this_carrier.get_record()
+    #     if carrier_record:
+    #         this_carrier.update_from_record(carrier_record)
+    #     else:
+    #         raise HTTPException(
+    #             status_code=404, detail=f"Carrier not found: {this_carrier.json()}"
+    #         )
+    # else:
+    #     this_carrier = {"uid": None}
+
+    # if application.intermediaries:
+    #     these_intermediaries = {
+    #         each_intermediary.placement: intermediary.Intermediary.from_dto(
+    #             each_intermediary
+    #         )
+    #         for each_intermediary in application.intermediaries
+    #     }
+    #     for v in these_intermediaries.values():
+    #         intermediary_record = v.get_record()
+    #         if intermediary_record:
+    #             v.update_from_record(intermediary_record)
+    #         else:
+    #             raise HTTPException(
+    #                 status_code=404, detail=f"Intermediary not found: {v.json()}"
+    #             )
+    # else:
+    #     these_intermediaries = []
+
+    # # These will ALWAYS come in fresh from the request or so i have been told so safe to always create them
+    # # TODO BENJAMIN check for rogue attempts to patch policies
+    # # TODO BENJAMIN take a look at this code
+    # policy_uids = policy.save_policies_to_db(
+    #     application_uid=application_uid, policies=application.policies
+    # )
+
+    # internal_application = app.InternalApplication(
+    #     partner_uid=partner_uid,
+    #     agency_uid=this_agency.uid,
+    #     type=type,
+    #     insured_uid=this_insured.uid,
+    #     carrier_uid=this_carrier.uid,
+    #     intermediary_uids=[
+    #         each_intermediary.uid for each_intermediary in these_intermediaries
+    #     ],
+    #     policy_uids=policy_uids,
+    # )
+
+    # # TODO save it to the db at this stage.
+
+    # soap_headers = get_soap_headers(
+    #     login=os.environ.get("PARTNER_STETSON_ALT_LOGIN"),
+    #     key=os.environ.get("PARTNER_STETSON_ALT_KEY"),
+    #     password=os.environ.get("PARTNER_STETSON_ALT_PASSWORD"),
+    # )
 
     # quote_request = get_quote_request(
     #     application=internal_application,
@@ -156,7 +218,7 @@ async def post_application(application: app.ApplicationRequestDTO):
     # Need a slice of logic in here eventually that determines which quote providers we hit and potentially even how many
     # Different quotes we want from each one.
 
-    return {}
+    # return {}
 
 
 # @router.patch("/{uid}")
@@ -234,7 +296,7 @@ async def post_application(application: app.ApplicationRequestDTO):
 #     for policy in application_request.policies:
 #         policy_element = SubElement(policies, "Policy")
 #         policy_data = dict(policy)
-#         policy_data["customGuid"] = policy_data["customGuid"] or "PLACEHOLDER_UID"
+#         policy_data["customGUID"] = policy_data["customGUID"] or "PLACEHOLDER_UID"
 #         for key, value in policy_data.items():
 #             if value is not None:
 #                 add_child_element(policy_element, key, str(value))

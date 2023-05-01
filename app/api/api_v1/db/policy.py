@@ -17,7 +17,7 @@ from psycopg.rows import dict_row
 #     policyTerm: int
 #     premium: int
 #     fees: list[dict[str, str]]  # Note we arent even enforcing this too much
-#     customGuid: str
+#     customGUID: str
 
 # DB Fields
 #    policy_uid
@@ -78,7 +78,7 @@ from psycopg.rows import dict_row
 #                         , %(daysToCancel)s
 #                         , %(hasShortRateTerms)s
 #                         , %(hasFilings)s
-#                         , %(customGuid)s
+#                         , %(customGUID)s
 #                         , %(pleaseVerify)s
 #                     );
 #                     """,
@@ -144,7 +144,7 @@ def save_policies_to_db(application_uid: str, policies: list[any]):
                         "policy_term": policy.policyTerm,
                         "premium": policy.premium,
                         "fees": jsonFees,
-                        "custom_guid": policy.customGuid,
+                        "custom_guid": policy.customGUID,
                     },
                 )
                 conn.commit()

@@ -1,16 +1,19 @@
 from fastapi import APIRouter
+from app.utils import io
+from ..models import quote as qt
 
 router = APIRouter()
 
 
 @router.get("/{uid}")
-async def get_quote(uid: str):
-    # TODO this is a stub function; I don't even have the return class completed yet
-    return uid
-
-
-@router.patch("/{uid}")
-async def patch_quote(uid: str):
-    # This is to tell us that the quote has been paid and it kicks of the signature flow.
-    # TODO this is a stub function; I don't even have the return class completed yet
-    return uid
+async def get_quote(uid: str) -> qt.QuoteResponseDTO:
+    quote = qt.Quote.from_uid(uid)
+    connector_class = io.get_class(
+        f"..models.providers.{quote.parameters.provider_short_name}.Connector"
+    )
+    connector = await connector_class.from_quote(quote)
+    await connector.get_quote()
+    connector.update_object(quote)
+    await quote.update_db()
+    response = quote.to_dto()
+    return response

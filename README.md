@@ -66,7 +66,14 @@ The first column of numbers that comes back is the IDs of Python processes.
 Pick one and try this:
 
 ```bash
-kill 12345
+kill -9 12345
+```
+
+Or per Mukesh, that's to kill with a knife.
+To kill with a missile:
+
+```bash
+kill -15 12345
 ```
 
 (…where 12345 is the process ID.)

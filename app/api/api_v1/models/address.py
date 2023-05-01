@@ -205,29 +205,33 @@ class InsuredAddressesRequestDTO(AddressesDTO):
     risk_matches_business_address: bool = Field(alias="riskMatchesBusinessAddress")
     risk: Optional[AddressDTO]
 
-    @validator("risk")
-    def risk_present_if_applicable(cls, v, values):
-        # see https://docs.pydantic.dev/usage/validators/ on use of validators
-        # original code used __init__, but I like this better stylistically
-        if not values["risk_matches_business_address"] and not v:
+    def __init__(self, **data):
+        # TODO CLEANING consider how to do multi-field validation nicely
+        # the way I was doing validation was not working here
+        # the `values` argument only includes fields that have already been validated
+        # https://docs.pydantic.dev/usage/validators/
+        super().__init__(**data)
+        if not self.risk_matches_business_address and not self.risk:
             raise ValueError(
                 "if insured risk address does not match business address, "
                 "risk address must be specified"
             )
-        if values["risk_matches_business_address"]:
+        if self.risk_matches_business_address:
             # NOTE if riskMatchesBusinessAddress=True,
             # any risk address specified is ignored
-            return None
+            self.risk = None
 
 
 class InsuredAddressesResponseDTO(AddressesDTO):
     # no validators needed on response, so splitting this out
-    risk_matches_business_address: bool = Field(alias="riskMatchesBusinessAddress")
+    risk_matches_business_address: Optional[bool] = Field(
+        alias="riskMatchesBusinessAddress"
+    )
     risk: Optional[AddressDTO]
 
 
 class Addresses(base.PavoBase):
-    business: Address
+    business: Optional[Address]
     mailing: Optional[Address]
 
     @classmethod
@@ -254,7 +258,7 @@ class Addresses(base.PavoBase):
 
 class InsuredAddresses(Addresses):
     # note that saveable is inherited from Addresses
-    risk_matches_business_address: bool
+    risk_matches_business_address: Optional[bool]
     risk: Optional[Address]
 
     @classmethod

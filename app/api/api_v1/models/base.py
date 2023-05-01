@@ -1,7 +1,7 @@
+import json, os
 from datetime import date, datetime
 from decimal import Decimal
-from json import JSONEncoder
-from typing import Any
+from typing import Any, Union, Generator
 from pydantic import BaseModel
 
 
@@ -10,17 +10,48 @@ class PavoBase(BaseModel):
     A Pydantic BaseModel class with an overridden dict method that excludes None values in the response.
     """
 
-    # see https://github.com/tiangolo/fastapi/issues/3314#issuecomment-1399164161
-    # decorator solution below didn't do the trick, perhaps because the models are so nested
-    # https://github.com/tiangolo/fastapi/issues/3314#issuecomment-1003083891
+    def __init__(self, **data):
+        if os.environ.get("VERBOSE", None):
+            print(
+                f"validating {type(self).__name__}: {json.dumps(data, cls=FixJSON, indent=4)}"
+            )
+        super().__init__(**data)
+        if os.environ.get("VERBOSE", None):
+            print(f"validated {type(self).__name__}: {self.json(indent=4)}")
+
     def dict(self, *args, **kwargs) -> dict[str, Any]:
         """
         Override the default dict method to exclude None values in the response
         """
+        # see https://github.com/tiangolo/fastapi/issues/3314#issuecomment-1399164161
+        # decorator solution below didn't do the trick, perhaps because the models are so nested
+        # https://github.com/tiangolo/fastapi/issues/3314#issuecomment-1003083891
         kwargs.pop("exclude_none", None)
         return super().dict(*args, exclude_none=True, **kwargs)
 
-    def __record_items(self):
+    def to_record(self) -> Union[dict, str]:
+        """
+        Create a dictionary out of this object,
+        and hammer it into a format suitable for storage.
+        Many subclasses will need to override this; some will not.
+        Sometimes a class is always stored as a JSON string in a Postgres field (e.g. addresses, contact).
+        In those cases `to_record()` will in fact yield a string instead of a dictionary.
+
+        **A warning** about the asymmetry of JSON fields in Postgres and psycopg3.
+        To put them *in* the database, you have to make them into a JSON string.
+        When you pull them *out* of the database, they're miraculously a Python object.
+        Usually, we use `obj.to_record()` to create a record that can be inserted *into* the database.
+        Usually, we pull something *out* of the database and use it for updating and creating objects.
+        It may not work to try `cls.from_record(obj.to_record())`.
+        The method will expect a Python object and get a string instead.
+        """
+        result = {k: v for k, v in self.__record_items()}
+        return result
+
+    def __record_items(self) -> Generator:
+        """
+        Generate key-value pairs for `to_record()`.
+        """
         # __x is a private method or attribute
         # I just don't like gumming up my autocomplete TBH
         for k, v in dict(self).items():
@@ -29,16 +60,23 @@ class PavoBase(BaseModel):
             # self.dict() is pydantic and does a deep translation of all nested objects
             if isinstance(v, PavoBase):
                 yield k, v.to_record()
+            elif isinstance(v, list):
+                yield k, [item for item in PavoBase.__list_for_json(v)]
             else:
                 yield k, v
 
-    def to_record(self) -> Any:
-        # JONAH I added this and __record_items
-        # I also renamed them from saveable and saveables
-        # it's true, sometimes it won't return a record (i.e. addresses, contact),
-        # but I think this is cleaner to read and understand
-        result = {k: v for k, v in self.__record_items()}
-        return result
+    @classmethod
+    def __list_for_json(cls, obj: list) -> Generator:
+        """
+        Helper for `__record_items()` for `to_record()`,
+        for when the value in question is a list,
+        which may have PavoBase elements in it or may not.
+        """
+        for item in obj:
+            if isinstance(item, cls):
+                yield item.to_record()
+            else:
+                yield item
 
 
 # FOR REFERENCE on self.to_record() above:
@@ -55,7 +93,7 @@ class PavoBase(BaseModel):
 #     json.dumps(self, cls=DBEncoder)
 
 
-class FixJSON(JSONEncoder):
+class FixJSON(json.JSONEncoder):
     """
     JSONEncoder subclass that provides a custom default method to convert decimal and datetime objects to floats and strings, respectively.
     """
@@ -65,6 +103,8 @@ class FixJSON(JSONEncoder):
     # try json.dumps(thing, indent=4, cls=FixJSON)
     # if there are other classes that are tripping you up, follow the pattern below to add them here!
     def default(self, obj):
+        if isinstance(obj, PavoBase):
+            return obj.dict()
         if isinstance(obj, Decimal):
             # OK for now
             return str(obj)
@@ -74,4 +114,4 @@ class FixJSON(JSONEncoder):
             # consider other ways to render date as a string (and whether to include time zones, etc.)
             # this will do for now
             return str(obj)
-        return JSONEncoder.default(self, obj)
+        return json.JSONEncoder.default(self, obj)
