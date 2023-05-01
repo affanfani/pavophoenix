@@ -1,13 +1,13 @@
-import logging
+from aws_lambda_powertools import Metrics, Logger, Tracer
 from fastapi import FastAPI
 from mangum import Mangum
 from app.api.api_v1.api import router as api_router
 from app.utils import db
+from app.utils import params
 
-# Set up logging
-logging.basicConfig(
-    format="%(asctime)s - %(levelname)s - %(message)s", level=logging.INFO
-)
+logging = Logger()
+tracer = Tracer()
+metrics = Metrics()
 
 app = FastAPI()
 logging.info("FastAPI app initialized")
@@ -19,6 +19,8 @@ logging.info("FastAPI app initialized")
 @app.on_event("startup")
 async def open_pool():
     if db.pool is None:
+        params.export_ssm_parameter_env_secrects()
+        logging.info("Load env secrets")
         db.pool = db.create_pool()
         logging.info("Re-created non-existent database pool")
     await db.pool.open()
