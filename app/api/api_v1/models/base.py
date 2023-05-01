@@ -2,6 +2,7 @@ import json, os
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Union, Generator
+from pathlib import Path
 from pydantic import BaseModel
 
 
@@ -22,12 +23,12 @@ class PavoBase(BaseModel):
 
     def __init__(self, **data):
         if os.environ.get("VERBOSE", None):
-            print(
+            log(
                 f"validating {type(self).__name__}: {json.dumps(data, cls=FixJSON, indent=4)}"
             )
         super().__init__(**data)
         if os.environ.get("VERBOSE", None):
-            print(f"validated {type(self).__name__}: {self.json(indent=4)}")
+            log(f"validated {type(self).__name__}: {self.json(indent=4)}")
 
     def dict(self, *args, **kwargs) -> dict[str, Any]:
         """
@@ -156,3 +157,12 @@ def __camel_generator(components: list[str]) -> Generator[str, None, None]:
 
 
 __abbreviations = ["UID", "GUID"]
+
+
+def log(message):
+    if os.environ.get("LOG_TO_CONSOLE", None):
+        print(message)
+    if os.environ.get("LOG_TO_FILE", None):
+        with open(Path(__file__).parents[4] / "logs" / "ongoing.log", "a") as f:
+            f.write(f"{datetime.now()}: {message}")
+    return

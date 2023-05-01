@@ -39,10 +39,10 @@ def update(fields: Iterable, uid_field: str, schema: str, table: str) -> sql.Com
     update_fields.remove(uid_field)
     update_lines = sql.SQL("\n  , ").join(
         [
-            sql.SQL(" = ").join(
-                [sql.Identifier(field), sql.Placeholder(name=field)]
-                for field in update_fields
+            sql.SQL("{} = {}").format(
+                sql.Identifier(field), sql.Placeholder(name=field)
             )
+            for field in update_fields
         ]
     )
     sql_statement = sql.SQL(
