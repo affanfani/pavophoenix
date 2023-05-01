@@ -189,7 +189,7 @@ class Quote(BaseQuote):
                 await cursor.execute(query, record)
                 await connection.commit()
         for policy_quote in self.policies:
-            policy_quote.update_db()
+            await policy_quote.update_db()
         self._new = False
         self._synced_with_db = True
         return

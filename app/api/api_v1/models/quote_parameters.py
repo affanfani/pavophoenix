@@ -12,6 +12,10 @@ class QuoteParameters(base.PavoBase):
     # like down payment percentage
     # or number of payments
 
+    def to_record(self) -> str:
+        # QuoteParameters are saved to the database as a JSON string
+        return self.json()
+
 
 async def generate_quote_parameters(
     application: Any,

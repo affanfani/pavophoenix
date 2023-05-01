@@ -65,7 +65,7 @@ class Contact(BaseContact):
         # otherwise it's very very simple
         return ContactResponseDTO(**self.dict())
 
-    def to_record(self) -> Any:
+    def to_record(self) -> str:
         # "contact" objects are saved to the database as a JSON string
         return self.json()
 

@@ -166,7 +166,7 @@ class Agency(base.PavoBase):
                     record = await cursor.fetchone()
         return record
 
-    def to_record(self) -> Any:
+    def to_record(self) -> dict[str, Any]:
         """
         Create a dictionary shaped like a database record out of this object.
         Does not include the intermediary_uid of the GA.

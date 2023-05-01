@@ -251,7 +251,7 @@ class Addresses(base.PavoBase):
         # BaseModel automatically ignores any unnecessary keyword arguments (i.e. "canonical" here)
         return AddressesDTO(**self.dict())
 
-    def to_record(self) -> Any:
+    def to_record(self) -> str:
         # "addresses" objects are saved to the database as a JSON string
         return self.json()
 

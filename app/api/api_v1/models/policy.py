@@ -436,7 +436,7 @@ class Policy(BasePolicy):
                 )
                 return await cursor.fetchone()
 
-    def to_record(self) -> Any:
+    def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
         record = dict(self)
         for k, v in {"policy_uid": "uid", "lob_name": "lob"}.items():

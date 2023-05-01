@@ -230,7 +230,7 @@ class Insured(BaseInsured):
                 )
                 return await cursor.fetchone()
 
-    def to_record(self) -> Any:
+    def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
         record = super().to_record()
         for k in ["uid", "name"]:

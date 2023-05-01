@@ -862,9 +862,9 @@ class QuoteDTO(Base):
         return cls(**d)
 
     def get_policy(self, policy_uid: str) -> Optional[PolicyDTO]:
-        if not self.Policies:
+        if not self.Policies or not self.Policies.Policy:
             return None
-        these = {this.ReferenceNumber: this for this in self.Policies}
+        these = {this.ReferenceNumber: this for this in self.Policies.Policy}
         return these.get(policy_uid, None)
 
     @property
@@ -1063,7 +1063,7 @@ class Connector:
         await self.to_lake("GetQuoteAgreementURL", "response")
         return
 
-    def update_object(self, q: qt.Quote):
+    async def update_object(self, q: qt.Quote):
         # start verified; update if something needs verification; set at end
         verified = True
         q.please_verify = None
@@ -1095,7 +1095,7 @@ class Connector:
                 if q.agreements.signed:
                     q.agreements.signed = None
         q.external_id = self.data.quote_response.Quote.QuoteNumber
-        for response_policy in self.data.quote_response.Quote.Policies:
+        for response_policy in self.data.quote_response.Quote.Policies.Policy:
             uid = response_policy.ReferenceNumber
             request_policy = self.data.quote_request.get_policy(uid)
             policy_quote = q.get_policy_quote(uid)
@@ -1123,7 +1123,7 @@ class Connector:
         # if a new agency SearchCode comes in that we didn't have before,
         # add it to the database!
         if incoming.Agency.SearchCode and not self.data.quote_request.Agency.SearchCode:
-            update_agency_search_code(
+            await update_agency_search_code(
                 q.parent.agency_uid,
                 self.data.quote.parameters.provider_short_name,
                 incoming.Agency.SearchCode,

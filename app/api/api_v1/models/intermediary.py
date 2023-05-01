@@ -232,7 +232,7 @@ class Intermediary(BaseIntermediary):
                 )
                 return await cursor.fetchone()
 
-    def to_record(self) -> Any:
+    def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
         record = super().to_record()
         for k in ["uid", "name"]:
@@ -363,7 +363,7 @@ class NumberedIntermediary(base.PavoBase):
                 )
                 return await cursor.fetchone()
 
-    def to_record(self) -> dict:
+    def to_record(self) -> dict[str, Any]:
         field = f"{self.level.lower()}_uid"
         record = {
             field: self.parent.uid,

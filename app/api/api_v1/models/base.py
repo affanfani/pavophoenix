@@ -40,6 +40,9 @@ class PavoBase(BaseModel):
         return super().dict(*args, exclude_none=True, **kwargs)
 
     def to_record(self) -> Union[dict, str]:
+        # NOTE do not try type hinting with dict[str, Any]
+        # Python will balk that dict is a function and is not subscriptable
+        # since after all it's defined above
         """
         Create a dictionary out of this object,
         and hammer it into a format suitable for storage.

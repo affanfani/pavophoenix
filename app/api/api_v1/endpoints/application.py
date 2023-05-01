@@ -53,7 +53,7 @@ async def post_application(
         await connector.get_quote()
         print("Retrieved quote data from provider")
 
-        connector.update_object(quote)
+        await connector.update_object(quote)
         print("Updated quote object with provider data")
 
         await quote.update_db()
@@ -84,7 +84,7 @@ async def get_application(uid: str):
                 )
                 connector = await connector_class.from_quote(quote)
                 await connector.get_quote()
-                connector.update_object(quote)
+                await connector.update_object(quote)
                 await quote.update_db()
 
     response = application.to_dto()
