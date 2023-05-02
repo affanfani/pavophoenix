@@ -21,15 +21,15 @@ async def open_pool():
     if db.pool is None:
         db.pool = db.create_pool()
         logger.info("Re-created non-existent database pool")
-    db.pool.open()
+    await db.pool.open()
     logger.info("Database pool opened")
 
 
 @app.on_event("shutdown")
-def close_pool():
-    # db.pool.close()
+async def close_pool():
+    await db.pool.close()
     logger.info("Database pool closed")
-    # db.pool = None
+    db.pool = None
     logger.info("Database pool destroyed")
 
 

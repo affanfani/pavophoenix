@@ -1,7 +1,7 @@
-from typing import Dict, Optional, Any, Generator
-import decimal, json, asyncio
+from typing import Optional, Any
+import decimal, json
 from datetime import date
-from pydantic import Field, PrivateAttr, HttpUrl
+from pydantic import PrivateAttr, HttpUrl
 from psycopg.rows import dict_row
 from ksuid import KsuidMs
 from app.utils import db
@@ -10,7 +10,6 @@ from . import (
     fee,
     quote_parameters as qp,
     policy_quote as pq,
-    application as appl,
 )
 
 # NOTE the usual pattern I've followed is to only import down the tree
@@ -62,8 +61,7 @@ class BaseQuote(base.PavoBase):
     uid: Optional[str]
     # NOTE provider, quote terms, and policies left for subclasses
     verified: Optional[bool]
-    # please_verify: Optional[dict[str, list[str]]] for now Benjamin have a look
-    please_verify: Optional[Dict[str, Dict[str, Any]]]
+    please_verify: Optional[dict[str, list[str]]]
     accepted: Optional[bool]
     agreements: Optional[Agreements]
 
@@ -113,8 +111,10 @@ class Quote(BaseQuote):
         if self.policies:
             d["policies"] = [pq.PolicyQuote.to_dto(policy) for policy in self.policies]
         if isinstance(self.please_verify, dict):
-            for v in self.please_verify.values():
-                v = [base.snake_to_camel(field) for field in v]
+            d["please_verify"] = {
+                k: [base.snake_to_camel(field) for field in v]
+                for k, v in self.please_verify.items()
+            }
         return QuoteResponseDTO(**d)
 
     # NOTE no from_dto() method; there is no request DTO.

@@ -76,7 +76,6 @@ class Insured(BaseInsured):
                 setattr(self, f"_{private_attribute}", data[private_attribute])
         return
 
-
     def to_dto(self) -> InsuredResponseDTO:
         """Create a response DTO from this object."""
         return InsuredResponseDTO(**self.dict())

@@ -208,6 +208,8 @@ pip install svix-ksuid
 pip install psycopg[binary]
 pip install psycopg[pool]
 pip install pytest
+pip install aws-lambda-powertools[aws-sdk]
+pip install aws_xray_sdk
 ```
 
 If you're unaccustomed to virtual environments,

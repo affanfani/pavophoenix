@@ -65,7 +65,7 @@ async def post_application(
         #     print("Moving on to next quote...")
 
     response = new_application.to_dto()
-    
+
     print("Created response object:")
     print(response)
 

@@ -1114,7 +1114,7 @@ class Connector:
                 if not q.please_verify:
                     q.please_verify = {}
                 endpoint = f"/policy/{uid}"
-                q.please_verify[endpoint] = request_policy.defaulted
+                q.please_verify[endpoint] = list(request_policy.defaulted.keys())
         q.refreshed = True
         q.verified = verified
         q.accepted = False
