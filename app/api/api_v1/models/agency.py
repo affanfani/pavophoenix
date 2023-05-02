@@ -194,7 +194,7 @@ class Agency(base.PavoBase):
         query = db.insert(record.keys(), "reference", "agency")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
+                # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
         self._new = False

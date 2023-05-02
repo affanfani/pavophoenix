@@ -247,7 +247,7 @@ class Policy(BasePolicy):
         query = db.insert(record.keys(), "funnel", "policy")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
+                # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
         if self.carrier:
@@ -273,7 +273,7 @@ class Policy(BasePolicy):
         query = db.update(record.keys(), "policy_uid", "funnel", "policy")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
+                # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
         if update_intermediaries_list:

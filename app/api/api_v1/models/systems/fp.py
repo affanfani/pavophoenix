@@ -10,6 +10,8 @@ from lxml import etree
 from zeep import xsd, helpers, Plugin, AsyncClient
 from psycopg.rows import dict_row
 from app.utils import db, params
+from aws_lambda_powertools import Metrics, Logger, Tracer
+
 from .. import (
     base,
     quote as qt,
@@ -18,6 +20,10 @@ from .. import (
     fee,
 )
 
+# Set up logger
+logger = Logger(level="WARNING")
+tracer = Tracer()
+metrics = Metrics()
 
 class NotFoundError(Exception):
     """
@@ -343,7 +349,7 @@ class AgencyDTO(BaseCompanyDTO):
     async def from_agency(
         cls, obj: agcy.Agency, provider_short_name: str, add_if_not_found: bool = True
     ):
-        print(obj)
+        logger.info(obj)
         d = {
             "Name": obj.name,
             "SearchCode": await cls.get_search_code(
@@ -556,14 +562,14 @@ class PolicyDTO(Base):
     @classmethod
     async def yield_from_quote(cls, obj: qt.Quote) -> Generator:
         for policy_quote in obj.policies:
-            print(policy_quote)
+            logger.info(policy_quote)
             yield await cls.from_quote(obj, policy_uid=policy_quote.policy_uid)
 
     @classmethod
     async def from_quote(cls, obj: qt.Quote, policy_uid: str):
-        print(policy_uid)
+        logger.info(policy_uid)
         p = obj.parent.get_policy(policy_uid)
-        print(p)
+        logger.info(p)
         if p.policy_term_unit != "months":
             raise NotImplementedError(
                 "currently all policy terms are measured in months"
@@ -675,7 +681,7 @@ class PolicyDTO(Base):
 
     @classmethod
     async def get_lob_alias(cls, lob_uid: str, provider_short_name: str) -> str:
-        print(lob_uid)
+        logger.info(lob_uid)
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
@@ -940,7 +946,7 @@ class Data(Base):
 
     @classmethod
     async def from_quote(cls, obj: qt.Quote):
-        print(obj)
+        logger.info(obj)
         quote_class = cls.get_classes()["Quote"]
         header_class = cls.get_classes()["AuthHeader"]
         d = {}
@@ -1005,7 +1011,7 @@ class Connector:
         View the content of the quote request XML message going out.
         For debugging.
         """
-        print(self.data.quote_request_params)
+        logger.info(self.data.quote_request_params)
         request_message = self.client.create_message(
             self.service, "SubmitQuote", **self.data.quote_request_params
         )

@@ -2,6 +2,12 @@ import asyncio
 from fastapi import APIRouter
 from ..models import application as app, quote as qt, quote_parameters as qp
 from app.utils import io
+from aws_lambda_powertools import Metrics, Logger, Tracer
+
+# Set up logger
+logger = Logger(level="WARNING")
+tracer = Tracer()
+metrics = Metrics()
 
 router = APIRouter()
 
@@ -19,55 +25,55 @@ router = APIRouter()
 async def post_application(
     application: app.NewApplicationDTO,
 ) -> app.ApplicationResponseDTO:
-    print("Received new application:")
-    print(application)
+    logger.info("Received new application:")
+    logger.info(application)
 
     new_application = await app.Application.from_dto(application)
-    print("Created new application object:")
-    print(new_application)
+    logger.info("Created new application object:")
+    logger.info(new_application)
 
     new_application.quotes = []
     async for quote_params in qp.generate_quote_parameters(new_application):
         quote = qt.Quote.from_application(new_application, quote_params=quote_params)
         new_application.quotes.append(quote)
 
-    print("Generated quotes for application:")
-    print(new_application.quotes)
+    logger.info("Generated quotes for application:")
+    logger.info(new_application.quotes)
 
     await new_application.save_to_db()
-    print("Saved application to database")
+    logger.info("Saved application to database")
 
     # TODO MEDIUM-PRIORITY should an async loop be done any differently?
     for quote in new_application.quotes:
-        print(f"Processing quote: {quote}")
+        logger.info(f"Processing quote: {quote}")
 
         connector_class = io.get_class(
             f"..models.providers.{quote.parameters.provider_short_name}.Connector"
         )
-        print(f"Retrieved connector class: {connector_class}")
+        logger.info(f"Retrieved connector class: {connector_class}")
 
         # try:
         connector = await connector_class.from_quote(quote)
-        print(f"Created connector object: {connector}")
+        logger.info(f"Created connector object: {connector}")
 
         await connector.get_quote()
-        print("Retrieved quote data from provider")
+        logger.info("Retrieved quote data from provider")
 
         await connector.update_object(quote)
-        print("Updated quote object with provider data")
+        logger.info("Updated quote object with provider data")
 
         await quote.update_db()
-        print("Saved quote to database", quote)
+        # logger.info("Saved quote to database", quote)
 
         # except Exception as e:
-        #     print(f"Oops, something went wrong with this quote: {quote}")
-        #     print(f"Error message: {e}")
-        #     print("Moving on to next quote...")
+        #     logger.info(f"Oops, something went wrong with this quote: {quote}")
+        #     logger.info(f"Error message: {e}")
+        #     logger.info("Moving on to next quote...")
 
     response = new_application.to_dto()
 
-    print("Created response object:")
-    print(response)
+    logger.info("Created response object:")
+    logger.info(response)
 
     return response
 
@@ -191,7 +197,7 @@ async def get_application(uid: str):
     #     pf_provider="Stetson",
     # )
     # fp = FP()
-    # # print(fp.get_quote_request_xml(quote_request))
+    # # logger.info(fp.get_quote_request_xml(quote_request))
     # response = await fp.get_quote()
 
     # Save

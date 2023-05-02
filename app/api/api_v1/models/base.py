@@ -4,7 +4,12 @@ from decimal import Decimal
 from typing import Any, Union, Generator
 from pathlib import Path
 from pydantic import BaseModel
+from aws_lambda_powertools import Metrics, Logger, Tracer
 
+# Set up logger
+logger = Logger(level="WARNING")
+tracer = Tracer()
+metrics = Metrics()
 
 def snake_to_camel(snake_str: str) -> str:
     """
@@ -161,7 +166,7 @@ __abbreviations = ["UID", "GUID"]
 
 def log(message):
     if os.environ.get("LOG_TO_CONSOLE", None):
-        print(message)
+        logger.info(message)
     if os.environ.get("LOG_TO_FILE", None):
         with open(Path(__file__).parents[4] / "logs" / "ongoing.log", "a") as f:
             f.write(f"{datetime.now()}: {message}")

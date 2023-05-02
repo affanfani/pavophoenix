@@ -143,7 +143,7 @@ class Intermediary(BaseIntermediary):
         query = db.insert(record.keys(), "reference", "intermediary")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
+                # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
         self._new = False
@@ -162,7 +162,7 @@ class Intermediary(BaseIntermediary):
         )
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
+                # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
         self._new = False
@@ -312,7 +312,7 @@ class NumberedIntermediary(base.PavoBase):
         query = db.insert(record.keys(), "funnel", f"{self.level.lower()}_intermediary")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
+                # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
         self._new = False
@@ -357,7 +357,7 @@ class NumberedIntermediary(base.PavoBase):
         )
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: print(query.as_string(cursor))
+                # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(
                     query, {"parent_uid": parent_uid, "placement": placement}
                 )
@@ -409,7 +409,7 @@ async def get_numbered_records(
     )
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            # view the query: print(query.as_string(cursor))
+            # view the query: logger.info(query.as_string(cursor))
             await cursor.execute(query, {"parent_uid": parent_uid})
             return await cursor.fetchall()
 
@@ -427,6 +427,6 @@ async def delete_numbered_intermediaries(
     )
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            # view the query: print(query.as_string(cursor))
+            # view the query: logger.info(query.as_string(cursor))
             await cursor.execute(query, {"parent_uid": parent_uid})
             await connection.commit()

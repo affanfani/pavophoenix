@@ -167,11 +167,11 @@ class Quote(BaseQuote):
         query = db.insert(record.keys(), "funnel", "quote")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # print("individual quote being saved",query.as_string(cursor))
+                # logger.info("individual quote being saved",query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
         for policy_quote in self.policies:
-            policy_quote.save_to_db_and_update_object_id()
+            await policy_quote.save_to_db_and_update_object_id()
         self._new = False
         self._synced_with_db = True
         return
@@ -186,7 +186,7 @@ class Quote(BaseQuote):
         query = db.update(record.keys(), "quote_uid", "funnel", "quote")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # print(query.as_string(cursor))
+                # logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
         for policy_quote in self.policies:

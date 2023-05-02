@@ -17,10 +17,10 @@ async def call_stetson(stetson_application: NewApplication) -> dict:
         pf_provider="Stetson",
     )
     fp = FP()
-    # print(fp.get_quote_request_xml(quote_request))
+    # logger.info(fp.get_quote_request_xml(quote_request))
     response = await fp.get_quote(quote_request)
 
-    # print(
+    # logger.info(
     #     fp.get_agreement_request_xml(
     #         quote_id=response["QuoteID"], soap_headers=soap_headers
     #     )

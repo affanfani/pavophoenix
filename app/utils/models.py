@@ -226,8 +226,8 @@ from ..api.api_v1.models import base
 
 #     @classmethod
 #     def create_response(cls, obj):
-#         print("try response")
-#         print(obj.dict())
+#         logger.info("try response")
+#         logger.info(obj.dict())
 #         d = obj.dict()
 #         d["uid"] = obj.uid
 #         return cls(**d)
