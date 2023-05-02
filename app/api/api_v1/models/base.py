@@ -11,6 +11,7 @@ logger = Logger(level="WARNING")
 tracer = Tracer()
 metrics = Metrics()
 
+
 def snake_to_camel(snake_str: str) -> str:
     """
     Take a string in snake_case and convert it to camelCase.

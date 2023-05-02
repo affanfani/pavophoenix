@@ -31,8 +31,8 @@ async def generate_quote_parameters(
                     , provider_name
                     , short_name as provider_short_name
                 from reference.provider
-                where short_name = 'stetson';
+                where short_name in ('stetson');
                 """
-            )
+            )  # where short_name in ('stetson', 'capital');
             async for record in cursor:
                 yield QuoteParameters(**record)

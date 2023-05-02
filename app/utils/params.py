@@ -12,7 +12,8 @@ __needs_underscore = re.compile("(?<!/)(ID|[A-Z][a-z])")
 # TODO PSEUDOCODE, will not work yet until you code it :)
 async def get_parameters(prefix: str, params: list) -> dict:
     fields = {field: pascal_to_macro(f"{prefix}/{field}") for field in params}
-    return {k: os.environ.get(v) for k, v in fields.items() if v in os.environ}
+    result = {k: os.environ.get(v) for k, v in fields.items() if v in os.environ}
+    return result
 
 
 def pascal_to_macro(string):

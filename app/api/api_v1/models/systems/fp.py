@@ -25,6 +25,7 @@ logger = Logger(level="WARNING")
 tracer = Tracer()
 metrics = Metrics()
 
+
 class NotFoundError(Exception):
     """
     Custom exception raised when an item is not found in the database, and it should be.
@@ -203,15 +204,19 @@ class IntermediaryDTO(BaseCompanyDTO):
         d = {
             "Name": record["intermediary_name"],
             "SearchCode": cls.__get_search_code_from_record(record),
-            "ContactName": record["contact"].get("name", None),
-            "Phone": record["contact"].get("phone", None),
-            "Fax": record["contact"].get("fax", None),
-            "Email": record["contact"].get("email", None),
-            "Address1": record["addresses"]["business"]["address1"],
-            "Address2": record["addresses"]["business"].get("address2", None),
-            "City": record["addresses"]["business"]["city"],
-            "State": record["addresses"]["business"]["state"],
-            "Zip": record["addresses"]["business"]["zip"],
+            "ContactName": (record["contact"] or {}).get("name", None),
+            "Phone": (record["contact"] or {}).get("phone", None),
+            "Fax": (record["contact"] or {}).get("fax", None),
+            "Email": (record["contact"] or {}).get("email", None),
+            "Address1": (record["addresses"] or {})
+            .get("business", {})
+            .get("address1", None),
+            "Address2": (record["addresses"] or {})
+            .get("business", {})
+            .get("address2", None),
+            "City": (record["addresses"] or {}).get("business", {}).get("city", None),
+            "State": (record["addresses"] or {}).get("business", {}).get("state", None),
+            "Zip": (record["addresses"] or {}).get("business", {}).get("zip", None),
             # FinancePro will not take our UIDs as GUIDs
             # they're listed in the XML schema as actual "GUIDs"
             # and they have to be RFC-4122 (especially all hex characters)
@@ -281,15 +286,19 @@ class InsuranceCompanyDTO(BaseCompanyDTO):
         d = {
             "Name": record["carrier_name"],
             "SearchCode": cls.__get_search_code_from_record(record),
-            "ContactName": record["contact"].get("name", None),
-            "Phone": record["contact"].get("phone", None),
-            "Fax": record["contact"].get("fax", None),
-            "Email": record["contact"].get("email", None),
-            "Address1": record["addresses"]["business"]["address1"],
-            "Address2": record["addresses"]["business"].get("address2", None),
-            "City": record["addresses"]["business"]["city"],
-            "State": record["addresses"]["business"]["state"],
-            "Zip": record["addresses"]["business"]["zip"],
+            "ContactName": (record["contact"] or {}).get("name", None),
+            "Phone": (record["contact"] or {}).get("phone", None),
+            "Fax": (record["contact"] or {}).get("fax", None),
+            "Email": (record["contact"] or {}).get("email", None),
+            "Address1": (record["addresses"] or {})
+            .get("business", {})
+            .get("address1", None),
+            "Address2": (record["addresses"] or {})
+            .get("business", {})
+            .get("address2", None),
+            "City": (record["addresses"] or {}).get("business", {}).get("city", None),
+            "State": (record["addresses"] or {}).get("business", {}).get("state", None),
+            "Zip": (record["addresses"] or {}).get("business", {}).get("zip", None),
             # FinancePro will not take our UIDs as GUIDs
             # they're listed in the XML schema as actual "GUIDs"
             # and they have to be RFC-4122 (especially all hex characters)

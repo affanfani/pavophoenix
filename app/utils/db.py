@@ -12,8 +12,9 @@ def create_pool() -> AsyncConnectionPool:
     return pool
 
 
-
-def insert(fields: Iterable, schema: str, table: str, returning: Optional[str] = None) -> sql.Composed:
+def insert(
+    fields: Iterable, schema: str, table: str, returning: Optional[str] = None
+) -> sql.Composed:
     try:
         fields = list(fields)
     except:
@@ -21,14 +22,24 @@ def insert(fields: Iterable, schema: str, table: str, returning: Optional[str] =
 
     sql_fields = sql.SQL(", ").join([sql.Identifier(field) for field in fields])
     sql_values = sql.SQL(", ").join([sql.Placeholder(name=field) for field in fields])
-    returning_clause = sql.SQL("") if returning is None else sql.SQL(" RETURNING ") + sql.SQL(returning)
+    returning_clause = (
+        sql.SQL("")
+        if returning is None
+        else sql.SQL(" RETURNING ") + sql.SQL(returning)
+    )
 
     sql_statement = sql.SQL(
         """
         INSERT INTO {}.{} ({})
         VALUES ({}){};
         """
-    ).format(sql.Identifier(schema), sql.Identifier(table), sql_fields, sql_values, returning_clause)
+    ).format(
+        sql.Identifier(schema),
+        sql.Identifier(table),
+        sql_fields,
+        sql_values,
+        returning_clause,
+    )
 
     return sql_statement
 
