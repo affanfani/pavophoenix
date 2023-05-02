@@ -5,3 +5,4 @@ test/
 scrap/
 venv/
 libpostal/*
+logs/
