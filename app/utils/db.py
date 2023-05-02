@@ -1,5 +1,5 @@
 import os
-from typing import Iterable
+from typing import Iterable, Optional
 from psycopg import sql
 from psycopg_pool import AsyncConnectionPool
 
@@ -12,7 +12,8 @@ def create_pool() -> AsyncConnectionPool:
     return pool
 
 
-def insert(fields: Iterable, schema: str, table: str) -> sql.Composed:
+
+def insert(fields: Iterable, schema: str, table: str, returning: Optional[str] = None) -> sql.Composed:
     try:
         fields = list(fields)
     except:
@@ -20,12 +21,15 @@ def insert(fields: Iterable, schema: str, table: str) -> sql.Composed:
 
     sql_fields = sql.SQL(", ").join([sql.Identifier(field) for field in fields])
     sql_values = sql.SQL(", ").join([sql.Placeholder(name=field) for field in fields])
+    returning_clause = sql.SQL("") if returning is None else sql.SQL(" RETURNING ") + sql.SQL(returning)
+
     sql_statement = sql.SQL(
         """
-        insert into {}.{} ({})
-        values ({});
+        INSERT INTO {}.{} ({})
+        VALUES ({}){};
         """
-    ).format(sql.Identifier(schema), sql.Identifier(table), sql_fields, sql_values)
+    ).format(sql.Identifier(schema), sql.Identifier(table), sql_fields, sql_values, returning_clause)
+
     return sql_statement
 
 
