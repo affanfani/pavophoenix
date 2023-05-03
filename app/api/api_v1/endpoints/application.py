@@ -21,10 +21,11 @@ router = APIRouter()
 # I was moving VERY fast through here so unfortunately some little things like that have been left by the way side to
 # Priorities trying to get this thing working for now.
 
-import time
 
 @router.post("/")
-async def post_application(application: app.NewApplicationDTO) -> app.ApplicationResponseDTO:
+async def post_application(
+    application: app.NewApplicationDTO,
+) -> app.ApplicationResponseDTO:
     start_time = time.time()
     logger.info("Received new application:")
     logger.info(application)
@@ -289,6 +290,7 @@ async def create_application_object(application_dto):
     new_application = await app.Application.from_dto(application_dto)
     return new_application
 
+
 async def generate_quotes_for_application(new_application):
     new_application.quotes = []
     async for quote_params in qp.generate_quote_parameters(new_application):
@@ -296,8 +298,10 @@ async def generate_quotes_for_application(new_application):
         new_application.quotes.append(quote)
     return new_application
 
+
 async def save_application_to_db(new_application):
     await new_application.save_to_db()
+
 
 async def process_quote(quote):
     start_quote_time = time.time()
@@ -322,8 +326,10 @@ async def process_quote(quote):
     end_quote_time = time.time()
     logger.info(f"Processing quote took {end_quote_time - start_quote_time} seconds")
 
+
 async def process_quotes(new_application):
     await asyncio.gather(*(process_quote(quote) for quote in new_application.quotes))
+
 
 def create_response(new_application):
     response = new_application.to_dto()
