@@ -5,7 +5,7 @@ from ..models import address, agency
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
 # Set up logger
-logger = Logger(level="WARNING")
+logger = Logger(level="INFO")
 tracer = Tracer()
 metrics = Metrics()
 

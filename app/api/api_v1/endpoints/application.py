@@ -1,11 +1,12 @@
 import asyncio
+import time
 from fastapi import APIRouter
 from ..models import application as app, quote as qt, quote_parameters as qp
 from app.utils import io
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
 # Set up logger
-logger = Logger(level="WARNING")
+logger = Logger(level="INFO")
 tracer = Tracer()
 metrics = Metrics()
 
@@ -25,6 +26,7 @@ router = APIRouter()
 async def post_application(
     application: app.NewApplicationDTO,
 ) -> app.ApplicationResponseDTO:
+    start_time = time.time()
     logger.info("Received new application:")
     logger.info(application)
 
@@ -74,6 +76,9 @@ async def post_application(
 
     logger.info("Created response object:")
     logger.info(response)
+    elapsed_time = time.time() - start_time
+    logger.info(f"Endpoint took {elapsed_time} seconds to process the request.")
+    # without print statements or logging. 9.685113668441772,9.908488035202026
 
     return response
 

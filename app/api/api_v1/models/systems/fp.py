@@ -1,5 +1,6 @@
 # TODO this file should actually be moved inside a `providers` directory
 # for some reason I couldn't get the imports to work
+import time
 from typing import Optional, Any, Literal, Generator
 import decimal, re, json
 from copy import deepcopy
@@ -21,7 +22,7 @@ from .. import (
 )
 
 # Set up logger
-logger = Logger(level="WARNING")
+logger = Logger(level="INFO")
 tracer = Tracer()
 metrics = Metrics()
 
@@ -1040,9 +1041,13 @@ class Connector:
             "w+",
         ) as f:
             f.write(self.get_quote_request_xml())
+        start_time = time.time()
+        # Normally arround 1.301990032196045
         response_message = await self.service.SubmitQuote(
             **self.data.quote_request_params
         )
+        end_time = time.time()
+        logger.info(f"🕰️ Time to retrieve quote request from FinancePro {end_time - start_time} seconds")
         response_dict = helpers.serialize_object(response_message)
         with open(
             Path(__file__).parents[5] / "logs" / f"{self.data.quote.uid}_response.json",
