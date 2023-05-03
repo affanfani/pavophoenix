@@ -245,7 +245,9 @@ class Quote(BaseQuote):
         if d.get("quote_terms", None):
             d["quote_terms"] = QuoteTerms(**d["quote_terms"])
         for k, v in d.items():
-            setattr(self, k, v)
+            if hasattr(self, k):
+                # Benjamin added the hasattr check so we dont fail with application uid coming in from db.
+                setattr(self, k, v)
         if update_policy_quotes:
             records = await self.get_policy_quote_records()
             self.update_policy_quotes_from_records(records)
