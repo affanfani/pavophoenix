@@ -14,20 +14,15 @@ async def accept_quote(uid: str):
 
     # Get the quote by its id
     quote = await Quote.from_uid(uid)
-    print("quote found",quote)
+    print("quote found", quote)
     print("shorty", quote.parameters["provider_short_name"])
     short_name = quote.parameters["provider_short_name"]
-    connector_class = io.get_class(
-        f"..models.providers.{short_name}.Connector"
-    )
+    connector_class = io.get_class(f"..models.providers.{short_name}.Connector")
     print(f"Retrieved connector class: {connector_class}")
 
     connector = await connector_class.from_quote(quote)
 
-
     # Get the url of the document we want to sign
-
-
 
     # Prefil the brokers printed signature. - need to ask katie where exactly this goes.
 

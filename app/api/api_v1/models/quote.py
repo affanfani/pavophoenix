@@ -84,6 +84,7 @@ class Quote(BaseQuote):
     policies: Optional[list[pq.PolicyQuote]]
     # NOTE external_id is from the provider, not the client
     external_id: Optional[str]
+    agency_uid: Optional[str]  # convenience
     _parent: Optional[Any] = PrivateAttr()
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
@@ -133,6 +134,7 @@ class Quote(BaseQuote):
             "refreshed": False,
             "policies": list(pq.PolicyQuote.yield_from_application(obj, quote_uid=uid)),
             "verified": False,  # default to False until proven otherwise
+            "agency_uid": obj.agency_uid,
             # after we refresh the quote from the provider, we will have
             # declined, declination_details, errored, error_deatils, quote_terms, please_verify, and external_id
             # policies are refreshed at that time as well of course
@@ -164,6 +166,7 @@ class Quote(BaseQuote):
         Also saves all its policy quote children and populates their IDs from the DB.
         """
         record = self.to_record()
+        record.pop("agency_uid", None)
         query = db.insert(record.keys(), "funnel", "quote")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
@@ -183,6 +186,7 @@ class Quote(BaseQuote):
         Also updates the policy quotes.
         """
         record = self.to_record()
+        record.pop("agency_uid", None)
         query = db.update(record.keys(), "quote_uid", "funnel", "quote")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
@@ -246,7 +250,7 @@ class Quote(BaseQuote):
             d["quote_terms"] = QuoteTerms(**d["quote_terms"])
         for k, v in d.items():
             if hasattr(self, k):
-                # Benjamin added the hasattr check so we dont fail with application uid coming in from db.
+                # added the hasattr check so we dont fail with application uid coming in from db.
                 setattr(self, k, v)
         if update_policy_quotes:
             records = await self.get_policy_quote_records()
@@ -278,7 +282,13 @@ class Quote(BaseQuote):
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
-                    "select * from funnel.quote where quote_uid = %(uid)s;",
+                    """
+                    select qt.*, app.agency_uid
+                    from funnel.quote qt
+                        left join funnel.application app
+                            on qt.application_uid = app.application_uid
+                    where qt.quote_uid = %(uid)s;
+                    """,
                     {"uid": self.uid},
                 )
                 return await cursor.fetchone()

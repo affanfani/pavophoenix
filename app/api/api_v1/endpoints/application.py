@@ -23,6 +23,7 @@ router = APIRouter()
 
 import time
 
+
 @router.post("/")
 async def post_application(
     application: app.NewApplicationDTO,
@@ -71,7 +72,9 @@ async def post_application(
         await quote.update_db()
 
         end_quote_time = time.time()
-        logger.info(f"Processing quote took {end_quote_time - start_quote_time} seconds")
+        logger.info(
+            f"Processing quote took {end_quote_time - start_quote_time} seconds"
+        )
 
     await asyncio.gather(*(process_quote(quote) for quote in new_application.quotes))
 
@@ -89,7 +92,6 @@ async def post_application(
     logger.info(f"Processing quotes took {t5 - t4} seconds")
 
     return response
-
 
 
 @router.get("/{uid}")

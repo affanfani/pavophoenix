@@ -1047,7 +1047,9 @@ class Connector:
             **self.data.quote_request_params
         )
         end_time = time.time()
-        logger.info(f"🕰️ Time to retrieve quote request from FinancePro {end_time - start_time} seconds")
+        logger.info(
+            f"🕰️ Time to retrieve quote request from FinancePro {end_time - start_time} seconds"
+        )
         response_dict = helpers.serialize_object(response_message)
         with open(
             Path(__file__).parents[5] / "logs" / f"{self.data.quote.uid}_response.json",
