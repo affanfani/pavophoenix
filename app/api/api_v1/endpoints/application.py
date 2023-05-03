@@ -23,73 +23,31 @@ router = APIRouter()
 
 import time
 
-
 @router.post("/")
-async def post_application(
-    application: app.NewApplicationDTO,
-) -> app.ApplicationResponseDTO:
+async def post_application(application: app.NewApplicationDTO) -> app.ApplicationResponseDTO:
     start_time = time.time()
     logger.info("Received new application:")
     logger.info(application)
 
-    t1 = time.time()
-    new_application = await app.Application.from_dto(application)
+    new_application = await create_application_object(application)
     logger.info("Created new application object:")
     logger.info(new_application)
-    t2 = time.time()
 
-    new_application.quotes = []
-    async for quote_params in qp.generate_quote_parameters(new_application):
-        quote = qt.Quote.from_application(new_application, quote_params=quote_params)
-        new_application.quotes.append(quote)
-    t3 = time.time()
-
+    await generate_quotes_for_application(new_application)
     logger.info("Generated quotes for application:")
     logger.info(new_application.quotes)
 
-    await new_application.save_to_db()
-    t4 = time.time()
+    await save_application_to_db(new_application)
     logger.info("Saved application to database")
 
-    async def process_quote(quote):
-        start_quote_time = time.time()
-        logger.info(f"Processing quote: {quote}")
+    await process_quotes(new_application)
 
-        connector_class = io.get_class(
-            f"..models.providers.{quote.parameters.provider_short_name}.Connector"
-        )
-        logger.info(f"Retrieved connector class: {connector_class}")
-
-        connector = await connector_class.from_quote(quote)
-        logger.info(f"Created connector object: {connector}")
-
-        await connector.get_quote()
-        logger.info("Retrieved quote data from provider")
-
-        await connector.update_object(quote)
-        logger.info("Updated quote object with provider data")
-
-        await quote.update_db()
-
-        end_quote_time = time.time()
-        logger.info(
-            f"Processing quote took {end_quote_time - start_quote_time} seconds"
-        )
-
-    await asyncio.gather(*(process_quote(quote) for quote in new_application.quotes))
-
-    t5 = time.time()
-
-    response = new_application.to_dto()
-
+    response = create_response(new_application)
     logger.info("Created response object:")
     logger.info(response)
+
     elapsed_time = time.time() - start_time
     logger.info(f"Endpoint took {elapsed_time} seconds to process the request.")
-    logger.info(f"Application object creation took {t2 - t1} seconds")
-    logger.info(f"Quote generation took {t3 - t2} seconds")
-    logger.info(f"Saving application to DB took {t4 - t3} seconds")
-    logger.info(f"Processing quotes took {t5 - t4} seconds")
 
     return response
 
@@ -325,3 +283,48 @@ async def get_application(uid: str):
 #                 add_child_element(policy_element, key, str(value))
 
 #     return tostring(root, encoding="utf-8", method="xml").decode("utf-8")
+
+
+async def create_application_object(application_dto):
+    new_application = await app.Application.from_dto(application_dto)
+    return new_application
+
+async def generate_quotes_for_application(new_application):
+    new_application.quotes = []
+    async for quote_params in qp.generate_quote_parameters(new_application):
+        quote = qt.Quote.from_application(new_application, quote_params=quote_params)
+        new_application.quotes.append(quote)
+    return new_application
+
+async def save_application_to_db(new_application):
+    await new_application.save_to_db()
+
+async def process_quote(quote):
+    start_quote_time = time.time()
+    logger.info(f"Processing quote: {quote}")
+
+    connector_class = io.get_class(
+        f"..models.providers.{quote.parameters.provider_short_name}.Connector"
+    )
+    logger.info(f"Retrieved connector class: {connector_class}")
+
+    connector = await connector_class.from_quote(quote)
+    logger.info(f"Created connector object: {connector}")
+
+    await connector.get_quote()
+    logger.info("Retrieved quote data from provider")
+
+    await connector.update_object(quote)
+    logger.info("Updated quote object with provider data")
+
+    await quote.update_db()
+
+    end_quote_time = time.time()
+    logger.info(f"Processing quote took {end_quote_time - start_quote_time} seconds")
+
+async def process_quotes(new_application):
+    await asyncio.gather(*(process_quote(quote) for quote in new_application.quotes))
+
+def create_response(new_application):
+    response = new_application.to_dto()
+    return response
