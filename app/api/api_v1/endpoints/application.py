@@ -21,6 +21,7 @@ router = APIRouter()
 # I was moving VERY fast through here so unfortunately some little things like that have been left by the way side to
 # Priorities trying to get this thing working for now.
 
+import time
 
 @router.post("/")
 async def post_application(
@@ -30,23 +31,27 @@ async def post_application(
     logger.info("Received new application:")
     logger.info(application)
 
+    t1 = time.time()
     new_application = await app.Application.from_dto(application)
     logger.info("Created new application object:")
     logger.info(new_application)
+    t2 = time.time()
 
     new_application.quotes = []
     async for quote_params in qp.generate_quote_parameters(new_application):
         quote = qt.Quote.from_application(new_application, quote_params=quote_params)
         new_application.quotes.append(quote)
+    t3 = time.time()
 
     logger.info("Generated quotes for application:")
     logger.info(new_application.quotes)
 
     await new_application.save_to_db()
+    t4 = time.time()
     logger.info("Saved application to database")
 
-    # TODO MEDIUM-PRIORITY should an async loop be done any differently?
-    for quote in new_application.quotes:
+    async def process_quote(quote):
+        start_quote_time = time.time()
         logger.info(f"Processing quote: {quote}")
 
         connector_class = io.get_class(
@@ -54,7 +59,6 @@ async def post_application(
         )
         logger.info(f"Retrieved connector class: {connector_class}")
 
-        # try:
         connector = await connector_class.from_quote(quote)
         logger.info(f"Created connector object: {connector}")
 
@@ -65,12 +69,13 @@ async def post_application(
         logger.info("Updated quote object with provider data")
 
         await quote.update_db()
-        # logger.info("Saved quote to database", quote)
 
-        # except Exception as e:
-        #     logger.info(f"Oops, something went wrong with this quote: {quote}")
-        #     logger.info(f"Error message: {e}")
-        #     logger.info("Moving on to next quote...")
+        end_quote_time = time.time()
+        logger.info(f"Processing quote took {end_quote_time - start_quote_time} seconds")
+
+    await asyncio.gather(*(process_quote(quote) for quote in new_application.quotes))
+
+    t5 = time.time()
 
     response = new_application.to_dto()
 
@@ -78,9 +83,13 @@ async def post_application(
     logger.info(response)
     elapsed_time = time.time() - start_time
     logger.info(f"Endpoint took {elapsed_time} seconds to process the request.")
-    # without print statements or logging. 9.685113668441772,9.908488035202026
+    logger.info(f"Application object creation took {t2 - t1} seconds")
+    logger.info(f"Quote generation took {t3 - t2} seconds")
+    logger.info(f"Saving application to DB took {t4 - t3} seconds")
+    logger.info(f"Processing quotes took {t5 - t4} seconds")
 
     return response
+
 
 
 @router.get("/{uid}")
