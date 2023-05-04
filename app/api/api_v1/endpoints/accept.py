@@ -14,24 +14,24 @@ async def accept_quote(uid: str):
     # BENJAMIN commented this out as it was bricked and i just wanted to work on the signature thing for now anyways
     # await mark_quote_accepted(uid)
 
-    agreement = await get_agreement(873146)
-    print(agreement)
-    # Get the quote by its id
-    # quote = await Quote.from_uid(uid)
-    # short_name = quote.parameters["provider_short_name"]
-    # connector_class = io.get_class(f"..models.providers.{short_name}.Connector")
+    # Get external quote ID from internal quote ID
+    # Note currently we store the wrong ID in the database so this wont actually work
 
-    # # Get application from uid
-    # application_uid = await get_application_uid_from_quote_uid(uid)
-    # agency_uid = get_agency_uid_from_application_uid(application_uid)
-    # quote.agency_uid = agency_uid
-    # await get_agreement("qt_2PDw1qgxhTxcrE4DFcBCXo00DvV")
-    # connector = await connector_class.from_quote(quote)
+    external_quote_id = 873146
 
+    agreement_url = await get_agreement(873146)
 
-    # Get the url of the document we want to sign
+    broker_email = "Placeholder" 
+    insured_email = "Placeholder" 
 
-    # Prefil the brokers printed signature. - need to ask katie where exactly this goes.
+    # TODO Benjamin please clarify who goes when and where we get these from. We might have covered this but my brain is angry and doesn't want to think
+    signee_1_email = broker_email
+    signee_2_email = insured_email
+    
+    # Save the agreement URL to the database and mark as unsigned
+    # We will know its signed based on an endpoint i will build for their webhook to hit later on.
+
+    # send_agreement_to_signees(agreement_url, signee_1_email, signee_2_email)
 
     # TODO!! JONAH add your awesome signature flow code here
     # (or refer to it from elsewhere, of course)
