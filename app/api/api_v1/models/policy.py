@@ -328,7 +328,7 @@ class Policy(BasePolicy):
         """
         translations = {"policy_uid": "uid", "lob_name": "lob"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        d["carrier"] = carr.Carrier.from_uid(d.pop("carrier_uid"))
+        d["carrier"] = await carr.Carrier.from_uid(d.pop("carrier_uid"))
         this = cls(**d)
         intermediary_records = await inty.get_numbered_records(
             record["application_uid"], level="Policy"

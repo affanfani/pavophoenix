@@ -111,8 +111,18 @@ class Carrier(BaseCarrier):
 
     @classmethod
     async def from_uid(cls, uid: str):
+
+        assert uid is not None
+
         this = cls(uid=uid, new=False)
         this_record = await this.get_record()
+
+        if not this_record:
+            raise HTTPException(
+                status_code=404,
+                detail=f"carrier not found: {this.json(indent=4)}",
+            )
+
         this.update_from_record(this_record)
         this._synced_with_db = True
         return this

@@ -73,6 +73,7 @@ class QuoteResponseDTO(BaseQuote, base.DTO):
 
 
 class Quote(BaseQuote):
+    application_uid: Optional[str]  # convenience
     provider_uid: Optional[str]  # convenience
     parameters: Optional[qp.QuoteParameters]
     declined: Optional[bool]
@@ -346,6 +347,23 @@ class Quote(BaseQuote):
         if not hasattr(self, "_synced_with_db"):
             return None
         return self._synced_with_db
+
+async def get_application_uid_from_quote_uid(quote_uid: str) -> Optional[str]:
+    """
+    Get corresponding application uid for a quote uid.
+    """
+
+    async with db.pool.connection() as connection:
+        # Use a dictionary row factory when creating the cursor
+        async with connection.cursor(row_factory=dict_row) as cursor:
+            await cursor.execute(
+                "select application_uid from funnel.quote where quote_uid = %(quote_uid)s;",
+                {"quote_uid": quote_uid},
+            )
+            record = await cursor.fetchone()
+    if record:
+        return record["application_uid"]
+    return None
 
 
 async def get_agreements(quote_uid: str) -> Agreements:

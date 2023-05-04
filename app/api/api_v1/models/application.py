@@ -209,6 +209,11 @@ class Application(base.PavoBase):
     async def from_uid(cls, uid: str):
         this = cls(uid=uid, new=False)
         this_record = await this.get_record()
+        if this_record is None:
+            # Handle the case when there is no matching record in the database.
+            # You can raise an exception, return None, or provide a default record.
+            raise ValueError(f"No record found for the application UID: {uid}")
+
         await this.update_from_record(this_record)
         this._synced_with_db = True
         return this
@@ -357,7 +362,8 @@ class Application(base.PavoBase):
         if d.get("fees", None):
             d["fees"] = [fee.ApplicationLevelFee(this) for this in d["fees"]]
         for k, v in d.items():
-            setattr(self, k, v)
+            if hasattr(self, k):
+                setattr(self, k, v)
 
         self.intermediaries = None
         intermediary_records = await inty.get_numbered_records(
@@ -805,3 +811,19 @@ def check_intermediary_numbering(
 #                 # TODO need to add policies in here.
 #                 # this is critical, but really want to wait to do this until refactoring.
 #                 # see very temporary workaround in ResponseApplication.create_response()
+
+async def get_agency_uid_from_application_uid(application_uid: str) -> str:
+    """
+    Does a direct lookup for a single agency_uid from an application_uid.
+    """
+    async with db.pool.connection() as conn:
+        async with conn.cursor() as cur:
+            await cur.execute(
+                """
+                select agency_uid
+                from funnel.application
+                where application_uid = %(application_uid)s;
+                """,
+                {"application_uid": application_uid},
+            )
+            return await cur.fetchone()
