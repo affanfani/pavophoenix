@@ -210,6 +210,7 @@ pip install psycopg[pool]
 pip install pytest
 pip install aws-lambda-powertools[aws-sdk]
 pip install aws_xray_sdk
+pip install aiohttp
 ```
 
 If you're unaccustomed to virtual environments,
@@ -227,6 +228,12 @@ pip freeze >> requirements.txt
 ```
 
 while in the virtual environment.
+
+**To update that file**, use a single `>` instead.
+
+```bash
+pip freeze > requirements.txt
+```
 
 ## Python Formatting
 We also use `black` for formatting.

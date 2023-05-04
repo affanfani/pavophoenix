@@ -111,7 +111,6 @@ class Carrier(BaseCarrier):
 
     @classmethod
     async def from_uid(cls, uid: str):
-
         assert uid is not None
 
         this = cls(uid=uid, new=False)

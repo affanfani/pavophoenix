@@ -348,6 +348,7 @@ class Quote(BaseQuote):
             return None
         return self._synced_with_db
 
+
 async def get_application_uid_from_quote_uid(quote_uid: str) -> Optional[str]:
     """
     Get corresponding application uid for a quote uid.

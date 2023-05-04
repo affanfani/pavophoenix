@@ -1,10 +1,17 @@
 from fastapi import APIRouter, status
 from fastapi.responses import Response
-from app.api.api_v1.models.application import Application, get_agency_uid_from_application_uid
+from ..models import application as app, quote as qt
+from ..models.systems import testing
 
-from app.api.api_v1.models.quote import Quote, get_application_uid_from_quote_uid, mark_quote_accepted
-from app.api.api_v1.models.systems.testing import get_agreement
-from app.utils import io
+# JONAH stylistically I really do like the imports above,
+# simpler (fewer!), better relative paths (for anything within v1)
+# and then write qualified references like
+#   app.Application
+#   app.get_agency_uid_from_application_uid
+#   qt.Quote
+#   qt.get_application_uid_from_quote_uid
+#   qt.mark_quote_accepted
+
 
 router = APIRouter()
 
@@ -19,15 +26,15 @@ async def accept_quote(uid: str):
 
     external_quote_id = 873146
 
-    agreement_url = await get_agreement(873146)
+    agreement_url = await testing.get_agreement(873146)
 
-    broker_email = "Placeholder" 
-    insured_email = "Placeholder" 
+    broker_email = "Placeholder"
+    insured_email = "Placeholder"
 
     # TODO Benjamin please clarify who goes when and where we get these from. We might have covered this but my brain is angry and doesn't want to think
     signee_1_email = broker_email
     signee_2_email = insured_email
-    
+
     # Save the agreement URL to the database and mark as unsigned
     # We will know its signed based on an endpoint i will build for their webhook to hit later on.
 

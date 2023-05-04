@@ -812,6 +812,7 @@ def check_intermediary_numbering(
 #                 # this is critical, but really want to wait to do this until refactoring.
 #                 # see very temporary workaround in ResponseApplication.create_response()
 
+
 async def get_agency_uid_from_application_uid(application_uid: str) -> str:
     """
     Does a direct lookup for a single agency_uid from an application_uid.

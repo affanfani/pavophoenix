@@ -10,11 +10,12 @@ from app.api.api_v1.models.systems.fp import PatchXml
 
 WSDL_URL = "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl"
 
+
 async def get_auth_headers() -> dict:
     key = os.environ.get("PROVIDERS_STETSON_INITIAL_TEST_KEY")
     login_name = os.environ.get("PROVIDERS_STETSON_INITIAL_TEST_LOGIN_NAME")
     login_password = os.environ.get("PROVIDERS_STETSON_INITIAL_TEST_LOGIN_PASSWORD")
-    
+
     return {
         "AuthHeader": {
             "Key": key,
@@ -25,16 +26,18 @@ async def get_auth_headers() -> dict:
                 "LastName": SkipValue,
                 "Email": SkipValue,
                 "Phone": SkipValue,
-                "UserID": SkipValue
+                "UserID": SkipValue,
             },
             "SiteID": SkipValue,
             "LogImport": True,
         }
     }
 
+
 async def get_agreement_request_payload(quote_id: str) -> dict:
     auth_headers = await get_auth_headers()
     return {"quoteID": quote_id, "_soapheaders": auth_headers}
+
 
 async def get_agreement(quote_id: str) -> str:
     client = AsyncClient(wsdl=WSDL_URL, plugins=[PatchXml()])
