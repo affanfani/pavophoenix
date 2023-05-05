@@ -998,7 +998,12 @@ class Connector:
 
     def __init__(self, data: Data = None):
         self.data = data
-        self.url = "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl"
+        domain = (
+            "uatx5.vertafore.com"
+            if self.data.quote.parameters.provider_short_name == "capital"
+            else "secure.financepro.net"
+        )
+        self.url = f"https://{domain}/financepro/webservices/QuoteService.asmx?wsdl"
         self.patch = PatchXml()
         self.client = AsyncClient(wsdl=self.url, plugins=[self.patch])
         self.service_values = {"bind": "QuoteService", "to": "QuoteServiceSoap12"}
