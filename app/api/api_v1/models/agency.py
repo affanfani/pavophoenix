@@ -222,3 +222,25 @@ class Agency(base.PavoBase):
         if not hasattr(self, "_synced_with_db"):
             return None
         return self._synced_with_db
+
+
+# How the contact field is stored as jsonb
+# "{""name"": ""Katie Wexler"", ""email"": ""hello@pavoinsure.com"", ""phone"": ""(949) 683-7050""}"
+
+
+async def get_broker_email_for_agency_uid(agency_uid: str) -> str:
+    async with db.pool.connection() as connection:
+        async with connection.cursor() as cursor:
+            await cursor.execute(
+                """
+                select contact
+                from reference.agency
+                where agency_uid = %(agency_uid)s;
+                """,
+                {"agency_uid": agency_uid},
+            )
+            record = await cursor.fetchone()
+            print(record)
+    if record:
+        return record[0].get("email", "")
+    return None

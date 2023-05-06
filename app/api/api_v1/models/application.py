@@ -138,7 +138,7 @@ class Application(base.PavoBase):
             d["ga_short_name"] = agency.ga_short_name
             d["ga_intermediary_uid"] = agency.ga_intermediary_uid
             d["uid"] = f"app_{KsuidMs()}"
-            d["insured"] = insd.Insured.from_dto(obj.insured)
+            d["insured"] = await insd.Insured.from_dto(obj.insured)
             if obj.carrier:
                 d["carrier"] = await carr.Carrier.from_dto(obj.carrier)
             if obj.intermediaries:
@@ -229,9 +229,14 @@ class Application(base.PavoBase):
         But that's not the intermediary details themselves (name, address, contact info);
         it's just a pointer to which intermediaries are placed how on the application.
         """
+        # Save insured first because we need it as a FK on application
+        if self.insured:
+            if self.insured.new and not self.insured.synced_with_db:
+                await self.insured.save_to_db()
         record = self.to_record()
         for skip in ["ga_short_name", "ga_intermediary_uid"]:
             record.pop(skip, None)
+
         query = db.insert(record.keys(), "funnel", "application")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
@@ -437,7 +442,7 @@ class Application(base.PavoBase):
         simple_fields = ["partner_uid", "agency_uid", "abandoned"]
         renamed_fields = {"uid": "application_uid", "type": "application_type"}
         # need_uids = ["insured", "carrier"]
-        need_uids = ["carrier"]
+        need_uids = ["insured", "carrier"]
 
         # build the record, and return it
         record = {field: getattr(self, field) for field in simple_fields}
@@ -828,3 +833,32 @@ async def get_agency_uid_from_application_uid(application_uid: str) -> str:
                 {"application_uid": application_uid},
             )
             return await cur.fetchone()
+
+
+async def get_agency_uid_for_application_uid(application_uid: str) -> str:
+    """
+    Does a direct lookup for a single agency_uid from an application_uid.
+    """
+    async with db.pool.connection() as conn:
+        async with conn.cursor() as cur:
+            await cur.execute(
+                """
+                select agency_uid
+                from funnel.application
+                where application_uid = %(application_uid)s;
+                """,
+                {"application_uid": application_uid},
+            )
+            result = await cur.fetchone()
+            return result[0]
+
+
+async def get_broker_email_for_application_uid(application_uid: str) -> str:
+    agency_uid = await get_agency_uid_for_application_uid(application_uid)
+    return await agcy.get_broker_email_for_agency_uid(agency_uid)
+
+
+async def get_insured_email_for_application_uid(application_uid: str) -> str:
+    #
+
+    return await agcy.get_insured_email_for_agency_uid(agency_uid)

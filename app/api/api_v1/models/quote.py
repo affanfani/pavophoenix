@@ -6,6 +6,7 @@ from psycopg.rows import dict_row
 from ksuid import KsuidMs
 from app.utils import db
 from . import (
+    application,
     base,
     fee,
     quote_parameters as qp,
@@ -413,3 +414,21 @@ async def mark_quote_accepted(quote_uid: str):
             )
             await cursor.commit()
     return
+
+
+async def get_broker_email_for_quote_uid(uid: str):
+    """
+    First get the application_uid stored in the quote record.
+    Then delegate to the application module.
+    """
+    application_uid = await get_application_uid_from_quote_uid(uid)
+    return await application.get_broker_email_for_application_uid(application_uid)
+
+
+async def get_insured_email_for_quote_uid(uid: str):
+    """
+    First get the application_uid stored in the quote record.
+    Then delegate to the application module.
+    """
+    application_uid = await get_application_uid_from_quote_uid(uid)
+    return await application.get_insured_email_for_application_uid(application_uid)

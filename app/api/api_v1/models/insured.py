@@ -81,7 +81,7 @@ class Insured(BaseInsured):
         return InsuredResponseDTO(**self.dict())
 
     @classmethod
-    def from_dto(cls, obj: Union[InsuredRequestDTO, InsuredPatchDTO, None]):
+    async def from_dto(cls, obj: Union[InsuredRequestDTO, InsuredPatchDTO, None]):
         """
         Create an Insured object from a request DTO.
         Does not set `_parent`; you will have to do that.

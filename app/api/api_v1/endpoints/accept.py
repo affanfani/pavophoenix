@@ -26,11 +26,22 @@ async def accept_quote(uid: str):
 
     external_quote_id = 873146
 
-    agreement_url = await testing.get_agreement(873146)
+    # agreement_url = await testing.get_agreement(873146)
 
-    broker_email = "Placeholder"
-    insured_email = "Placeholder"
+    # Insured is from insured.contact.email
 
+    # Broker is the same as agent or agency, it's all a bit weird like that, so find that at agency.contact.email.
+
+    # And for names go to .contact.name for each.
+
+    broker_email = await qt.get_broker_email_for_quote_uid(
+        "qt_2PMpa0EMJ0UdAiUZvzigaAgJHJJ"
+    )
+    print(broker_email)
+    # insured_email = await qt.get_insured_email_for_quote_uid(uid)
+    insured_email = await qt.get_insured_email_for_quote_uid(
+        "qt_2PMpa0EMJ0UdAiUZvzigaAgJHJJ"
+    )
     # TODO Benjamin please clarify who goes when and where we get these from. We might have covered this but my brain is angry and doesn't want to think
     signee_1_email = broker_email
     signee_2_email = insured_email
