@@ -240,7 +240,6 @@ async def get_broker_email_for_agency_uid(agency_uid: str) -> str:
                 {"agency_uid": agency_uid},
             )
             record = await cursor.fetchone()
-            print(record)
     if record:
         return record[0].get("email", "")
     return None

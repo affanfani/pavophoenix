@@ -256,3 +256,14 @@ class Insured(BaseInsured):
         if not hasattr(self, "_synced_with_db"):
             return None
         return self._synced_with_db
+
+
+async def get_insured_email_for_insured_uid(insured_uid: str) -> Optional[str]:
+    async with db.pool.connection() as connection:
+        async with connection.cursor() as cursor:
+            await cursor.execute(
+                "select contact from reference.insured where insured_uid = %(insured_uid)s;",
+                {"insured_uid": insured_uid},
+            )
+            result = await cursor.fetchone()
+            return result[0].get("email", None) if result else None

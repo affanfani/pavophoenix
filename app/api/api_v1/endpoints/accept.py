@@ -35,12 +35,11 @@ async def accept_quote(uid: str):
     # And for names go to .contact.name for each.
 
     broker_email = await qt.get_broker_email_for_quote_uid(
-        "qt_2PMpa0EMJ0UdAiUZvzigaAgJHJJ"
+        "qt_2PP0hF54CnGKDT2rt6IoN55eSnS"
     )
-    print(broker_email)
     # insured_email = await qt.get_insured_email_for_quote_uid(uid)
     insured_email = await qt.get_insured_email_for_quote_uid(
-        "qt_2PMpa0EMJ0UdAiUZvzigaAgJHJJ"
+        "qt_2PP0hF54CnGKDT2rt6IoN55eSnS"
     )
     # TODO Benjamin please clarify who goes when and where we get these from. We might have covered this but my brain is angry and doesn't want to think
     signee_1_email = broker_email

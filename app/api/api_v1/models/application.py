@@ -858,7 +858,22 @@ async def get_broker_email_for_application_uid(application_uid: str) -> str:
     return await agcy.get_broker_email_for_agency_uid(agency_uid)
 
 
-async def get_insured_email_for_application_uid(application_uid: str) -> str:
-    #
+async def get_insured_uid_for_application_uid(application_uid: str) -> str:
+    # get insured uid from self
+    async with db.pool.connection() as conn:
+        async with conn.cursor() as cur:
+            await cur.execute(
+                """
+                select insured_uid
+                from funnel.application
+                where application_uid = %(application_uid)s;
+                """,
+                {"application_uid": application_uid},
+            )
+            result = await cur.fetchone()
+            return result[0]
 
-    return await agcy.get_insured_email_for_agency_uid(agency_uid)
+
+async def get_insured_email_for_application_uid(application_uid: str) -> str:
+    insured_uid = await get_insured_uid_for_application_uid(application_uid)
+    return await insd.get_insured_email_for_insured_uid(insured_uid)
