@@ -84,8 +84,8 @@ class Quote(BaseQuote):
     refreshed: Optional[bool]
     quote_terms: Optional[QuoteTerms]
     policies: Optional[list[pq.PolicyQuote]]
-    # NOTE external_id is from the provider, not the client
-    external_id: Optional[str]
+    # NOTE external_identifiers are from the provider, not the client
+    external_identifiers: Optional[dict]
     agency_uid: Optional[str]  # convenience
     _parent: Optional[Any] = PrivateAttr()
     _new: Optional[bool] = PrivateAttr()
@@ -138,7 +138,7 @@ class Quote(BaseQuote):
             "verified": False,  # default to False until proven otherwise
             "agency_uid": obj.agency_uid,
             # after we refresh the quote from the provider, we will have
-            # declined, declination_details, errored, error_deatils, quote_terms, please_verify, and external_id
+            # declined, declination_details, errored, error_deatils, quote_terms, please_verify, and external_identifiers
             # policies are refreshed at that time as well of course
             # later we get/update agreements, and set accepted to true
             # TODO open question, in postgres how are nulls counted in boolean fields?
@@ -321,8 +321,9 @@ class Quote(BaseQuote):
         record.pop("policies", None)
         if self.parent:
             record["application_uid"] = self.parent.uid
-        if self.please_verify:
-            record["please_verify"] = json.dumps(self.please_verify, cls=base.FixJSON)
+        for field in ["please_verify", "external_identifiers"]:
+            if hasattr(self, field):
+                record[field] = json.dumps(getattr(self, field), cls=base.FixJSON)
         return record
 
     def get_policy_quote(self, policy_uid: str) -> Optional[pq.PolicyQuote]:

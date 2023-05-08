@@ -248,26 +248,21 @@ You can do this via VS Code, or run this:
 The code currently relies on a `.env` file that looks like this:
 
 ```
-DB_USER="(redacted)"
-DB_PWORD="(redacted)"
-DB_HOST="(redacted)"
+export DB_USER='(REDACTED)'
+export DB_PWORD='(REDACTED)'
+export DB_HOST='(REDACTED)'
 
-SAMPLE_STETSON_NAME="(redacted)"
-SAMPLE_STETSON_EMAIL="(redacted)"
+export PROVIDERS_STETSON_INITIAL_TEST_KEY='(REDACTED)'
+export PROVIDERS_STETSON_INITIAL_TEST_LOGIN_NAME='(REDACTED)'
+export PROVIDERS_STETSON_INITIAL_TEST_LOGIN_PASSWORD='(REDACTED)'
 
-PARTNER_STETSON_ALT_LOGIN="(redacted)"
-PARTNER_STETSON_ALT_KEY="(redacted)"
-PARTNER_STETSON_ALT_PASSWORD="(redacted)"
-
-PARTNER_STETSON_LOGIN_NAME="(redacted)"
-PARTNER_STETSON_KEY="(redacted)"
-PARTNER_CAPITAL_LOGIN_NAME="(redacted)"
-PARTNER_CAPITAL_KEY="(redacted)"
-PARTNER_AGILE_LOGIN_NAME="(redacted)"
-PARTNER_AGILE_LOGIN_PASSWORD="(redacted)"
-PARTNER_AGILE_USER_ID="(redacted)"
-PARTNER_AGILE_KEY="(redacted)"
+export PROVIDERS_CAPITAL_INITIAL_TEST_KEY='(REDACTED)'
+export PROVIDERS_CAPITAL_INITIAL_TEST_LOGIN_NAME='(REDACTED)'
+export PROVIDERS_CAPITAL_INITIAL_TEST_SITE_ID=(REDACTED)
 ```
+
+Pro tip: To _unset_ a variable, for example the database user,
+use `unset DB_USER` from the terminal.
 
 It has database connection info, provider credentials,
 and a few occasional elements like alternative credentials

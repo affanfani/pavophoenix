@@ -924,6 +924,112 @@ class QuoteDTO(Base):
         return classes
 
 
+class ErrorDTO(Base):
+    PolicyID: Optional[int]
+    ErrorCode: Optional[
+        Literal[
+            "Unspecified",
+            "GenericError",
+            "PolicyRequired",
+            "LoginPasswordRequired",
+            "LoginNameRequired",
+            "AgencyNameRequired",
+            "AgencyAddress1Required",
+            "AgencyCityRequired",
+            "AgencyStateRequired",
+            "AgencyPostalCodeRequired",
+            "AgencyPhoneRequired",
+            "AgencyMatchNotFound",
+            "InsuredPhoneRequired",
+            "InsuredAddress1Required",
+            "InsuredCityRequired",
+            "InsuredStateRequired",
+            "InsuredPostalCodeRequired",
+            "InsuredNameRequired",
+            "InceptionDateRequired",
+            "ExpirationDateRequired",
+            "GrossPremiumRequired",
+            "CoverageTypeRequired",
+            "InsuranceCompanyMatchNotFound",
+            "GeneralAgencyMatchNotFound",
+            "BrokerMatchNotFound",
+            "InsuredFeinRequired",
+            "FirstPaymentDueRequired",
+            "AccountDoesNotExist",
+            "InvalidPaymentMethod",
+            "ElectronicPaymentProcessingNotConfigured",
+            "AccountBillingInformationRequired",
+            "PaymentServiceError",
+            "EmailAddressRequired",
+            "InsuredPotentialDuplicatesFound",
+            "InsuredPotentialRenewalFound",
+            "InvalidPaymentAmount",
+            "CreditCardPaymentAmountExceedsLimitPerTransaction",
+            "CheckNumberRequired",
+            "PaymentNotAllowedOnClosedOrFlatCancelledAccount",
+            "CancelTermsNotFound",
+            "InsuredRiskAddress1Required",
+            "InsuredRiskCityRequired",
+            "InsuredRiskStateRequired",
+            "InsuredRiskPostalCodeRequired",
+            "ElectronicPaymentNotSupported",
+            "OriginationStateRequiredForStateForLaws",
+            "InsuredStateRequiredForStateForLaws",
+            "InsuredRiskStateRequiredForStateForLaws",
+            "AgencyStateRequiredForStateForLaws",
+            "CannotSpecifyOriginationStateForAPOrEndorsements",
+            "CreditCardPaymentAmountExceedsLimitPerMonth",
+            "AgencyUserRequired",
+            "UserNotAssignedToTerritory",
+            "InvalidTerritoryCode",
+            "InvalidUserPassword",
+            "QuoteNumberAlreadyUsed",
+            "QuoteNumberAlreadyActivated",
+            "QuoteCalculationError",
+            "QuoteActivationError",
+            "QuoteNumberAlreadyAuthorizeRequested",
+            "QuoteNumberAlreadyAuthorized",
+            "QuoteAuthorizationError",
+            "QuoteActivationValidationError",
+            "BillingInformationValidationError",
+            "QuoteAlreadyLockedError",
+            "QuoteReadOnlyError",
+            "QuoteDoesNotExistError",
+            "InvalidConvenienceFeeFlat",
+            "ConfirmationNumberRequired",
+            "InvalidAccountAddonProductId",
+            "DuplicateAgencyFound",
+            "InvalidNAICCode",
+            "InsuredInformationRequired",
+            "InvalidCountryCode",
+            "InvalidStateForCountryCode",
+            "InvalidRequestedViewCode",
+            "DuplicateGeneralAgencyFound",
+            "InvalidExpirationDate",
+            "FinanceAgreementCannotBeViewed",
+            "UserPermissionError",
+            "NotSupportedError",
+            "NotImplemented",
+            "UserAuthenticationError",
+            "UndefinedSystemError",
+        ]
+    ]
+    Description: Optional[str]
+    Message: Optional[str]
+    Severity: Optional[
+        Literal[
+            "Unspecified",
+            "Minor",
+            "Major",
+            "Fatal",
+        ]
+    ]
+
+
+class ArrayOfErrorDTO(Base):
+    Error: list[ErrorDTO]
+
+
 class QuoteResponseDTO(Base):
     """
     If subclassing QuoteResponseDTO, also subclass Connector with this snippet:
@@ -937,7 +1043,7 @@ class QuoteResponseDTO(Base):
 
     QuoteID: Optional[int]
     ImportID: Optional[int]
-    Errors: Optional[list]  # docs: ArrayOfError
+    Errors: Optional[ArrayOfErrorDTO]
     RedirectURL: Optional[str]
     ImporterKey: Optional[str]
     Quote: Optional[QuoteDTO]
@@ -1121,7 +1227,11 @@ class Connector:
                 q.agreements.unsigned = self.data.agreement_url
                 if q.agreements.signed:
                     q.agreements.signed = None
-        q.external_id = self.data.quote_response.Quote.QuoteNumber
+        q.external_identifiers = {
+            "ImportID": self.data.quote_response.ImportID,
+            "QuoteID": self.data.quote_response.QuoteID,
+            "QuoteNumber": self.data.quote_response.Quote.QuoteNumber,
+        }
         for response_policy in self.data.quote_response.Quote.Policies.Policy:
             uid = response_policy.ReferenceNumber
             request_policy = self.data.quote_request.get_policy(uid)
