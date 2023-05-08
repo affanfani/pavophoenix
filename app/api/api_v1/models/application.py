@@ -274,7 +274,7 @@ class Application(base.PavoBase):
         record = self.to_record()
         for skip in ["ga_short_name", "ga_intermediary_uid"]:
             record.pop(skip, None)
-        query = db.update(record.keys(), "application_uid", "funnel", "application")
+        query = db.update(record, "application_uid", "funnel", "application")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
@@ -283,7 +283,7 @@ class Application(base.PavoBase):
         if update_intermediaries_list:
             # NOTE intermediaries is a numbered list.
             # if it's changed, we simply delete any records and reinsert them.
-            inty.delete_numbered_intermediaries(self.uid, "Application")
+            await inty.delete_numbered_intermediaries(self.uid, "Application")
             if self.intermediaries:
                 for this in self.intermediaries:
                     this.save_to_db()

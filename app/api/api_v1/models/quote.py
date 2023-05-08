@@ -189,7 +189,7 @@ class Quote(BaseQuote):
         """
         record = self.to_record()
         record.pop("agency_uid", None)
-        query = db.update(record.keys(), "quote_uid", "funnel", "quote")
+        query = db.update(record, "quote_uid", "funnel", "quote")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # logger.info(query.as_string(cursor))
@@ -246,8 +246,8 @@ class Quote(BaseQuote):
         # that's bad code smell 🐟, and puts more work on our code base.
         translations = {"quote_uid": "uid", "quote_parameters": "parameters"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        if d.get("quote_parameters", None):
-            d["quote_parameters"] = qp.QuoteParameters(**d["quote_parameters"])
+        if d.get("parameters", None):
+            d["parameters"] = qp.QuoteParameters(**d["parameters"])
         if d.get("quote_terms", None):
             d["quote_terms"] = QuoteTerms(**d["quote_terms"])
         for k, v in d.items():

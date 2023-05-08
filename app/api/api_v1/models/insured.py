@@ -146,7 +146,7 @@ class Insured(BaseInsured):
         Generally for when this is a patch insured.
         """
         record = self.to_record()
-        query = db.update(record.keys(), "insured_uid", "reference", "insured")
+        query = db.update(record, "insured_uid", "reference", "insured")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
@@ -194,7 +194,7 @@ class Insured(BaseInsured):
         If there is none returns None.
         """
         # JONAH I thought of also implementing a self.exists() after this but why
-        # best pattern would be just record = insured.get_record() and then if not record etc.
+        # best pattern would be just record = await insured.get_record() and then if not record etc.
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 if self.new:

@@ -222,7 +222,7 @@ class Carrier(BaseCarrier):
         Generally for when this is a patch carrier.
         """
         record = self.to_record()
-        query = db.update(record.keys(), "carrier_uid", "reference", "carrier")
+        query = db.update(record, "carrier_uid", "reference", "carrier")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))

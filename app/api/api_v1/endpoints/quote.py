@@ -7,7 +7,7 @@ router = APIRouter()
 
 @router.get("/{uid}")
 async def get_quote(uid: str) -> qt.QuoteResponseDTO:
-    quote = qt.Quote.from_uid(uid)
+    quote = await qt.Quote.from_uid(uid)
     connector_class = io.get_class(
         f"..models.providers.{quote.parameters.provider_short_name}.Connector"
     )

@@ -136,7 +136,7 @@ class PolicyQuote(base.PavoBase):
         Generally for when this is a patch policy.
         """
         record = self.to_record()
-        query = db.update(record.keys(), "policy_quote_id", "funnel", "policy_quote")
+        query = db.update(record, "policy_quote_id", "funnel", "policy_quote")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
@@ -158,7 +158,7 @@ class PolicyQuote(base.PavoBase):
         d = {translations.get(k, k): v for k, v in record.items()}
         return cls(**d)
 
-    async def update_from_record(self, record: dict):
+    def update_from_record(self, record: dict):
         """
         If you have an PolicyQuote object, and a dictionary shaped like a database record,
         use this to udpate your PolicyQuote object with the values in the dictionary.

@@ -44,14 +44,17 @@ def insert(
     return sql_statement
 
 
-def update(fields: Iterable, uid_field: str, schema: str, table: str) -> sql.Composed:
-    """Write a query to update a table. Fields *includes* uid_field."""
-    try:
-        update_fields = list(fields)
-    except:
-        raise TypeError("fields cannot be coerced to a list")
-
-    update_fields.remove(uid_field)
+def update(from_record: dict, uid_field: str, schema: str, table: str) -> sql.Composed:
+    """
+    Write a query to update a table.
+    `from_record` is a dictionary-style partial or full record, and *includes* uid_field.
+    Any null values (Nones) in that record will be left out of the update query.
+    """
+    # TODO ummmmm don't have a way to *unset* a field.
+    # if it's None it gets left out of the update query altogether.
+    update_fields = [
+        k for k, v in from_record.items() if v is not None and k != uid_field
+    ]
     update_lines = sql.SQL("\n  , ").join(
         [
             sql.SQL("{} = {}").format(

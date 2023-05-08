@@ -578,6 +578,7 @@ class PolicyDTO(Base):
     @classmethod
     async def from_quote(cls, obj: qt.Quote, policy_uid: str):
         logger.info(policy_uid)
+        # TODO DEBUG CURRENT PROGRESS: This falls over from GET /quote/{uid} because there is no parent object.
         p = obj.parent.get_policy(policy_uid)
         logger.info(p)
         if p.policy_term_unit != "months":
@@ -853,7 +854,7 @@ class QuoteDTO(Base):
         agency_class = cls.get_classes()["Agency"]
         insured_class = cls.get_classes()["Insured"]
         policy_class = cls.get_classes()["Policy"]
-        agency = await agcy.Agency.from_uid(obj.parent.agency_uid)
+        agency = await agcy.Agency.from_uid(obj.agency_uid)
         policies = []
         async for policy in policy_class.yield_from_quote(obj):
             policies.append(policy)

@@ -22,10 +22,10 @@ async def patch_policy(uid: str, policy: pol.PatchPolicyDTO) -> pol.PolicyRespon
         # BUT no matter what we do update our database with the policy number:
         await pol.update_policy_number(uid, partial_policy.policy_number)
         policy.add_uid(uid)
-        partial_policy = pol.Policy.from_dto(policy)
+        partial_policy = await pol.Policy.from_dto(policy)
     else:
         policy.add_uid(uid)
-        partial_policy = pol.Policy.from_dto(policy)
+        partial_policy = await pol.Policy.from_dto(policy)
         await partial_policy.update_db()
     await partial_policy.update_from_db()
     response = partial_policy.to_dto()

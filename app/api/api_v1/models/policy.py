@@ -174,7 +174,7 @@ class Policy(BasePolicy):
             d = dict(obj)
             d["uid"] = f"pol_{KsuidMs()}"
             if obj.carrier:
-                d["carrier"] = carr.Carrier.from_dto(obj.carrier)
+                d["carrier"] = await carr.Carrier.from_dto(obj.carrier)
             if obj.intermediaries:
                 d["intermediaries"] = [
                     inty.NumberedIntermediary.from_dto(this)
@@ -203,7 +203,7 @@ class Policy(BasePolicy):
             # populate a dictionary and create the object
             d = {k: v for k, v in dict(obj).items() if v is not None}
             if obj.carrier:
-                d["carrier"] = carr.Carrier.from_dto(obj.carrier)
+                d["carrier"] = await carr.Carrier.from_dto(obj.carrier)
             if obj.intermediaries:
                 d["intermediaries"] = [
                     inty.NumberedIntermediary.from_dto(this)
@@ -270,14 +270,15 @@ class Policy(BasePolicy):
         """
         record = self.to_record()
         record.pop("lob_name", None)
-        query = db.update(record.keys(), "policy_uid", "funnel", "policy")
+        query = db.update(record, "policy_uid", "funnel", "policy")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
+                print(query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
         if update_intermediaries_list:
-            inty.delete_numbered_intermediaries(self.uid, "Policy")
+            await inty.delete_numbered_intermediaries(self.uid, "Policy")
             if self.intermediaries:
                 for this in self.intermediaries:
                     this.update_db()
@@ -352,9 +353,9 @@ class Policy(BasePolicy):
         return this
 
     async def update_from_db(self):
-        record = self.get_record()
+        record = await self.get_record()
         if record:
-            self.update_from_record(record)
+            await self.update_from_record(record)
         self._new = False
         self._synced_with_db = True
         return
@@ -369,10 +370,11 @@ class Policy(BasePolicy):
         """
         translations = {"policy_uid": "uid", "lob_name": "lob"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        if d.get("carrier", None):
-            d["carrier"] = carr.Carrier.from_uid(d.pop("carrier_uid"))
+        carrier_uid = d.pop("carrier_uid")
+        if carrier_uid:
+            d["carrier"] = await carr.Carrier.from_uid(carrier_uid)
         if d.get("fees", None):
-            d["fees"] = [fee.PolicyLevelFee(this) for this in d["fees"]]
+            d["fees"] = [fee.PolicyLevelFee(**this) for this in d["fees"]]
         for k, v in d.items():
             setattr(self, k, v)
 
