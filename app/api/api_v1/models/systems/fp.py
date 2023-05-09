@@ -578,7 +578,6 @@ class PolicyDTO(Base):
     @classmethod
     async def from_quote(cls, obj: qt.Quote, policy_uid: str):
         logger.info(policy_uid)
-        # TODO DEBUG CURRENT PROGRESS: This falls over from GET /quote/{uid} because there is no parent object.
         p = obj.parent.get_policy(policy_uid)
         logger.info(p)
         if p.policy_term_unit != "months":
@@ -615,15 +614,15 @@ class PolicyDTO(Base):
         }
         defaulted = cls.get_defaults(obj, policy_uid)
         missing = []
-        for k, v in defaultable.items():
-            this_value = getattr(p, v)
+        for fp_name, pavo_name in defaultable.items():
+            this_value = getattr(p, pavo_name)
             if this_value is not None:
-                d[k] = this_value
-                defaulted.pop(k, None)
-            elif v not in defaulted:
-                missing.append(v)
+                d[fp_name] = this_value
+                defaulted.pop(pavo_name, None)
+            elif pavo_name not in defaulted:
+                missing.append(pavo_name)
             else:
-                d[k] = defaulted[v]
+                d[fp_name] = defaulted[pavo_name]
         if len(missing):
             # TODO LOW PRIORITY this is crappy error handling
             # but it shouldn't really happen
@@ -646,10 +645,10 @@ class PolicyDTO(Base):
         # NOTE add entities
         entities = await cls.get_entities(obj, policy_uid)
         d.update(**entities)
-        this = cls(**d)
+        result = cls(**d)
         # NOTE remember which fields have been defaulted
-        this._defaulted = defaulted
-        return this
+        result._defaulted = defaulted
+        return result
 
     @classmethod
     async def get_entities(
@@ -730,7 +729,7 @@ class PolicyDTO(Base):
     @property
     def defaulted(self):
         if not hasattr(self, "_defaulted"):
-            return []
+            return {}
         return self._defaulted
 
     @property
@@ -1247,12 +1246,12 @@ class Connector:
             policy_quote.due_at_signing = response_policy.DownPayment
             policy_quote.amount_financed = response_policy.AmountFinanced
             policy_quote.defaulted = request_policy.defaulted
-            if len(request_policy.defaulted):
+            if request_policy.defaulted and len(request_policy.defaulted):
                 verified = False
                 if not q.please_verify:
                     q.please_verify = {}
                 endpoint = f"/policy/{uid}"
-                q.please_verify[endpoint] = list(request_policy.defaulted.keys())
+                q.please_verify[endpoint] = request_policy.defaulted
         q.refreshed = True
         q.verified = verified
         q.accepted = False

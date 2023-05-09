@@ -2,16 +2,22 @@ import decimal, json
 from typing import Optional, Any, Generator
 from pydantic import Field, PrivateAttr
 from psycopg.rows import dict_row
+from aws_lambda_powertools import Metrics, Logger, Tracer
 from app.utils import db
 from . import base, fee
 
 
+# Set up logger
+logger = Logger(level="INFO")
+tracer = Tracer()
+metrics = Metrics()
+
+
 class PolicyQuoteResponseDTO(base.DTO):
-    policy_uid: Optional[str]
+    policy_uid: Optional[str] = Field(alias="uid")
     fees: Optional[list[fee.PolicyLevelFeeQuote]]
     due_at_signing: Optional[decimal.Decimal]
     amount_financed: Optional[decimal.Decimal]
-    defaulted: Optional[dict[str, Any]]
 
 
 class PolicyQuote(base.PavoBase):
@@ -42,12 +48,7 @@ class PolicyQuote(base.PavoBase):
         return
 
     def to_dto(self) -> PolicyQuoteResponseDTO:
-        d = self.dict()
-        if isinstance(self.defaulted, dict):
-            d["defaulted"] = {
-                base.snake_to_camel(k): v for k, v in d["defaulted"].items()
-            }
-        return PolicyQuoteResponseDTO(**d)
+        return PolicyQuoteResponseDTO(**self.dict())
 
     # NOTE no from_dto() method; there is no request DTO.
     # we generate these ourselves.
@@ -116,8 +117,6 @@ class PolicyQuote(base.PavoBase):
         """
         record = self.to_record()
         record.pop("policy_quote_id", None)
-        # query = db.insert(record.keys(), "funnel", "policy_quote")
-        # BENJAMIN i added the "returning" part as apparently that ensures we actually get something back.
         query = db.insert(record.keys(), "funnel", "policy_quote", returning="*")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
@@ -168,7 +167,7 @@ class PolicyQuote(base.PavoBase):
         d = {translations.get(k, k): v for k, v in record.items()}
         if d.get("fees", None):
             d["fees"] = [
-                fee.PolicyLevelFeeQuote(fee_amount) for fee_amount in d["fees"]
+                fee.PolicyLevelFeeQuote.from_fee(fee_amount) for fee_amount in d["fees"]
             ]
         for k, v in d.items():
             setattr(self, k, v)
@@ -228,7 +227,7 @@ class PolicyQuote(base.PavoBase):
         record["quote_uid"] = self.parent.uid
         if self.fees:
             record["fees"] = fee.fees_to_record(self.fees)
-        if self.defaulted:
+        if isinstance(self.defaulted, dict):
             # TODO LATER there could be field type issues here
             # I know base.FixJSON makes decimals into strings
             # for the record, we'd expect this to be used for things like
@@ -240,17 +239,17 @@ class PolicyQuote(base.PavoBase):
     @property
     def parent(self):
         if not hasattr(self, "_parent"):
-            return False
+            return None
         return self._parent
 
     @property
     def new(self):
         if not hasattr(self, "_new"):
-            return False
+            return None
         return self._new
 
     @property
     def synced_with_db(self):
         if not hasattr(self, "_synced_with_db"):
-            return False
+            return None
         return self._synced_with_db

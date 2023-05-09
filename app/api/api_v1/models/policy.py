@@ -1,4 +1,4 @@
-import decimal
+import decimal, json
 from typing import Optional, Literal, Any, Union
 from datetime import date
 from pydantic import PrivateAttr, Field
@@ -268,13 +268,22 @@ class Policy(BasePolicy):
         Generally for when this is a patch policy.
         If the client is patching a policy, all the quotes are now no longer refreshed.
         """
+        # TODO BENJAMIN CODE SMELL: notice that this method chains in the unrefreshing of the quotes.
+        # should that be chained into the same method?
+        # or should it be left separate, orthogonal, and included in the top-line code from say endpoints/policy.py?
+        # (this is a general consideration, not just for this method.)
+        # that way we always know where that code lives, it's not just buried deep within some chain somewhere,
+        # and the code can read more like simple English.
+        # on the other hand, the tradeoff is that you might forget to include it.
+        # but that's what docstrings are for I think: remind the coder to include that afterward.
+        # *maybe* I'm wrong... it does wig me out to think someone could forget to unrefresh the quotes.
+        # but what I like is the idea of it being more readable and discoverable.
         record = self.to_record()
         record.pop("lob_name", None)
         query = db.update(record, "policy_uid", "funnel", "policy")
         async with db.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
-                print(query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
         if update_intermediaries_list:
@@ -284,6 +293,8 @@ class Policy(BasePolicy):
                     this.update_db()
 
         # tell all the children about their parent
+        # TODO BENJAMIN why am I doing this here?
+        # we are writing to the database, not reading from it to create new objects
         if self.carrier:
             self.carrier._parent = self
         if self.intermediaries:
@@ -296,6 +307,49 @@ class Policy(BasePolicy):
 
         self._new = False
         self._synced_with_db = True
+        return
+
+    async def update_policy_quote_defaults(self):
+        """
+        If this policy includes anything that was set by default for some of the quotes,
+        tell those policy_quote objects that those fields are no longer defaults but real values.
+        """
+        record = self.to_record()
+        async with db.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                await cursor.execute(
+                    """
+                    select *
+                    from funnel.policy_quote
+                    where policy_uid = %(uid)s;
+                    """,
+                    {"uid": self.uid},
+                )
+                policy_quotes = await cursor.fetchall()
+                for policy_quote in policy_quotes:
+                    defaulted, changed = policy_quote["defaulted"], False
+                    if isinstance(defaulted, dict):
+                        defaulted_keys = list(defaulted.keys())
+                        for k in defaulted_keys:
+                            if k in record:
+                                defaulted.pop(k)
+                                changed = True
+                        if changed:
+                            await cursor.execute(
+                                """
+                                update funnel.policy_quote
+                                set defaulted = %(defaulted)s
+                                where policy_quote_id = %(id)s
+                                returning *;
+                                """,
+                                {
+                                    "id": policy_quote["policy_quote_id"],
+                                    "defaulted": None
+                                    if not len(defaulted)
+                                    else json.dumps(defaulted, cls=base.FixJSON),
+                                },
+                            )
+                await connection.commit()
         return
 
     async def unrefresh_related_quotes(self):
@@ -329,7 +383,9 @@ class Policy(BasePolicy):
         """
         translations = {"policy_uid": "uid", "lob_name": "lob"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        d["carrier"] = await carr.Carrier.from_uid(d.pop("carrier_uid"))
+        carrier_uid = d.pop("carrier_uid")
+        if carrier_uid:
+            d["carrier"] = await carr.Carrier.from_uid(carrier_uid)
         this = cls(**d)
         intermediary_records = await inty.get_numbered_records(
             record["application_uid"], level="Policy"

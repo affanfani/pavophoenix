@@ -360,12 +360,14 @@ class Application(base.PavoBase):
         """
         translations = {"application_uid": "uid", "application_type": "type"}
         d = {translations.get(k, k): v for k, v in record.items()}
-        if d.get("insured", None):
-            d["insured"] = await insd.Insured.from_uid(record["insured_uid"])
-        if d.get("carrier", None):
-            d["carrier"] = await carr.Carrier.from_uid(record["carrier_uid"])
+        insured_uid = d.pop("insured_uid", None)
+        if insured_uid:
+            d["insured"] = await insd.Insured.from_uid(insured_uid)
+        carrier_uid = d.pop("carrier_uid", None)
+        if carrier_uid:
+            d["carrier"] = await carr.Carrier.from_uid(carrier_uid)
         if d.get("fees", None):
-            d["fees"] = [fee.ApplicationLevelFee(this) for this in d["fees"]]
+            d["fees"] = [fee.ApplicationLevelFee(**this) for this in d["fees"]]
         for k, v in d.items():
             if hasattr(self, k):
                 setattr(self, k, v)
@@ -476,6 +478,12 @@ class Application(base.PavoBase):
             return None
         policies = {policy.uid: policy for policy in self.policies}
         return policies.get(policy_uid, None)
+
+    def get_quote(self, quote_uid: str) -> Optional[qt.Quote]:
+        if not self.policies:
+            return None
+        quotes = {quote.uid: quote for quote in self.quotes}
+        return quotes.get(quote_uid, None)
 
     def get_intermediary(self, placement: int) -> Optional[inty.NumberedIntermediary]:
         if not self.intermediaries:

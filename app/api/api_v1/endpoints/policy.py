@@ -26,6 +26,7 @@ async def patch_policy(uid: str, policy: pol.PatchPolicyDTO) -> pol.PolicyRespon
     else:
         policy.add_uid(uid)
         partial_policy = await pol.Policy.from_dto(policy)
+        await partial_policy.update_policy_quote_defaults()
         await partial_policy.update_db()
     await partial_policy.update_from_db()
     response = partial_policy.to_dto()

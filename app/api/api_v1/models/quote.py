@@ -62,7 +62,7 @@ class BaseQuote(base.PavoBase):
     uid: Optional[str]
     # NOTE provider, quote terms, and policies left for subclasses
     verified: Optional[bool]
-    please_verify: Optional[dict[str, list[str]]]
+    please_verify: Optional[dict[str, dict[str, Any]]]
     accepted: Optional[bool]
     agreements: Optional[Agreements]
 
@@ -115,8 +115,11 @@ class Quote(BaseQuote):
             d["policies"] = [pq.PolicyQuote.to_dto(policy) for policy in self.policies]
         if isinstance(self.please_verify, dict):
             d["please_verify"] = {
-                k: [base.snake_to_camel(field) for field in v]
-                for k, v in self.please_verify.items()
+                endpoint: {
+                    base.snake_to_camel(field): value
+                    for field, value in defaults.items()
+                }
+                for endpoint, defaults in self.please_verify.items()
             }
         return QuoteResponseDTO(**d)
 
@@ -272,6 +275,8 @@ class Quote(BaseQuote):
             if len(records)
             else None
         )
+        for policy in self.policies:
+            policy._parent = self
         self._synced_with_db = None
         return
 
@@ -360,7 +365,11 @@ async def get_application_uid_from_quote_uid(quote_uid: str) -> Optional[str]:
         # Use a dictionary row factory when creating the cursor
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
-                "select application_uid from funnel.quote where quote_uid = %(quote_uid)s;",
+                """
+                select application_uid
+                from funnel.quote
+                where quote_uid = %(quote_uid)s;
+                """,
                 {"quote_uid": quote_uid},
             )
             record = await cursor.fetchone()
@@ -380,7 +389,11 @@ async def get_agreements(quote_uid: str) -> Agreements:
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
-                "select * from funnel.quote where quote_uid = %(quote_uid)s;",
+                """
+                select agreements
+                from funnel.quote
+                where quote_uid = %(quote_uid)s;
+                """,
                 {"quote_uid": quote_uid},
             )
             record = await cursor.fetchone()
@@ -397,7 +410,13 @@ async def get_quote_records(application_uid: str) -> list[dict[str, Any]]:
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
-                "select * from funnel.quote where application_uid = %(application_uid)s;",
+                """
+                select qt.*, app.agency_uid
+                from funnel.quote qt
+                    left join funnel.application app
+                        on qt.application_uid = app.application_uid
+                where app.application_uid = %(application_uid)s;
+                """,
                 {"application_uid": application_uid},
             )
             return await cursor.fetchall()
@@ -410,7 +429,11 @@ async def mark_quote_accepted(quote_uid: str):
     async with db.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
-                "update funnel.quote set accepted = True where quote_uid = %(quote_uid)s;",
+                """
+                update funnel.quote
+                set accepted = True
+                where quote_uid = %(quote_uid)s;
+                """,
                 {"quote_uid": quote_uid},
             )
             await cursor.commit()

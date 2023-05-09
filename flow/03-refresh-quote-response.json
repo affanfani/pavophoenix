@@ -1,18 +1,18 @@
 {
-    "uid": "qt_2NmrN3QcwEYdAiYyaIB21rcT4r9",
-    "provider": "Stetson Insurance Funding",
+    "uid": "qt_2PZRbUc8VN61JbQUkEUOv2L2CY9",
+    "provider": "Capital Premium Financing",
     "verified": true,
+    "accepted": false,
     "quoteTerms": {
-        "dueAtSigning": 2420,
-        "amountFinanced": 9600,
+        "dueAtSigning": 3020,
+        "amountFinanced": 9000,
         "numberOfPayments": 9,
-        "paymentAmount": 1920,
-        "firstPaymentDue": "2023-06-01"
+        "paymentAmount": 1076.23,
+        "firstPaymentDue": "2023-09-01"
     },
     "policies": [
         {
-            "uid": "pol_2NkhCeOLd5ObU0qjxmEUdH5vEU5",
-            "premium": 12000,
+            "uid": "pol_2PZRbUYBJtNVBaRjSBsHciB4UVw",
             "fees": [
                 {
                     "type": "Policy Fee",
@@ -20,8 +20,8 @@
                     "financed": true
                 }
             ],
-            "dueAtSigning": 2420,
-            "amountFinanced": 9600
+            "dueAtSigning": 0,
+            "amountFinanced": 0
         }
     ]
 }

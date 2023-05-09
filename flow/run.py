@@ -24,7 +24,7 @@ def main():
     # this is currently out of sync with the docs; we have it under the application itself
     # it should go under the quote, in case what's required varies in the future from quote to quote.
     actual = patch(
-        "policy/pol_2NkhCeOLd5ObU0qjxmEUdH5vEU5",
+        "policy/pol_2PZRbUYBJtNVBaRjSBsHciB4UVw",
         "02-verify-policy-details-request.json",
     )
     expected = read("02-verify-policy-details-response.json")
@@ -32,14 +32,14 @@ def main():
 
     # user refreshes the quote, now that they updated the policy as required
     # we will not request the quote from *our* provider until you send this request
-    actual = get("quote/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9")
+    actual = get("quote/qt_2PZRbUc8VN61JbQUkEUOv2L2CY9")
     expected = read("03-refresh-quote-response.json")
     assert check(actual.json(), expected)
 
     # similar, but the user actually wants to go back and see *all* the quote options again.
     # when you send this request, we ask our providers for updated versions of any quotes that are stale.
     # at launch, since our providers all ask for the same fields, the quotes will all come back verified!
-    actual = get("application/app_2Nkgf7l3rHqmnTXyye0eT5fY4Tc")
+    actual = get("application/app_2PZRbUXEU42ljuC4n67ItuZxAsM")
     expected = read("04-refresh-all-quotes-response.json")
     assert check(actual.json(), expected)
 
@@ -47,7 +47,7 @@ def main():
     # right now there's just one version available, the unsigned one.
     # let's get the URL for it!
     # notice the UID in the URL is just the UID of the quote.
-    actual = get("agreement/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9")
+    actual = get("agreement/qt_2PZRbUc8VN61JbQUkEUOv2L2CY9")
     expected = read("05a-get-contract-response.json")
     assert check(actual.json(), expected)
 
@@ -57,7 +57,7 @@ def main():
     # while we don't strictly need to have this on the premium finance agreement,
     # we have it, so why not add it?
     actual = patch(
-        "policy/pol_2NkhCeOLd5ObU0qjxmEUdH5vEU5",
+        "policy/pol_2PZRbUYBJtNVBaRjSBsHciB4UVw",
         "05b-add-policy-number-request.json",
     )
     expected = read("05b-add-policy-number-response.json")
@@ -66,14 +66,14 @@ def main():
     # all right it's go-time!
     # notice the UID in the URL is just the UID of the quote.
     # I tried to use nouns for all my endpoint names, but :shrug:
-    actual = post("accept/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9")
+    actual = post("accept/qt_2PZRbUc8VN61JbQUkEUOv2L2CY9")
     assert actual.status_code == 204
 
     # or, shoot. the insured decided to go a different way.
     # if you can think of a reason to want to mark the whole application as abandoned, that's possible.
     # if nothing else, it would be useful for our metrics, whether or not it's useful or practical on your side.
-    # notice the UID in the URL is just the UID of the quote.
-    actual = post("abandon/qt_2NmrN3QcwEYdAiYyaIB21rcT4r9")
+    # notice the UID in the URL is just the UID of the application.
+    actual = post("abandon/app_2PZRbUXEU42ljuC4n67ItuZxAsM")
     assert actual.status_code == 204
 
 
