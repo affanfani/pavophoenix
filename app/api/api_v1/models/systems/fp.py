@@ -125,20 +125,31 @@ class AuthHeaderDTO(Base):
 
     @classmethod
     async def from_quote(cls, obj: qt.Quote):
-        credentials = await cls.get_credentials(obj)
+        credentials = await cls.get_credentials_from_quote(obj)
         return cls(**credentials)
 
     @classmethod
-    async def get_credentials(cls, obj: qt.Quote):
+    async def from_short_names(
+        cls, provider_short_name: str, ga_short_name: str = None
+    ):
+        credentials = await cls.get_credentials(provider_short_name, ga_short_name)
+        return cls(**credentials)
+
+    @classmethod
+    async def get_credentials_from_quote(cls, obj: qt.Quote):
         """
         Subclass this to change how headers are determined for this provider from a given quote.
         In some cases, for some providers, it depends only on the provider;
         for other cases it depends on the GA as well.
         We pass in the whole quote to make this logic flexible and future-proof.
         """
-        key_prefix = (
-            f"providers/{obj.parameters.provider_short_name}/{obj.parent.ga_short_name}"
+        return await cls.get_credentials(
+            obj.parameters.provider_short_name, obj.parent.ga_short_name
         )
+
+    @classmethod
+    async def get_credentials(cls, provider_short_name: str, ga_short_name: str = None):
+        key_prefix = f"providers/{provider_short_name}/{ga_short_name}"
         login = await params.get_parameters(
             key_prefix,
             [
