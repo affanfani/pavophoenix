@@ -85,6 +85,7 @@ class Quote(BaseQuote):
     quote_terms: Optional[QuoteTerms]
     policies: Optional[list[pq.PolicyQuote]]
     # NOTE external_identifiers are from the provider, not the client
+    agreements_refreshed: Optional[bool]
     external_identifiers: Optional[dict]
     agency_uid: Optional[str]  # convenience
     _parent: Optional[Any] = PrivateAttr()
@@ -140,6 +141,7 @@ class Quote(BaseQuote):
             "policies": list(pq.PolicyQuote.yield_from_application(obj, quote_uid=uid)),
             "verified": False,  # default to False until proven otherwise
             "agency_uid": obj.agency_uid,
+            "agreements_refreshed": False,
             # after we refresh the quote from the provider, we will have
             # declined, declination_details, errored, error_deatils, quote_terms, please_verify, and external_identifiers
             # policies are refreshed at that time as well of course
@@ -397,6 +399,7 @@ async def get_agreements(quote_uid: str) -> Agreements:
                 {"quote_uid": quote_uid},
             )
             record = await cursor.fetchone()
+            assert record is not None, "quote exists"
     if record:
         return Agreements(**record["agreements"])
     return Agreements()

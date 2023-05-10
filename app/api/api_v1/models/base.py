@@ -4,6 +4,7 @@ from decimal import Decimal
 from typing import Any, Union, Generator
 from pathlib import Path
 from pydantic import BaseModel
+from zeep.xsd import SkipValue
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
 # Set up logger
@@ -150,6 +151,8 @@ class FixJSON(json.JSONEncoder):
             # consider other ways to render date as a string (and whether to include time zones, etc.)
             # this will do for now
             return str(obj)
+        if obj == SkipValue:
+            return None
         return json.JSONEncoder.default(self, obj)
 
 

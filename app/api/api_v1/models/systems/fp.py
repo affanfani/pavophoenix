@@ -1237,6 +1237,8 @@ class Connector:
                 q.agreements.unsigned = self.data.agreement_url
                 if q.agreements.signed:
                     q.agreements.signed = None
+            else:
+                q.agreements_refreshed = False
         q.external_identifiers = {
             "ImportID": self.data.quote_response.ImportID,
             "QuoteID": self.data.quote_response.QuoteID,

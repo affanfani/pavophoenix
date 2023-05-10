@@ -18,9 +18,8 @@ logger.info("FastAPI app initialized")
 # see notes at https://github.com/PavoInsuranceSolutions/phoenix/issues/6
 @app.on_event("startup")
 async def open_pool():
-    if db.pool is None:
-        db.pool = db.create_pool()
-        logger.info("Re-created non-existent database pool")
+    db.pool = await db.create_pool()
+    logger.info("Re-created non-existent database pool")
     await db.pool.open()
     logger.info("Database pool opened")
 

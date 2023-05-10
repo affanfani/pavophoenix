@@ -1,13 +1,12 @@
-import asyncio
 from typing import Iterable, Optional
 from psycopg import sql
 from psycopg_pool import AsyncConnectionPool
 from . import params
 
 
-def create_pool() -> AsyncConnectionPool:
+async def create_pool() -> AsyncConnectionPool:
     parameters = ["dbUser", "dbPassword", "dbHost"]
-    dbParams = asyncio.run(params.get_parameters(parameters))
+    dbParams = await params.get_parameters(parameters)
     assert set(parameters) == set(
         dbParams
     ), "able to retrieve all database connection parameters"
