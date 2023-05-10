@@ -439,7 +439,7 @@ async def mark_quote_accepted(quote_uid: str):
                 """,
                 {"quote_uid": quote_uid},
             )
-            await cursor.commit()
+            await connection.commit()
     return
 
 

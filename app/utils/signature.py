@@ -1,22 +1,54 @@
-import json
 import os
+from typing import Any
 import requests
 import signnow_python_sdk
-from datetime import datetime
+from . import params
+
+# TODO MUKESH help us with the os.path.dirname(__file__) bit below for production!
 
 
-def configure_signnow_sdk():
+async def send_signing_invites(signer1_email: str, signer2_email: str, pdf_url: str):
+    """
+    This is the orchestrator that will primarily be used outside of this module. May in the future want
+    to expand on the logic as to which pre filled fields we are including. Although we could also base this off the email as per Katies request.
+    """
+    parameters = await get_signnow_parameters()
+    configure_signnow_sdk(parameters=parameters)
+    access_token = create_access_token(parameters=parameters)
+    doc_payload = prepare_document_payload()
+    file_path = os.path.join(os.path.dirname(__file__), "FinanceAgreement.pdf")
+    download_file(pdf_url, file_path)
+    put_doc_response = upload_document_to_signnow(file_path, access_token)
+    doc_id = put_doc_response["id"]
+    update_document_fields(doc_id, doc_payload, access_token)
+    invite_payload = create_invite_payload(signer1_email, signer2_email)
+    invite_response = send_document_invite(doc_id, invite_payload, access_token)
+    return invite_response
+
+
+async def get_signnow_parameters() -> dict[str, Any]:
+    # TODO LOW PRIORITY: prefer camelCase to PascalCase?
+    # TODO MUKESH OOPS: maybe these should start with a slash? how to resolve.
+    param_names = ["ClientID", "ClientSecret", "Environment", "Username", "Password"]
+    parameters = await params.get_parameters(param_names, prefix="utilities/signnow")
+    assert set(param_names) == set(
+        parameters
+    ), "able to retrieve all signnow parameters"
+    return parameters
+
+
+def configure_signnow_sdk(parameters: dict[str, Any]):
     signnow_python_sdk.Config(
-        client_id=os.environ.get("SIGNNOW_CLIENT_ID"),
-        client_secret=os.environ.get("SIGNNOW_CLIENT_SECRET"),
+        client_id=parameters["ClientID"],
+        client_secret=parameters["ClientSecret"],
         environment="production",
     )
 
 
-def create_access_token():
+def create_access_token(parameters: dict[str, Any]):
     return signnow_python_sdk.OAuth2.request_token(
-        os.environ.get("SIGNNOW_USERNAME"),
-        os.environ.get("SIGNNOW_PASSWORD"),
+        parameters["Username"],
+        parameters["Password"],
         "*",
     )
 
@@ -92,34 +124,3 @@ def send_document_invite(document_id, invite_payload, access_token):
         document_id=document_id,
         invite_payload=invite_payload,
     )
-
-
-def send_signing_invites(signer1_email, signer2_email, pdf_url):
-    """
-    This is the orchestrator that will primarily be used outside of this module. May in the future want
-    to expand on the logic as to which pre filled fields we are including. Although we could also base this off the email as per Katies request.
-    """
-
-    # TODO Jonah make the email of the broker pick a pre filled field of text to insert into the pdf.
-    configure_signnow_sdk()
-
-    access_token = create_access_token()
-
-    doc_payload = prepare_document_payload()
-
-    file_path = os.path.join(os.path.dirname(__file__), "FinanceAgreement.pdf")
-
-    download_file(pdf_url, file_path)
-
-    put_doc_response = upload_document_to_signnow(file_path, access_token)
-    doc_id = put_doc_response["id"]
-
-    update_doc_fields_response = update_document_fields(
-        doc_id, doc_payload, access_token
-    )
-
-    invite_payload = create_invite_payload(signer1_email, signer2_email)
-
-    invite_response = send_document_invite(doc_id, invite_payload, access_token)
-
-    return invite_response
