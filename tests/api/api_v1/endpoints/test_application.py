@@ -1,4 +1,4 @@
-import copy, os, json
+import copy, os, json, asyncio
 from pathlib import Path
 import pytest
 from psycopg_pool import ConnectionPool
@@ -14,6 +14,7 @@ from app.api.api_v1.db import (
 from app.api.api_v1.endpoints import application as application_endpoint
 
 from app.main import app
+from app.utils import params
 from app.utils.fp import FP, get_quote_request, get_soap_headers
 
 client = TestClient(app)
@@ -201,6 +202,11 @@ async def test_get_quote_request(test_application_data):
 
 
 def get_pool() -> ConnectionPool:
+    parameters = ["dbUser", "dbPassword", "dbHost"]
+    dbParams = asyncio.run(params.get_parameters(parameters))
+    assert set(parameters) == set(
+        dbParams
+    ), "able to retrieve all database connection parameters"
     return ConnectionPool(
-        f"postgresql://{os.environ.get('DB_USER')}:{os.environ.get('DB_PWORD')}@{os.environ.get('DB_HOST')}:5432",
+        f"postgresql://{dbParams['dbUser']}:{dbParams['dbPassword']}@{dbParams['dbHost']}:5432"
     )

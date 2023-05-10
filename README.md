@@ -249,7 +249,7 @@ The code currently relies on a `.env` file that looks like this:
 
 ```
 export DB_USER='(REDACTED)'
-export DB_PWORD='(REDACTED)'
+export DB_PASSWORD='(REDACTED)'
 export DB_HOST='(REDACTED)'
 
 export PROVIDERS_STETSON_INITIAL_TEST_KEY='(REDACTED)'

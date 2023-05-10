@@ -1,8 +1,9 @@
-import os, json, datetime, decimal
+import os, json, datetime, decimal, asyncio
 from pathlib import Path
 from psycopg import sql
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
+from app.utils import params
 
 relative_folder_location = "tests/benjamin/dumps"
 
@@ -41,8 +42,13 @@ def get_it_all():
 
 
 def get_pool() -> ConnectionPool:
+    parameters = ["dbUser", "dbPassword", "dbHost"]
+    dbParams = asyncio.run(params.get_parameters(parameters))
+    assert set(parameters) == set(
+        dbParams
+    ), "able to retrieve all database connection parameters"
     return ConnectionPool(
-        f"postgresql://{os.environ.get('DB_USER')}:{os.environ.get('DB_PWORD')}@{os.environ.get('DB_HOST')}:5432",
+        f"postgresql://{dbParams['dbUser']}:{dbParams['dbPassword']}@{dbParams['dbHost']}:5432"
     )
 
 

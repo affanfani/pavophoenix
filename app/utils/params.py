@@ -1,8 +1,10 @@
 import os, re, asyncio
-from typing import Optional
+from typing import Optional, Any
 from urllib.parse import urlencode, quote_plus
 import aiohttp
 
+
+# TODO LOW PRIORITY: I feel like this whole module could be more elegant with generators and yield statements
 
 __PARAMETERS_SECRETS_EXTENSION_HTTP_PORT = os.environ.get(
     "PARAMETERS_SECRETS_EXTENSION_HTTP_PORT", 2773
@@ -15,8 +17,9 @@ __IS_LOCAL = os.environ.get("EXECUTION_ENVIRONMENT") == "LOCAL"
 # when retrieving values from the parameter store, we use PascalCase (occasionally camelCase) and slashes.
 # when retrieving values from the environment, we use MACRO_CASE, with slashes converted to underscores.
 # if we see an uppercase letter follwed by a lowercase letter in camelCase, that needs an underscore in MACRO_CASE.
-# if we see the uppercase letters ID, like with "UserID," that also gets an underscore.
+# if we see the uppercase letters ID, like with "SiteID," that also gets an underscore.
 # if it's already preceded by a slash, it will get an underscore anyway; don't add one.
+# (or a string, such as the short name of a GA, may already be in snake_case. in this case no change is necessary.)
 __NEEDS_UNDERSCORE = re.compile(r"(?<!/)(ID|[A-Z][a-z])")
 
 # if it's at the beginning of a word (as with PascalCase), that should also not get an underscore.
@@ -24,19 +27,23 @@ __NEEDS_UNDERSCORE = re.compile(r"(?<!/)(ID|[A-Z][a-z])")
 __INITIAL_UNDERSCORES = re.compile(r"^_+")
 
 
-async def get_parameters(prefix: str, params: list) -> dict:
+async def get_parameters(params: list, prefix: Optional[str] = None) -> dict[str, Any]:
     """
     Retrieve parameters from the AWS Systems Manager Parameter Store, or from environment variables.
     This is a simplified utility for the moment, assuming that we want version 1 of every parameter, and there are no labels.
 
     Params:
-        prefix (str): Prefix that predecedes the rest of the parameter name.
         params (list[str]): List of parameter names to retrieve.
+        prefix (Optional[str]): Prefix that predecedes the rest of the parameter name.
 
     Returns:
         A dictionary of those parameters and their values.
     """
-    parameters = {name: f"{prefix}/{name}" for name in params}
+    parameters = (
+        {name: f"{prefix}/{name}" for name in params}
+        if prefix
+        else dict(zip(params, params))
+    )
     if __IS_LOCAL:
         results = get_environ_parameters(parameters)
     else:
