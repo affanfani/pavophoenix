@@ -243,9 +243,9 @@ class Application(base.PavoBase):
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
-        if self.insured:
-            if self.insured.new and not self.insured.synced_with_db:
-                await self.insured.save_to_db()
+        # if self.insured:
+        #     if self.insured.new and not self.insured.synced_with_db:
+        #         await self.insured.save_to_db()
         if self.intermediaries:
             for this in self.intermediaries:
                 await this.save_to_db()
