@@ -1,7 +1,9 @@
 import json
 from typing import Optional, Literal, Any
 from fastapi import HTTPException
+from httpx import ConnectError
 from zeep import AsyncClient
+from zeep.exceptions import Error
 from zeep.helpers import serialize_object
 from psycopg.rows import dict_row
 from app.utils import db
@@ -139,13 +141,21 @@ async def get_agreement_url(
     )
     WSDL_URL = f"https://{domain}/financepro/webservices/QuoteService.asmx?wsdl"
 
-    client = AsyncClient(wsdl=WSDL_URL, plugins=[PatchXml()])
-    service = client.bind("QuoteService", "QuoteServiceSoap12")
+    try:
+        client = AsyncClient(wsdl=WSDL_URL, plugins=[PatchXml()])
+        service = client.bind("QuoteService", "QuoteServiceSoap12")
 
-    request_payload = await get_agreement_request_payload(
-        quote_id, provider_short_name=provider_short_name, ga_short_name=ga_short_name
-    )
-    response = await service.GetQuoteAgreementURL(**request_payload)
+        request_payload = await get_agreement_request_payload(
+            quote_id,
+            provider_short_name=provider_short_name,
+            ga_short_name=ga_short_name,
+        )
+        response = await service.GetQuoteAgreementURL(**request_payload)
+    except ConnectError as ce:
+        raise HTTPException(status_code=503, detail="Service unavailable") from ce
+    except Error as ze:
+        raise HTTPException(status_code=500, detail="SOAP request failed") from ze
+
     url = serialize_object(response)
     return url
 
