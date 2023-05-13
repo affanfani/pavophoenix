@@ -21,9 +21,6 @@ class PolicyDTO(fp.PolicyDTO):
 
 
 class QuoteDTO(fp.QuoteDTO):
-    AccountType: Optional[
-        Literal["Unspecified", "Commercial", "Personal"]
-    ] = "Commercial"
     InsuredPaymentMethod: Optional[
         Literal["Unspecified", "Coupons", "ACH", "CreditCard", "Statements"]
     ] = "Unspecified"

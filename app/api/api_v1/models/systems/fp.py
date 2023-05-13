@@ -828,7 +828,9 @@ class QuoteDTO(Base):
     Insured: Optional[InsuredDTO]
     ReferenceNumber: Optional[str]
     # TODO SOMEDAY PaymentFrequency and even AccountType may vary in the far future
-    AccountType: Optional[Literal["Unspecified", "Commercial", "Personal"]]
+    AccountType: Optional[
+        Literal["Unspecified", "Commercial", "Personal"]
+    ] = "Commercial"
     PaymentFrequency: Optional[
         Literal[
             "Unspecified",
@@ -892,9 +894,6 @@ class QuoteDTO(Base):
             "ReferenceNumber": obj.uid,
             "Policies": ArrayOfPolicyDTO(Policy=policies),
         }
-        # TODO BENJAMIN NOW
-        # CHECK IF THIS WORKED
-        # AND ALSO REPLACEEXISTING
         if (
             obj.external_identifiers
             and isinstance(obj.external_identifiers, dict)
