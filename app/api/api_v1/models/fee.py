@@ -46,11 +46,7 @@ class PolicyLevelFeeQuote(base.PavoBase):
     def from_fee(cls, obj: PolicyLevelFee):
         """Currently the same rules for everyone, so it can be set with one simple method."""
         result = cls(
-            **obj.dict(),
-            financed=(
-                obj.type
-                in [PolicyLevelFeeType.POLICY_FEE, PolicyLevelFeeType.TAX_STAMP_FEE]
-            ),
+            **obj.dict(), financed=(obj.type == PolicyLevelFeeType.TAX_STAMP_FEE)
         )
         return result
 
