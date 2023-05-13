@@ -1,3 +1,6 @@
+# TODO BENJAMIN NOW
+# run all the most recent changes made for Capital
+# by Agile and Stetson, just to check if they're cool or idiosyncratic
 # TODO this file should actually be moved inside a `providers` directory
 # for some reason I couldn't get the imports to work
 import time
@@ -63,9 +66,10 @@ class Base(base.PavoBase):
             elif isinstance(v, list):
                 yield k, list(Base.__list_for_xml(v))
             elif isinstance(v, date):
-                # TODO QUESTION do we need this?
-                # or does zeep handle this conversion for us?
-                # in any case this is the date format for FinancePro
+                # TODO BENJAMIN NOW
+                # LOOKS LIKE yyyy-mm-dd WORKS JUST FINE
+                # MAKE THAT HAPPEN
+                # (also, zeep handles the conversion below just fine by itself)
                 yield k, f"{v}T00:00:00"
             else:
                 # TODO QUESTION any other type conversions like that?
@@ -512,7 +516,30 @@ class InsuredDTO(Base):
             # they're listed in the XML schema as actual "GUIDs"
             # and they have to be RFC-4122 (especially all hex characters)
         }
+        # TODO BENJAMIN NOW
+        # this gave everyone a risk address
+        # only meant to do it if they have one, or for Capital
+        if (
+            cls.always_use_risk_address
+            or not obj.addresses.risk_matches_business_address
+        ):
+            # NOTE already validated in address.py that if risk address doesn't match business address, risk address is present
+            risk_address = obj.addresses.risk or obj.addresses.business
+            d["UseRiskAddress"] = True
+            d["RiskAddress1"] = risk_address.address1
+            d["RiskAddress2"] = risk_address.address2
+            d["RiskCity"] = risk_address.city
+            d["RiskState"] = risk_address.state
+            d["RiskCountry"] = "US"
+            d["RiskZip"] = risk_address.zip
         return cls(**d)
+
+    @classmethod
+    def always_use_risk_address(cls):
+        """
+        Override this for providers who ask us always to include the risk address.
+        """
+        return False
 
     @property
     def required(self):
@@ -561,7 +588,9 @@ class PolicyDTO(Base):
     DownPayment: Optional[decimal.Decimal]
     AmountFinanced: Optional[decimal.Decimal]
     DateEntered: Optional[date]
-    PolicyType: Optional[Literal["Unspecified", "Normal", "Endorsement", "Additional"]]
+    PolicyType: Optional[
+        Literal["Unspecified", "Normal", "Endorsement", "Additional"]
+    ] = "Normal"
     EnteredByUserID: Optional[int]
     EnteredByUserName: Optional[str]
     FLDocStampFee: Optional[decimal.Decimal]
@@ -825,9 +854,9 @@ class QuoteDTO(Base):
     ] = "Monthly"
     InsuredPaymentMethod: Optional[
         Literal["Unspecified", "Coupons", "ACH", "CreditCard", "Statements"]
-    ]
+    ] = "Unspecified"
     SetupFee: Optional[decimal.Decimal]
-    OverrideCalc: Optional[bool]
+    OverrideCalc: Optional[bool] = False
     Renewal: Optional[bool]
     NumberOfPayments: Optional[int]
     NumPaymentsTowardsDown: Optional[int]
@@ -840,14 +869,14 @@ class QuoteDTO(Base):
     DocStampFee: Optional[decimal.Decimal]
     BaseInterestRate: Optional[decimal.Decimal]  # double in the docs
     ExternalQuoteGuid: Optional[str]  # guid in the docs
-    Locked: Optional[bool]
+    Locked: Optional[bool] = False
     AltFinanceAgreementURL: Optional[str]
     ReturnActivatedAccountURL: Optional[str]
     CalculateQuote: Optional[bool] = True
     OriginationState: Optional[str]
     StateForLaws: Optional[
         Literal["Unspecified", "Agent", "Insured", "InsuredRisk", "Other"]
-    ]  # docs say nillable="true"
+    ] = "InsuredRisk"
     TotalGrossPremium: Optional[decimal.Decimal]
     RateTableName: Optional[str]
     EffectiveDate: Optional[date]
@@ -875,6 +904,15 @@ class QuoteDTO(Base):
             "ReferenceNumber": obj.uid,
             "Policies": ArrayOfPolicyDTO(Policy=policies),
         }
+        # TODO BENJAMIN NOW
+        # CHECK IF THIS WORKED
+        # AND ALSO REPLACEEXISTING
+        if (
+            obj.external_identifiers
+            and isinstance(obj.external_identifiers, dict)
+            and "QuoteNumber" in obj.external_identifiers
+        ):
+            d["QuoteNumber"] = obj.external_identifiers["QuoteNumber"]
         # NOTE currently none of these are implemented
         # but they're all possible now! 🎉
         fee_types = {
@@ -1061,7 +1099,13 @@ class QuoteResponseDTO(Base):
 
 class Data(Base):
     """
-    Each FinancePro provider has to have ways to build their own quote_request and headers from an internal quote.
+    If subclassing Data, also override get_classes() when you subclass Connector, like so:
+        @classmethod
+        def get_classes(cls):
+            classes = super().get_classes()
+            # 📝 along with any other classes you're changing here...
+            classes["Data"] = Data  # 🚨 where Data points to *your* class of course
+            return classes
     """
 
     quote: qt.Quote
@@ -1090,7 +1134,8 @@ class Data(Base):
     def quote_request_params(self) -> dict:
         return {
             "q": self.quote_request.for_xml(),
-            "replaceExisting": xsd.SkipValue,
+            "replaceExisting": (self.quote_request.QuoteNumber is not None)
+            or xsd.SkipValue,
             "_soapheaders": {"AuthHeader": self.headers.for_xml()},
         }
 
@@ -1130,7 +1175,8 @@ class Connector:
 
     @classmethod
     async def from_quote(cls, obj: qt.Quote):
-        data = await Data.from_quote(obj)
+        data_class = Connector.get_classes()["Data"]
+        data = await data_class.from_quote(obj)
         return cls.from_data_object(data)
 
     @classmethod
@@ -1304,7 +1350,7 @@ class Connector:
 
     @classmethod
     def get_classes(cls):
-        classes = {"QuoteResponse": QuoteResponseDTO}
+        classes = {"Data": Data, "QuoteResponse": QuoteResponseDTO}
         return classes
 
 

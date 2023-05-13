@@ -7,10 +7,31 @@ from ..systems import fp
 # they will be very clearly outlined.
 
 
-class Connector(fp.Connector):
-    """
-    If anything is different about how this particular provider works,
-    subclass it here.
-    """
+class InsuredDTO(fp.InsuredDTO):
+    @classmethod
+    def always_use_risk_address(cls):
+        return True
 
-    pass
+
+class QuoteDTO(fp.QuoteDTO):
+    @classmethod
+    def get_classes(cls):
+        classes = super().get_classes()
+        classes["Insured"] = InsuredDTO
+        return classes
+
+
+class Data(fp.Data):
+    @classmethod
+    def get_classes(cls):
+        classes = super().get_classes()
+        classes["Quote"] = QuoteDTO
+        return classes
+
+
+class Connector(fp.Connector):
+    @classmethod
+    def get_classes(cls):
+        classes = super().get_classes()
+        classes["Data"] = Data
+        return classes
