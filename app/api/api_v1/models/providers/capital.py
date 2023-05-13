@@ -1,4 +1,5 @@
 # NOTE all files in this directory should implement Connector
+from typing import Optional, Literal
 from ..systems import fp
 
 
@@ -13,11 +14,30 @@ class InsuredDTO(fp.InsuredDTO):
         return True
 
 
+class PolicyDTO(fp.PolicyDTO):
+    PolicyType: Optional[
+        Literal["Unspecified", "Normal", "Endorsement", "Additional"]
+    ] = "Normal"
+
+
 class QuoteDTO(fp.QuoteDTO):
+    AccountType: Optional[
+        Literal["Unspecified", "Commercial", "Personal"]
+    ] = "Commercial"
+    InsuredPaymentMethod: Optional[
+        Literal["Unspecified", "Coupons", "ACH", "CreditCard", "Statements"]
+    ] = "Unspecified"
+    OverrideCalc: Optional[bool] = False
+    Locked: Optional[bool] = False
+    StateForLaws: Optional[
+        Literal["Unspecified", "Agent", "Insured", "InsuredRisk", "Other"]
+    ] = "InsuredRisk"
+
     @classmethod
     def get_classes(cls):
         classes = super().get_classes()
         classes["Insured"] = InsuredDTO
+        classes["Policy"] = PolicyDTO
         return classes
 
 

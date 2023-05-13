@@ -6,7 +6,6 @@
 import time
 from typing import Optional, Any, Literal, Generator
 import decimal, re, json
-from copy import deepcopy
 from datetime import datetime, date
 from pathlib import Path
 from pydantic import PrivateAttr
@@ -66,11 +65,7 @@ class Base(base.PavoBase):
             elif isinstance(v, list):
                 yield k, list(Base.__list_for_xml(v))
             elif isinstance(v, date):
-                # TODO BENJAMIN NOW
-                # LOOKS LIKE yyyy-mm-dd WORKS JUST FINE
-                # MAKE THAT HAPPEN
-                # (also, zeep handles the conversion below just fine by itself)
-                yield k, f"{v}T00:00:00"
+                yield k, str(v)
             else:
                 # TODO QUESTION any other type conversions like that?
                 yield k, v
@@ -516,11 +511,8 @@ class InsuredDTO(Base):
             # they're listed in the XML schema as actual "GUIDs"
             # and they have to be RFC-4122 (especially all hex characters)
         }
-        # TODO BENJAMIN NOW
-        # this gave everyone a risk address
-        # only meant to do it if they have one, or for Capital
         if (
-            cls.always_use_risk_address
+            cls.always_use_risk_address()
             or not obj.addresses.risk_matches_business_address
         ):
             # NOTE already validated in address.py that if risk address doesn't match business address, risk address is present
@@ -588,9 +580,7 @@ class PolicyDTO(Base):
     DownPayment: Optional[decimal.Decimal]
     AmountFinanced: Optional[decimal.Decimal]
     DateEntered: Optional[date]
-    PolicyType: Optional[
-        Literal["Unspecified", "Normal", "Endorsement", "Additional"]
-    ] = "Normal"
+    PolicyType: Optional[Literal["Unspecified", "Normal", "Endorsement", "Additional"]]
     EnteredByUserID: Optional[int]
     EnteredByUserName: Optional[str]
     FLDocStampFee: Optional[decimal.Decimal]
@@ -838,9 +828,7 @@ class QuoteDTO(Base):
     Insured: Optional[InsuredDTO]
     ReferenceNumber: Optional[str]
     # TODO SOMEDAY PaymentFrequency and even AccountType may vary in the far future
-    AccountType: Optional[
-        Literal["Unspecified", "Commercial", "Personal"]
-    ] = "Commercial"
+    AccountType: Optional[Literal["Unspecified", "Commercial", "Personal"]]
     PaymentFrequency: Optional[
         Literal[
             "Unspecified",
@@ -854,9 +842,9 @@ class QuoteDTO(Base):
     ] = "Monthly"
     InsuredPaymentMethod: Optional[
         Literal["Unspecified", "Coupons", "ACH", "CreditCard", "Statements"]
-    ] = "Unspecified"
+    ]
     SetupFee: Optional[decimal.Decimal]
-    OverrideCalc: Optional[bool] = False
+    OverrideCalc: Optional[bool]
     Renewal: Optional[bool]
     NumberOfPayments: Optional[int]
     NumPaymentsTowardsDown: Optional[int]
@@ -869,14 +857,14 @@ class QuoteDTO(Base):
     DocStampFee: Optional[decimal.Decimal]
     BaseInterestRate: Optional[decimal.Decimal]  # double in the docs
     ExternalQuoteGuid: Optional[str]  # guid in the docs
-    Locked: Optional[bool] = False
+    Locked: Optional[bool]
     AltFinanceAgreementURL: Optional[str]
     ReturnActivatedAccountURL: Optional[str]
     CalculateQuote: Optional[bool] = True
     OriginationState: Optional[str]
     StateForLaws: Optional[
         Literal["Unspecified", "Agent", "Insured", "InsuredRisk", "Other"]
-    ] = "InsuredRisk"
+    ]
     TotalGrossPremium: Optional[decimal.Decimal]
     RateTableName: Optional[str]
     EffectiveDate: Optional[date]
@@ -1175,7 +1163,7 @@ class Connector:
 
     @classmethod
     async def from_quote(cls, obj: qt.Quote):
-        data_class = Connector.get_classes()["Data"]
+        data_class = cls.get_classes()["Data"]
         data = await data_class.from_quote(obj)
         return cls.from_data_object(data)
 
@@ -1201,7 +1189,7 @@ class Connector:
         """
         Grab the quote, and update this object with the result!
         """
-        quote_response_class = Connector.get_classes()["QuoteResponse"]
+        quote_response_class = type(self).get_classes()["QuoteResponse"]
         await self.to_lake("SubmitQuote", "request")
         with open(
             Path(__file__).parents[5] / "logs" / f"{self.data.quote.uid}_request.xml",
