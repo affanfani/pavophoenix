@@ -1,4 +1,4 @@
-import os, json, datetime, decimal, asyncio
+import json, datetime, decimal, asyncio
 from pathlib import Path
 from psycopg import sql
 from psycopg.rows import dict_row
@@ -66,6 +66,7 @@ def get_object(o):
 
 def dump_to_file(obj, relative_folder_location: str):
     folder = Path(relative_folder_location)
+    folder.mkdir(parents=True, exist_ok=True)
 
     now = datetime.datetime.now()
     filename = now.strftime("%Y%m%d-%H%M")

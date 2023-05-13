@@ -152,7 +152,8 @@ class Carrier(BaseCarrier):
         if d.get("addresses", None):
             d["addresses"] = address.Addresses(**d["addresses"])
         for k, v in d.items():
-            setattr(self, k, v)
+            if hasattr(self, k):
+                setattr(self, k, v)
         self._synced_with_db = None
         return
 

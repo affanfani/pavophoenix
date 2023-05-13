@@ -136,7 +136,8 @@ class Agency(base.PavoBase):
         if d.get("contact", None):
             d["contact"] = contact.Contact(**d["contact"])
         for k, v in d.items():
-            setattr(self, k, v)
+            if hasattr(self, k):
+                setattr(self, k, v)
         return
 
     async def get_record(self) -> Optional[dict]:

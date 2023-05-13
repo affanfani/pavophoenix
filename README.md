@@ -249,9 +249,18 @@ You can do this via VS Code, or run this:
 The code currently relies on a `.env` file that looks like this:
 
 ```
+export EXECUTION_ENVIRONMENT='LOCAL'
+export PYTHONPATH=$PYTHONPATH:.
+
 export DB_USER='(REDACTED)'
 export DB_PASSWORD='(REDACTED)'
 export DB_HOST='(REDACTED)'
+
+export UTILITIES_SIGNNOW_CLIENT_ID="(REDACTED)"
+export UTILITIES_SIGNNOW_CLIENT_SECRET="(REDACTED)"
+export UTILITIES_SIGNNOW_ENVIRONMENT="production"
+export UTILITIES_SIGNNOW_USERNAME="(REDACTED)"
+export UTILITIES_SIGNNOW_PASSWORD="(REDACTED)"
 
 export PROVIDERS_STETSON_INITIAL_TEST_KEY='(REDACTED)'
 export PROVIDERS_STETSON_INITIAL_TEST_LOGIN_NAME='(REDACTED)'
@@ -260,7 +269,13 @@ export PROVIDERS_STETSON_INITIAL_TEST_LOGIN_PASSWORD='(REDACTED)'
 export PROVIDERS_CAPITAL_INITIAL_TEST_KEY='(REDACTED)'
 export PROVIDERS_CAPITAL_INITIAL_TEST_LOGIN_NAME='(REDACTED)'
 export PROVIDERS_CAPITAL_INITIAL_TEST_SITE_ID=(REDACTED)
+
+export PROVIDERS_AGILE_INITIAL_TEST_KEY='(REDACTED)'
+export PROVIDERS_AGILE_INITIAL_TEST_LOGIN_NAME='(REDACTED)'
 ```
+
+Be sure to use single quotes, not double,
+to avoid hassles with reserved characters.
 
 Pro tip: To _unset_ a variable, for example the database user,
 use `unset DB_USER` from the terminal.

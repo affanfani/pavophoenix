@@ -170,7 +170,8 @@ class PolicyQuote(base.PavoBase):
                 fee.PolicyLevelFeeQuote.from_fee(fee_amount) for fee_amount in d["fees"]
             ]
         for k, v in d.items():
-            setattr(self, k, v)
+            if hasattr(self, k):
+                setattr(self, k, v)
         self._synced_with_db = None
         return
 

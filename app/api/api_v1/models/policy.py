@@ -432,7 +432,8 @@ class Policy(BasePolicy):
         if d.get("fees", None):
             d["fees"] = [fee.PolicyLevelFee(**this) for this in d["fees"]]
         for k, v in d.items():
-            setattr(self, k, v)
+            if hasattr(self, k):
+                setattr(self, k, v)
 
         self.intermediaries = None
         intermediary_records = await inty.get_numbered_records(

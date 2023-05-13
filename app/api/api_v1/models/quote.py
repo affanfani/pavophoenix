@@ -258,6 +258,7 @@ class Quote(BaseQuote):
         for k, v in d.items():
             if hasattr(self, k):
                 # added the hasattr check so we dont fail with application uid coming in from db.
+                # (also added it everywhere else because of created_at and updated_at!)
                 setattr(self, k, v)
         if update_policy_quotes:
             records = await self.get_policy_quote_records()

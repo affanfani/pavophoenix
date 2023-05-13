@@ -195,7 +195,8 @@ class Intermediary(BaseIntermediary):
         if d.get("contact", None):
             d["contact"] = contact.Contact(**d["contact"])
         for k, v in d.items():
-            setattr(self, k, v)
+            if hasattr(self, k):
+                setattr(self, k, v)
         self._synced_with_db = None
         return
 
