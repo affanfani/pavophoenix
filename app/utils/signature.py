@@ -7,7 +7,9 @@ from . import params
 # TODO MUKESH help us with the os.path.dirname(__file__) bit below for production!
 
 
-async def send_signing_invites(signer1_email: str, signer2_email: str, pdf_url: str):
+async def send_signing_invites(
+    signer1_email: str, signer2_email: str, pdf_url: str, provider_short_code: str
+):
     """
     This is the orchestrator that will primarily be used outside of this module. May in the future want
     to expand on the logic as to which pre filled fields we are including. Although we could also base this off the email as per Katies request.
@@ -15,7 +17,7 @@ async def send_signing_invites(signer1_email: str, signer2_email: str, pdf_url: 
     parameters = await get_signnow_parameters()
     configure_signnow_sdk(parameters=parameters)
     access_token = create_access_token(parameters=parameters)
-    doc_payload = prepare_document_payload()
+    doc_payload = prepare_document_payload(provider_short_code)
     file_path = os.path.join(os.path.dirname(__file__), "FinanceAgreement.pdf")
     download_file(pdf_url, file_path)
     put_doc_response = upload_document_to_signnow(file_path, access_token)
@@ -53,35 +55,9 @@ def create_access_token(parameters: dict[str, Any]):
     )
 
 
-def prepare_document_payload():
-    return {
-        "fields": [
-            {
-                "x": 338,
-                "y": 562,
-                "width": 120,
-                "height": 34,
-                "page_number": 0,
-                "role": "Signer 1",
-                "required": True,
-                "type": "signature",
-                "name": "Signature_1",
-                "allowed_types": ["type", "draw", "upload"],
-            },
-            {
-                "x": 341,
-                "y": 713,
-                "width": 120,
-                "height": 34,
-                "page_number": 0,
-                "role": "Signer 2",
-                "required": True,
-                "type": "signature",
-                "name": "Signature_2",
-                "allowed_types": ["type", "draw", "upload"],
-            },
-        ],
-    }
+def prepare_document_payload(provider_short_code: str):
+    signature_fields = SIGNATURE_FIELDS_BY_PROVIDER.get(provider_short_code, None)
+    return {"fields": signature_fields}
 
 
 def download_file(url, save_path):
@@ -111,8 +87,8 @@ def update_document_fields(document_id, data_payload, access_token):
 def create_invite_payload(signer1_email, signer2_email):
     return {
         "to": [
-            {"email": signer1_email, "role_id": "", "role": "Signer 1", "order": 1},
-            {"email": signer2_email, "role_id": "", "role": "Signer 2", "order": 2},
+            {"email": signer1_email, "role_id": "", "role": "Recipient 1", "order": 1},
+            {"email": signer2_email, "role_id": "", "role": "Recipient 2", "order": 2},
         ],
         "from": "admin@pavoinsure.com",
     }
