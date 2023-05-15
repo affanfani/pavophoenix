@@ -171,7 +171,7 @@ __abbreviations = ["UID", "GUID"]
 def log(message):
     if os.environ.get("LOG_TO_CONSOLE", None):
         logger.info(message)
-    if os.environ.get("LOG_TO_FILE", None):
-        with open(Path(__file__).parents[4] / "logs" / "ongoing.log", "a") as f:
-            f.write(f"{datetime.now()}: {message}")
+    # if os.environ.get("LOG_TO_FILE", None):
+    #     with open(Path(__file__).parents[4] / "logs" / "ongoing.log", "a") as f:
+    #         f.write(f"{datetime.now()}: {message}")
     return

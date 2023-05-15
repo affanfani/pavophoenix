@@ -1190,11 +1190,11 @@ class Connector:
         """
         quote_response_class = type(self).get_classes()["QuoteResponse"]
         await self.to_lake("SubmitQuote", "request")
-        with open(
-            Path(__file__).parents[5] / "logs" / f"{self.data.quote.uid}_request.xml",
-            "w+",
-        ) as f:
-            f.write(self.get_quote_request_xml())
+        # with open(
+        #     Path(__file__).parents[5] / "logs" / f"{self.data.quote.uid}_request.xml",
+        #     "w+",
+        # ) as f:
+        #     f.write(self.get_quote_request_xml())
         start_time = time.time()
         # Normally arround 1.301990032196045
         response_message = await self.service.SubmitQuote(
@@ -1205,11 +1205,11 @@ class Connector:
             f"🕰️ Time to retrieve quote request from FinancePro {end_time - start_time} seconds"
         )
         response_dict = helpers.serialize_object(response_message)
-        with open(
-            Path(__file__).parents[5] / "logs" / f"{self.data.quote.uid}_response.json",
-            "w+",
-        ) as f:
-            json.dump(response_dict, f, cls=base.FixJSON, indent=4)
+        # with open(
+        #     Path(__file__).parents[5] / "logs" / f"{self.data.quote.uid}_response.json",
+        #     "w+",
+        # ) as f:
+        #     json.dump(response_dict, f, cls=base.FixJSON, indent=4)
         self.data.quote_response = quote_response_class(**response_dict)
         await self.to_lake("SubmitQuote", "response")
         return
