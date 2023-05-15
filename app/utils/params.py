@@ -12,7 +12,7 @@ __PARAMETERS_SECRETS_EXTENSION_HTTP_PORT = os.environ.get(
 
 # when code is running locally, retrieve from environment variables.
 # elsewhere, use the parameter store.
-__IS_LOCAL = os.environ.get("EXECUTION_ENVIRONMENT") == "LOCAL"
+__IS_LOCAL = True  # os.environ.get("EXECUTION_ENVIRONMENT") == "LOCAL"
 
 # when retrieving values from the parameter store, we use PascalCase (occasionally camelCase) and slashes.
 # when retrieving values from the environment, we use MACRO_CASE, with slashes converted to underscores.
