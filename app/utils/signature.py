@@ -18,7 +18,7 @@ async def send_signing_invites(
     configure_signnow_sdk(parameters=parameters)
     access_token = create_access_token(parameters=parameters)
     doc_payload = prepare_document_payload(provider_short_code)
-    file_path = os.path.join(os.path.dirname(__file__), "FinanceAgreement.pdf")
+    file_path = "/tmp/FinanceAgreement.pdf"
     download_file(pdf_url, file_path)
     put_doc_response = upload_document_to_signnow(file_path, access_token)
     doc_id = put_doc_response["id"]
