@@ -8,7 +8,7 @@ router = APIRouter()
 
 
 @router.post("/{uid}")
-async def accept_quote(uid: str):
+async def accept_offer(uid: str):
     record = await testing.add_agreement_to_db(
         uid, stop_if_accepted=True, return_db_record=True
     )
