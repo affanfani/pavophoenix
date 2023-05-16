@@ -1,26 +1,26 @@
 openapi: 3.0.0
 info:
   description: |
-    # introduction
-    ## premium finance marketplace: agencies and providers
+    # Introduction
+    ## Premium finance marketplace: agencies and providers
     Pavo is the first ever *premium finance marketplace*. It connects agents or brokers with multiple premium finance providers. (These parties are called *agencies* and *providers* in the API, respectively.)
     
-    ## partner platforms
+    ## Partner platforms
     Since most agencies don't have the bandwidth to write their own API integrations, we partner directly with platforms like INSTANDA (called *partners* in the API) to offer seamless integration at checkout.
     
-    ## *premium finance* applications & quotes vs *insurance* applications & quotes
+    ## *Premium finance* applications & quotes vs *insurance* applications & quotes
     At checkout, the platform sends a *premium finance application* to Pavo (called an "application" below). The premium finance application is a trimmed down version of an insurance quote; it includes only those fields relevant to underwriting a premium finance loan: premium, fees, carrier and insured information, etc.
     
     This description is *almost* accurate. A single premium finance loan can actually bundle together multiple policies, even policies from different carriers. More accurately, then, the premium finance application *fields* are a subset of the ones you see in an insurance quote—but you might include data points from multiple insurance quotes in one premium finance application.
     
     In response to a premium finance application then, Pavo returns multiple *premium finance quotes*. Each premium finance quote outlines the payment terms offered by a given premium finance provider for that application. Premium finance quotes are just called *quotes* in the API, for brevity.
     
-    ## quotes are returned synchronously
+    ## Quotes are returned synchronously
     In insurance marketplaces, such as Bold Penguin, one strategy is to return quotes *asynchronously*, in the order in which they arrive from the provider. This allows users to see a quote as soon as one is available, and then to have more options as they come in.
     
     Pavo instead returns all quotes at the same time. This may lead to slightly longer response times. But as the marketplace scales and we offer more providers, it allows us to curate the quote selection we believe will be best for the agent and insured.
     
-    ## indicative and verified quotes
+    ## Indicative and verified quotes
     We at Pavo want to make it as easy as possible to include a range of premium finance quotes at checkout. But some premium finance providers require fields that may not be readily available at checkout. We don't want users to have to gather those fields just for an indication of what might be possible.
     
     For this reason, Pavo offers two kinds of quote: indicative and verified. Indicative quotes include fields we've guessed or defaulted. To turn an indicative quote into a verified quote, you'll need to verify the fields we've filled in. API responses will clearly indicate whether a quote is verified—see the `verified` field—and, if not, what fields needs to be verified on what objects (see `pleaseVerify`).
@@ -32,12 +32,12 @@ info:
     - `daysToCancel`
     - `hasFilings`
     
-    ## refreshing quotes and applications
+    ## Refreshing quotes and applications
     When you update application fields, Pavo does not automatically refresh all quotes on the application. Rather, we wait for you to make a `GET` request to `/quote/{uid}`. This way, if your application includes 10 policies, Pavo doesn't make 10 calls, once each time you update a policy. And if the user only wants to refresh one quote, Pavo doesn't make potentially performance-impacting calls for the rest of them.
     
     There may be times, though, when you want to refresh all the quotes on an application at once. This is common, for example, if the user didn't like the first quote after it was verified, and instead returns to the list of options. Since the verification fields for the first quote are the same as those for all the others—at least for the moment—you might as well provide verified versions of them all. For that scenario, use `GET /application/{uid}`.
     
-    ## premium finance agreements and offer acceptance
+    ## Premium finance agreements and offer acceptance
     The quote and application endpoints provide enough information for the user to compare and select a quote. But in order to formally apply for a loan, the insured will need to submit a premium finance agreement, signed jointly by both themselves and the broker. Pavo makes this process easy with the `/accept/{uid}` endpoint.
     
     - When you `POST` to that endpoint with the UID of a verified premium finance quote, Pavo will mark the offer as accepted and kick off an automated digital signature flow.
@@ -47,13 +47,13 @@ info:
     
     If the broker wants to view the agreement prior to signing, you can fetch a URL to the agreement with `GET /agreement/{uid}`.
     
-    ## order of payment and issuance
+    ## Order of payment and issuance
     In the premium finance agreement, the broker warrants that all information is correct, payment has been collected, and the policy has been bound and issued. So the most common for flow is:
     
-    1. user selects a verified quote
-    2. user collects payment
-    3. platform issues policy
-    4. platform calls Pavo to indicate offer acceptance and kick off signature flow 
+    1. User selects a verified quote
+    2. User collects payment
+    3. Platform issues policy
+    4. Platform calls Pavo to indicate offer acceptance and kick off signature flow 
   version: "1.0.0"
   title: Pavo
   termsOfService: 'http://swagger.io/terms/'
