@@ -54,6 +54,23 @@ info:
     2. User collects payment
     3. Platform issues policy
     4. Platform calls Pavo to indicate offer acceptance and kick off signature flow 
+    
+    # Authentication
+    ## Current authentication method
+    Currently the Pavo API uses Basic Authentication over SSL. It is sufficient for testing and development purposes and also meets our production needs in the short term.
+    
+    To authenticate, send an `Authorization` header with each request, where the header's value is the word "Basic" followed by a space and then a base64-encoded string `username:password`. 
+    
+    Here is an example in curl:
+    
+    ```
+    curl -X GET 'https://{environment api url}/hello' \
+    -H 'Authorization: Basic dXNlcm5hbWU6cGFzc3dvcmQ='
+    ```
+    
+    ## Future authentication method
+    In the future Pavo may transition to OAuth 2.0 for authentication, using Auth0 or Amazon Cognito.
+    We will be evaluating our needs and the needs of our customers in terms of authorization, authentication, single sign-on, identity management, and roles and permissions.
   version: "1.0.0"
   title: Pavo
   termsOfService: 'http://swagger.io/terms/'
