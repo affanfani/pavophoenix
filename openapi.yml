@@ -105,6 +105,8 @@ paths:
                   message:
                     type: string
                     example: Hello from Pavo!
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
   /application:
     post:
       tags:
@@ -245,6 +247,8 @@ paths:
                             financed: true
                         dueAtSigning: 0
                         amountFinanced: 0
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
       requestBody:
         required: true
         description: Premium finance loan application
@@ -336,6 +340,8 @@ paths:
                   - type: Tax or Stamp Fee
                     amount: 2000
                 customGUID: 17fe553b-8a50-4751-afd4-bd79b83664cd
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
       requestBody:
         required: true
         description: Existing policy to be updated on a Pavo application
@@ -393,6 +399,8 @@ paths:
                     dueAtSigning: 10700
                     amountFinanced: 41600
                 accepted: false
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
   /application/{uid}:
     parameters:
       - in: path
@@ -528,6 +536,8 @@ paths:
                             financed: true
                         dueAtSigning: 10700
                         amountFinanced: 41600
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
   /agreement/{uid}:
     parameters:
       - in: path
@@ -554,6 +564,8 @@ paths:
               example:
                 unsigned:
                   url: https://secure.financepro.net/financepro/quote/FinanceAgreement.aspx?auto=fRAwZJEQsmOfilH1c8F0umsu+f49A7j39UWeyqGqadGmHcdFn1ci4MJ3Y2yhd3SJvXp88fJGuuqclXxdQP60gw==
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
   /accept/{uid}:
     parameters:
       - in: path
@@ -573,10 +585,19 @@ paths:
       responses:
         '204':
           description: no content
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
 externalDocs:
   description: Find out more about Pavo
   url: 'https://pavoinsure.com'
 components:
+  responses:
+    UnauthorizedError:
+      description: Authentication information is missing or invalid
+      headers:
+        WWW_Authenticate:
+          schema:
+            type: string
   schemas:
     NewApplication:
       required:
@@ -1136,15 +1157,8 @@ components:
       maxLength: 31
       example: car_2Pq5XuZyY3mVARUVmkQLaofEWxd
   securitySchemes:
-    petstore_auth:
-      type: oauth2
-      flows:
-        implicit:
-          authorizationUrl: 'http://petstore.swagger.io/oauth/dialog'
-          scopes:
-            'write:pets': modify pets in your account
-            'read:pets': read your pets
-    api_key:
-      type: apiKey
-      name: api_key
-      in: header
+    basicAuth:
+      type: http
+      scheme: basic
+security:
+  - basicAuth: []
