@@ -137,7 +137,7 @@ class PatchPolicyDTO(PolicyResponseDTO):
     @property
     def is_only_policy_number(self):
         d = self.dict()
-        return len(d) == 1 and "policy_number" in d
+        return set(d) == {"policy_number"} or set(d) == {"policy_number", "uid"}
 
 
 class Policy(BasePolicy):

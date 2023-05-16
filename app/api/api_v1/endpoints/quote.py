@@ -5,6 +5,28 @@ from ..models import quote as qt, application as app
 router = APIRouter()
 
 
+@router.post("/")
+async def get_quote_by_post(uid_dict: dict[str, str]) -> qt.QuoteResponseDTO:
+    """
+    Workaround for Dais not yet supporting path parameters.
+    """
+    assert isinstance(uid_dict, dict), "request is a dictionary"
+    assert "uid" in uid_dict, "request dict includes UID"
+    uid = uid_dict["uid"]
+    application_uid = await qt.get_application_uid_from_quote_uid(uid)
+    application = await app.Application.from_uid(application_uid)
+    quote = application.get_quote(uid)
+    connector_class = io.get_class(
+        f"..models.providers.{quote.parameters.provider_short_name}.Connector"
+    )
+    connector = await connector_class.from_quote(quote)
+    await connector.get_quote()
+    await connector.update_object(quote)
+    await quote.update_db()
+    response = quote.to_dto()
+    return response
+
+
 @router.get("/{uid}")
 async def get_quote(uid: str) -> qt.QuoteResponseDTO:
     # we hydrate the application first so that the quote has a parent
