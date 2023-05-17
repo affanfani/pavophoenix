@@ -1,14 +1,17 @@
 import json
 from typing import Optional, Literal, Any
+from aws_lambda_powertools import Logger
 from fastapi import HTTPException
 from httpx import ConnectError
 from zeep import AsyncClient
 from zeep.exceptions import Error
 from zeep.helpers import serialize_object
 from psycopg.rows import dict_row
-from app.utils import db
+from app.utils import db, signature
 from .fp import PatchXml, AuthHeaderDTO
 from .. import quote as qt
+
+logger = Logger(level="INFO")
 
 # TODO LOW PRIORITY: work this into the way we do things elsewhere, e.g. fp.py
 # TODO HIGHER PRIORITY: this is all completely dependent on FinancePro and needs to be broadened
@@ -21,6 +24,12 @@ async def add_agreement_to_db(
     return_db_record: bool = False,
 ) -> Optional[qt.Agreements]:
     record = await get_record_for_agreement(quote_uid)
+
+    # We are going to retrieve relevant signature fields from the SIGNATURE_FIELDS_BY_PROVIDER map.
+    # We want to handle an error gracefully thoguh such as if the lookup happens with a key that doesn't exist.
+    # We will use the get method on the dictionary and pass in a default value of None.
+    # If the key doesn't exist we raise an error
+
     if verify_first:
         existing_agreement = get_existing(record, stop_if_accepted=stop_if_accepted)
         if existing_agreement:
@@ -153,6 +162,8 @@ async def get_agreement_url(
         )
         response = await service.GetQuoteAgreementURL(**request_payload)
     except ConnectError as ce:
+        # Internal detailed log
+        logger.exception("SOAP request failed", exc_info=ce)
         raise HTTPException(status_code=503, detail="Service unavailable") from ce
     except Error as ze:
         raise HTTPException(status_code=500, detail="SOAP request failed") from ze
