@@ -57,6 +57,9 @@ class Agreements(base.PavoBase):
     unsigned: Optional[Agreement]
     signed: Optional[Agreement]
 
+    def to_record(self) -> str:
+        return self.json()
+
 
 class BaseQuote(base.PavoBase):
     uid: Optional[str]

@@ -66,7 +66,7 @@ class PavoBase(BaseModel):
         It may not work to try `cls.from_record(obj.to_record())`.
         The method will expect a Python object and get a string instead.
         """
-        result = {k: v for k, v in self.__record_items()}
+        result = dict(self.__record_items())
         return result
 
     def __record_items(self) -> Generator:
