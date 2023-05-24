@@ -134,12 +134,11 @@ def get_existing(
 async def get_agreement_url(
     quote_id: str, provider_short_name: str, ga_short_name: str = None, *args, **kwargs
 ) -> str:
-    domain = (
-        "uatx5.vertafore.com"
-        if provider_short_name == "capital"
-        else "secure.financepro.net"
+    WSDL_URL = (
+        "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl"
     )
-    WSDL_URL = f"https://{domain}/financepro/webservices/QuoteService.asmx?wsdl"
+    if provider_short_name == "capital":
+        WSDL_URL = preprod(WSDL_URL)
 
     try:
         client = AsyncClient(wsdl=WSDL_URL, plugins=[PatchXml()])
@@ -157,7 +156,7 @@ async def get_agreement_url(
         raise HTTPException(status_code=500, detail="SOAP request failed") from ze
 
     url = serialize_object(response)
-    return url
+    return preprod(url) if provider_short_name == "capital" else url
 
 
 async def get_agreement_request_payload(
@@ -167,3 +166,7 @@ async def get_agreement_request_payload(
         provider_short_name=provider_short_name, ga_short_name=ga_short_name
     )
     return {"quoteID": quote_id, "_soapheaders": {"AuthHeader": auth_headers.for_xml()}}
+
+
+def preprod(url: str) -> str:
+    return url.replace("secure.financepro.net", "uatx5.vertafore.com")
