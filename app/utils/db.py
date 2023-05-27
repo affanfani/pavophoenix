@@ -84,7 +84,8 @@ def update(from_record: dict, uid_field: str, schema: str, table: str) -> sql.Co
     return sql_statement
 
 
-pool = create_pool()
+pool = None
+# pool = create_pool()
 
 # # Feedback dump
 # Overall, the code seems to be a reasonable implementation of a custom DB layer. However, there are a few things to consider that could help improve performance:
