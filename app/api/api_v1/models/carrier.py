@@ -162,7 +162,8 @@ class Carrier(BaseCarrier):
         Get any existing database record for this object (as a dictionary).
         If there is none returns None.
         """
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 if self.new:
                     # is it really new? or have we seen this person before?
@@ -207,7 +208,8 @@ class Carrier(BaseCarrier):
         """
         record = self.to_record()
         query = db.insert(record.keys(), "reference", "carrier")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -224,7 +226,8 @@ class Carrier(BaseCarrier):
         """
         record = self.to_record()
         query = db.update(record, "carrier_uid", "reference", "carrier")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)

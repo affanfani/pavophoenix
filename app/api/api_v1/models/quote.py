@@ -178,7 +178,8 @@ class Quote(BaseQuote):
         record = self.to_record()
         record.pop("agency_uid", None)
         query = db.insert(record.keys(), "funnel", "quote")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # logger.info("individual quote being saved",query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -198,7 +199,8 @@ class Quote(BaseQuote):
         record = self.to_record()
         record.pop("agency_uid", None)
         query = db.update(record, "quote_uid", "funnel", "quote")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -292,7 +294,8 @@ class Quote(BaseQuote):
         If there is none returns None.
         """
         assert self.uid is not None, "must have quote UID to populate from DB"
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
                     """
@@ -315,7 +318,8 @@ class Quote(BaseQuote):
         assert (
             self.uid is not None
         ), "must have quote UID to retrieve quote policy records from the database"
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
                     "select * from funnel.policy_quote where quote_uid = %(uid)s;",
@@ -367,7 +371,8 @@ async def get_application_uid_from_quote_uid(quote_uid: str) -> Optional[str]:
     Get corresponding application uid for a quote uid.
     """
 
-    async with db.pool.connection() as connection:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
         # Use a dictionary row factory when creating the cursor
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
@@ -392,7 +397,8 @@ async def get_agreements(quote_uid: str) -> Agreements:
     # TODO MAYBE reconsider Agreement vs Agreements and so on.
     # I like it for our external-facing API but then it gets confusing internally.
     # consider another word internally?
-    async with db.pool.connection() as connection:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 """
@@ -414,7 +420,8 @@ async def get_quote_records(application_uid: str) -> list[dict[str, Any]]:
     Get all the quote records in the database associated with this application.
     If none exist, returns an empty list.
     """
-    async with db.pool.connection() as connection:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 """
@@ -433,7 +440,8 @@ async def mark_quote_accepted(quote_uid: str):
     """
     Mark a quote as accepted in the database.
     """
-    async with db.pool.connection() as connection:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 """

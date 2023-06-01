@@ -257,7 +257,8 @@ class IntermediaryDTO(BaseCompanyDTO):
 
     @classmethod
     async def get_record(cls, uid: str, provider_short_name: str):
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
                     """
@@ -328,7 +329,8 @@ class InsuranceCompanyDTO(BaseCompanyDTO):
 
     @classmethod
     async def get_record(cls, uid: str, provider_short_name: str):
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
                     """
@@ -402,7 +404,8 @@ class AgencyDTO(BaseCompanyDTO):
         If none is found, and `add_if_not_found` is True, returns None.
         If none if found and `add_if_not_found` is False, raises a NotFoundError.
         """
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
                     """
@@ -721,7 +724,8 @@ class PolicyDTO(Base):
     @classmethod
     async def get_lob_alias(cls, lob_uid: str, provider_short_name: str) -> str:
         logger.info(lob_uid)
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
                     """
@@ -1344,7 +1348,8 @@ class Connector:
 async def update_agency_search_code(
     agency_uid: str, provider_short_name: str, search_code: str
 ):
-    async with db.pool.connection() as connection:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 """

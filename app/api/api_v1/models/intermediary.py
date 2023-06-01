@@ -141,7 +141,8 @@ class Intermediary(BaseIntermediary):
         """
         record = self.to_record()
         query = db.insert(record.keys(), "reference", "intermediary")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -158,7 +159,8 @@ class Intermediary(BaseIntermediary):
         """
         record = self.to_record()
         query = db.update(record, "intermediary_uid", "reference", "intermediary")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -205,7 +207,8 @@ class Intermediary(BaseIntermediary):
         Get any existing database record for this object (as a dictionary).
         If there is none returns None.
         """
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 if self.new:
                     # is it really new? or have we seen this person before?
@@ -309,7 +312,8 @@ class NumberedIntermediary(base.PavoBase):
         """
         record = self.to_record()
         query = db.insert(record.keys(), "funnel", f"{self.level.lower()}_intermediary")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -354,7 +358,8 @@ class NumberedIntermediary(base.PavoBase):
             sql.Identifier("placement"),
             sql.Placeholder(name="placement"),
         )
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(
@@ -406,7 +411,8 @@ async def get_numbered_records(
         sql.Identifier(f"{level.lower()}_uid"),
         sql.Placeholder(name="parent_uid"),
     )
-    async with db.pool.connection() as connection:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             # view the query: logger.info(query.as_string(cursor))
             await cursor.execute(query, {"parent_uid": parent_uid})
@@ -424,7 +430,8 @@ async def delete_numbered_intermediaries(
         sql.Identifier(f"{level.lower()}_uid"),
         sql.Placeholder(name="parent_uid"),
     )
-    async with db.pool.connection() as connection:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             # view the query: logger.info(query.as_string(cursor))
             await cursor.execute(query, {"parent_uid": parent_uid})

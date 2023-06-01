@@ -130,7 +130,8 @@ class Insured(BaseInsured):
         """
         record = self.to_record()
         query = db.insert(record.keys(), "reference", "insured")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -147,7 +148,8 @@ class Insured(BaseInsured):
         """
         record = self.to_record()
         query = db.update(record, "insured_uid", "reference", "insured")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -196,7 +198,8 @@ class Insured(BaseInsured):
         """
         # JONAH I thought of also implementing a self.exists() after this but why
         # best pattern would be just record = await insured.get_record() and then if not record etc.
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 if self.new:
                     # is it really new? or have we seen this person before?
@@ -260,7 +263,8 @@ class Insured(BaseInsured):
 
 
 async def get_insured_email_for_insured_uid(insured_uid: str) -> Optional[str]:
-    async with db.pool.connection() as connection:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
         async with connection.cursor() as cursor:
             await cursor.execute(
                 "select contact from reference.insured where insured_uid = %(insured_uid)s;",

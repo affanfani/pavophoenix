@@ -118,7 +118,8 @@ class PolicyQuote(base.PavoBase):
         record = self.to_record()
         record.pop("policy_quote_id", None)
         query = db.insert(record.keys(), "funnel", "policy_quote", returning="*")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -136,7 +137,8 @@ class PolicyQuote(base.PavoBase):
         """
         record = self.to_record()
         query = db.update(record, "policy_quote_id", "funnel", "policy_quote")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -180,7 +182,8 @@ class PolicyQuote(base.PavoBase):
         Get any existing database record for this object (as a dictionary).
         If there is none returns None.
         """
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 if self.id:
                     await cursor.execute(
@@ -206,7 +209,8 @@ class PolicyQuote(base.PavoBase):
 
     @classmethod
     async def get_record_from_uids(cls, quote_uid: str, policy_uid: str):
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
                     """

@@ -1,5 +1,4 @@
 import asyncio
-import sqlite3
 from typing import Iterable, Optional
 
 from psycopg import sql
@@ -50,9 +49,10 @@ class DatabaseUtil:
 
     @classmethod
     async def _cleanup(cls):
-        loop = asyncio.get_event_loop()
+        # loop = asyncio.get_event_loop()
         if cls.pool is not None:
             await cls.pool.close()
+            cls.pool = None
         # loop.run_until_complete(cls.close_pool())
         # Change to async
 
@@ -73,7 +73,7 @@ class DatabaseUtil:
     @classmethod
     def insert(
         cls, fields: Iterable, schema: str, table: str, returning: Optional[str] = None
-    ) -> sqlite3.Composed:
+    ) -> sql.Composed:
         try:
             fields = list(fields)
         except:

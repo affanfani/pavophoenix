@@ -29,7 +29,8 @@ async def add_agreement_to_db(
     agreement_url = await get_agreement_url(**record)
     agreements = {"unsigned": {"url": agreement_url}}
 
-    async with db.pool.connection() as connection:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 """
@@ -52,7 +53,8 @@ async def add_agreement_to_db(
 
 async def get_record_for_agreement(quote_uid: str):
     assert quote_uid is not None, "have quote UID"
-    async with db.pool.connection() as connection:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 # TODO LOW PRIORITY this is a better order, in the DB and classes

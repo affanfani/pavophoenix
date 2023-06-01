@@ -238,7 +238,8 @@ class Application(base.PavoBase):
             record.pop(skip, None)
 
         query = db.insert(record.keys(), "funnel", "application")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -275,7 +276,8 @@ class Application(base.PavoBase):
         for skip in ["ga_short_name", "ga_intermediary_uid"]:
             record.pop(skip, None)
         query = db.update(record, "application_uid", "funnel", "application")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -420,7 +422,8 @@ class Application(base.PavoBase):
         If there is none returns None.
         """
         assert self.uid is not None, "must have application UID to populate from DB"
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
                     """
@@ -460,7 +463,8 @@ class Application(base.PavoBase):
         Mark any quotes for this application as "not refreshed."
         For use then the application is patched.
         """
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
                     """
@@ -513,7 +517,8 @@ class Application(base.PavoBase):
 
 
 async def mark_application_abandoned(uid):
-    async with db.pool.connection() as connection:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 "update funnel.application set abandoned = True where application_uid = %(uid)s;",
