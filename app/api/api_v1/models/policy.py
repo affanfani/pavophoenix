@@ -245,7 +245,8 @@ class Policy(BasePolicy):
         record = self.to_record()
         record.pop("lob_name", None)
         query = db.insert(record.keys(), "funnel", "policy")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -281,7 +282,8 @@ class Policy(BasePolicy):
         record = self.to_record()
         record.pop("lob_name", None)
         query = db.update(record, "policy_uid", "funnel", "policy")
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
@@ -315,7 +317,8 @@ class Policy(BasePolicy):
         tell those policy_quote objects that those fields are no longer defaults but real values.
         """
         record = self.to_record()
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
                     """
@@ -355,7 +358,8 @@ class Policy(BasePolicy):
     async def unrefresh_related_quotes(self):
         # NOTE for fear of circularity, I'm adapting this from application.py
         # rather than trying to import that module
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
                     """
@@ -461,7 +465,8 @@ class Policy(BasePolicy):
         Get any existing database record for this object (as a dictionary).
         If there is none returns None.
         """
-        async with db.pool.connection() as connection:
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 if self.new:
                     # NOTE!! we are very explicit here that, unlike with some other classes
@@ -542,7 +547,8 @@ async def get_policy_records(application_uid: str) -> list[dict[str, Any]]:
     Get all the policy records in the database associated with this application.
     If none exist, returns an empty list.
     """
-    async with db.pool.connection() as connection:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 "select * from funnel.policy where application_uid = %(application_uid)s;",
@@ -559,7 +565,8 @@ async def update_policy_number(policy_uid: str, policy_number: str):
     This does not in any case affect or invalidate the quotes on the application,
     the way other changes to the policy do.
     """
-    async with db.pool.connection() as connection:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 "update funnel.policy set policy_number = %(policy_number)s where policy_uid = %(policy_uid)s;",
