@@ -28,6 +28,7 @@ async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
         provider_short_code=record["provider_short_name"],
     )
     await qt.mark_quote_accepted(uid)
+
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

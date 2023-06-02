@@ -59,7 +59,9 @@ def create_access_token(parameters: dict[str, Any]):
 
 
 def prepare_document_payload(provider_short_code: str):
-    signature_fields = SIGNATURE_FIELDS_BY_PROVIDER.get(provider_short_code, None)
+    # signature_fields = SIGNATURE_FIELDS_BY_PROVIDER.get(provider_short_code, None)
+    # TODO change this after demo
+    signature_fields = SIGNATURE_FIELDS_BY_PROVIDER.get("capital_CA", None)
     return {"fields": signature_fields}
 
 
@@ -118,6 +120,87 @@ def get_fields_for_document(document_id, access_token):
 
 
 SIGNATURE_FIELDS_BY_PROVIDER = {
+    "capital_CA": [
+        {
+            "x": 458,
+            "y": 541,
+            "width": 94,
+            "height": 12,
+            "page_number": 0,
+            "role": "Recipient 1",
+            "required": True,
+            "type": "text",
+            "name": "Text_1",
+        },
+        {
+            "x": 458,
+            "y": 556,
+            "width": 94,
+            "height": 12,
+            "page_number": 0,
+            "role": "Recipient 1",
+            "required": True,
+            "type": "text",
+            "name": "Text_2",
+        },
+        {
+            "x": 458,
+            "y": 570,
+            "width": 94,
+            "height": 12,
+            "page_number": 0,
+            "role": "Recipient 1",
+            "required": True,
+            "type": "text",
+            "name": "Text_3",
+        },
+        {
+            "x": 223,
+            "y": 727,
+            "width": 94,
+            "height": 12,
+            "page_number": 0,
+            "role": "Recipient 2",
+            "required": True,
+            "type": "text",
+            "name": "Text_4",
+        },
+        {
+            "x": 499,
+            "y": 705,
+            "width": 94,
+            "height": 12,
+            "page_number": 0,
+            "role": "Recipient 2",
+            "required": True,
+            "type": "text",
+            "name": "Text_5",
+        },
+        {
+            "x": 458,
+            "y": 523,
+            "width": 126,
+            "height": 16,
+            "page_number": 0,
+            "role": "Recipient 1",
+            "required": True,
+            "type": "signature",
+            "name": "Signature_1",
+            "allowed_types": ["type", "draw", "upload"],
+        },
+        {
+            "x": 223,
+            "y": 705,
+            "width": 115,
+            "height": 11,
+            "page_number": 0,
+            "role": "Recipient 2",
+            "required": True,
+            "type": "signature",
+            "name": "Signature_2",
+            "allowed_types": ["type", "draw", "upload"],
+        },
+    ],
     "stetson": [
         {
             "x": 41,
