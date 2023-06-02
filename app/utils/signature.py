@@ -61,7 +61,10 @@ def create_access_token(parameters: dict[str, Any]):
 def prepare_document_payload(provider_short_code: str):
     # signature_fields = SIGNATURE_FIELDS_BY_PROVIDER.get(provider_short_code, None)
     # TODO change this after demo
-    signature_fields = SIGNATURE_FIELDS_BY_PROVIDER.get("capital_CA", None)
+    placement = (
+        "capital_CA" if provider_short_code == "capital" else provider_short_code
+    )
+    signature_fields = SIGNATURE_FIELDS_BY_PROVIDER.get(placement, None)
     return {"fields": signature_fields}
 
 
