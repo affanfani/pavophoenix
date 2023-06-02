@@ -237,8 +237,8 @@ class Application(base.PavoBase):
         for skip in ["ga_short_name", "ga_intermediary_uid"]:
             record.pop(skip, None)
 
-        query = db.insert(record.keys(), "funnel", "application")
         dbUtil = await db.DatabaseUtil.create()
+        query = dbUtil.insert(record.keys(), "funnel", "application")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
@@ -275,8 +275,8 @@ class Application(base.PavoBase):
         record = self.to_record()
         for skip in ["ga_short_name", "ga_intermediary_uid"]:
             record.pop(skip, None)
-        query = db.update(record, "application_uid", "funnel", "application")
         dbUtil = await db.DatabaseUtil.create()
+        query = dbUtil.update(record, "application_uid", "funnel", "application")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
@@ -538,6 +538,9 @@ def check_intermediary_numbering(
         raise ValueError(
             "multiple intermediaries should be numbered sequentially from 1"
         )
+
+
+# Takes an ApplicationDTO, orders the quotes so that quotes by provider capital are always first. Rest of quote ordering doesnt matter for the time being.
 
 
 # # All response here can be the same.

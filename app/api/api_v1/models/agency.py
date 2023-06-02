@@ -193,8 +193,8 @@ class Agency(base.PavoBase):
         record = self.to_record()
         for skip in ["intermediary_uid", "short_name"]:
             record.pop(skip, None)
-        query = db.insert(record.keys(), "reference", "agency")
         dbUtil = await db.DatabaseUtil.create()
+        query = dbUtil.insert(record.keys(), "reference", "agency")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))

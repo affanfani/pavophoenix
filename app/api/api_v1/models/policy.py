@@ -244,8 +244,8 @@ class Policy(BasePolicy):
         """
         record = self.to_record()
         record.pop("lob_name", None)
-        query = db.insert(record.keys(), "funnel", "policy")
         dbUtil = await db.DatabaseUtil.create()
+        query = dbUtil.insert(record.keys(), "funnel", "policy")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
@@ -281,8 +281,8 @@ class Policy(BasePolicy):
         # but what I like is the idea of it being more readable and discoverable.
         record = self.to_record()
         record.pop("lob_name", None)
-        query = db.update(record, "policy_uid", "funnel", "policy")
         dbUtil = await db.DatabaseUtil.create()
+        query = dbUtil.update(record, "policy_uid", "funnel", "policy")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))

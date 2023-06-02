@@ -140,8 +140,8 @@ class Intermediary(BaseIntermediary):
         Generally for when this is a new intermediary.
         """
         record = self.to_record()
-        query = db.insert(record.keys(), "reference", "intermediary")
         dbUtil = await db.DatabaseUtil.create()
+        query = dbUtil.insert(record.keys(), "reference", "intermediary")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
@@ -158,8 +158,8 @@ class Intermediary(BaseIntermediary):
         Generally for when this is a patch intermediary.
         """
         record = self.to_record()
-        query = db.update(record, "intermediary_uid", "reference", "intermediary")
         dbUtil = await db.DatabaseUtil.create()
+        query = dbUtil.update(record, "intermediary_uid", "reference", "intermediary")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
@@ -311,8 +311,10 @@ class NumberedIntermediary(base.PavoBase):
         First calls self.to_record(); you don't need to call that separately.
         """
         record = self.to_record()
-        query = db.insert(record.keys(), "funnel", f"{self.level.lower()}_intermediary")
         dbUtil = await db.DatabaseUtil.create()
+        query = dbUtil.insert(
+            record.keys(), "funnel", f"{self.level.lower()}_intermediary"
+        )
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))

@@ -18,17 +18,15 @@ logger.info("FastAPI app initialized")
 # see notes at https://github.com/PavoInsuranceSolutions/phoenix/issues/6
 @app.on_event("startup")
 async def open_pool():
-    db.pool = await db.create_pool()
+    await db.DatabaseUtil.create()
     logger.info("Re-created non-existent database pool")
-    await db.pool.open()
     logger.info("Database pool opened")
 
 
 @app.on_event("shutdown")
 async def close_pool():
-    await db.pool.close()
+    await db.DatabaseUtil._cleanup()
     logger.info("Database pool closed")
-    db.pool = None
     logger.info("Database pool destroyed")
 
 

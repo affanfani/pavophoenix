@@ -177,8 +177,8 @@ class Quote(BaseQuote):
         """
         record = self.to_record()
         record.pop("agency_uid", None)
-        query = db.insert(record.keys(), "funnel", "quote")
         dbUtil = await db.DatabaseUtil.create()
+        query = dbUtil.insert(record.keys(), "funnel", "quote")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # logger.info("individual quote being saved",query.as_string(cursor))
@@ -198,8 +198,8 @@ class Quote(BaseQuote):
         """
         record = self.to_record()
         record.pop("agency_uid", None)
-        query = db.update(record, "quote_uid", "funnel", "quote")
         dbUtil = await db.DatabaseUtil.create()
+        query = dbUtil.update(record, "quote_uid", "funnel", "quote")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # logger.info(query.as_string(cursor))

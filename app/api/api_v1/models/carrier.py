@@ -207,8 +207,8 @@ class Carrier(BaseCarrier):
         Generally for when this is a new carrier.
         """
         record = self.to_record()
-        query = db.insert(record.keys(), "reference", "carrier")
         dbUtil = await db.DatabaseUtil.create()
+        query = dbUtil.insert(record.keys(), "reference", "carrier")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
@@ -225,8 +225,8 @@ class Carrier(BaseCarrier):
         Generally for when this is a patch carrier.
         """
         record = self.to_record()
-        query = db.update(record, "carrier_uid", "reference", "carrier")
         dbUtil = await db.DatabaseUtil.create()
+        query = dbUtil.update(record, "carrier_uid", "reference", "carrier")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))

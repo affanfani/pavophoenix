@@ -129,7 +129,8 @@ class Insured(BaseInsured):
         Generally for when this is a new insured.
         """
         record = self.to_record()
-        query = db.insert(record.keys(), "reference", "insured")
+        dbUtils = await db.DatabaseUtil.create()
+        query = dbUtils.insert(record.keys(), "reference", "insured")
         dbUtil = await db.DatabaseUtil.create()
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
@@ -147,8 +148,8 @@ class Insured(BaseInsured):
         Generally for when this is a patch insured.
         """
         record = self.to_record()
-        query = db.update(record, "insured_uid", "reference", "insured")
         dbUtil = await db.DatabaseUtil.create()
+        query = dbUtil.update(record, "insured_uid", "reference", "insured")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
