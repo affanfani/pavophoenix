@@ -49,8 +49,11 @@ async def post_application(
 
     elapsed_time = time.time() - start_time
     logger.info(f"Endpoint took {elapsed_time} seconds to process the request.")
+    response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
+        response
+    )
 
-    return response
+    return response_with_capital_first
 
 
 @router.get("/{uid}")
@@ -70,7 +73,11 @@ async def get_application(uid: str):
                 await quote.update_db()
 
     response = application.to_dto()
-    return response
+    response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
+        response
+    )
+
+    return response_with_capital_first
 
     # # TODO start building up the response again
     # application_uid = f"app_{KsuidMs()}"

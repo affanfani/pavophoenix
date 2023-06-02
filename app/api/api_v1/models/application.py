@@ -540,7 +540,29 @@ def check_intermediary_numbering(
         )
 
 
-# Takes an ApplicationDTO, orders the quotes so that quotes by provider capital are always first. Rest of quote ordering doesnt matter for the time being.
+# Takes an ApplicationResponseDTO, orders the quotes so that quotes by provider capital are always first. Rest of quote ordering doesnt matter for the time being.
+def order_application_dto_quotes_by_provider_capital(
+    application_dto: ApplicationResponseDTO,
+) -> ApplicationResponseDTO:
+    if not application_dto.quotes:
+        return application_dto
+
+    # If we find a quote from quote.proivder === "Capital Premium Financing"
+    # Then make that quote first leaving rest of quotes in order.
+    # If we don't find a quote from quote.proivder === "Capital Premium Financing"
+    # Then leave quotes in order.
+    quotes = application_dto.quotes
+    capital_quote = None
+    for quote in quotes:
+        if quote.provider == "Capital Premium Financing":
+            capital_quote = quote
+            break
+    if capital_quote:
+        quotes.remove(capital_quote)
+        quotes.insert(0, capital_quote)
+
+    application_dto.quotes = quotes
+    return application_dto
 
 
 # # All response here can be the same.
