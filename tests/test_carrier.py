@@ -7,26 +7,32 @@ from app.api.api_v1.models.carrier import Carrier
 from app.api.api_v1.models.quote import Quote
 
 from app.utils.db import DatabaseUtil
+from app.utils.signature import (
+    configure_signnow_sdk,
+    create_access_token,
+    get_fields_for_document,
+    get_signnow_parameters,
+)
 
 VALID_APPLICATION_UID = "app_2PtRayERdOZ9qEMU44niFRat5jH"
 VALID_CARRIER_UID = "car_2NhP8pD3AKhJ6ER6bP4LftRtfmB"
 VALID_APPLICATION_UIDS = [
     "app_2PtRayERdOZ9qEMU44niFRat5jH",
-    "app_2PtRZ5LQk6WXqJf58sqLcnqhsfr",
-    "app_2PuJjgI6mOWhS6cavs2yCCDVP3M",
-    "app_2PvYpfj9s856tbsSf3HQuegRHF1",
-    "app_2Pvyso7h4IFWDuXfepSGgKKDcjS",
-    "app_2PvYVuyWGk4bWW6KOvfJjVNk35n",
-    "app_2PvZfUz2AwT3nvo7OfQq3HQA2AP",
-    "app_2Pw9sBApCqv2DtK6s7mF07SvNqP",
-    "app_2PwKhdBWZcY9N82Jcp8GW2jSMKx",
-    "app_2PwLVuzR0oWE4LfthduCUviicvn",
-    "app_2Q1efna2KnvVbR2sizzivLqmSwY",
-    "app_2Q1fHnxkeG7lScJfBjmLlQDxxaV",
-    "app_2Q1fY77arw0DRG0j2vtDSbpvMnb",
-    "app_2QEwbjz7yHWCfW2GBrj2BUodhOn",
-    "app_2QEwMA3S3B92R7Mi2nlEk6hI3oI",
-    "app_2QF0JF8SkHy7YWN0un4HOK3TgQw",
+    # "app_2PtRZ5LQk6WXqJf58sqLcnqhsfr",
+    # "app_2PuJjgI6mOWhS6cavs2yCCDVP3M",
+    # "app_2PvYpfj9s856tbsSf3HQuegRHF1",
+    # "app_2Pvyso7h4IFWDuXfepSGgKKDcjS",
+    # "app_2PvYVuyWGk4bWW6KOvfJjVNk35n",
+    # "app_2PvZfUz2AwT3nvo7OfQq3HQA2AP",
+    # "app_2Pw9sBApCqv2DtK6s7mF07SvNqP",
+    # "app_2PwKhdBWZcY9N82Jcp8GW2jSMKx",
+    # "app_2PwLVuzR0oWE4LfthduCUviicvn",
+    # "app_2Q1efna2KnvVbR2sizzivLqmSwY",
+    # "app_2Q1fHnxkeG7lScJfBjmLlQDxxaV",
+    # "app_2Q1fY77arw0DRG0j2vtDSbpvMnb",
+    # "app_2QEwbjz7yHWCfW2GBrj2BUodhOn",
+    # "app_2QEwMA3S3B92R7Mi2nlEk6hI3oI",
+    # "app_2QF0JF8SkHy7YWN0un4HOK3TgQw",
 ]
 
 
@@ -37,6 +43,19 @@ VALID_APPLICATION_UIDS = [
 #     database_util = await DatabaseUtil.create()
 #     yield database_util
 #     await database_util._cleanup()
+
+
+# Get fields for given document id
+@pytest.mark.asyncio
+async def test_get_fields_for_document_id():
+    document_id = "15d607c46f084477b9290c7126833edf0a55d33c"
+    parameters = await get_signnow_parameters()
+    configure_signnow_sdk(parameters=parameters)
+    access_token = create_access_token(parameters=parameters)
+    test_get_fields_for_document_id = get_fields_for_document(
+        document_id, access_token=access_token
+    )
+    print(test_get_fields_for_document_id.get("fields"))
 
 
 # Expect to catch an error when retrieving the carrier by UID

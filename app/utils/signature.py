@@ -124,13 +124,13 @@ def get_fields_for_document(document_id, access_token):
 
 CAPITAL_STATES_WITH_UNIQUE_PLACEMENTS = [
     "AZ",  # Arizona
-    "CA",  # California
-    "FL",  # Florida
+    "CA",  # California 15d607c46f084477b9290c7126833edf0a55d33c
+    "FL",  # Florida ff910345f8654ad18824ac833504fdd94d84ba63
     "MD",  # Maryland
-    "MO",  # Missouri
+    "MO",  # Missouri f758cd060d2345b4ba12ecd0b644c050ca5e99c8
     "NC",  # North Carolina
     "NJ",  # New Jersey
-    "NV",  # Nevada
+    "NV",  # Nevada d9903bb0cc204f24ade637573a743d929d38ba5e
     "NY",  # New York
     "TX",  # Texas
 ]
@@ -139,10 +139,10 @@ CAPITAL_STATES_WITH_UNIQUE_PLACEMENTS = [
 SIGNATURE_FIELDS_BY_PROVIDER = {
     "capital_CA": [
         {
-            "x": 458,
-            "y": 541,
-            "width": 94,
-            "height": 12,
+            "x": 34,
+            "y": 592,
+            "width": 128,
+            "height": 13,
             "page_number": 0,
             "role": "Recipient 1",
             "required": True,
@@ -150,20 +150,9 @@ SIGNATURE_FIELDS_BY_PROVIDER = {
             "name": "Text_1",
         },
         {
-            "x": 458,
-            "y": 556,
-            "width": 94,
-            "height": 12,
-            "page_number": 0,
-            "role": "Recipient 1",
-            "required": True,
-            "type": "text",
-            "name": "Text_2",
-        },
-        {
-            "x": 458,
-            "y": 570,
-            "width": 94,
+            "x": 45,
+            "y": 573,
+            "width": 27,
             "height": 12,
             "page_number": 0,
             "role": "Recipient 1",
@@ -172,49 +161,60 @@ SIGNATURE_FIELDS_BY_PROVIDER = {
             "name": "Text_3",
         },
         {
-            "x": 223,
-            "y": 727,
-            "width": 94,
+            "x": 200,
+            "y": 573,
+            "width": 27,
             "height": 12,
             "page_number": 0,
-            "role": "Recipient 2",
+            "role": "Recipient 1",
             "required": True,
             "type": "text",
             "name": "Text_4",
         },
         {
-            "x": 499,
-            "y": 705,
-            "width": 94,
+            "x": 117,
+            "y": 573,
+            "width": 63,
             "height": 12,
             "page_number": 0,
-            "role": "Recipient 2",
+            "role": "Recipient 1",
             "required": True,
             "type": "text",
             "name": "Text_5",
         },
         {
-            "x": 458,
-            "y": 523,
+            "x": 34,
+            "y": 737,
+            "width": 128,
+            "height": 13,
+            "page_number": 0,
+            "role": "Recipient 2",
+            "required": True,
+            "type": "text",
+            "name": "Text_2",
+        },
+        {
+            "x": 327,
+            "y": 588,
             "width": 126,
             "height": 16,
             "page_number": 0,
             "role": "Recipient 1",
             "required": True,
             "type": "signature",
-            "name": "Signature_1",
+            "name": "Signature_2",
             "allowed_types": ["type", "draw", "upload"],
         },
         {
-            "x": 223,
-            "y": 705,
-            "width": 115,
-            "height": 11,
+            "x": 322,
+            "y": 734,
+            "width": 126,
+            "height": 16,
             "page_number": 0,
             "role": "Recipient 2",
             "required": True,
             "type": "signature",
-            "name": "Signature_2",
+            "name": "Signature_1",
             "allowed_types": ["type", "draw", "upload"],
         },
     ],

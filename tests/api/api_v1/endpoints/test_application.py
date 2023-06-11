@@ -60,20 +60,6 @@ def test_application_data():
         yield application_data
 
 
-# # Test if we can load in the application without error
-# def test_load_application(test_application_data):
-#     test_application_data = copy.deepcopy(test_application_data)
-#     assert test_application_data
-
-
-# # Run the application through the build_xml_from_DTOs and just make sure it doesnt error
-# def test_build_xml_from_DTOs(test_application_data):
-#     test_application_data = copy.deepcopy(test_application_data)
-#     xml = build_xml_from_DTOs(test_application_data)
-#     print(xml)
-#     assert xml
-
-
 # # Test agency_db.get_agency_for_xml_from_db
 def test_get_agency_for_xml_from_db(test_application_data):
     test_application_data = copy.deepcopy(test_application_data)
@@ -142,16 +128,8 @@ async def test_get_quote_request(test_application_data):
         pf_provider="Stetson",
         soap_headers=soap_headers,
     )
-    # print(quote_request)
     fp = FP()
-    # print(fp.get_quote_request_xml(quote_request))
     response = await fp.get_quote(quote_request)
-
-    # print(
-    #     fp.get_agreement_request_xml(
-    #         quote_id=response["QuoteID"], soap_headers=soap_headers
-    #     )
-    # )
 
     agreement_response = await fp.get_agreement(
         quote_id=response["QuoteID"], soap_headers=soap_headers
