@@ -6,7 +6,7 @@ info:
     Pavo is the first ever *premium finance marketplace*. It connects agents or brokers with multiple premium finance providers. (These parties are called *agencies* and *providers* in the API, respectively.)
     
     ## Partner platforms
-    Since most agencies don't have the bandwidth to write their own API integrations, we partner directly with platforms like INSTANDA (called *partners* in the API) to offer seamless integration at checkout.
+    Since most agencies don't have the bandwidth to write their own API integrations, we partner directly with agency-facing platforms (called *partners* in the API) to offer seamless integration at checkout.
     
     ## *Premium finance* applications & quotes vs *insurance* applications & quotes
     At checkout, the platform sends a *premium finance application* to Pavo (called an "application" below). The premium finance application is a trimmed down version of an insurance quote; it includes only those fields relevant to underwriting a premium finance loan: premium, fees, carrier and insured information, etc.
@@ -71,7 +71,7 @@ info:
     ## Future authentication method
     In the future Pavo may transition to OAuth 2.0 for authentication, using Auth0 or Amazon Cognito.
     We will be evaluating our needs and the needs of our customers in terms of authorization, authentication, single sign-on, identity management, and roles and permissions.
-  version: "1.0.0"
+  version: '1.0.0'
   title: Pavo
   termsOfService: 'http://swagger.io/terms/'
   contact:
@@ -149,6 +149,17 @@ paths:
                       city: Worcester
                       state: MA
                       zip: '01653'
+                intermediaries:
+                  - name: Amwins Los Angeles
+                    uid: int_2NhP8pFQsaI5aLnHbrPrpjgREly
+                    addresses:
+                      business:
+                        address1: 725 South Figueroa Street
+                        address2: Suite 1900
+                        city: Los Angeles
+                        state: CA
+                        zip: '90017'
+                    placement: 1
                 policies:
                   - carrierSameAsApplication: true
                     policyNumber: TBD
@@ -267,7 +278,7 @@ paths:
                     address1: 13945 US-183 Hwy C-4
                     city: Austin
                     state: TX
-                    zip: "78717"
+                    zip: '78717'
                   riskMatchesBusinessAddress: true
                 contact:
                   name: Benjamin Wolfe
@@ -276,12 +287,23 @@ paths:
               carrier:
                 uid: car_2Pq5XuZyY3mVARUVmkQLaofEWxd
                 name: Hanover Insurance Company
-                naicCode: "36064"
+                naicCode: '36064'
                 address:
                   address1: 440 Lincoln Street
                   city: Worcester
                   state: MA
-                  zip: "01653"
+                  zip: '01653'
+              intermediaries:
+                - name: Amwins Los Angeles
+                  uid: int_2NhP8pFQsaI5aLnHbrPrpjgREly
+                  addresses:
+                    business:
+                      address1: 725 South Figueroa Street
+                      address2: Suite 1900
+                      city: Los Angeles
+                      state: CA
+                      zip: '90017'
+                  placement: 1
               policies:
                 - carrierSameAsApplication: true
                   policyNumber: TBD
@@ -323,6 +345,7 @@ paths:
               example:
                 uid: pol_2PqfkcKKUi2GVAufIyIlCHuoZwc
                 carrierSameAsApplication: true
+                intermediariesSameAsApplication: true
                 policyNumber: TBD
                 lob: Cyber Liability
                 inceptionDate: '2023-10-01'
@@ -453,8 +476,20 @@ paths:
                       city: Worcester
                       state: MA
                       zip: '01653'
+                intermediaries:
+                  - name: Amwins Los Angeles
+                    uid: int_2NhP8pFQsaI5aLnHbrPrpjgREly
+                    addresses:
+                      business:
+                        address1: 725 South Figueroa Street
+                        address2: Suite 1900
+                        city: Los Angeles
+                        state: CA
+                        zip: '90017'
+                    placement: 1
                 policies:
                   - carrierSameAsApplication: true
+                    intermediariesSameAsApplication: true
                     policyNumber: TBD
                     inceptionDate: '2023-10-01'
                     expirationDate: '2024-10-01'
@@ -620,6 +655,10 @@ components:
           $ref: '#/components/schemas/RequestInsured'
         carrier:
           $ref: '#/components/schemas/RequestCarrier'
+        intermediaries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Intermediary'
         policies:
           type: array
           items:
@@ -648,6 +687,10 @@ components:
           $ref: '#/components/schemas/ResponseInsured'
         carrier:
           $ref: '#/components/schemas/ResponseCarrier'
+        intermediaries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Intermediary'
         policies:
           type: array
           items:
@@ -676,6 +719,11 @@ components:
           type: boolean
           description: |
             Is the carrier for this policy the same as the primary carrier listed on the application?
+            Useful when an application includes more than one policy.
+        intermediariesSameAsApplication:
+          type: boolean
+          description: |
+            Are all the intermediaries for this policy the same as the intermediaries listed on the application?
             Useful when an application includes more than one policy.
         lob:
           type: string
@@ -745,6 +793,12 @@ components:
               allOf:
                 - $ref: '#/components/schemas/RequestCarrier'
                 - description: Required if the application carrier is not specified, or if `carrierSameAsApplication` is false.
+            intermediaries:
+              allOf:
+                - type: array
+                - items:
+                    $ref: '#/components/schemas/Intermediary'
+                - description: Required if the policy is being sold through intermediaries (besides the agency), and if application intermediaries are not specified or `intermediariesSameAsApplication` is false.
     PatchPolicy:
       $ref: '#/components/schemas/BasePolicy'
     ResponsePolicy:
@@ -925,7 +979,7 @@ components:
         naicCode:
           type: string
           description: Along with name, either address or NAIC code is required (unless supplying a Pavo UID).
-          example: "19682"
+          example: '19682'
         address:
           allOf:
             - $ref: '#/components/schemas/Address'
@@ -934,7 +988,7 @@ components:
                 address1: One Hartford Plaza
                 city: Hartford
                 state: CT
-                zip: "06155"
+                zip: '06155'
     RequestCarrier:
       allOf:
         - $ref: '#/components/schemas/BaseCarrier'
@@ -951,6 +1005,28 @@ components:
         - properties:
             uid:
               $ref: '#/components/schemas/CarrierUID'
+    Intermediary:
+      # see https://github.com/PavoInsuranceSolutions/phoenix/commit/7568e009d72656276003f855bd4f6a8d379c2dfd#diff-5016bdc926b6c0f649f363739d09159a1db664aae19a08fa6b38b03406f040dcL972
+      # this section of the API schema will need refactoring when we expose endpoints to post and get intermediaries.
+      type: object
+      description: Any entity, like a wholesaler or MGA, that stands between the agency and the carrier in the insurance supply chain. Name and address are required unless supplying Pavo UID. Pavo needs either UID or both name and address for intermediaries.
+      properties:
+        uid:
+          $ref: '#/components/schemas/IntermediaryUID'
+        name:
+          type: string
+          example: Amwins Los Angeles
+        address:
+          allOf:
+            - $ref: '#/components/schemas/Address'
+            - example:
+                address1: 725 South Figueroa Street
+                address2: Suite 1900
+                city: Los Angeles
+                state: CA
+                zip: '90017'
+        placement:
+          $ref: '#/components/schemas/IntermediaryPlacement'
     InsuredAddresses:
       allOf:
         - $ref: '#/components/schemas/Addresses'
@@ -970,7 +1046,7 @@ components:
               address1: 13945 US-183 Hwy C-4
               city: Austin
               state: TX
-              zip: "78717"
+              zip: '78717'
             riskMatchesBusinessAddress: true
     Addresses:
       type: object
@@ -1061,7 +1137,7 @@ components:
           example: FL
         zip:
           type: string
-          example: "33587"
+          example: '33587'
     ReachableContact:
       allOf:
         - $ref: '#/components/schemas/Contact'
@@ -1156,6 +1232,17 @@ components:
       minLength: 31
       maxLength: 31
       example: car_2Pq5XuZyY3mVARUVmkQLaofEWxd
+    IntermediaryUID:
+      type: string
+      description: Intermediary UIDs will be prefixed with int_
+      minLength: 31
+      maxLength: 31
+      example: int_2NhP8pFQsaI5aLnHbrPrpjgREly
+    IntermediaryPlacement:
+      type: integer
+      description: If there is more than one intermediary, how far removed is this one from the retail agent? Numbers must be sequential. Currently only 2 intermediaries are allowed between the agency and the carrier, or 1 if a general agency is involved.
+      default: 1
+      example: 1
   securitySchemes:
     basicAuth:
       type: http
