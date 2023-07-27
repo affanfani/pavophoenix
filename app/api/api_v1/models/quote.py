@@ -21,12 +21,18 @@ from . import (
 
 
 class QuoteTermsResponseDTO(base.DTO):
-    fees: Optional[list[fee.ApplicationLevelFeeQuote]]
-    due_at_signing: Optional[decimal.Decimal]
-    amount_financed: Optional[decimal.Decimal]
-    number_of_payments: Optional[int]
-    payment_amount: Optional[decimal.Decimal]
-    first_payment_due: Optional[date]
+    fees: Optional[decimal.Decimal] = None
+    due_at_signing: decimal.Decimal
+    amount_financed: decimal.Decimal
+    number_of_payments: int
+    payment_amount: decimal.Decimal
+    first_payment_due: date
+
+    class Config:
+        json_encoders = {
+            date: lambda v: v.isoformat(),  # convert date to string
+            decimal.Decimal: lambda v: str(v),  # convert Decimal to string
+        }
 
 
 class QuoteTerms(base.PavoBase):
@@ -453,6 +459,18 @@ async def mark_quote_accepted(quote_uid: str):
             )
             await connection.commit()
     return
+
+
+# Get all quotes by application uid.
+async def get_quotes_by_application_uid(
+    application_uid: str,
+) -> list[QuoteResponseDTO]:
+    records = await get_quote_records(application_uid)
+    quotes = [await Quote.from_record(record) for record in records]
+    # Now we want to convert them all to dtos and then grab just the QuoteTermsResponseDTO and return that as a list
+    # First step convert the whole quote to a dto
+    quotesDtos = [quote.to_dto() for quote in quotes]
+    return quotesDtos
 
 
 async def get_broker_email_for_quote_uid(uid: str):
