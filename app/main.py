@@ -3,6 +3,7 @@ from mangum import Mangum
 from app.api.api_v1.api import router as api_router
 from app.utils import db
 from aws_lambda_powertools import Metrics, Logger, Tracer
+from utils.params import get_parameters_from_ssm
 
 # Set up logger
 logger = Logger(level="INFO")
@@ -12,6 +13,8 @@ metrics = Metrics()
 app = FastAPI()
 logger.info("FastAPI app initialized")
 
+
+get_parameters_from_ssm()
 
 # NOTE using @app.on_event() even though some sources seem to suggest it's deprecated
 # lifespan events from FastAPI docs (@asynccontextmanager; see https://fastapi.tiangolo.com/advanced/events/#lifespan) did not work
