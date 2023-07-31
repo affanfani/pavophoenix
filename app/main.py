@@ -4,7 +4,7 @@ from mangum import Mangum
 from app.api.api_v1.api import router as api_router
 from app.utils import db
 from aws_lambda_powertools import Metrics, Logger, Tracer
-from app.utils import ParameterHelper
+from app.utils import params
 
 # Set up logger
 logger = Logger(level="INFO")
@@ -21,7 +21,7 @@ logger.info("FastAPI app initialized")
 @app.on_event("startup")
 async def open_pool():
     env = os.environ.get('ENV')
-    ParameterHelper(f"/{env}").set_all_env_parameters()
+    params.ParameterHelper(f"/{env}").set_all_env_parameters()
     # await db.DatabaseUtil.create()
     logger.info("Re-created non-existent database pool")
     logger.info("Database pool opened")
