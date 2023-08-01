@@ -3,7 +3,7 @@ info:
   description: |
     # Introduction
     ## Premium finance marketplace: agencies and providers
-    Pavo is the first ever *premium finance marketplace*. It connects agents or brokers with multiple premium finance providers. (These parties are called *agencies* and *providers* in the API, respectively.)
+    Pavo is the first ever *premium finance marketplace*. It connects agents or brokers with multiple premium finance companies. (These parties are called *agencies* and *providers* in the API, respectively.)
     
     ## Partner platforms
     Since most agencies don't have the bandwidth to write their own API integrations, we partner directly with agency-facing platforms (called *partners* in the API) to offer seamless integration at checkout.
@@ -16,9 +16,9 @@ info:
     In response to a premium finance application then, Pavo returns multiple *premium finance quotes*. Each premium finance quote outlines the payment terms offered by a given premium finance provider for that application. Premium finance quotes are just called *quotes* in the API, for brevity.
     
     ## Quotes are returned synchronously
-    In insurance marketplaces, such as Bold Penguin, one strategy is to return quotes *asynchronously*, in the order in which they arrive from the provider. This allows users to see a quote as soon as one is available, and then to have more options as they come in.
+    Some insurance marketplaces, such as Bold Penguin, return quotes *asynchronously*, in the order in which they arrive from the provider. This allows users to see a quote as soon as one is available, or to wait for more options to come in.
     
-    Pavo instead returns all quotes at the same time. This may lead to slightly longer response times. But as the marketplace scales and we offer more providers, it allows us to curate the quote selection we believe will be best for the agent and insured.
+    Pavo instead returns all quotes at the same time. So far, most of our providers return quotes somewhat slowly as it is; none are quick enough to suggest separate, fast-track access. And as the marketplace scales and we offer more providers, this allows us to curate a quote selection for the agent and insured.
     
     ## Indicative and verified quotes
     We at Pavo want to make it as easy as possible to include a range of premium finance quotes at checkout. But some premium finance providers require fields that may not be readily available at checkout. We don't want users to have to gather those fields just for an indication of what might be possible.
@@ -162,6 +162,7 @@ paths:
                     placement: 1
                 policies:
                   - carrierSameAsApplication: true
+                    intermediariesSameAsApplication: true
                     policyNumber: TBD
                     lob: Cyber Liability
                     inceptionDate: '2023-10-01'
@@ -306,6 +307,7 @@ paths:
                   placement: 1
               policies:
                 - carrierSameAsApplication: true
+                  intermediariesSameAsApplication: true
                   policyNumber: TBD
                   lob: Cyber Liability
                   inceptionDate: '2023-10-01'
@@ -646,11 +648,7 @@ components:
         agencyUID:
           $ref: '#/components/schemas/AgencyUID'
         type:
-          type: string
-          description: The type of loan. Only "Commercial" for now.
-          enum:
-            - Commercial
-            - Personal
+          $ref: '#/components/schemas/ApplicationType'
         insured:
           $ref: '#/components/schemas/RequestInsured'
         carrier:
@@ -678,11 +676,7 @@ components:
         agencyUID:
           $ref: '#/components/schemas/AgencyUID'
         type:
-          type: string
-          description: The type of loan. Only "Commercial" for now.
-          enum:
-            - Commercial
-            - Personal
+          $ref: '#/components/schemas/ApplicationType'
         insured:
           $ref: '#/components/schemas/ResponseInsured'
         carrier:
@@ -742,7 +736,7 @@ components:
           example: 2024-10-01
         policyTerm:
           type: integer
-          description: By default, the number of months in the policy term. To set the number of days or years, also use `policyTermUnit`.
+          description: By default, the number of months in the policy term. To set the number of days or years, use `policyTerm` along with `policyTermUnit`.
           example: 12
         policyTermUnit:
           type: string
@@ -756,7 +750,6 @@ components:
           example: 50000
         fees:
           type: array
-          description: Currently only `Policy Fee` and `Tax or Stamp Fee` types are accepted. Include any surplus lines taxes and fees under `Tax or Stamp Fee`.
           items:
             $ref: '#/components/schemas/PolicyLevelFee'
         minimumEarnedPercent:
@@ -777,7 +770,7 @@ components:
           example: false
         customGUID:
           type: string
-          description: If you assign the policy a GUID, we will echo that back in our responses (along with the Pavo GUID) to match it up to your system. This can be especially helpful in larger bundles of policies.
+          description: Any unique identifier you use to identify this (future) policy. You will need this to be able to identify a policy later for endorsements or cancellations. It does not have to be a canonical RFC-4122 GUID.
           example: 17fe553b-8a50-4751-afd4-bd79b83664cd
     NewPolicy:
       allOf:
@@ -798,7 +791,7 @@ components:
                 - type: array
                 - items:
                     $ref: '#/components/schemas/Intermediary'
-                - description: Required if the policy is being sold through intermediaries (besides the agency), and if application intermediaries are not specified or `intermediariesSameAsApplication` is false.
+                - description: Required if the policy is being sold through intermediaries (besides the general agency), and either application intermediaries are not specified or `intermediariesSameAsApplication` is false.
     PatchPolicy:
       $ref: '#/components/schemas/BasePolicy'
     ResponsePolicy:
@@ -883,7 +876,7 @@ components:
           example: 12000
         fees:
           type: array
-          description: Each policy-level fee requested, and whether or not it is included in the amount financed. Currently this is always true for `Tax or Stamp Fee` and false for `Policy Fee`. This is unlikely to change, and especially to vary by provider.
+          description: Each policy-level fee requested, and whether or not it is included in the amount financed. Currently this is always true for `Tax or Stamp Fee` and false for `Policy Fee`. This is unlikely to change or vary by provider.
           items:
             $ref: '#/components/schemas/PolicyLevelFeeQuote'
         dueAtSigning:
@@ -971,19 +964,20 @@ components:
               $ref: '#/components/schemas/InsuredUID'
     BaseCarrier:
       type: object
-      description: The carrier whose paper the insurance policy is on. See the `/carrier` endpoint for adding a carrier to the Pavo database before referring to it in applications.
+      description: The carrier whose paper the insurance policy is on.
+        # NotImplemented: See the `/carrier` endpoint for adding a carrier to the Pavo database before referring to it in applications.
       properties:
         name:
           type: string
           example: The Hartford
         naicCode:
           type: string
-          description: Along with name, either address or NAIC code is required (unless supplying a Pavo UID).
+          description: Preferred to simply identify the carrier by its UID. Otherwise, you'll need a name and either an address or a NAIC code.
           example: '19682'
         address:
           allOf:
             - $ref: '#/components/schemas/Address'
-            - description: Along with name, either address or NAIC code is required (unless supplying a Pavo UID).
+            - description: Preferred to simply identify the carrier by its UID. Otherwise, you'll need a name and either an address or a NAIC code.
             - example:
                 address1: One Hartford Plaza
                 city: Hartford
@@ -1081,7 +1075,7 @@ components:
             - AK # Alaska
             - AZ # Arizona
             - AR # Arkansas
-            - AS # American Samoa  # TODO: supported?
+            - AS # American Samoa
             - CA # California
             - CO # Colorado
             - CT # Connecticut
@@ -1089,7 +1083,7 @@ components:
             - DC # District of Columbia
             - FL # Florida
             - GA # Georgia
-            - GU # Guam  # TODO: supported?
+            - GU # Guam
             - HI # Hawaii
             - ID # Idaho
             - IL # Illinois
@@ -1114,26 +1108,39 @@ components:
             - NY # New York
             - NC # North Carolina
             - ND # North Dakota
-            - MP # Northern Mariana Islands  # TODO: supported?
+            - MP # Northern Mariana Islands
             - OH # Ohio
             - OK # Oklahoma
             - OR # Oregon
             - PA # Pennsylvania
-            - PR # Puerto Rico  # TODO: supported?
+            - PR # Puerto Rico
             - RI # Rhode Island
             - SC # South Carolina
             - SD # South Dakota
             - TN # Tennessee
             - TX # Texas
-            - TT # Trust Territories  # TODO: supported?
+            - TT # Trust Territories
             - UT # Utah
             - VT # Vermont
             - VA # Virginia
-            - VI # Virgin Islands  # TODO: supported?
+            - VI # Virgin Islands
             - WA # Washington
             - WV # West Virginia
             - WI # Wisconsin
             - WY # Wyoming
+          description: >-
+            State abbreviations. AL = Alabama, AK = Alaska, AZ = Arizona, AR = Arkansas, 
+            AS = American Samoa, CA = California, CO = Colorado, CT = Connecticut, 
+            DE = Delaware, DC = District of Columbia, FL = Florida, GA = Georgia, GU = Guam, 
+            HI = Hawaii, ID = Idaho, IL = Illinois, IN = Indiana, IA = Iowa, KS = Kansas, 
+            KY = Kentucky, LA = Louisiana, ME = Maine, MD = Maryland, MA = Massachusetts, 
+            MI = Michigan, MN = Minnesota, MS = Mississippi, MO = Missouri, MT = Montana, 
+            NE = Nebraska, NV = Nevada, NH = New Hampshire, NJ = New Jersey, NM = New Mexico, 
+            NY = New York, NC = North Carolina, ND = North Dakota, MP = Northern Mariana Islands, 
+            OH = Ohio, OK = Oklahoma, OR = Oregon, PA = Pennsylvania, PR = Puerto Rico, 
+            RI = Rhode Island, SC = South Carolina, SD = South Dakota, TN = Tennessee, 
+            TX = Texas, TT = Trust Territories, UT = Utah, VT = Vermont, VA = Virginia, 
+            VI = Virgin Islands, WA = Washington, WV = West Virginia, WI = Wisconsin, WY = Wyoming
           example: FL
         zip:
           type: string
@@ -1162,6 +1169,7 @@ components:
           format: email
           example: benjamin@finsure.us
     PolicyLevelFee:
+      description: Currently only `Policy Fee` and `Tax or Stamp Fee` types are accepted. Include any surplus lines taxes and fees under `Tax or Stamp Fee`.
       type: object
       required:
         - type
@@ -1185,6 +1193,12 @@ components:
           properties:
             financed:
               type: boolean
+    ApplicationType:
+      type: string
+      description: The type of loan. Currently only "Commercial" is available.
+      enum:
+        - Commercial
+        - Personal
     USPhone:
       type: string
       nullable: true
