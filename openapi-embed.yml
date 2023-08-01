@@ -3,7 +3,10 @@ servers:
   # Added by API Auto Mocking Plugin
   - url: https://virtserver.swaggerhub.com/ADMIN_163/embed/1.0.0
 info:
-  # description: (Add later!)
+  description: |
+    Welcome to the API documentation for the Pavo embedded premium finance marketplace!
+    
+    For a full introduction, please see our [documentation in Notion](https://www.notion.so/finsure/Pavo-489adfb40e774e1dbac105a2aed941f2?pvs=4). Email [hello@pavoinsure.com](mailto:hello@pavoinsure.com) for access.
   version: "1.0.0"
   title: Pavo Embedded Experience
   termsOfService: 'http://swagger.io/terms/'
@@ -78,10 +81,10 @@ paths:
                     intermediariesSameAsApplication: true
                     policyNumber: TBD
                     lob: Cyber Liability
-                    inceptionDate: '2023-10-01'
-                    expirationDate: '2024-10-01'
                     policyTerm: 12
                     policyTermUnit: months
+                    termEffectiveDate: '2023-10-01'
+                    termExpirationDate: '2024-10-01'
                     premium: 50000
                     customGUID: 17fe553b-8a50-4751-afd4-bd79b83664cd
                     uid: pol_2PqfkcKKUi2GVAufIyIlCHuoZwc
@@ -146,10 +149,9 @@ paths:
                   intermediariesSameAsApplication: true
                   policyNumber: TBD
                   lob: Cyber Liability
-                  inceptionDate: '2023-10-01'
-                  expirationDate: '2024-10-01'
                   policyTerm: 12
-                  policyTermUnit: months
+                  termEffectiveDate: '2023-10-01'
+                  termExpirationDate: '2024-10-01'
                   premium: 50000
                   fees:
                     - type: Policy Fee
@@ -185,6 +187,10 @@ components:
           $ref: '#/components/schemas/AgencyUID'
         type:
           $ref: '#/components/schemas/ApplicationType'
+        isEndorsement:
+          $ref: '#/components/schemas/IsEndorsement'
+        isCancellation:
+          $ref: '#/components/schemas/IsCancellation'
         insured:
           $ref: '#/components/schemas/RequestInsured'
         carrier:
@@ -213,6 +219,10 @@ components:
           $ref: '#/components/schemas/AgencyUID'
         type:
           $ref: '#/components/schemas/ApplicationType'
+        isEndorsement:
+          $ref: '#/components/schemas/IsEndorsement'
+        isCancellation:
+          $ref: '#/components/schemas/IsCancellation'
         insured:
           $ref: '#/components/schemas/ResponseInsured'
         carrier:
@@ -226,10 +236,6 @@ components:
           items:
             $ref: '#/components/schemas/ResponsePolicy'
         # removed the quotes array
-        # quotes:
-        #   type: array
-        #   items:
-        #     $ref: '#/components/schemas/Quote'
     RequestInsured:
       allOf:
         - $ref: '#/components/schemas/BaseInsured'
@@ -384,14 +390,6 @@ components:
         policyNumber:
           type: string
           default: TBD
-        inceptionDate:
-          type: string
-          format: date
-          example: 2023-10-01
-        expirationDate:
-          type: string
-          format: date
-          example: 2024-10-01
         policyTerm:
           type: integer
           description: By default, the number of months in the policy term. To set the number of days or years, use `policyTerm` along with `policyTermUnit`.
@@ -403,6 +401,19 @@ components:
             - months
             - years
           default: months
+        termEffectiveDate:
+          type: string
+          format: date
+          example: 2023-10-01
+        termExpirationDate:
+          type: string
+          format: date
+          example: 2024-10-01
+        transactionDate:
+          type: string
+          format: date
+          description: The effective date of the transaction. Required for endorsements and cancellations.
+          example: 2023-10-01
         premium:
           type: number
           example: 50000
@@ -652,3 +663,17 @@ components:
       description: If there is more than one intermediary, how far removed is this one from the retail agent? Numbers must be sequential. Currently only 2 intermediaries are allowed between the agency and the carrier, or 1 if a general agency is involved.
       default: 1
       example: 1
+    IsEndorsement:
+      type: boolean
+      description: |
+        Is this an endorsement to an existing policy?
+        If so, the policy must have a `policyNumber`
+        or `customGUID` that matches one you've used before.
+      default: false
+    IsCancellation:
+      type: boolean
+      description: |
+        Does this represent a cancellation of an existing policy?
+        If so, the policy must have a `policyNumber`
+        or `customGUID` that matches one you've used before.
+      default: false
