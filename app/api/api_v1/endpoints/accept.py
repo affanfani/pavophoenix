@@ -32,10 +32,6 @@ async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-from fastapi import status
-from fastapi.responses import JSONResponse
-
-
 @router.post("/{uid}")
 async def accept_offer(uid: str):
     record = await testing.add_agreement_to_db(
@@ -51,7 +47,4 @@ async def accept_offer(uid: str):
         provider_short_code=record["provider_short_name"],
     )
     await qt.mark_quote_accepted(uid)
-
-    return JSONResponse(
-        status_code=status.HTTP_200_OK, content={"pdf_url": agreement_url}
-    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
