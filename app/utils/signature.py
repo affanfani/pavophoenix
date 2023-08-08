@@ -26,7 +26,9 @@ async def send_signing_invites(
     put_doc_response = upload_document_to_signnow(file_path, access_token)
     doc_id = put_doc_response["id"]
     update_document_fields(doc_id, doc_payload, access_token)
-    invite_payload = create_invite_payload(signer1_email, signer2_email)
+    invite_payload = create_invite_payload(
+        signer1_email, signer2_email, from_email=signer2_email
+    )
     invite_response = send_document_invite(doc_id, invite_payload, access_token)
     return invite_response
 
@@ -92,13 +94,13 @@ def update_document_fields(document_id, data_payload, access_token):
     )
 
 
-def create_invite_payload(signer1_email, signer2_email):
+def create_invite_payload(signer1_email, signer2_email, from_email):
     return {
         "to": [
             {"email": signer1_email, "role_id": "", "role": "Recipient 1", "order": 1},
             {"email": signer2_email, "role_id": "", "role": "Recipient 2", "order": 2},
         ],
-        "from": "admin@pavoinsure.com",
+        "from": from_email,
     }
 
 

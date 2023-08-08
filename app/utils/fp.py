@@ -5,7 +5,7 @@ from app.api.api_v1.db.agency import get_agency_for_xml_from_db
 # from app.api.api_v1.endpoints.application import ApplicationRequestDTO, PolicyRequestDTO
 
 
-# from app.api.api_v1.endpoints.application import InternalApplication
+# from app.api.api_v1.endpoπints.application import InternalApplication
 from . import models, io, db
 from psycopg.rows import dict_row
 from zeep.xsd import SkipValue

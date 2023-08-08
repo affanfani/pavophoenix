@@ -1,5 +1,6 @@
 import os
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 from app.api.api_v1.api import router as api_router
 from app.utils import db
@@ -13,6 +14,19 @@ metrics = Metrics()
 
 app = FastAPI()
 logger.info("FastAPI app initialized")
+
+origins = [
+    "*",
+    "http://localhost:5173",  # Your frontend's origin
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 # NOTE using @app.on_event() even though some sources seem to suggest it's deprecated

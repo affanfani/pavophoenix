@@ -1,8 +1,13 @@
+from aws_lambda_powertools import Logger, Metrics, Tracer
 from fastapi import APIRouter
 from app.utils import io
 from ..models import quote as qt, application as app
 
 router = APIRouter()
+
+logger = Logger(level="INFO")
+tracer = Tracer()
+metrics = Metrics()
 
 
 @router.post("/")
@@ -43,3 +48,10 @@ async def get_quote(uid: str) -> qt.QuoteResponseDTO:
     await quote.update_db()
     response = quote.to_dto()
     return response
+
+
+# Get quotes by application uuid.
+@router.get("/application/{uid}")
+async def get_quotes_by_application_uid(uid: str) -> object:
+    quotes = await qt.get_quotes_by_application_uid(uid)
+    return quotes

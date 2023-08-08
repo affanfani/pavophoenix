@@ -1,0 +1,679 @@
+openapi: 3.0.0
+servers:
+  # Added by API Auto Mocking Plugin
+  - url: https://virtserver.swaggerhub.com/ADMIN_163/embed/1.0.0
+info:
+  description: |
+    Welcome to the API documentation for the Pavo embedded premium finance marketplace!
+    
+    For a full introduction, please see our [documentation in Notion](https://www.notion.so/finsure/Pavo-489adfb40e774e1dbac105a2aed941f2?pvs=4). Email [hello@pavoinsure.com](mailto:hello@pavoinsure.com) for access.
+  version: "1.0.0"
+  title: Pavo Embedded Experience
+  termsOfService: 'http://swagger.io/terms/'
+  contact:
+    email: admin@pavoinsure.com
+tags:
+  - name: application
+    description: Submit an application for premium finance quotes.
+paths:
+  /application:
+    post:
+      tags:
+        - application
+      summary: Submit a premium finance application and get a UID to pass in a token to the embed.
+      operationId: post_application
+      parameters:
+        - name: embed
+          in: query
+          description: Set to `true`; the application is to be displayed in an embed.
+          required: true # actually only required for the embedded experience
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseApplication'
+              example:
+                uid: app_2PqfkcDhJEEQYsmhov7kjszWqFJ
+                partnerUID: part_2PqRa0DknN0FoKITNUlZS45ARon
+                agencyUID: agcy_2NhOgtYsmWvdiFXTeJzhb6SZKdO
+                type: Commercial
+                insured:
+                  uid: insd_2PqfkcDrh1vpHy10S6VCx9YtvMC
+                  name: Dogtopia of North Austin
+                  addresses:
+                    business:
+                      address1: 13945 US-183 Hwy C-4
+                      city: Austin
+                      state: TX
+                      zip: '78717'
+                    riskMatchesBusinessAddress: true
+                  contact:
+                    name: Benjamin Wolfe
+                    phone: (202) 555-1212
+                    email: benjamin+insured@finsure.us
+                carrier:
+                  name: Hanover Insurance Company
+                  naicCode: '36064'
+                  uid: car_2Pq5XuZyY3mVARUVmkQLaofEWxd
+                  addresses:
+                    business:
+                      address1: 440 Lincoln Street
+                      city: Worcester
+                      state: MA
+                      zip: '01653'
+                intermediaries:
+                  - name: Amwins Los Angeles
+                    uid: int_2NhP8pFQsaI5aLnHbrPrpjgREly
+                    addresses:
+                      business:
+                        address1: 725 South Figueroa Street
+                        address2: Suite 1900
+                        city: Los Angeles
+                        state: CA
+                        zip: '90017'
+                    placement: 1
+                policies:
+                  - carrierSameAsApplication: true
+                    intermediariesSameAsApplication: true
+                    policyNumber: TBD
+                    lob: Cyber Liability
+                    policyTerm: 12
+                    policyTermUnit: months
+                    termEffectiveDate: '2023-10-01'
+                    termExpirationDate: '2024-10-01'
+                    premium: 50000
+                    customGUID: 17fe553b-8a50-4751-afd4-bd79b83664cd
+                    uid: pol_2PqfkcKKUi2GVAufIyIlCHuoZwc
+                    fees:
+                      - type: Policy Fee
+                        amount: 300
+                      - type: Tax or Stamp Fee
+                        amount: 2000
+                    # added 4 required fields for embed
+                    minimumEarnedPercent: 0
+                    daysToCancel: 10
+                    hasShortRateTerms: false
+                    hasFilings: false
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      requestBody:
+        required: true
+        description: Premium finance loan application
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewApplication'
+            example:
+              partnerUID: part_2PqRa0DknN0FoKITNUlZS45ARon
+              agencyUID: agcy_2NhOgtYsmWvdiFXTeJzhb6SZKdO
+              type: Commercial
+              insured:
+                name: Dogtopia of North Austin
+                addresses:
+                  business:
+                    address1: 13945 US-183 Hwy C-4
+                    city: Austin
+                    state: TX
+                    zip: '78717'
+                  riskMatchesBusinessAddress: true
+                contact:
+                  name: Benjamin Wolfe
+                  phone: (202) 555-1212
+                  email: benjamin+insured@finsure.us
+              carrier:
+                uid: car_2Pq5XuZyY3mVARUVmkQLaofEWxd
+                name: Hanover Insurance Company
+                naicCode: '36064'
+                address:
+                  address1: 440 Lincoln Street
+                  city: Worcester
+                  state: MA
+                  zip: '01653'
+              intermediaries:
+                - name: Amwins Los Angeles
+                  uid: int_2NhP8pFQsaI5aLnHbrPrpjgREly
+                  addresses:
+                    business:
+                      address1: 725 South Figueroa Street
+                      address2: Suite 1900
+                      city: Los Angeles
+                      state: CA
+                      zip: '90017'
+                  placement: 1
+              policies:
+                - carrierSameAsApplication: true
+                  intermediariesSameAsApplication: true
+                  policyNumber: TBD
+                  lob: Cyber Liability
+                  policyTerm: 12
+                  termEffectiveDate: '2023-10-01'
+                  termExpirationDate: '2024-10-01'
+                  premium: 50000
+                  fees:
+                    - type: Policy Fee
+                      amount: 300
+                    - type: Tax or Stamp Fee
+                      amount: 2000
+                  # added 4 required fields for embed
+                  minimumEarnedPercent: 0
+                  daysToCancel: 10
+                  hasShortRateTerms: false
+                  hasFilings: false
+                  customGUID: 17fe553b-8a50-4751-afd4-bd79b83664cd
+components:
+  responses:
+    UnauthorizedError:
+      description: Authentication information is missing or invalid
+      headers:
+        WWW_Authenticate:
+          schema:
+            type: string
+  schemas:
+    NewApplication:
+      required:
+        - partnerUID # required for the embed
+        - agencyUID
+        - type
+        - insured
+        - policies
+      properties:
+        partnerUID:
+          $ref: '#/components/schemas/PartnerUID'
+        agencyUID:
+          $ref: '#/components/schemas/AgencyUID'
+        type:
+          $ref: '#/components/schemas/ApplicationType'
+        isEndorsement:
+          $ref: '#/components/schemas/IsEndorsement'
+        isCancellation:
+          $ref: '#/components/schemas/IsCancellation'
+        insured:
+          $ref: '#/components/schemas/RequestInsured'
+        carrier:
+          $ref: '#/components/schemas/RequestCarrier'
+        intermediaries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Intermediary'
+        policies:
+          type: array
+          items:
+            $ref: '#/components/schemas/NewPolicy'
+    ResponseApplication:
+      required:
+        - uid
+        - agencyUID
+        - type
+        - insured
+        - policies
+      properties:
+        uid:
+          $ref: '#/components/schemas/ApplicationUID'
+        partnerUID:
+          $ref: '#/components/schemas/PartnerUID'
+        agencyUID:
+          $ref: '#/components/schemas/AgencyUID'
+        type:
+          $ref: '#/components/schemas/ApplicationType'
+        isEndorsement:
+          $ref: '#/components/schemas/IsEndorsement'
+        isCancellation:
+          $ref: '#/components/schemas/IsCancellation'
+        insured:
+          $ref: '#/components/schemas/ResponseInsured'
+        carrier:
+          $ref: '#/components/schemas/ResponseCarrier'
+        intermediaries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Intermediary'
+        policies:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResponsePolicy'
+        # removed the quotes array
+    RequestInsured:
+      allOf:
+        - $ref: '#/components/schemas/BaseInsured'
+        - description: For existing insureds, you can send just the UID. Otherwise name, contact, and address information are required.
+        - properties:
+            uid:
+              $ref: '#/components/schemas/InsuredUID'
+    ResponseInsured:
+      allOf:
+        - $ref: '#/components/schemas/BaseInsured'
+        - required:
+          - uid
+          - name
+          - addresses
+          - contact
+        - properties:
+            uid:
+              $ref: '#/components/schemas/InsuredUID'
+    BaseInsured:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Name of the insured. For commercial loans, this is the name of the organization.
+          example: Dogtopia of North Austin
+        dba:
+          type: string
+          nullable: true
+          example: null
+        addresses:
+          allOf:
+            - $ref: '#/components/schemas/InsuredAddresses'
+        contact:
+          $ref: '#/components/schemas/ReachableContact'
+    RequestCarrier:
+      allOf:
+        - $ref: '#/components/schemas/BaseCarrier'
+        - properties:
+            uid:
+              $ref: '#/components/schemas/CarrierUID'
+    ResponseCarrier:
+      allOf:
+        - $ref: '#/components/schemas/BaseCarrier'
+        - required:
+          - uid
+          - name
+          - address
+        - properties:
+            uid:
+              $ref: '#/components/schemas/CarrierUID'
+    BaseCarrier:
+      type: object
+      description: The carrier whose paper the insurance policy is on.
+        # NotImplemented: See the `/carrier` endpoint for adding a carrier to the Pavo database before referring to it in applications.
+      properties:
+        name:
+          type: string
+          example: The Hartford
+        naicCode:
+          type: string
+          description: Preferred to simply identify the carrier by its UID. Otherwise, you'll need a name and either an address or a NAIC code.
+          example: '19682'
+        address:
+          allOf:
+            - $ref: '#/components/schemas/Address'
+            - description: Preferred to simply identify the carrier by its UID. Otherwise, you'll need a name and either an address or a NAIC code.
+            - example:
+                address1: One Hartford Plaza
+                city: Hartford
+                state: CT
+                zip: '06155'
+    Intermediary:
+      # see https://github.com/PavoInsuranceSolutions/phoenix/commit/7568e009d72656276003f855bd4f6a8d379c2dfd#diff-5016bdc926b6c0f649f363739d09159a1db664aae19a08fa6b38b03406f040dcL972
+      # this section of the API schema will need refactoring when we expose endpoints to post and get intermediaries.
+      type: object
+      description: Any entity, like a wholesaler or MGA, that stands between the agency and the carrier in the insurance supply chain. Name and address are required unless supplying Pavo UID. Pavo needs either UID or both name and address for intermediaries.
+      properties:
+        uid:
+          $ref: '#/components/schemas/IntermediaryUID'
+        name:
+          type: string
+          example: Amwins Los Angeles
+        address:
+          allOf:
+            - $ref: '#/components/schemas/Address'
+            - example:
+                address1: 725 South Figueroa Street
+                address2: Suite 1900
+                city: Los Angeles
+                state: CA
+                zip: '90017'
+        placement:
+          $ref: '#/components/schemas/IntermediaryPlacement'
+    NewPolicy:
+      allOf:
+        - $ref: '#/components/schemas/BasePolicy'
+        - required:
+          - lob
+          - inceptionDate
+          - expirationDate
+          - policyTerm
+          - premium
+        - properties:
+            carrier:
+              allOf:
+                - $ref: '#/components/schemas/RequestCarrier'
+                - description: Required if the application carrier is not specified, or if `carrierSameAsApplication` is false.
+            intermediaries:
+              allOf:
+                - type: array
+                - items:
+                    $ref: '#/components/schemas/Intermediary'
+                - description: Required if the policy is being sold through intermediaries (besides the general agency), and either application intermediaries are not specified or `intermediariesSameAsApplication` is false.
+    ResponsePolicy:
+      allOf:
+        - $ref: '#/components/schemas/BasePolicy'
+        - required:
+          - uid
+          - lob
+          - inceptionDate
+          - expirationDate
+          - policyTerm
+          - premium
+        - properties:
+            uid:
+              $ref: '#/components/schemas/PolicyUID'
+    BasePolicy:
+      type: object
+      required:
+        # removed the wording "Required for a verified response."
+        # from minimumEarnedPercent, daysToCancel, hasShortRateTerms, and hasFilings
+        # for the embed, for the moment, these are very much required
+        - minimumEarnedPercent
+        - daysToCancel
+        - hasShortRateTerms
+        - hasFilings
+      properties:
+        carrierSameAsApplication:
+          type: boolean
+          description: |
+            Is the carrier for this policy the same as the primary carrier listed on the application?
+            Useful when an application includes more than one policy.
+        intermediariesSameAsApplication:
+          type: boolean
+          description: |
+            Are all the intermediaries for this policy the same as the intermediaries listed on the application?
+            Useful when an application includes more than one policy.
+        lob:
+          type: string
+          description: Currently must match a line of business in Pavo's accepted list.
+          example: BOP
+        policyNumber:
+          type: string
+          default: TBD
+        policyTerm:
+          type: integer
+          description: By default, the number of months in the policy term. To set the number of days or years, use `policyTerm` along with `policyTermUnit`.
+          example: 12
+        policyTermUnit:
+          type: string
+          enum:
+            - days
+            - months
+            - years
+          default: months
+        termEffectiveDate:
+          type: string
+          format: date
+          example: 2023-10-01
+        termExpirationDate:
+          type: string
+          format: date
+          example: 2024-10-01
+        transactionDate:
+          type: string
+          format: date
+          description: The effective date of the transaction. Required for endorsements and cancellations.
+          example: 2023-10-01
+        premium:
+          type: number
+          example: 50000
+        fees:
+          type: array
+          items:
+            $ref: '#/components/schemas/PolicyLevelFee'
+        minimumEarnedPercent:
+          type: number
+          description: Minimum earned premium as a percentage of (pure premium plus financeable fees). Expressed as a number from 0 to 100 (not 0 to 1).
+          example: 0
+        daysToCancel:
+          type: integer
+          description: In the event of nonpayment of premium, the provider will issue a notice of intent to cancel (NOIC). A given number of days later, they will send a notice of cancellation (NOC). How many days after the NOIC does the NOC go out? (This is disregarding any additional days for DOT filings; for that see `hasFilings`.) The number is set by the carrier. For many of our providers, the answer is always 10.
+          example: 10
+        hasShortRateTerms:
+          type: boolean
+          description: Does the policy have any short-rate terms?
+          example: false
+        hasFilings:
+          type: boolean
+          description: Does the policy have any DOT filings?
+          example: false
+        customGUID:
+          type: string
+          description: Any unique identifier you use to identify this (future) policy. You will need this to be able to identify a policy later for endorsements or cancellations. It does not have to be a canonical RFC-4122 GUID.
+          example: 17fe553b-8a50-4751-afd4-bd79b83664cd
+    InsuredAddresses:
+      allOf:
+        - $ref: '#/components/schemas/Addresses'
+        - type: object
+          required:
+            - riskMatchesBusinessAddress
+          properties:
+            riskMatchesBusinessAddress:
+              type: boolean
+            risk:
+              allOf:
+                - $ref: '#/components/schemas/Address'
+                - example:
+                - description: Required if `riskMatchesBusinessAddress` is false
+          example:
+            business:
+              address1: 13945 US-183 Hwy C-4
+              city: Austin
+              state: TX
+              zip: '78717'
+            riskMatchesBusinessAddress: true
+    Addresses:
+      type: object
+      required:
+        - business
+      properties:
+        business:
+          $ref: '#/components/schemas/Address'
+        mailing:
+          $ref: '#/components/schemas/Address'
+    Address:
+      type: object
+      required:
+        - address1
+        - city
+        - state
+        - zip
+      properties:
+        address1:
+          type: string
+          example: 42 Wallaby Way
+        address2:
+          type: string
+          example: Suite 200
+        city:
+          type: string
+          example: Sydney
+        state:
+          type: string
+          enum:
+            - AL # Alabama
+            - AK # Alaska
+            - AZ # Arizona
+            - AR # Arkansas
+            - AS # American Samoa
+            - CA # California
+            - CO # Colorado
+            - CT # Connecticut
+            - DE # Delaware
+            - DC # District of Columbia
+            - FL # Florida
+            - GA # Georgia
+            - GU # Guam
+            - HI # Hawaii
+            - ID # Idaho
+            - IL # Illinois
+            - IN # Indiana
+            - IA # Iowa
+            - KS # Kansas
+            - KY # Kentucky
+            - LA # Louisiana
+            - ME # Maine
+            - MD # Maryland
+            - MA # Massachusetts
+            - MI # Michigan
+            - MN # Minnesota
+            - MS # Mississippi
+            - MO # Missouri
+            - MT # Montana
+            - NE # Nebraska
+            - NV # Nevada
+            - NH # New Hampshire
+            - NJ # New Jersey
+            - NM # New Mexico
+            - NY # New York
+            - NC # North Carolina
+            - ND # North Dakota
+            - MP # Northern Mariana Islands
+            - OH # Ohio
+            - OK # Oklahoma
+            - OR # Oregon
+            - PA # Pennsylvania
+            - PR # Puerto Rico
+            - RI # Rhode Island
+            - SC # South Carolina
+            - SD # South Dakota
+            - TN # Tennessee
+            - TX # Texas
+            - TT # Trust Territories
+            - UT # Utah
+            - VT # Vermont
+            - VA # Virginia
+            - VI # Virgin Islands
+            - WA # Washington
+            - WV # West Virginia
+            - WI # Wisconsin
+            - WY # Wyoming
+          description: >-
+            State abbreviations. AL = Alabama, AK = Alaska, AZ = Arizona, AR = Arkansas, 
+            AS = American Samoa, CA = California, CO = Colorado, CT = Connecticut, 
+            DE = Delaware, DC = District of Columbia, FL = Florida, GA = Georgia, GU = Guam, 
+            HI = Hawaii, ID = Idaho, IL = Illinois, IN = Indiana, IA = Iowa, KS = Kansas, 
+            KY = Kentucky, LA = Louisiana, ME = Maine, MD = Maryland, MA = Massachusetts, 
+            MI = Michigan, MN = Minnesota, MS = Mississippi, MO = Missouri, MT = Montana, 
+            NE = Nebraska, NV = Nevada, NH = New Hampshire, NJ = New Jersey, NM = New Mexico, 
+            NY = New York, NC = North Carolina, ND = North Dakota, MP = Northern Mariana Islands, 
+            OH = Ohio, OK = Oklahoma, OR = Oregon, PA = Pennsylvania, PR = Puerto Rico, 
+            RI = Rhode Island, SC = South Carolina, SD = South Dakota, TN = Tennessee, 
+            TX = Texas, TT = Trust Territories, UT = Utah, VT = Vermont, VA = Virginia, 
+            VI = Virgin Islands, WA = Washington, WV = West Virginia, WI = Wisconsin, WY = Wyoming
+          example: FL
+        zip:
+          type: string
+          example: '33587'
+    ReachableContact:
+      allOf:
+        - $ref: '#/components/schemas/Contact'
+        - required:
+            - name
+            - phone
+            - email
+    Contact:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Benjamin Wolfe
+        phone:
+          $ref: '#/components/schemas/USPhone'
+        fax:
+          allOf:
+            - $ref: '#/components/schemas/USPhone'
+            - example: null
+        email:
+          type: string
+          format: email
+          example: benjamin@finsure.us
+    USPhone:
+      type: string
+      nullable: true
+      pattern: '.*([2-9]\d{2}).*(\d{3}).*(\d{4}).*'
+      example: (202) 555-1212
+    ApplicationType:
+      type: string
+      description: The type of loan. Currently only "Commercial" is available.
+      enum:
+        - Commercial
+        - Personal
+    PolicyLevelFee:
+      description: Currently only `Policy Fee` and `Tax or Stamp Fee` types are accepted. Include any surplus lines taxes and fees under `Tax or Stamp Fee`.
+      type: object
+      required:
+        - type
+        - amount
+      properties:
+        type:
+          type: string
+          enum:
+            - Policy Fee
+            - Tax or Stamp Fee
+            - Broker Fee
+            - Inspection Fee
+        amount:
+          type: number
+          example: 20
+    ApplicationUID:
+      type: string
+      description: Application UIDs will be prefixed with app_
+      minLength: 31
+      maxLength: 31
+      example: app_2PqfkcDhJEEQYsmhov7kjszWqFJ
+    PartnerUID:
+      type: string
+      description: The agency platform or other Pavo partner through which this application is being made. Prefixed with part_
+      example: part_2PqRa0DknN0FoKITNUlZS45ARon
+      minLength: 32
+      maxLength: 32
+    AgencyUID:
+      type: string
+      description: Agency UIDs will be prefixed with agcy_
+      minLength: 32
+      maxLength: 32
+      example: agcy_2NhOgtYsmWvdiFXTeJzhb6SZKdO
+    InsuredUID:
+      type: string
+      description: Insured UIDs will be prefixed with insd_
+      minLength: 32
+      maxLength: 32
+      example: insd_2PqfkcDrh1vpHy10S6VCx9YtvMC
+    PolicyUID:
+      type: string
+      description: Policy UIDs will be prefixed with pol_
+      minLength: 31
+      maxLength: 31
+      example: pol_2PqfkcKKUi2GVAufIyIlCHuoZwc
+    CarrierUID:
+      type: string
+      description: Carrier UIDs will be prefixed with car_
+      minLength: 31
+      maxLength: 31
+      example: car_2Pq5XuZyY3mVARUVmkQLaofEWxd
+    IntermediaryUID:
+      type: string
+      description: Intermediary UIDs will be prefixed with int_
+      minLength: 31
+      maxLength: 31
+      example: int_2NhP8pFQsaI5aLnHbrPrpjgREly
+    IntermediaryPlacement:
+      type: integer
+      description: If there is more than one intermediary, how far removed is this one from the retail agent? Numbers must be sequential. Currently only 2 intermediaries are allowed between the agency and the carrier, or 1 if a general agency is involved.
+      default: 1
+      example: 1
+    IsEndorsement:
+      type: boolean
+      description: |
+        Is this an endorsement to an existing policy?
+        If so, the policy must have a `policyNumber`
+        or `customGUID` that matches one you've used before.
+      default: false
+    IsCancellation:
+      type: boolean
+      description: |
+        Does this represent a cancellation of an existing policy?
+        If so, the policy must have a `policyNumber`
+        or `customGUID` that matches one you've used before.
+      default: false

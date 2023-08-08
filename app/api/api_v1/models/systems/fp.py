@@ -1201,9 +1201,16 @@ class Connector:
         #     f.write(self.get_quote_request_xml())
         start_time = time.time()
         # Normally arround 1.301990032196045
-        response_message = await self.service.SubmitQuote(
-            **self.data.quote_request_params
-        )
+        try:
+            response_message = await self.service.SubmitQuote(
+                **self.data.quote_request_params
+            )
+        except Exception as e:
+            # Specifically log which provider we are dealing with and then bass the exception up the chain
+            logger.error(
+                f"Error with provider {self.data.quote.parameters.provider_short_name}"
+            )
+            raise e
         end_time = time.time()
         logger.info(
             f"🕰️ Time to retrieve quote request from FinancePro {end_time - start_time} seconds"
