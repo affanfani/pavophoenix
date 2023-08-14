@@ -34,33 +34,34 @@ class SQSMessageSender:
             return None
 
 # Usage
-region_name = 'us-east-1'
-queue_name = os.environ.get('SQS_QUEUE_NAME')
-# Message body
-message_body = {
-    "sender_email": "noreply@pavoinsure.com",
-    "recipient_email": "benjamin@finsure.us",
-    "subject": "Email from Lambda",
-    "body_text": "Lorem ipsum dolor sit amet, qui minim labore adipisicing minim sint cillum sint consectetur cupidatat."
-}
 
-# Message attributes
-message_attributes = {
-    'MessageType': {
-        'DataType': 'String',
-        'StringValue': 'Email'
-    },
-    'Priority': {
-        'DataType': 'Number',
-        'StringValue': '1'
-    }
-}
-
-
-sqs_sender = SQSMessageSender(region_name)
-message_id = sqs_sender.send_message(queue_name, message_body,message_attributes)
-
-if message_id:
-    print("Message sent successfully. Message ID:", message_id)
-else:
-    print("Failed to send message.")
+# region_name = 'us-east-1'
+# queue_name = os.environ.get('SQS_QUEUE_NAME')
+# # Message body
+# message_body = {
+#     "sender_email": "noreply@pavoinsure.com",
+#     "recipient_email": "benjamin@finsure.us",
+#     "subject": "Email from Lambda",
+#     "body_text": "Lorem ipsum dolor sit amet, qui minim labore adipisicing minim sint cillum sint consectetur cupidatat."
+# }
+#
+# # Message attributes
+# message_attributes = {
+#     'MessageType': {
+#         'DataType': 'String',
+#         'StringValue': 'Email'
+#     },
+#     'Priority': {
+#         'DataType': 'Number',
+#         'StringValue': '1'
+#     }
+# }
+#
+#
+# sqs_sender = SQSMessageSender(region_name)
+# message_id = sqs_sender.send_message(queue_name, message_body,message_attributes)
+#
+# if message_id:
+#     print("Message sent successfully. Message ID:", message_id)
+# else:
+#     print("Failed to send message.")
