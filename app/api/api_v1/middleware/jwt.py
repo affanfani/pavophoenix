@@ -1,15 +1,12 @@
 import jwt
 from pydantic import BaseModel
-from fastapi import HTTPException
-from starlette.status import HTTP_401_UNAUTHORIZED
+from fastapi import HTTPException, Request
 import os
 
 
 # TODO this is a base but needs adapting with the payloads we will actually be carrying.
 class JWTMeta(BaseModel):
-    iss: str
-    sub: str
-    aud: str
+    iat: int
     exp: int
 
 
@@ -21,18 +18,19 @@ class JWTUser(BaseModel):
 
 class JWT(BaseModel):
     meta: JWTMeta
-    user: JWTUser
+    provider_short_name: str
+    appId: str
 
 
 def decode_jwt(token: str) -> JWT:
     """
     Decode the JWT token and verify its signature.
     """
-    PUBLIC_KEY = os.environ.get("RSA_PUBLIC_KEY")
+    PUBLIC_KEY = os.environ.get("EXAMPLE_PARTNER_RSA_KEY")
 
     if not PUBLIC_KEY:
         raise HTTPException(
-            status_code=HTTP_401_UNAUTHORIZED,
+            status_code=401,
             detail="Server misconfigured. RSA_PUBLIC_KEY missing.",
         )
 
@@ -41,25 +39,30 @@ def decode_jwt(token: str) -> JWT:
         payload = jwt.decode(token, PUBLIC_KEY, algorithms=["RS256"])
 
         meta = JWTMeta(
-            iss=payload.get("iss"),
-            sub=payload.get("sub"),
-            aud=payload.get("aud"),
+            iat=payload.get("iat"),
             exp=payload.get("exp"),
         )
 
-        user = JWTUser(
-            username=payload.get("username"),
-            email=payload.get("email"),
-            roles=payload.get("roles", []),
-        )
-
-        return JWT(meta=meta, user=user)
+        return JWT(meta=meta, **payload)
 
     except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token has expired")
+    except jwt.PyJWTError:
+        # Print some description of the error
+
+        print("PyJWTError", jwt.PyJWTError)
+
+        raise HTTPException(status_code=401, detail="Token is invalid")
+
+
+def get_jwt_token(request: Request) -> JWT:
+    auth_token = request.headers.get("Authorization")
+
+    if not auth_token or "bearer" not in auth_token.lower():
         raise HTTPException(
-            status_code=HTTP_401_UNAUTHORIZED, detail="Token has expired"
+            status_code=401,
+            detail="Bearer token missing or malformed.",
         )
-    except jwt.JWTError:
-        raise HTTPException(
-            status_code=HTTP_401_UNAUTHORIZED, detail="Token is invalid"
-        )
+
+    token = auth_token.split(" ")[1]
+    return decode_jwt(token)
