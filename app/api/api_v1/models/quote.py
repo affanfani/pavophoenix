@@ -74,6 +74,7 @@ class BaseQuote(base.PavoBase):
     please_verify: Optional[dict[str, dict[str, Any]]]
     accepted: Optional[bool]
     agreements: Optional[Agreements]
+    display_position: Optional[int]
 
 
 class QuoteResponseDTO(BaseQuote, base.DTO):
