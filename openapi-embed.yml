@@ -434,7 +434,7 @@ components:
           type: string
           format: date
           example: 2024-10-01
-        transactionDate:
+        transactionEffectiveDate:
           type: string
           format: date
           description: The effective date of the transaction. Required for endorsements and cancellations.
