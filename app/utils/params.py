@@ -1,4 +1,5 @@
 import os
+import re
 from typing import Optional
 from aws_lambda_powertools import Logger
 from aws_lambda_powertools.utilities import parameters
@@ -41,3 +42,47 @@ class ParameterHelper:
             return all_parameters
         except parameters.exceptions.GetParameterError as error:
             return {"comments": None, "message": str(error), "statusCode": 400}
+
+
+def get_env_var(keys: list[str], prefix: Optional[str] = None) -> dict[str, any]:
+    """
+    Retrieve values from environment variables based on a given list of keys and an optional prefix.
+
+    Params:
+        keys (list[str]): List of keys to retrieve.
+        prefix (Optional[str]): Prefix that precedes the rest of the key.
+
+    Returns:
+        A dictionary of those keys and their values in the environment.
+    """
+    results = {}
+    for key in keys:
+        env_key = f"{prefix}/{key}" if prefix else key
+        env_var_name = ps_to_environ(env_key)
+        value = os.environ.get(env_var_name)
+        if value is not None:
+            results[key] = value
+    return results
+
+
+# (or a string, such as the short name of a GA, may already be in snake_case. in this case no change is necessary.)
+__NEEDS_UNDERSCORE = re.compile(r"(?<!/)(ID|[A-Z][a-z])")
+__INITIAL_UNDERSCORES = re.compile(r"^_+")
+
+
+def ps_to_environ(parameter_name):
+    """
+    Converts a string from parameter-store-style (PascalCase, separated by slashes) to environment-variable-style (MACRO_CASE, with underscores instead).
+    Used in `get_environ_parameters`.
+
+    Args:
+        string (str): The string to convert.
+
+    Returns:
+        str: The converted string.
+    """
+    result_with_initial_underscores = (
+        __NEEDS_UNDERSCORE.sub(r"_\1", parameter_name).replace("/", "_").upper()
+    )
+    result = __INITIAL_UNDERSCORES.sub("", result_with_initial_underscores)
+    return result
