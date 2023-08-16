@@ -161,7 +161,7 @@ paths:
     post:
       tags:
         - application
-      summary: Indicate that a policy has been bound and set its policy number.
+      summary: Indicate that a policy has been bound; required for later endorsements.
       operationId: bind_policy
       parameters:
         - name: customGUID
