@@ -32,7 +32,7 @@ paths:
               example:
                 uid: agcy_2NhOgtYsmWvdiFXTeJzhb6SZKdO
                 name: Sure Bet Insurancy Agency
-                partnerAgencyID: default-agency
+                partnerAgencyID: some-random-value
                 addresses:
                   business:
                     address1: 12345 Coverage Court
@@ -57,7 +57,7 @@ paths:
               $ref: '#/components/schemas/RequestAgency'
             example:
               name: Sure Bet Insurancy Agency
-              partnerAgencyID: default-agency
+              partnerAgencyID: some-random-value
               addresses:
                 business:
                   address1: 12345 Coverage Court
@@ -819,7 +819,7 @@ components:
       title: Partner Agency ID
       type: string
       description: How you refer to the agency in your platform. Required for POST requests to `/agency`; used in JWT claims for POST requests to `/application`. Does not have to adhere to any specific format.
-      example: default-agency
+      example: some-random-value
     CustomGUID:
       title: Policy Custom GUID
       type: string
