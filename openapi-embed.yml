@@ -22,13 +22,6 @@ paths:
         - application
       summary: Submit a premium finance application and get a UID to pass in a token to the embed.
       operationId: post_application
-      parameters:
-        - name: embed
-          in: query
-          description: Set to `true`; the application is to be displayed in an embed.
-          required: true # actually only required for the embedded experience
-          schema:
-            type: boolean
       responses:
         '200':
           description: successful operation
