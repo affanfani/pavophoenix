@@ -34,7 +34,7 @@ app.add_middleware(
 # see notes at https://github.com/PavoInsuranceSolutions/phoenix/issues/6
 @app.on_event("startup")
 async def open_pool():
-    env = os.environ.get('ENV')
+    env = os.environ.get("ENV")
     params.ParameterHelper(f"/{env}").set_all_env_parameters()
     # await db.DatabaseUtil.create()
     logger.info("Re-created non-existent database pool")

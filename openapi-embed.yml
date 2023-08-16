@@ -164,6 +164,37 @@ paths:
                   hasShortRateTerms: false
                   hasFilings: false
                   customGUID: 17fe553b-8a50-4751-afd4-bd79b83664cd
+  /bind/{customGUID}:
+    post:
+      tags:
+        - application
+      summary: Indicate that a policy has been bound and set its policy number.
+      operationId: bind_policy
+      parameters:
+        - name: customGUID
+          in: path
+          description: The `customGUID` you set for the policy in your premium finance application.
+          required: true
+          schema:
+            type: string
+          example: 17fe553b-8a50-4751-afd4-bd79b83664cd
+      responses:
+        '204':
+          description: no content
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+      requestBody:
+        required: true
+        description: The policy number to be associated with this bound policy.
+        content:
+          application/json:
+            schema:
+              required:
+                - policyNumber
+              properties:
+                policyNumber:
+                  type: string
+                  example: ACME-BOP-0012450-01
 components:
   responses:
     UnauthorizedError:
@@ -372,6 +403,7 @@ components:
         - daysToCancel
         - hasShortRateTerms
         - hasFilings
+        - customGUID
       properties:
         carrierSameAsApplication:
           type: boolean
