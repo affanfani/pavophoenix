@@ -13,13 +13,13 @@ info:
   contact:
     email: admin@pavoinsure.com
 tags:
-  - name: application
-    description: Submit an application for premium finance quotes.
+  - name: embed
+    description: Embed the world's first premium finance marketplace into your platform.
 paths:
   /agency:
     post:
       tags:
-        - application
+        - embed
       summary: Create an agency to be used in premium finance applications.
       operationId: post_agency
       responses:
@@ -72,7 +72,7 @@ paths:
   /application:
     post:
       tags:
-        - application
+        - embed
       summary: Submit a premium finance application and get a UID to pass in a token to the embed.
       operationId: post_application
       responses:
@@ -215,7 +215,7 @@ paths:
   /bind/{customGUID}:
     post:
       tags:
-        - application
+        - embed
       summary: Indicate that a policy has been bound; required for later endorsements.
       operationId: bind_policy
       parameters:
