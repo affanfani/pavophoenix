@@ -2,6 +2,8 @@ import asyncio
 import time
 from fastapi import APIRouter
 from fastapi.params import Body
+
+from app.api.api_v1.middleware.jwt import JWT, get_jwt_token
 from ..models import application as app, quote as qt, quote_parameters as qp
 from app.utils import io
 from aws_lambda_powertools import Metrics, Logger, Tracer
@@ -91,34 +93,41 @@ async def post_application(
     application: app.NewApplicationDTO = Body(...),
     # token: TokenData = Depends(verify_token),
 ) -> app.ApplicationResponseDTO:
-    start_time = time.time()
-    logger.info("Received new application:")
-    logger.info(application)
+    try:
+        start_time = time.time()
+        logger.info("Received new application:")
+        logger.info(application)
 
-    new_application = await create_application_object(application)
-    logger.info("Created new application object:")
-    logger.info(new_application)
+        new_application = await create_application_object(application)
+        logger.info("Created new application object:")
+        logger.info(new_application)
 
-    await generate_quotes_for_application(new_application)
-    logger.info("Generated quotes for application:")
-    logger.info(new_application.quotes)
+        await generate_quotes_for_application(new_application)
+        logger.info("Generated quotes for application:")
+        logger.info(new_application.quotes)
 
-    await save_application_to_db(new_application)
-    logger.info("Saved application to database")
+        await save_application_to_db(new_application)
+        logger.info("Saved application to database")
 
-    await process_quotes(new_application)
+        await process_quotes(new_application)
 
-    response = create_response(new_application)
-    logger.info("Created response object:")
-    logger.info(response)
+        response = create_response(new_application)
+        logger.info("Created response object:")
+        logger.info(response)
 
-    elapsed_time = time.time() - start_time
-    logger.info(f"Endpoint took {elapsed_time} seconds to process the request.")
-    response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
-        response
-    )
+        elapsed_time = time.time() - start_time
+        logger.info(f"Endpoint took {elapsed_time} seconds to process the request.")
+        response_with_capital_first = (
+            app.order_application_dto_quotes_by_provider_capital(response)
+        )
 
-    return response_with_capital_first
+        return response_with_capital_first
+    except Exception as e:
+        # Still return an application as part of the error response but give it the uid of 0
+        # so that we can identify it as an error response.
+        return app.ApplicationResponseDTO(
+            uid="0",
+        )
 
 
 @router.get("/{uid}")

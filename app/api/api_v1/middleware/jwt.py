@@ -1,6 +1,7 @@
+from typing import List, Optional
 import jwt
 from pydantic import BaseModel
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 import os
 
 
@@ -16,10 +17,29 @@ class JWTUser(BaseModel):
     roles: list[str]
 
 
+# Possible scopes
+class Scopes:
+    # Read
+    READ = "read"
+    # Write
+    WRITE = "write"
+    # Admin
+    ADMIN = "admin"
+
+
 class JWT(BaseModel):
-    meta: JWTMeta
-    provider_short_name: str
-    appId: str
+    iss: str  # issuer a URL or URN to uniquely identify the issuer of the token TODO add example.
+    aud: str  # audience in this case should always be pavo
+    exp: int  # expiry time
+    nbf: int  # not before time
+    iat: int  # issued at time
+    scope: str  # scope of the token
+    # Might not be used for now as we dont have a way of persisting this.
+    # jti: str  # unique identifier for the token
+    # https://pavoinsure.com/partnerAgencyID is the partner agency ID
+    partnerAgencyID: Optional[str]
+    insuredEmail: Optional[str]
+    applicationUID: Optional[str]
 
 
 def decode_jwt(token: str) -> JWT:
@@ -36,21 +56,27 @@ def decode_jwt(token: str) -> JWT:
 
     try:
         # Decode JWT token and verify with the RSA public key
-        payload = jwt.decode(token, PUBLIC_KEY, algorithms=["RS256"])
+        payload = jwt.decode(token, PUBLIC_KEY, algorithms=["RS256"], audience="pavo")
 
-        meta = JWTMeta(
-            iat=payload.get("iat"),
-            exp=payload.get("exp"),
+        return JWT(
+            iss=payload["iss"],
+            aud=payload["aud"],
+            exp=payload["exp"],
+            nbf=payload["nbf"],
+            iat=payload["iat"],
+            scope=payload["scope"],
+            partnerAgencyID=payload.get("https://pavoinsure.com/partnerAgencyID"),
+            insuredEmail=payload.get("https://pavoinsure.com/insuredEmail"),
+            applicationUID=payload.get("https://pavoinsure.com/applicationUID"),
         )
 
-        return JWT(meta=meta, **payload)
-
-    except jwt.ExpiredSignatureError:
+    except jwt.ExpiredSignatureError as e:
+        print("Details: ", e)
         raise HTTPException(status_code=401, detail="Token has expired")
-    except jwt.PyJWTError:
+    except jwt.PyJWTError as e:
         # Print some description of the error
 
-        print("PyJWTError", jwt.PyJWTError)
+        print("Details: ", e)
 
         raise HTTPException(status_code=401, detail="Token is invalid")
 
@@ -66,3 +92,19 @@ def get_jwt_token(request: Request) -> JWT:
 
     token = auth_token.split(" ")[1]
     return decode_jwt(token)
+
+
+# Layers on top of the get_jwt_token function to provide access control
+def assert_access_conditions(required_scopes: List[str], require_uids: bool = False):
+    def inner(jwt: JWT = Depends(get_jwt_token)):
+        # Validate the scopes
+        if jwt.scope not in required_scopes:
+            raise HTTPException(status_code=403, detail="Permission Denied")
+
+        # Validate application and agency UID if required
+        if require_uids and not (jwt.applicationUID and jwt.partnerAgencyID):
+            raise HTTPException(status_code=400, detail="UIDs are required")
+
+        return jwt
+
+    return inner
