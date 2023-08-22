@@ -1,9 +1,6 @@
-# TODO BENJAMIN NOW
-# run all the most recent changes made for Capital
-# by Agile and Stetson, just to check if they're cool or idiosyncratic
 # TODO this file should actually be moved inside a `providers` directory
 # for some reason I couldn't get the imports to work
-import time
+import time, os
 from typing import Optional, Any, Literal, Generator
 import decimal, re, json
 from datetime import datetime, date
@@ -1153,6 +1150,7 @@ class Connector:
         domain = (
             "uatx5.vertafore.com"
             if self.data.quote.parameters.provider_short_name == "capital"
+            and os.environ.get("ENV") != "stg"
             else "secure.financepro.net"
         )
         self.url = f"https://{domain}/financepro/webservices/QuoteService.asmx?wsdl"
