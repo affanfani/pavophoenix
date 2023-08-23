@@ -3,9 +3,9 @@ from pathlib import Path
 from psycopg import sql
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
-from app.utils import params
+from ...app.utils import params
 
-relative_folder_location = "tests/benjamin/dumps"
+relative_folder_location = "phoenix/tests/benjamin/dumps"
 
 
 def main():

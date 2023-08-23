@@ -13,22 +13,68 @@ info:
   contact:
     email: admin@pavoinsure.com
 tags:
-  - name: application
-    description: Submit an application for premium finance quotes.
+  - name: embed
+    description: Embed the world's first premium finance marketplace into your platform.
 paths:
+  /agency:
+    post:
+      tags:
+        - embed
+      summary: Create an agency to be used in premium finance applications.
+      operationId: post_agency
+      responses:
+        '200':
+          description: successful operation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponseAgency'
+              example:
+                uid: agcy_2NhOgtYsmWvdiFXTeJzhb6SZKdO
+                name: Sure Bet Insurancy Agency
+                partnerAgencyID: some-random-value
+                addresses:
+                  business:
+                    address1: 12345 Coverage Court
+                    city: Policyville
+                    state: IN
+                    zip: '06060'
+                contact:
+                  name: Hugh R. Covered
+                  phone: (444) 555-1212
+                  email: hugh@sbia.com
+                generalAgencyUID: ga_2P4IFyVF3B8nUnj6tmQEDuHZzOW
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/HTTPValidationError'
+      requestBody:
+        required: true
+        description: Agency to be added
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestAgency'
+            example:
+              name: Sure Bet Insurancy Agency
+              partnerAgencyID: some-random-value
+              addresses:
+                business:
+                  address1: 12345 Coverage Court
+                  city: Policyville
+                  state: IN
+                  zip: '06060'
+              contact:
+                name: Hugh R. Covered
+                phone: (444) 555-1212
+                email: hugh@sbia.com
+              generalAgencyUID: ga_2P4IFyVF3B8nUnj6tmQEDuHZzOW
   /application:
     post:
       tags:
-        - application
+        - embed
       summary: Submit a premium finance application and get a UID to pass in a token to the embed.
       operationId: post_application
-      parameters:
-        - name: embed
-          in: query
-          description: Set to `true`; the application is to be displayed in an embed.
-          required: true # actually only required for the embedded experience
-          schema:
-            type: boolean
       responses:
         '200':
           description: successful operation
@@ -100,6 +146,8 @@ paths:
                     hasFilings: false
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/HTTPValidationError'
       requestBody:
         required: true
         description: Premium finance loan application
@@ -172,8 +220,15 @@ components:
         WWW_Authenticate:
           schema:
             type: string
+    HTTPValidationError:
+      description: validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/HTTPValidationError'
   schemas:
     NewApplication:
+      title: Application (New)
       required:
         - partnerUID # required for the embed
         - agencyUID
@@ -204,6 +259,7 @@ components:
           items:
             $ref: '#/components/schemas/NewPolicy'
     ResponseApplication:
+      title: Application (Response)
       required:
         - uid
         - agencyUID
@@ -237,6 +293,7 @@ components:
             $ref: '#/components/schemas/ResponsePolicy'
         # removed the quotes array
     RequestInsured:
+      title: Insured (Request)
       allOf:
         - $ref: '#/components/schemas/BaseInsured'
         - description: For existing insureds, you can send just the UID. Otherwise name, contact, and address information are required.
@@ -244,6 +301,7 @@ components:
             uid:
               $ref: '#/components/schemas/InsuredUID'
     ResponseInsured:
+      title: Insured (Response)
       allOf:
         - $ref: '#/components/schemas/BaseInsured'
         - required:
@@ -255,6 +313,7 @@ components:
             uid:
               $ref: '#/components/schemas/InsuredUID'
     BaseInsured:
+      title: Insured (Base)
       type: object
       properties:
         name:
@@ -271,12 +330,14 @@ components:
         contact:
           $ref: '#/components/schemas/ReachableContact'
     RequestCarrier:
+      title: Carrier (Request)
       allOf:
         - $ref: '#/components/schemas/BaseCarrier'
         - properties:
             uid:
               $ref: '#/components/schemas/CarrierUID'
     ResponseCarrier:
+      title: Carrier (Response)
       allOf:
         - $ref: '#/components/schemas/BaseCarrier'
         - required:
@@ -287,6 +348,7 @@ components:
             uid:
               $ref: '#/components/schemas/CarrierUID'
     BaseCarrier:
+      title: Carrier (Base)
       type: object
       description: The carrier whose paper the insurance policy is on.
         # NotImplemented: See the `/carrier` endpoint for adding a carrier to the Pavo database before referring to it in applications.
@@ -330,6 +392,7 @@ components:
         placement:
           $ref: '#/components/schemas/IntermediaryPlacement'
     NewPolicy:
+      title: Policy (New)
       allOf:
         - $ref: '#/components/schemas/BasePolicy'
         - required:
@@ -350,6 +413,7 @@ components:
                     $ref: '#/components/schemas/Intermediary'
                 - description: Required if the policy is being sold through intermediaries (besides the general agency), and either application intermediaries are not specified or `intermediariesSameAsApplication` is false.
     ResponsePolicy:
+      title: Policy (Response)
       allOf:
         - $ref: '#/components/schemas/BasePolicy'
         - required:
@@ -363,6 +427,7 @@ components:
             uid:
               $ref: '#/components/schemas/PolicyUID'
     BasePolicy:
+      title: Policy (Base)
       type: object
       required:
         # removed the wording "Required for a verified response."
@@ -372,6 +437,7 @@ components:
         - daysToCancel
         - hasShortRateTerms
         - hasFilings
+        - customGUID
       properties:
         carrierSameAsApplication:
           type: boolean
@@ -409,7 +475,7 @@ components:
           type: string
           format: date
           example: 2024-10-01
-        transactionDate:
+        transactionEffectiveDate:
           type: string
           format: date
           description: The effective date of the transaction. Required for endorsements and cancellations.
@@ -438,10 +504,9 @@ components:
           description: Does the policy have any DOT filings?
           example: false
         customGUID:
-          type: string
-          description: Any unique identifier you use to identify this (future) policy. You will need this to be able to identify a policy later for endorsements or cancellations. It does not have to be a canonical RFC-4122 GUID.
-          example: 17fe553b-8a50-4751-afd4-bd79b83664cd
+          $ref: '#/components/schemas/CustomGUID'
     InsuredAddresses:
+      title: Addresses of an Insured
       allOf:
         - $ref: '#/components/schemas/Addresses'
         - type: object
@@ -462,6 +527,47 @@ components:
               state: TX
               zip: '78717'
             riskMatchesBusinessAddress: true
+    RequestAgency:
+      title: Agency (Request)
+      required:
+        - name
+        - partnerAgencyID
+        - addresses
+        - contact
+      type: object
+      properties:
+        name:
+          type: string
+        partnerAgencyID:
+          $ref: '#/components/schemas/PartnerAgencyID'
+        addresses:
+          $ref: '#/components/schemas/Addresses'
+        contact:
+          $ref: '#/components/schemas/ReachableContact'
+        generalAgencyUID:
+          $ref: '#/components/schemas/GeneralAgencyUID'
+    ResponseAgency:
+      title: Agency (Response)
+      required:
+        - uid
+        - name
+        - partnerAgencyID
+        - addresses
+        - contact
+      type: object
+      properties:
+        uid:
+          $ref: '#/components/schemas/AgencyUID'
+        name:
+          type: string
+        partnerAgencyID:
+          $ref: '#/components/schemas/PartnerAgencyID'
+        addresses:
+          $ref: '#/components/schemas/Addresses'
+        contact:
+          $ref: '#/components/schemas/ReachableContact'
+        generalAgencyUID:
+          $ref: '#/components/schemas/GeneralAgencyUID'
     Addresses:
       type: object
       required:
@@ -566,6 +672,7 @@ components:
           type: string
           example: '33587'
     ReachableContact:
+      title: Reachable Contact
       allOf:
         - $ref: '#/components/schemas/Contact'
         - required:
@@ -589,17 +696,20 @@ components:
           format: email
           example: benjamin@finsure.us
     USPhone:
+      title: US Phone Number
       type: string
       nullable: true
       pattern: '.*([2-9]\d{2}).*(\d{3}).*(\d{4}).*'
       example: (202) 555-1212
     ApplicationType:
+      title: Application Type
       type: string
       description: The type of loan. Currently only "Commercial" is available.
       enum:
         - Commercial
         - Personal
     PolicyLevelFee:
+      title: Policy-Level Fee
       description: Currently only `Policy Fee` and `Tax or Stamp Fee` types are accepted. Include any surplus lines taxes and fees under `Tax or Stamp Fee`.
       type: object
       required:
@@ -617,53 +727,79 @@ components:
           type: number
           example: 20
     ApplicationUID:
+      title: Application UID
       type: string
       description: Application UIDs will be prefixed with app_
       minLength: 31
       maxLength: 31
       example: app_2PqfkcDhJEEQYsmhov7kjszWqFJ
     PartnerUID:
+      title: Partner UID
       type: string
       description: The agency platform or other Pavo partner through which this application is being made. Prefixed with part_
       example: part_2PqRa0DknN0FoKITNUlZS45ARon
       minLength: 32
       maxLength: 32
     AgencyUID:
+      title: Agency UID
       type: string
       description: Agency UIDs will be prefixed with agcy_
       minLength: 32
       maxLength: 32
       example: agcy_2NhOgtYsmWvdiFXTeJzhb6SZKdO
     InsuredUID:
+      title: Insured UID
       type: string
       description: Insured UIDs will be prefixed with insd_
       minLength: 32
       maxLength: 32
       example: insd_2PqfkcDrh1vpHy10S6VCx9YtvMC
     PolicyUID:
+      title: Policy UID
       type: string
       description: Policy UIDs will be prefixed with pol_
       minLength: 31
       maxLength: 31
       example: pol_2PqfkcKKUi2GVAufIyIlCHuoZwc
     CarrierUID:
+      title: Carrier UID
       type: string
       description: Carrier UIDs will be prefixed with car_
       minLength: 31
       maxLength: 31
       example: car_2Pq5XuZyY3mVARUVmkQLaofEWxd
     IntermediaryUID:
+      title: Intermediary UID
       type: string
       description: Intermediary UIDs will be prefixed with int_
       minLength: 31
       maxLength: 31
       example: int_2NhP8pFQsaI5aLnHbrPrpjgREly
+    GeneralAgencyUID:
+      title: General Agency UID
+      type: string
+      description: General Agency UIDs will be prefixed with ga_
+      minLength: 31
+      maxLength: 31
+      example: ga_2P4IFyVF3B8nUnj6tmQEDuHZzOW
+    PartnerAgencyID:
+      title: Partner Agency ID
+      type: string
+      description: How you refer to the agency in your platform. Required for POST requests to `/agency`; used in JWT claims for POST requests to `/application`. Does not have to adhere to any specific format.
+      example: some-random-value
+    CustomGUID:
+      title: Policy Custom GUID
+      type: string
+      description: Any unique identifier you use to identify this (future) policy. You will need this to be able to identify a policy later for endorsements or cancellations. It does not have to be a canonical RFC-4122 GUID.
+      example: 17fe553b-8a50-4751-afd4-bd79b83664cd
     IntermediaryPlacement:
+      title: Intermediary Placement
       type: integer
       description: If there is more than one intermediary, how far removed is this one from the retail agent? Numbers must be sequential. Currently only 2 intermediaries are allowed between the agency and the carrier, or 1 if a general agency is involved.
       default: 1
       example: 1
     IsEndorsement:
+      title: Is Endorsement
       type: boolean
       description: |
         Is this an endorsement to an existing policy?
@@ -671,9 +807,40 @@ components:
         or `customGUID` that matches one you've used before.
       default: false
     IsCancellation:
+      title: Is Cancellation
       type: boolean
       description: |
         Does this represent a cancellation of an existing policy?
         If so, the policy must have a `policyNumber`
         or `customGUID` that matches one you've used before.
       default: false
+    HTTPValidationError:
+      title: Validation Error Array
+      type: object
+      properties:
+        detail:
+          title: List of Errors
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationError'
+    ValidationError:
+      title: Validation Error
+      required:
+        - loc
+        - msg
+        - type
+      type: object
+      properties:
+        loc:
+          title: Location
+          type: array
+          items:
+            anyOf:
+              - type: string
+              - type: integer
+        msg:
+          title: Message
+          type: string
+        type:
+          title: Error Type
+          type: string

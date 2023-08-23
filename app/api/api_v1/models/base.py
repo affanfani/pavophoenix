@@ -165,7 +165,7 @@ def __camel_generator(components: list[str]) -> Generator[str, None, None]:
             yield component.title()
 
 
-__abbreviations = ["UID", "GUID"]
+__abbreviations = ["UID", "GUID", "ID"]
 
 
 def log(message):

@@ -256,7 +256,7 @@ You can do this via VS Code, or run this:
 The code currently relies on a `.env` file that looks like this:
 
 ```
-export EXECUTION_ENVIRONMENT='LOCAL'
+export ENV='LOCAL'
 export PYTHONPATH=$PYTHONPATH:.
 
 export DB_USER='(REDACTED)'

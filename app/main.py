@@ -36,7 +36,10 @@ app.add_middleware(
 @app.on_event("startup")
 async def open_pool():
     env = os.environ.get("ENV")
-    params.ParameterHelper(f"/{env}").set_all_env_parameters()
+    if env != "LOCAL":
+        # set ENV in your `.env` file to 'LOCAL' to skip the parameter store
+        # and simply use your local environment variables
+        params.ParameterHelper(f"/{env}").set_all_env_parameters()
     # await db.DatabaseUtil.create()
     logger.info("Re-created non-existent database pool")
     logger.info("Database pool opened")
