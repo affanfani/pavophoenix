@@ -29,8 +29,7 @@ async def generate_quote_parameters(
                 SELECT provider_uid
                     , provider_name
                     , short_name as provider_short_name
-                FROM reference.provider
-                WHERE short_name != 'capital';
+                FROM reference.provider;
                 """
             )
             async for record in cursor:
