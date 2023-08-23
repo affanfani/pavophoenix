@@ -1,5 +1,7 @@
 from fastapi import APIRouter
 
+from app.api.api_v1.endpoints import send_quotes
+
 # from .endpoints.internal import agency, carrier, general_agency, intermediary, hello
 
 from .endpoints import (
@@ -24,6 +26,7 @@ router.include_router(policy.router, prefix="/policy", tags=["Policies"])
 router.include_router(agreement.router, prefix="/agreement", tags=["Agreements"])
 router.include_router(accept.router, prefix="/accept", tags=["Offer Acceptance"])
 router.include_router(abandon.router, prefix="/abandon", tags=["Abandon Offer"])
+router.include_router(send_quotes.router, prefix="/send_quotes", tags=["Send Quotes"])
 # router.include_router(insured.router, prefix="/insured", tags=["Insureds"])
 # router.include_router(general_agency.router, prefix="/generalAgency", tags=["Entities"])
 router.include_router(agency.router, prefix="/agency", tags=["Entities"])

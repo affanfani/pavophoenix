@@ -1,5 +1,6 @@
 from fastapi import APIRouter, status
 from fastapi.responses import Response
+from app.api.api_v1.middleware.jwt import assert_access_conditions
 from app.utils import signature
 from ..models import quote as qt
 from ..models.systems import testing
@@ -8,7 +9,10 @@ router = APIRouter()
 
 
 @router.post("/")
-async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
+async def accept_offer_no_path_parameters(
+    uid_dict: dict[str, str],
+    jwt=assert_access_conditions(required_scopes=["post:quote"]),
+):
     """
     Workaround for Dais not yet supporting path parameters.
     """
@@ -37,7 +41,9 @@ from fastapi.responses import JSONResponse
 
 
 @router.post("/{uid}")
-async def accept_offer(uid: str):
+async def accept_offer(
+    uid: str, jwt=assert_access_conditions(required_scopes=["post:quote"])
+):
     record = await testing.add_agreement_to_db(
         uid, stop_if_accepted=True, return_db_record=True
     )

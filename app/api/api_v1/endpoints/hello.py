@@ -9,9 +9,7 @@ router = APIRouter()
 
 @router.get("/")
 async def say_hello(
-    # jwt: JWT = Depends(
-    #     assert_access_conditions(required_scopes=["hello"], require_uids=True)
-    # )
+    jwt=assert_access_conditions(required_scopes=["get:hello"]),
 ):
     # Return the mock email content for now.
     # return {"message": "Hello from Pavo!"}

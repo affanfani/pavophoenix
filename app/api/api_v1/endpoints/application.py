@@ -3,7 +3,7 @@ import time
 from fastapi import APIRouter
 from fastapi.params import Body
 
-from app.api.api_v1.middleware.jwt import JWT, get_jwt_token
+from app.api.api_v1.middleware.jwt import JWT, assert_access_conditions, get_jwt_token
 from ..models import application as app, quote as qt, quote_parameters as qp
 from app.utils import io
 from aws_lambda_powertools import Metrics, Logger, Tracer
@@ -91,7 +91,7 @@ router = APIRouter()
 @router.post("/")
 async def post_application(
     application: app.NewApplicationDTO = Body(...),
-    # token: TokenData = Depends(verify_token),
+    jwt=assert_access_conditions(required_scopes=["post:application"]),
 ) -> app.ApplicationResponseDTO:
     try:
         start_time = time.time()
@@ -131,7 +131,10 @@ async def post_application(
 
 
 @router.get("/{uid}")
-async def get_application(uid: str):
+async def get_application(
+    uid: str,
+    jwt=assert_access_conditions(required_scopes=["get:application"]),
+):
     application = await app.Application.from_uid(uid)
 
     # TODO MEDIUM-PRIORITY should an async loop be done any differently?
