@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.api.api_v1.middleware.jwt import assert_access_conditions
 from ..models import quote as qt
@@ -10,7 +10,7 @@ router = APIRouter()
 @router.post("/")
 async def get_agreement_by_post(
     uid_dict: dict[str, str],
-    jwt=assert_access_conditions(required_scopes=["post:agreement"]),
+    jwt=Depends(assert_access_conditions(required_scopes=["post:agreement"])),
 ) -> qt.Agreements:
     """
     Workaround for Dais not yet supporting path parameters.
@@ -29,7 +29,7 @@ async def get_agreement_by_post(
 @router.get("/{uid}")
 async def get_agreement(
     uid: str,
-    jwt=assert_access_conditions(required_scopes=["get:agreement"]),
+    jwt=Depends(assert_access_conditions(required_scopes=["get:agreement"])),
 ) -> qt.Agreements:
     # TODO SOON add query string where you can request the signed, the unsigned, or both
     quote = await qt.Quote.from_uid(uid)

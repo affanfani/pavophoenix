@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.api.api_v1.middleware.jwt import assert_access_conditions
 from ..models import policy as pol
@@ -18,7 +18,7 @@ router = APIRouter()
 @router.patch("/")
 async def patch_policy_no_path_parameters(
     policy: pol.PatchPolicyDTO,
-    jwt=assert_access_conditions(required_scopes=["patch:policy"]),
+    jwt=Depends(assert_access_conditions(required_scopes=["patch:policy"])),
 ) -> pol.PolicyResponseDTO:
     """
     Workaround for Dais not yet supporting path parameters.
@@ -45,7 +45,7 @@ async def patch_policy_no_path_parameters(
 async def patch_policy(
     uid: str,
     policy: pol.PatchPolicyDTO,
-    jwt=assert_access_conditions(required_scopes=["patch:policy"]),
+    jwt=Depends(assert_access_conditions(required_scopes=["patch:policy"])),
 ) -> pol.PolicyResponseDTO:
     if policy.is_only_policy_number:
         # TODO SOON we need a manual workaround for this case

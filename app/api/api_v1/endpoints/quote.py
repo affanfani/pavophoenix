@@ -1,5 +1,5 @@
 from aws_lambda_powertools import Logger, Metrics, Tracer
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from app.api.api_v1.middleware.jwt import assert_access_conditions
 from app.utils import io
 from ..models import quote as qt, application as app
@@ -14,7 +14,7 @@ metrics = Metrics()
 @router.post("/")
 async def get_quote_by_post(
     uid_dict: dict[str, str],
-    jwt=assert_access_conditions(required_scopes=["post:quote"]),
+    jwt=Depends(assert_access_conditions(required_scopes=["post:quote"])),
 ) -> qt.QuoteResponseDTO:
     """
     Workaround for Dais not yet supporting path parameters.
@@ -39,7 +39,7 @@ async def get_quote_by_post(
 @router.get("/{uid}")
 async def get_quote(
     uid: str,
-    jwt=assert_access_conditions(required_scopes=["get:quote"]),
+    jwt=Depends(assert_access_conditions(required_scopes=["get:quote"])),
 ) -> qt.QuoteResponseDTO:
     # we hydrate the application first so that the quote has a parent
     # we will need things like the policy information when we re-submit the quote
@@ -61,7 +61,7 @@ async def get_quote(
 @router.get("/application/{uid}")
 async def get_quotes_by_application_uid(
     uid: str,
-    jwt=assert_access_conditions(required_scopes=["get:quote"]),
+    jwt=Depends(assert_access_conditions(required_scopes=["get:quote"])),
 ) -> object:
     quotes = await qt.get_quotes_by_application_uid(uid)
     return quotes

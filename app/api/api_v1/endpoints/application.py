@@ -91,7 +91,7 @@ router = APIRouter()
 @router.post("/")
 async def post_application(
     application: app.NewApplicationDTO = Body(...),
-    jwt=assert_access_conditions(required_scopes=["post:application"]),
+    jwt=Depends(assert_access_conditions(required_scopes=["post:application"])),
 ) -> app.ApplicationResponseDTO:
     try:
         start_time = time.time()
@@ -133,7 +133,7 @@ async def post_application(
 @router.get("/{uid}")
 async def get_application(
     uid: str,
-    jwt=assert_access_conditions(required_scopes=["get:application"]),
+    jwt=Depends(assert_access_conditions(required_scopes=["get:application"])),
 ):
     application = await app.Application.from_uid(uid)
 
