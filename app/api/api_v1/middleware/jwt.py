@@ -5,28 +5,6 @@ from fastapi import Depends, HTTPException, Request
 import os
 
 
-# TODO this is a base but needs adapting with the payloads we will actually be carrying.
-class JWTMeta(BaseModel):
-    iat: int
-    exp: int
-
-
-class JWTUser(BaseModel):
-    username: str
-    email: str
-    roles: list[str]
-
-
-# Possible scopes
-class Scopes:
-    # Read
-    READ = "read"
-    # Write
-    WRITE = "write"
-    # Admin
-    ADMIN = "admin"
-
-
 class JWT(BaseModel):
     iss: str  # issuer a URL or URN to uniquely identify the issuer of the token TODO add example.
     aud: str  # audience in this case should always be pavo
@@ -46,12 +24,18 @@ def decode_jwt(token: str) -> JWT:
     """
     Decode the JWT token and verify its signature.
     """
-    PUBLIC_KEY = os.environ.get("EXAMPLE_PARTNER_RSA_KEY")
+    # Decode the JWT without verification to get the issuer
+    unverified_payload = jwt.decode(token, options={"verify_signature": False})
+    issuer = unverified_payload.get("iss")
+
+    # Define a mapping or logic to get the environment variable based on the issuer
+    env_var_name = f"{issuer.upper()}_PARTNER_RSA_KEY"
+    PUBLIC_KEY = os.environ.get(env_var_name)
 
     if not PUBLIC_KEY:
         raise HTTPException(
             status_code=401,
-            detail="Server misconfigured. RSA_PUBLIC_KEY missing.",
+            detail=f"Server misconfigured. {env_var_name} missing.",
         )
 
     try:
@@ -74,10 +58,7 @@ def decode_jwt(token: str) -> JWT:
         print("Details: ", e)
         raise HTTPException(status_code=401, detail="Token has expired")
     except jwt.PyJWTError as e:
-        # Print some description of the error
-
         print("Details: ", e)
-
         raise HTTPException(status_code=401, detail="Token is invalid")
 
 
