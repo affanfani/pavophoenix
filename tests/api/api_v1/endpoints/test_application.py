@@ -181,7 +181,7 @@ async def test_get_quote_request(test_application_data):
 
 def get_pool() -> ConnectionPool:
     parameters = ["dbUser", "dbPassword", "dbHost"]
-    dbParams = params.get_env_var(parameters)
+    dbParams = await params.get_parameters(parameters)
     assert set(parameters) == set(
         dbParams
     ), "able to retrieve all database connection parameters"

@@ -37,7 +37,7 @@ async def get_signnow_parameters() -> dict[str, Any]:
     # TODO LOW PRIORITY: prefer camelCase to PascalCase?
     # TODO MUKESH OOPS: maybe these should start with a slash? how to resolve.
     param_names = ["ClientID", "ClientSecret", "Environment", "Username", "Password"]
-    parameters = params.get_env_var(param_names, prefix="utilities/signnow")
+    parameters = await params.get_parameters(param_names, prefix="utilities/signnow")
     assert set(param_names) == set(
         parameters
     ), "able to retrieve all signnow parameters"

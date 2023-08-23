@@ -146,7 +146,7 @@ class AuthHeaderDTO(Base):
     @classmethod
     async def get_credentials(cls, provider_short_name: str, ga_short_name: str = None):
         key_prefix = f"providers/{provider_short_name}/{ga_short_name}"
-        login = params.get_env_var(
+        login = await params.get_parameters(
             [
                 "FirstName",
                 "LastName",
@@ -158,7 +158,7 @@ class AuthHeaderDTO(Base):
             ],
             prefix=key_prefix,
         )
-        credentials = params.get_env_var(
+        credentials = await params.get_parameters(
             ["Key", "SiteID", "LogImport"], prefix=key_prefix
         )
         credentials["Login"] = login
