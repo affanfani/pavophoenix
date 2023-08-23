@@ -699,12 +699,18 @@ class PolicyDTO(Base):
                 )
             )
         p = obj.parent.get_policy(policy_uid)
+
+        # NOTE from Benjamin 2023-08-23
+        # not entirely sure why I used from_uid here, but I'm going with it for the moment
+        # from_uid takes a UID
+        # I'd previously just used ....get_intermediary(i) as the first argument;
+        # to make it work I've added .uid
         if p.intermediaries_same_as_application:
             if obj.parent.intermediaries:
                 for i in range(1, len(obj.parent.intermediaries) + 1):
                     entities.append(
                         await cls.get_classes()["Intermediary"].from_uid(
-                            obj.parent.get_intermediary(i),
+                            obj.parent.get_intermediary(i).uid,
                             obj.parameters.provider_short_name,
                         )
                     )
@@ -713,7 +719,8 @@ class PolicyDTO(Base):
                 for i in range(1, len(p.intermediaries) + 1):
                     entities.append(
                         await cls.get_classes()["Intermediary"].from_uid(
-                            p.get_intermediary(i), obj.parameters.provider_short_name
+                            p.get_intermediary(i).uid,
+                            obj.parameters.provider_short_name,
                         )
                     )
         return dict(zip(entity_names[: len(entities)], entities))

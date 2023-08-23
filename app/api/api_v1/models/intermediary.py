@@ -27,6 +27,7 @@ class IntermediaryRequestDTO(BaseIntermediary, base.DTO):
     # *placement* only comes into play within policies and applications
     uid: Optional[str]
     addresses: Optional[address.AddressDTO]
+    contact: Optional[contact.ContactRequestDTO]
 
     def __init__(self, **data):
         # TODO CLEANING consider how to do multi-field validation nicely
@@ -50,7 +51,7 @@ class IntermediaryResponseDTO(BaseIntermediary, base.DTO):
     uid: str
     name: str
     addresses: address.AddressesDTO
-    contact: contact.ContactResponseDTO
+    contact: Optional[contact.ContactResponseDTO]
 
 
 class NumberedIntermediaryResponseDTO(IntermediaryResponseDTO):
@@ -279,7 +280,7 @@ class NumberedIntermediary(base.PavoBase):
         return NumberedIntermediaryResponseDTO(**d)
 
     @classmethod
-    def from_dto(cls, obj: Optional[NumberedIntermediaryRequestDTO]):
+    async def from_dto(cls, obj: Optional[NumberedIntermediaryRequestDTO]):
         """
         Create a NumberedIntermediary object from a request DTO.
         Does not set `_parent`.
@@ -287,7 +288,10 @@ class NumberedIntermediary(base.PavoBase):
         if not obj:
             return None
 
-        d = {"intermediary": Intermediary.from_dto(obj), "placement": obj.placement}
+        d = {
+            "intermediary": await Intermediary.from_dto(obj),
+            "placement": obj.placement,
+        }
         this = cls(**d)
         this._new = True
         this._synced_with_db = False
