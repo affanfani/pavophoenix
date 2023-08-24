@@ -28,7 +28,7 @@ class IntermediaryRequestDTO(BaseIntermediary, base.DTO):
     # NOTE we do not check or require contact info for such cases
     # *placement* only comes into play within policies and applications
     uid: Optional[str]
-    addresses: Optional[address.AddressDTO]
+    addresses: Optional[address.AddressesDTO]
     contact: Optional[contact.ContactRequestDTO]
 
     def __init__(self, **data):
