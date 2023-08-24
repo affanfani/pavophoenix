@@ -129,8 +129,8 @@ paths:
                     lob: Cyber Liability
                     policyTerm: 12
                     policyTermUnit: months
-                    termEffectiveDate: '2023-10-01'
-                    termExpirationDate: '2024-10-01'
+                    inceptionDate: '2023-10-01'
+                    expirationDate: '2024-10-01'
                     premium: 50000
                     customGUID: 17fe553b-8a50-4751-afd4-bd79b83664cd
                     uid: pol_2PqfkcKKUi2GVAufIyIlCHuoZwc
@@ -198,8 +198,8 @@ paths:
                   policyNumber: TBD
                   lob: Cyber Liability
                   policyTerm: 12
-                  termEffectiveDate: '2023-10-01'
-                  termExpirationDate: '2024-10-01'
+                  inceptionDate: '2023-10-01'
+                  expirationDate: '2024-10-01'
                   premium: 50000
                   fees:
                     - type: Policy Fee
@@ -467,11 +467,11 @@ components:
             - months
             - years
           default: months
-        termEffectiveDate:
+        inceptionDate:
           type: string
           format: date
           example: 2023-10-01
-        termExpirationDate:
+        expirationDate:
           type: string
           format: date
           example: 2024-10-01
