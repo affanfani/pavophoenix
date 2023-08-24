@@ -1,7 +1,5 @@
 from fastapi import APIRouter
 
-from app.api.api_v1.endpoints import send_quotes
-
 # from .endpoints.internal import agency, carrier, general_agency, intermediary, hello
 
 from .endpoints import (
@@ -13,6 +11,7 @@ from .endpoints import (
     accept,
     abandon,
     agency,
+    send_quotes,
 )
 
 # TODO design oversight: I keep writing the Patch Request classes to require a UID

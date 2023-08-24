@@ -1,8 +1,9 @@
 from aws_lambda_powertools import Logger, Metrics, Tracer
 from fastapi import APIRouter, Depends
-from app.api.api_v1.middleware.jwt import assert_access_conditions
-from app.utils import io
+
 from ..models import quote as qt, application as app
+from ..middleware.jwt import assert_access_conditions
+from ....utils import io
 
 router = APIRouter()
 
@@ -14,7 +15,10 @@ metrics = Metrics()
 @router.post("/")
 async def get_quote_by_post(
     uid_dict: dict[str, str],
-    jwt=Depends(assert_access_conditions(required_scopes=["post:quote"])),
+    # NOTE this is only a POST request because it includes the UID in the request body.
+    # it only does that as a workaround for Dais not (at time of launch) supporting path parameters.
+    # so though it is a POST request, we use the `get:quote` scope.
+    jwt=Depends(assert_access_conditions(required_scopes=["get:quote"])),
 ) -> qt.QuoteResponseDTO:
     """
     Workaround for Dais not yet supporting path parameters.

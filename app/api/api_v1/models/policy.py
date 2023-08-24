@@ -1,12 +1,14 @@
 import decimal, json
 from typing import Optional, Literal, Any, Union
 from datetime import date
+
 from pydantic import PrivateAttr, Field
 from ksuid import KsuidMs
 from psycopg.rows import dict_row
-from app.utils import db
-from . import base, fee, carrier as carr, intermediary as inty
+
+from ....utils import db
 from ..db import lob as db_lob
+from . import base, fee, carrier as carr, intermediary as inty
 
 
 class BasePolicy(base.PavoBase):

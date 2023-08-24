@@ -1,23 +1,24 @@
 # Endpoint that sends all quotes by application uid to the insured.
 import os
 from typing import Any
+
 from fastapi import APIRouter, Depends
 from fastapi.responses import HTMLResponse
-from app.api.api_v1.models.application import get_insured_uid_for_application_uid
 
-from app.utils.email.email import generate_email_content
-from app.utils.email_queue import SQSMessageSender
+from ..models.application import get_insured_uid_for_application_uid
 from ..models import quote as qt
-from app.api.api_v1.middleware.jwt import assert_access_conditions
+from ..middleware.jwt import assert_access_conditions
+from ....utils.email.email import generate_email_content
+from ....utils.email_queue import SQSMessageSender
 
 router = APIRouter()
 
 
-# Get quotes by application uuid then send email to insured.
+# Get quotes by application UID then send email to insured.
 @router.post("/{uid}")
 async def send_quotes_for_application(
     uid: str,
-    jwt=Depends(assert_access_conditions(required_scopes=["post:quote"])),
+    jwt=Depends(assert_access_conditions(required_scopes=["post:send_quotes"])),
 ) -> object:
     quotes = await qt.get_quotes_by_application_uid(uid)
     email_html = generate_email_content(quotes)

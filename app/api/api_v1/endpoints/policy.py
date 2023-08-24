@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
-from app.api.api_v1.middleware.jwt import assert_access_conditions
 from ..models import policy as pol
+from ..middleware.jwt import assert_access_conditions
 
 router = APIRouter()
 

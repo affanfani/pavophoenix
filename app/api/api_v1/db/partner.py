@@ -1,6 +1,7 @@
 from fastapi import HTTPException
-from app.utils import db
 from psycopg.rows import dict_row
+
+from ....utils import db
 
 
 # If this clears we just carry on.

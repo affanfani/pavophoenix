@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import Response
 
-from app.api.api_v1.middleware.jwt import assert_access_conditions
 from ..models import application as app
+from ..middleware.jwt import assert_access_conditions
 
 router = APIRouter()
 
@@ -10,6 +10,9 @@ router = APIRouter()
 @router.post("/{uid}")
 async def abandon_application(
     uid: str,
+    # NOTE we are making this a separate scope from post:application for submitting applications
+    # when abandoning an application, we will likely want to scope the JWT to just that application
+    # when submitting an application, there is no application_uid to put in the JWT!
     jwt=Depends(assert_access_conditions(required_scopes=["post:abandon_application"])),
 ):
     await app.mark_application_abandoned(uid)

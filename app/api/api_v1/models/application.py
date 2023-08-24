@@ -1,10 +1,9 @@
-import json
 from typing import Literal, Optional, Any, Union
-from pydantic import Field, validator, PrivateAttr
+from pydantic import validator, PrivateAttr
 from psycopg.rows import dict_row
 from ksuid import KsuidMs
 
-from app.utils import db
+from ....utils import db
 from ..models import (
     base,
     insured as insd,

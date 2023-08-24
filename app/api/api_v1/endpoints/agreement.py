@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends
 
-from app.api.api_v1.middleware.jwt import assert_access_conditions
 from ..models import quote as qt
 from ..models.systems import testing
+from ..middleware.jwt import assert_access_conditions
 
 router = APIRouter()
 
@@ -10,7 +10,10 @@ router = APIRouter()
 @router.post("/")
 async def get_agreement_by_post(
     uid_dict: dict[str, str],
-    jwt=Depends(assert_access_conditions(required_scopes=["post:agreement"])),
+    # NOTE this is only a POST request because it includes the UID in the request body.
+    # it only does that as a workaround for Dais not (at time of launch) supporting path parameters.
+    # so though it is a POST request, we use the `get:agreement` scope.
+    jwt=Depends(assert_access_conditions(required_scopes=["get:agreement"])),
 ) -> qt.Agreements:
     """
     Workaround for Dais not yet supporting path parameters.

@@ -1,19 +1,17 @@
 import asyncio
 import time
-from fastapi import APIRouter
-from fastapi.params import Body
-
-from app.api.api_v1.middleware.jwt import JWT, assert_access_conditions, get_jwt_token
-from ..models import application as app, quote as qt, quote_parameters as qp
-from app.utils import io
-from aws_lambda_powertools import Metrics, Logger, Tracer
-
-from fastapi import HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from fastapi import Depends
-from pydantic import BaseModel
 from typing import Optional
+
+from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi.params import Body
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from aws_lambda_powertools import Metrics, Logger, Tracer
 import jwt
+
+from ..middleware.jwt import assert_access_conditions
+from ..models import application as app, quote as qt, quote_parameters as qp
+from ....utils import io
 
 
 public_key = """-----BEGIN PUBLIC KEY-----
@@ -77,15 +75,6 @@ tracer = Tracer()
 metrics = Metrics()
 
 router = APIRouter()
-
-# All response here can be the same.
-
-# BENJAMIN all of these are somewhat based on the minimum I know i will get from the sample send-application-request
-# That you defined. This is most apparent in the policy.
-# This is simply because otherwise there are an overwhelming amount of fields attached
-# TODO also alias all the things to make casing consistent.
-# I was moving VERY fast through here so unfortunately some little things like that have been left by the way side to
-# Priorities trying to get this thing working for now.
 
 
 @router.post("/")

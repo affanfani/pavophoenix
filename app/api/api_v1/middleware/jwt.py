@@ -1,16 +1,17 @@
+import os
 from typing import List, Optional
+
 import jwt
 from pydantic import BaseModel
 from fastapi import Depends, HTTPException, Request
-import os
 
 
 class JWT(BaseModel):
-    iss: str  # issuer a URL or URN to uniquely identify the issuer of the token TODO add example.
-    aud: str  # audience in this case should always be pavo
-    exp: int  # expiry time
-    nbf: int  # not before time
-    iat: int  # issued at time
+    iss: str  # issuer:          a URL or URN to uniquely identify the issuer of the token TODO add example.
+    aud: str  # audience:        in this case should always be pavo
+    exp: int  # expiry time:     the end of the window when the JWT is valid
+    nbf: int  # not-before time: the beginning of the window when the JWT is valid
+    iat: int  # issued-at time:  the time when the JWT was issued
     scope: str  # scope of the token
     # Might not be used for now as we dont have a way of persisting this.
     # jti: str  # unique identifier for the token
@@ -29,18 +30,20 @@ def decode_jwt(token: str) -> JWT:
     issuer = unverified_payload.get("iss")
 
     # Define a mapping or logic to get the environment variable based on the issuer
-    env_var_name = f"{issuer.upper()}_PARTNER_RSA_KEY"
-    PUBLIC_KEY = os.environ.get(env_var_name)
+    algo_varname = f"PARTNERS_{issuer.upper()}_ALGO"
+    pub_key_varname = f"PARTNERS_{issuer.upper()}_PUBLIC_KEY"
+    ALGO = os.environ.get(algo_varname, "RS256")
+    PUBLIC_KEY = os.environ.get(pub_key_varname)
 
     if not PUBLIC_KEY:
         raise HTTPException(
             status_code=401,
-            detail=f"Server misconfigured. {env_var_name} missing.",
+            detail=f"Server misconfigured. {pub_key_varname} missing.",
         )
 
     try:
-        # Decode JWT token and verify with the RSA public key
-        payload = jwt.decode(token, PUBLIC_KEY, algorithms=["RS256"], audience="pavo")
+        # Decode JWT token and verify with the public key
+        payload = jwt.decode(token, PUBLIC_KEY, algorithms=[ALGO], audience="pavo")
 
         return JWT(
             iss=payload["iss"],

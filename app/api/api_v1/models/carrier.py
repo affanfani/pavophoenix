@@ -1,9 +1,11 @@
 from typing import Optional, Any, Union
-from pydantic import validator, PrivateAttr, Field
+
+from pydantic import PrivateAttr
 from fastapi import HTTPException
 from ksuid import KsuidMs
 from psycopg.rows import dict_row
-from app.utils import db
+
+from ....utils import db
 from . import base, address
 
 

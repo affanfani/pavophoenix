@@ -1,11 +1,11 @@
 import json
 from ksuid import KsuidMs
+from psycopg.rows import dict_row
 
 # from app.api.api_v1.models.policy import NewPolicy
 
 # from app.api.api_v1.endpoints.application import PolicyRequestDTO
-from app.utils import db
-from psycopg.rows import dict_row
+from ....utils import db
 
 #  carrierSameAsApplication: bool
 #     policyNumber: str
