@@ -1260,7 +1260,6 @@ class Connector:
         verified = True
         q.please_verify = None
 
-        # TODO!! SOON what happens if a quote is declined?
         # TODO!! SOON how will I handle errors if any arise?
         # (hopefully we'll have sorted out things that cause errors *proactively*)
         incoming = self.data.quote_response.Quote
