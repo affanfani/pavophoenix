@@ -78,8 +78,11 @@ def get_jwt_token(request: Request) -> JWT:
 # Layers on top of the get_jwt_token function to provide access control
 def assert_access_conditions(required_scopes: List[str], require_uids: bool = False):
     def inner(jwt: JWT = Depends(get_jwt_token)):
-        # Validate the scopes
-        if jwt.scope not in required_scopes:
+        # Split the JWT scopes into a list
+        jwt_scopes = jwt.scope.split(" ")
+
+        # Check that all required scopes are present in the JWT
+        if not all(scope in jwt_scopes for scope in required_scopes):
             raise HTTPException(status_code=403, detail="Permission Denied")
 
         # Validate application and agency UID if required

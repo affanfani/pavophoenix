@@ -1,6 +1,8 @@
 import base64
 import os
 
+from app.api.api_v1.models.quote import QuoteResponseDTO
+
 
 def get_base64_image(file_name):
     script_dir = os.path.dirname(__file__)  # Get the directory of the current script
@@ -42,11 +44,6 @@ mock_quotes = [
     },
 ]
 
-Provider_ShortCode_To_Name = {
-    "stetson": "Stetson Insurance Funding",
-    "agile": "Agile Premium Finance",
-}
-
 
 def format_dollars(amount):
     return f"${amount:.2f}"
@@ -68,20 +65,22 @@ signature_html = f"""
 """
 
 
-def render_finance_option_card(quote):
-    provider_name = Provider_ShortCode_To_Name[quote["providerShortCode"]]
-    provider_image = Provider_ShortCode_To_Image[quote["providerShortCode"]]
+def render_finance_option_card(quote: QuoteResponseDTO):
+    # TODO get the short code based on the full provider name.
+    # Get the provider name from the
+    provider_name = quote.provider_short_name
+    provider_image = Provider_ShortCode_To_Image[provider_name]
 
     html = f"""
         <div style="background-color: white; padding: 1rem; border-radius: 6px; box-shadow: 0px 1px 2px 0px rgba(27, 36, 44, 0.12); margin-bottom: 24px;">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
             <div><img src="{provider_image}" alt="{provider_name}" /></div>
-            <div>Down Payment: {format_dollars(quote['downPayment'])}</div>
+            <div>Down Payment: {format_dollars(quote.quote_terms.due_at_signing)}</div>
           </div>
           <hr />
           <div style="display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding-top: 16px;">
-            <div>Monthly Payment: {format_dollars(quote['monthlyPayment'])}</div>
-            <div>Number of Installments: {quote['numberOfInstallments']}</div>
+            <div>Monthly Payment: {format_dollars(quote.quote_terms.payment_amount)}</div>
+            <div>Number of Installments: {quote.quote_terms.number_of_payments}</div>
           </div>
         </div>
       """
@@ -93,9 +92,24 @@ intro = """<p>Hi,</p>
 <p>Your insurance broker has sent you premium finance options to consider. Please review below and contact your broker.</p>"""
 
 
-def generate_email_content(quotes):
+# Mapping of provider short name based on long name
+provider_short_name_to_long_name = {
+    "stetson": "Stetson Insurance Funding",
+    "agile": "Agile Premium Finance",
+    "capital": "Capital Premium Financing",
+}
+
+provider_long_name_to_short_name = {
+    "Stetson Insurance Funding": "stetson",
+    "Agile Premium Finance": "agile",
+    "Capital Premium Financing": "capital",
+}
+
+
+def generate_email_content(quotes: QuoteResponseDTO):
     subject = "Premium Finance Quotes from your Broker"
     email_content = ""
+    disclaimer = "<p>All quotes subject to review<p/>"
 
     for quote in quotes:
         email_content += render_finance_option_card(quote)
@@ -104,6 +118,7 @@ def generate_email_content(quotes):
         <div style="padding:20px; background-color: #f8f8f8;">
         {intro}
         {email_content}
+        {disclaimer}
         {signature_html}
         </div>"""
 

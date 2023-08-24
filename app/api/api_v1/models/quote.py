@@ -78,6 +78,7 @@ class BaseQuote(base.PavoBase):
 
 class QuoteResponseDTO(BaseQuote, base.DTO):
     provider: Optional[str]
+    provider_short_name: Optional[str]
     quote_terms: Optional[QuoteTermsResponseDTO]
     policies: Optional[list[pq.PolicyQuoteResponseDTO]]
 
@@ -119,6 +120,7 @@ class Quote(BaseQuote):
     def to_dto(self) -> QuoteResponseDTO:
         d = self.dict()
         d["provider"] = self.parameters.provider_name
+        d["provider_short_name"] = self.parameters.provider_short_name
         if self.quote_terms:
             d["quote_terms"] = QuoteTerms.to_dto(self.quote_terms)
         if self.policies:

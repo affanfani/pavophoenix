@@ -3,6 +3,7 @@ from typing import Literal, Optional, Any, Union
 from pydantic import Field, validator, PrivateAttr
 from psycopg.rows import dict_row
 from ksuid import KsuidMs
+
 from app.utils import db
 from ..models import (
     base,
@@ -860,8 +861,9 @@ async def get_agency_uid_from_application_uid(application_uid: str) -> str:
     """
     Does a direct lookup for a single agency_uid from an application_uid.
     """
-    async with db.pool.connection() as conn:
-        async with conn.cursor() as cur:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
+        async with connection.cursor() as cur:
             await cur.execute(
                 """
                 select agency_uid
@@ -877,8 +879,9 @@ async def get_agency_uid_for_application_uid(application_uid: str) -> str:
     """
     Does a direct lookup for a single agency_uid from an application_uid.
     """
-    async with db.pool.connection() as conn:
-        async with conn.cursor() as cur:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
+        async with connection.cursor() as cur:
             await cur.execute(
                 """
                 select agency_uid
@@ -898,8 +901,9 @@ async def get_broker_email_for_application_uid(application_uid: str) -> str:
 
 async def get_insured_uid_for_application_uid(application_uid: str) -> str:
     # get insured uid from self
-    async with db.pool.connection() as conn:
-        async with conn.cursor() as cur:
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
+        async with connection.cursor() as cur:
             await cur.execute(
                 """
                 select insured_uid

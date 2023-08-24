@@ -1,15 +1,53 @@
 # Endpoint that sends all quotes by application uid to the insured.
+import os
 from typing import Any
 from fastapi import APIRouter, Depends
+from fastapi.responses import HTMLResponse
+from app.api.api_v1.models.application import get_insured_uid_for_application_uid
 
+from app.utils.email.email import generate_email_content
+from app.utils.email_queue import SQSMessageSender
+from ..models import quote as qt
 from app.api.api_v1.middleware.jwt import assert_access_conditions
 
 router = APIRouter()
 
 
-@router.post("/")
+# Get quotes by application uuid then send email to insured.
+@router.post("/{uid}")
 async def send_quotes_for_application(
-    uid_dict: dict[str, str],
+    uid: str,
     jwt=Depends(assert_access_conditions(required_scopes=["post:quote"])),
-) -> Any:
-    return {message: "PLACEHOLDER"}
+) -> object:
+    quotes = await qt.get_quotes_by_application_uid(uid)
+    email_html = generate_email_content(quotes)
+
+    # Usage
+    sender_email = "noreply@pavoinsure.com"
+    recipient_email = await get_insured_uid_for_application_uid(uid)
+    subject = "Premium Finance Quotes from your Broker"
+    region_name = "us-east-1"
+    queue_name = os.environ.get("SQS_QUEUE_NAME")
+    # Message body
+    message_body = {
+        "sender_email": sender_email,
+        "recipient_email": recipient_email,
+        "subject": subject,
+        "body_text": email_html,
+    }
+
+    # Message attributes
+    message_attributes = {
+        "MessageType": {"DataType": "String", "StringValue": "Email"},
+        "Priority": {"DataType": "Number", "StringValue": "1"},
+    }
+
+    sqs_sender = SQSMessageSender(region_name)
+    message_id = sqs_sender.send_message(queue_name, message_body, message_attributes)
+
+    if message_id:
+        print("Message sent successfully. Message ID:", message_id)
+    else:
+        print("Failed to send message.")
+
+    return HTMLResponse(content=email_html)
