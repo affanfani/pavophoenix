@@ -25,7 +25,7 @@ async def say_hello(
     # Message body
     message_body = {
         "sender_email": "noreply@pavoinsure.com",
-        "recipient_email": "mukeshsharma24@gmail.com",
+        "recipient_email": "jonahease@gmail.com",
         "subject": "Email from Lambda",
         "body_text": email_html,
     }

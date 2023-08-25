@@ -1,6 +1,7 @@
 from aws_lambda_powertools import Logger, Metrics, Tracer
 from fastapi import APIRouter, Depends
-
+from app.api.api_v1.middleware.jwt import JWT, assert_access_conditions
+from app.utils import io
 from ..models import quote as qt, application as app
 from ..middleware.jwt import assert_access_conditions
 from ....utils import io
@@ -49,6 +50,10 @@ async def get_quote(
     # we will need things like the policy information when we re-submit the quote
     application_uid = await qt.get_application_uid_from_quote_uid(uid)
     application = await app.Application.from_uid(application_uid)
+
+    if application.partner_uid != jwt.iss:
+        throw new Error("JWT issuer does not match quote partner")
+    
     quote = application.get_quote(uid)
     connector_class = io.get_class(
         f"..models.providers.{quote.parameters.provider_short_name}.Connector"
@@ -69,3 +74,7 @@ async def get_quotes_by_application_uid(
 ) -> object:
     quotes = await qt.get_quotes_by_application_uid(uid)
     return quotes
+
+def assert_issuer_matches_quote_partner(jwt: JWT, quote: qt.Quote):
+    if jwt.iss != quote.parameters.quote_partner:
+        raise ValueError("JWT issuer does not match quote partner"

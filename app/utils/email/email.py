@@ -1,7 +1,8 @@
 import base64
 import os
+from typing import List
 
-from app.api.api_v1.models.quote import QuoteResponseDTO
+from app.api.api_v1.models.quote import QuoteResponseDTO, QuoteTermsResponseDTO
 
 
 def get_base64_image(file_name):
@@ -25,23 +26,35 @@ email_svg = """
 </svg>"""
 
 
-mock_quotes = [
-    {
-        "uuid": "12345",
-        "downPayment": 100,
-        "monthlyPayment": 50,
-        "numberOfInstallments": 10,
-        "providerShortCode": "stetson",
-        "displayPosition": 0,
-    },
-    {
-        "uuid": "67890",
-        "downPayment": 200,
-        "monthlyPayment": 40,
-        "numberOfInstallments": 12,
-        "providerShortCode": "agile",
-        "displayPosition": 1,
-    },
+mock_quotes: List[QuoteResponseDTO] = [
+    QuoteResponseDTO(
+        uid="123",
+        provider_short_name="stetson",
+        quote_terms=QuoteTermsResponseDTO(
+            #  fees: Optional[decimal.Decimal] = None
+            #     due_at_signing: decimal.Decimal
+            #     amount_financed: decimal.Decimal
+            #     number_of_payments: int
+            #     payment_amount: decimal.Decimal
+            #     first_payment_due: date
+            due_at_signing=1000.0,
+            payment_amount=100.0,
+            number_of_payments=10,
+            amount_financed=10000.0,
+            first_payment_due="2021-10-01",
+        ),
+    ),
+    QuoteResponseDTO(
+        uid="456",
+        provider_short_name="agile",
+        quote_terms=QuoteTermsResponseDTO(
+            due_at_signing=2000.0,
+            payment_amount=200.0,
+            number_of_payments=10,
+            amount_financed=20000.0,
+            first_payment_due="2021-10-01",
+        ),
+    ),
 ]
 
 

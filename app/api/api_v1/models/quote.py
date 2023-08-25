@@ -4,6 +4,7 @@ from datetime import date
 from pydantic import PrivateAttr, HttpUrl
 from psycopg.rows import dict_row
 from ksuid import KsuidMs
+from app.api.api_v1.middleware.jwt import JWT
 from app.utils import db
 from . import (
     application,
@@ -491,3 +492,10 @@ async def get_insured_email_for_quote_uid(uid: str):
     """
     application_uid = await get_application_uid_from_quote_uid(uid)
     return await application.get_insured_email_for_application_uid(application_uid)
+
+
+async def assert_issuer_matches_quote_partner(jwt: JWT, quote: Quote):
+    # Get get the application that is linked by the quote. Check that the partner_uid on that matches the jwt.iss
+    app = await application.Application.from_uid(quote.application_uid)
+    if app.partner_uid != jwt.iss:
+        raise ValueError("JWT issuer does not match quote partner")

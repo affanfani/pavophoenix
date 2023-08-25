@@ -119,6 +119,9 @@ async def get_application(
 ):
     application = await app.Application.from_uid(uid)
 
+    # Assert that the provider_short_code on the application is the same as provided in the jwt
+    assert_issuer_matches_application_partner(application, jwt)
+
     # TODO MEDIUM-PRIORITY should an async loop be done any differently?
     if application.quotes:
         for quote in application.quotes:
@@ -137,6 +140,16 @@ async def get_application(
     )
 
     return response_with_capital_first
+
+
+def assert_issuer_matches_application_partner(application: app.Application, jwt: JWT):
+    # We throw an unauthorised error if this fails.
+    # We do this because we want to make sure that the application is being accessed by the correct issuer.
+    if application.partner_uid != jwt.iss:
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized",
+        )
 
     # # TODO start building up the response again
     # application_uid = f"app_{KsuidMs()}"
