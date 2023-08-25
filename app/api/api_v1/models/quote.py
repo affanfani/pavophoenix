@@ -7,7 +7,6 @@ from ksuid import KsuidMs
 from app.api.api_v1.middleware.jwt import JWT
 from app.utils import db
 from . import (
-    application,
     base,
     fee,
     quote_parameters as qp,
@@ -474,28 +473,3 @@ async def get_quotes_by_application_uid(
     # First step convert the whole quote to a dto
     quotesDtos = [quote.to_dto() for quote in quotes]
     return quotesDtos
-
-
-async def get_broker_email_for_quote_uid(uid: str):
-    """
-    First get the application_uid stored in the quote record.
-    Then delegate to the application module.
-    """
-    application_uid = await get_application_uid_from_quote_uid(uid)
-    return await application.get_broker_email_for_application_uid(application_uid)
-
-
-async def get_insured_email_for_quote_uid(uid: str):
-    """
-    First get the application_uid stored in the quote record.
-    Then delegate to the application module.
-    """
-    application_uid = await get_application_uid_from_quote_uid(uid)
-    return await application.get_insured_email_for_application_uid(application_uid)
-
-
-async def assert_issuer_matches_quote_partner(jwt: JWT, quote: Quote):
-    # Get get the application that is linked by the quote. Check that the partner_uid on that matches the jwt.iss
-    app = await application.Application.from_uid(quote.application_uid)
-    if app.partner_uid != jwt.iss:
-        raise ValueError("JWT issuer does not match quote partner")

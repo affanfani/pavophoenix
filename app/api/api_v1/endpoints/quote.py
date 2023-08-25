@@ -52,8 +52,8 @@ async def get_quote(
     application = await app.Application.from_uid(application_uid)
 
     if application.partner_uid != jwt.iss:
-        throw new Error("JWT issuer does not match quote partner")
-    
+        raise ValueError("JWT issuer does not match application partner")
+
     quote = application.get_quote(uid)
     connector_class = io.get_class(
         f"..models.providers.{quote.parameters.provider_short_name}.Connector"
@@ -75,6 +75,7 @@ async def get_quotes_by_application_uid(
     quotes = await qt.get_quotes_by_application_uid(uid)
     return quotes
 
+
 def assert_issuer_matches_quote_partner(jwt: JWT, quote: qt.Quote):
     if jwt.iss != quote.parameters.quote_partner:
-        raise ValueError("JWT issuer does not match quote partner"
+        raise ValueError("JWT issuer does not match quote partner")

@@ -9,7 +9,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from aws_lambda_powertools import Metrics, Logger, Tracer
 import jwt
 
-from ..middleware.jwt import assert_access_conditions
+from ..middleware.jwt import JWT, assert_access_conditions
 from ..models import application as app, quote as qt, quote_parameters as qp
 from ....utils import io
 
