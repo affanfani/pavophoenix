@@ -544,6 +544,28 @@ class Policy(BasePolicy):
         return self._new
 
 
+async def get_policy_uids_from_application_uid(
+    application_uid: str,
+) -> list[dict[str, Any]]:
+    """
+    Get all the policy UIDs in the database associated with this application UID.
+    If none exist, returns an empty list.
+    """
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
+            await cursor.execute(
+                """
+                select pol.policy_uid
+                from funnel.policy pol
+                where pol.application_uid = %(application_uid)s;
+                """,
+                {"application_uid": application_uid},
+            )
+            policies = await cursor.fetchall()
+            return [policy["policy_uid"] for policy in policies]
+
+
 async def get_policy_records(application_uid: str) -> list[dict[str, Any]]:
     """
     Get all the policy records in the database associated with this application.

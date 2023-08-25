@@ -1,7 +1,7 @@
-import base64
-import os
-from typing import List
-
+# import os, base64
+# TODO Jonah this import is tricky b/c it's in the utils directory,
+# but it's importing from API v1… which could get us in trouble when we move to v2.
+# we can address later.
 from app.api.api_v1.models.quote import QuoteResponseDTO, QuoteTermsResponseDTO
 
 image_base_url = "https://dev-phoenix-public-assets-b17479cea1.s3.amazonaws.com/"
@@ -27,7 +27,7 @@ Provider_ShortCode_To_Image = {
 email_svg_url = image_base_url + "email.png"
 
 
-mock_quotes: List[QuoteResponseDTO] = [
+mock_quotes: list[QuoteResponseDTO] = [
     QuoteResponseDTO(
         uid="123",
         provider_short_name="stetson",

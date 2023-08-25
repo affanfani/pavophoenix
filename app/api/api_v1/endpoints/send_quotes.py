@@ -1,8 +1,7 @@
 # Endpoint that sends all quotes by application uid to the insured.
 import os
-from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
 
 from ..models.application import get_insured_uid_for_application_uid
@@ -18,8 +17,20 @@ router = APIRouter()
 @router.post("/{uid}")
 async def send_quotes_for_application(
     uid: str,
-    jwt=Depends(assert_access_conditions(required_scopes=["post:send_quotes"])),
+    jwt=Depends(
+        assert_access_conditions(
+            required_scopes=["post:send_quotes"],
+            required_claims=["applicationUID"],
+        )
+    ),
 ) -> object:
+    if uid != jwt.applicationUID:
+        raise HTTPException(
+            status_code=401,
+            detail=f"applicationUID {jwt.applicationUID} in JWT "
+            f"does not match path parameter ({uid})",
+        )
+
     quotes = await qt.get_quotes_by_application_uid(uid)
     email_html = generate_email_content(quotes)
 

@@ -14,11 +14,6 @@ from ..models import application as app, quote as qt, quote_parameters as qp
 from ....utils import io
 
 
-class TokenData(BaseModel):
-    email: Optional[str] = None
-    third_party: Optional[str] = None
-
-
 # Initializing Bearer scheme
 security = HTTPBearer()
 
@@ -33,9 +28,23 @@ router = APIRouter()
 @router.post("/")
 async def post_application(
     application: app.NewApplicationDTO = Body(...),
-    jwt=Depends(assert_access_conditions(required_scopes=["post:application"])),
+    jwt=Depends(
+        assert_access_conditions(
+            required_scopes=["post:application"],
+            required_claims=["agencyUID", "insuredEmail"],
+        )
+    ),
 ) -> app.ApplicationResponseDTO:
     start_time = time.time()
+    if (jwt.agencyUID != application.agency_uid) or (
+        jwt.insuredEmail != application.insured.contact.email
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail=f"agency UID and insured email in JWT ({jwt.agencyUID} and {jwt.insuredEmail}) "
+            f"do not match those in JSON body ({application.agency_uid} and {application.insured.contact.email})",
+        )
+
     logger.info("Received new application:")
     logger.info(application)
 
@@ -68,8 +77,20 @@ async def post_application(
 @router.get("/{uid}")
 async def get_application(
     uid: str,
-    jwt=Depends(assert_access_conditions(required_scopes=["get:application"])),
+    jwt=Depends(
+        assert_access_conditions(
+            required_scopes=["get:application"],
+            required_claims=["applicationUID"],
+        )
+    ),
 ):
+    if jwt.applicationUID != uid:
+        raise HTTPException(
+            status_code=401,
+            detail=f"application UID in JWT ({jwt.applicationUID}) "
+            f"does not match the JSON body ({uid})",
+        )
+
     application = await app.Application.from_uid(uid)
 
     # Assert that the provider_short_code on the application is the same as provided in the jwt

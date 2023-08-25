@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends, status
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, status, HTTPException
+from fastapi.responses import Response, JSONResponse
 
 from ..models import quote as qt
 from ..models.systems import testing
@@ -12,14 +12,28 @@ router = APIRouter()
 @router.post("/")
 async def accept_offer_no_path_parameters(
     uid_dict: dict[str, str],
-    jwt=Depends(assert_access_conditions(required_scopes=["post:quote"])),
+    jwt=Depends(
+        assert_access_conditions(
+            required_scopes=["post:quote"],
+            required_claims=["applicationUID"],
+        )
+    ),
 ):
     """
     Workaround for Dais not yet supporting path parameters.
     """
     assert isinstance(uid_dict, dict), "request is a dictionary"
     assert "uid" in uid_dict, "request dict includes UID"
+
     uid = uid_dict["uid"]
+    authorized_uids = qt.get_quote_uids_from_application_uid(jwt.applicationUID)
+    if uid not in authorized_uids:
+        raise HTTPException(
+            status_code=401,
+            detail=f"applicationUID {jwt.applicationUID} in JWT does not correspond "
+            f"to quoteUID {uid} in JSON request",
+        )
+
     record = await testing.add_agreement_to_db(
         uid, stop_if_accepted=True, return_db_record=True
     )
@@ -37,14 +51,24 @@ async def accept_offer_no_path_parameters(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-from fastapi import status
-from fastapi.responses import JSONResponse
-
-
 @router.post("/{uid}")
 async def accept_offer(
-    uid: str, jwt=Depends(assert_access_conditions(required_scopes=["post:quote"]))
+    uid: str,
+    jwt=Depends(
+        assert_access_conditions(
+            required_scopes=["post:quote"],
+            required_claims=["applicationUID"],
+        )
+    ),
 ):
+    authorized_uids = qt.get_quote_uids_from_application_uid(jwt.applicationUID)
+    if uid not in authorized_uids:
+        raise HTTPException(
+            status_code=401,
+            detail=f"applicationUID {jwt.applicationUID} in JWT "
+            f"does not correspond to quoteUID {uid} from path parameter",
+        )
+
     record = await testing.add_agreement_to_db(
         uid, stop_if_accepted=True, return_db_record=True
     )

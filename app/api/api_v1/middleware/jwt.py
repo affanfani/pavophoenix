@@ -1,5 +1,5 @@
 import os
-from typing import List, Optional
+from typing import Optional
 
 import jwt
 from pydantic import BaseModel
@@ -15,8 +15,9 @@ class JWT(BaseModel):
     scope: str  # scope of the token
     # Might not be used for now as we dont have a way of persisting this.
     # jti: str  # unique identifier for the token
-    # https://pavoinsure.com/partnerAgencyID is the partner agency ID
-    partnerAgencyID: Optional[str]
+    # https://pavoinsure.com/agencyContactEmail is the partner agency ID
+    agencyContactEmail: Optional[str]
+    agencyUID: Optional[str]
     insuredEmail: Optional[str]
     applicationUID: Optional[str]
 
@@ -52,7 +53,8 @@ def decode_jwt(token: str) -> JWT:
             nbf=payload["nbf"],
             iat=payload["iat"],
             scope=payload["scope"],
-            partnerAgencyID=payload.get("https://pavoinsure.com/partnerAgencyID"),
+            agencyUID=payload.get("https://pavoinsure.com/agencyUID"),
+            agencyContactEmail=payload.get("https://pavoinsure.com/agencyContactEmail"),
             insuredEmail=payload.get("https://pavoinsure.com/insuredEmail"),
             applicationUID=payload.get("https://pavoinsure.com/applicationUID"),
         )
@@ -80,7 +82,10 @@ def get_jwt_token(request: Request) -> JWT:
 
 
 # Layers on top of the get_jwt_token function to provide access control
-def assert_access_conditions(required_scopes: List[str], require_uids: bool = False):
+def assert_access_conditions(
+    required_scopes: list[str],
+    required_claims: Optional[list[str]] = [],
+):
     def inner(jwt: JWT = Depends(get_jwt_token)):
         # Split the JWT scopes into a list
         jwt_scopes = jwt.scope.split(" ")
@@ -90,9 +95,16 @@ def assert_access_conditions(required_scopes: List[str], require_uids: bool = Fa
             raise HTTPException(status_code=403, detail="Permission Denied")
 
         # Validate application and agency UID if required
-        if require_uids and not (jwt.applicationUID and jwt.partnerAgencyID):
-            raise HTTPException(status_code=400, detail="UIDs are required")
-
+        for claim in required_claims:
+            try:
+                val = getattr(jwt, claim)
+            except AttributeError as e:
+                raise Exception(f"attribute {claim} not part of the JWT model") from e
+            if val is None:
+                claims_string = ", ".join(required_claims)
+                raise HTTPException(
+                    status_code=400, detail=f"JWT requires {claims_string} claim(s)"
+                )
         return jwt
 
     return inner

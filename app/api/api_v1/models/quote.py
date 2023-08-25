@@ -423,6 +423,28 @@ async def get_agreements(quote_uid: str) -> Agreements:
     return Agreements()
 
 
+async def get_quote_uids_from_application_uid(
+    application_uid: str,
+) -> list[dict[str, Any]]:
+    """
+    Get all the quote UIDs in the database associated with this application UID.
+    If none exist, returns an empty list.
+    """
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
+            await cursor.execute(
+                """
+                select qt.quote_uid
+                from funnel.quote qt
+                where qt.application_uid = %(application_uid)s;
+                """,
+                {"application_uid": application_uid},
+            )
+            quotes = await cursor.fetchall()
+            return [quote["quote_uid"] for quote in quotes]
+
+
 async def get_quote_records(application_uid: str) -> list[dict[str, Any]]:
     """
     Get all the quote records in the database associated with this application.
