@@ -69,6 +69,7 @@ def get_jwt_token(request: Request) -> JWT:
     auth_token = request.headers.get("Authorization")
 
     if not auth_token or "bearer" not in auth_token.lower():
+        print("Bearer token missing or malformed.")
         raise HTTPException(
             status_code=401,
             detail="Bearer token missing or malformed.",

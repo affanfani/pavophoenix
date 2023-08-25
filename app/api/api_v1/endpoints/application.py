@@ -14,22 +14,6 @@ from ..models import application as app, quote as qt, quote_parameters as qp
 from ....utils import io
 
 
-public_key = """-----BEGIN PUBLIC KEY-----
-MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA24hi+YJXPt3yEUCVwMe4
-DgLhUKVII4mKzQytD+Wnavu/rEsq0VXuc6DkUwUFrHBeO+sSL3A+23NYVOnDYyIP
-We858z1iE+ZK2PusbFYumAfvLTs/bYS33NE8k6AV7zrBFEIvFgDwD6VpXo4tWfsN
-/aGOSL4rmNucWYWku5qzGkbDx1IC8Hteu8QpEnMuiXOi3qyAmDYztf581NHBBP16
-AA1zds2RB3Ro2xfXsrs+VeLq53I30PQhkNW7PNuZ7m8Lt77ASdtWjSQW5EQZZ5iu
-a4eiEU/1/97mSkjAE8WGWhDEymglC2izx00AU7qnLrrHBmKz4K1dqkaghIzdIeQL
-ZBSjCDVix8/t3pD03Y51gtDJsJ6XW+jDdsqV0q6wsyDHdYDjZ4HgGm8qpaKfiGbr
-FxBC7z04oo65hyo2iqUG1Y/oGehVetlBaq0IqJTy+MvZiF3GXNE+am8z14E99Rin
-c32lfnf53O1rgVQftIZXK/jNK40SNQPdX7P5gDOY+JUljTfcPSZkPVKF4XRDY6cZ
-ZjLxtE1F8Jg10qG4ptcVvKwHjHTb8G1CHUli9pgsnmE0FO2ojS8XrkAzmENyzrHx
-lE4FWH9+Zo+zw5DCOX5hdJUS1P0Vl0oqR5d/3Ipt7s7HuRKyJEFtKDtSXXFD7Sij
-CPvSnhokd0AkrYGkgNmlTx0CAwEAAQ==
------END PUBLIC KEY-----"""
-
-
 class TokenData(BaseModel):
     email: Optional[str] = None
     third_party: Optional[str] = None
@@ -37,37 +21,6 @@ class TokenData(BaseModel):
 
 # Initializing Bearer scheme
 security = HTTPBearer()
-
-
-def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    try:
-        payload = jwt.decode(credentials.credentials, public_key, algorithms=["RS256"])
-        email: str = payload.get("email")
-        third_party: str = payload.get("third_party")
-        if email is None or third_party is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Could not validate credentials",
-            )
-            # raise credentials_exception
-        token_data = TokenData(email=email, third_party=third_party)
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Signature has expired",
-        )
-    except jwt.InvalidTokenError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token or does not match the given payload",
-        )
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Unable to validate credentials",
-        )
-    return token_data
-
 
 # Set up logger
 logger = Logger(level="INFO")

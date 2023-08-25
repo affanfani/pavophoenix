@@ -22,6 +22,7 @@ pavo_img_url = image_base_url + "pavo.png"
 Provider_ShortCode_To_Image = {
     "stetson": image_base_url + "stetson.png",
     "agile": image_base_url + "agile.png",
+    "capital": image_base_url + "capital.png",
 }
 email_svg_url = image_base_url + "email.png"
 
@@ -59,7 +60,7 @@ mock_quotes: List[QuoteResponseDTO] = [
 
 
 def format_dollars(amount):
-    return f"${amount:.2f}"
+    return f"${amount:,.2f}"
 
 
 signature_html = f"""
@@ -94,8 +95,12 @@ def render_finance_option_card(quote: QuoteResponseDTO):
             </table>
           <hr />
           <div style="display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding-top: 16px;">
-            <div>Monthly Payment: {format_dollars(quote.quote_terms.payment_amount)}</div>
-            <div>Number of Installments: {quote.quote_terms.number_of_payments}</div>
+            <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 1rem;">
+            <tr>
+            <td>Monthly Payment: {format_dollars(quote.quote_terms.payment_amount)}</td>
+            <td align="right">Number of Installments: {quote.quote_terms.number_of_payments}</td>
+            </tr>
+            </table>
           </div>
         </div>
       """
