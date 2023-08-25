@@ -4,26 +4,26 @@ from typing import List
 
 from app.api.api_v1.models.quote import QuoteResponseDTO, QuoteTermsResponseDTO
 
-
-def get_base64_image(file_name):
-    script_dir = os.path.dirname(__file__)  # Get the directory of the current script
-    image_path = os.path.join(
-        script_dir, "./images", file_name
-    )  # Build the path to the image
-    with open(image_path, "rb") as file:
-        encoded_string = base64.b64encode(file.read()).decode()
-        return f"data:image/png;base64,{encoded_string}"
+image_base_url = "https://dev-phoenix-public-assets-b17479cea1.s3.amazonaws.com/"
 
 
-pavo_base64_image = get_base64_image("pavo.png")
+# def get_base64_image(file_name):
+#     script_dir = os.path.dirname(__file__)  # Get the directory of the current script
+#     image_path = os.path.join(
+#         script_dir, "./images", file_name
+#     )  # Build the path to the image
+#     with open(image_path, "rb") as file:
+#         encoded_string = base64.b64encode(file.read()).decode()
+#         return f"data:image/png;base64,{encoded_string}"
+
+
+# pavo_base64_image = get_base64_image("pavo.png")
+pavo_img_url = image_base_url + "pavo.png"
 Provider_ShortCode_To_Image = {
-    "stetson": get_base64_image("stetson.png"),
-    "agile": get_base64_image("agile.png"),
+    "stetson": image_base_url + "stetson.png",
+    "agile": image_base_url + "agile.png",
 }
-email_svg = """
-<svg width="24px" height="24px" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path fill-rule="evenodd" clip-rule="evenodd" d="M3.75 5.25L3 6V18L3.75 18.75H20.25L21 18V6L20.25 5.25H3.75ZM4.5 7.6955V17.25H19.5V7.69525L11.9999 14.5136L4.5 7.6955ZM18.3099 6.75H5.68986L11.9999 12.4864L18.3099 6.75Z" fill="#080341"/>
-</svg>"""
+email_svg_url = image_base_url + "email.png"
 
 
 mock_quotes: List[QuoteResponseDTO] = [
@@ -64,14 +64,14 @@ def format_dollars(amount):
 
 signature_html = f"""
 <div style="display: flex; align-items: center;">
-  <img src="{pavo_base64_image}" alt="Pavo Logo" style="width: 80px; margin-right: 10px;" />
+  <img src="{pavo_img_url}" alt="Pavo Logo" style="width: 80px; margin-right: 10px;" />
   <div>
     <p>Thank you,</p>
     <p>Pavo Insurance Solutions</p>
     <hr />
     <div style="display: flex; align-items: center;">
-    {email_svg}
-    <p style="padding-left:8px"> hello@pavoinsure.com</p>
+    <img src="{email_svg_url}" alt="Email Icon"  style="width:20px; height:16px; margin-right: 10px; align-self: center;" />
+    <p style="margin: 0; align-self: center;"> hello@pavoinsure.com</p>
     </div>
   </div>
 </div>
@@ -86,10 +86,12 @@ def render_finance_option_card(quote: QuoteResponseDTO):
 
     html = f"""
         <div style="background-color: white; padding: 1rem; border-radius: 6px; box-shadow: 0px 1px 2px 0px rgba(27, 36, 44, 0.12); margin-bottom: 24px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
-            <div><img src="{provider_image}" alt="{provider_name}" /></div>
-            <div>Down Payment: {format_dollars(quote.quote_terms.due_at_signing)}</div>
-          </div>
+          <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 1rem;">
+            <tr>
+            <td><img src="{provider_image}" alt="{provider_name}" /></td>
+            <td align="right">Down Payment: {format_dollars(quote.quote_terms.due_at_signing)}</td>
+            </tr>
+            </table>
           <hr />
           <div style="display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding-top: 16px;">
             <div>Monthly Payment: {format_dollars(quote.quote_terms.payment_amount)}</div>
@@ -128,7 +130,7 @@ def generate_email_content(quotes: QuoteResponseDTO):
         email_content += render_finance_option_card(quote)
 
     email_content = f"""
-        <div style="padding:20px; background-color: #f8f8f8;">
+        <div style="padding:20px; background-color: #f8f8f8; max-width: 500px;">
         {intro}
         {email_content}
         {disclaimer}
