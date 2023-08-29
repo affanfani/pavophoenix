@@ -4,7 +4,7 @@ import time, os
 from typing import Optional, Any, Literal, Generator
 import decimal, re, json
 from datetime import datetime, date
-from pathlib import Path
+from pathlib import Path  # used in commented code, for logging locally
 from pydantic import PrivateAttr
 from lxml import etree
 from zeep import xsd, helpers, Plugin, AsyncClient
@@ -34,62 +34,7 @@ class NotFoundError(Exception):
     pass
 
 
-class Base(base.PavoBase):
-    def for_xml(self):
-        # loosely inspired by base.PavoBase.to_record() and pydantic.BaseModel.dict()
-        # meant to be used recursively over a sprawling nested object
-        # NOTE to use it, all you need to do is populate the list under def required(self)
-        # with the keys that zeep says cannot be skipped
-        return dict(self.__xmlish_items())
-
-    def __xmlish_items(self) -> Generator:
-        """
-        Generate key-value pairs for `for_xml()`.
-        """
-        for k, v in dict(self).items():
-            if v is None:
-                if k in self.required:
-                    # if it's missing but required for zeep XML validation,
-                    # set it to zeep's xsd.SkipValue constant,
-                    # which was intended for exactly this scenario
-                    yield k, xsd.SkipValue
-                else:
-                    # otherwise just skip it
-                    # no need to gum up our XML requests
-                    continue
-            elif isinstance(v, Base):
-                yield k, v.for_xml()
-            elif isinstance(v, list):
-                yield k, list(Base.__list_for_xml(v))
-            elif isinstance(v, date):
-                yield k, str(v)
-            else:
-                # TODO QUESTION any other type conversions like that?
-                yield k, v
-
-    @classmethod
-    def __list_for_xml(cls, obj: list) -> Generator:
-        """
-        Helper for `__xmlish_items()` for `for_xml()`,
-        for when the value in question is a list,
-        which may have Base elements in it or may not.
-        """
-        for item in obj:
-            if isinstance(item, Base):
-                yield item.for_xml()
-            else:
-                yield item
-
-    @property
-    def required(self):
-        return []
-
-    @classmethod
-    def get_classes(cls):
-        return {}
-
-
-class LoginDTO(Base):
+class LoginDTO(base.XMLBase):
     FirstName: Optional[str]
     LastName: Optional[str]
     Email: Optional[str]
@@ -103,7 +48,7 @@ class LoginDTO(Base):
         return ["UserID"]
 
 
-class AuthHeaderDTO(Base):
+class AuthHeaderDTO(base.XMLBase):
     """
     If subclassing AuthHeaderDTO, also subclass Data with this snippet:
         @classmethod
@@ -169,7 +114,7 @@ class AuthHeaderDTO(Base):
         return ["SiteID", "LogImport"]
 
 
-class BaseCompanyDTO(Base):
+class BaseCompanyDTO(base.XMLBase):
     TerritoryID: Optional[int]
     Name: Optional[str]
     SearchCode: Optional[str]
@@ -448,7 +393,7 @@ class AgencyDTO(BaseCompanyDTO):
         return classes
 
 
-class InsuredDTO(Base):
+class InsuredDTO(base.XMLBase):
     """
     If subclassing InsuredDTO, also subclass QuoteDTO with this snippet:
         @classmethod
@@ -543,7 +488,7 @@ class InsuredDTO(Base):
         ]
 
 
-class PolicyDTO(Base):
+class PolicyDTO(base.XMLBase):
     """
     If subclassing PolicyDTO, also subclass QuoteDTO with this snippet:
         @classmethod
@@ -814,11 +759,11 @@ class PolicyDTO(Base):
         return classes
 
 
-class ArrayOfPolicyDTO(Base):
+class ArrayOfPolicyDTO(base.XMLBase):
     Policy: list[PolicyDTO]
 
 
-class QuoteDTO(Base):
+class QuoteDTO(base.XMLBase):
     """
     If subclassing QuoteDTO, also subclass Data with this snippet:
         @classmethod
@@ -967,7 +912,7 @@ class QuoteDTO(Base):
         return classes
 
 
-class ErrorDTO(Base):
+class ErrorDTO(base.XMLBase):
     PolicyID: Optional[int]
     ErrorCode: Optional[
         Literal[
@@ -1069,11 +1014,11 @@ class ErrorDTO(Base):
     ]
 
 
-class ArrayOfErrorDTO(Base):
+class ArrayOfErrorDTO(base.XMLBase):
     Error: list[ErrorDTO]
 
 
-class QuoteResponseDTO(Base):
+class QuoteResponseDTO(base.XMLBase):
     """
     If subclassing QuoteResponseDTO, also subclass Connector with this snippet:
         @classmethod
@@ -1092,7 +1037,7 @@ class QuoteResponseDTO(Base):
     Quote: Optional[QuoteDTO]
 
 
-class Data(Base):
+class Data(base.XMLBase):
     """
     If subclassing Data, also override get_classes() when you subclass Connector, like so:
         @classmethod

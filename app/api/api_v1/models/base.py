@@ -2,7 +2,7 @@ import json, os
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Union, Generator
-from pathlib import Path
+from pathlib import Path  # used in commented code, for logging locally
 from pydantic import BaseModel
 from zeep.xsd import SkipValue
 from aws_lambda_powertools import Metrics, Logger, Tracer
@@ -128,6 +128,62 @@ class DTO(PavoBase):
 #             return json.JSONEncoder.default(self, o)
 # and then instead of self.json()...
 #     json.dumps(self, cls=DBEncoder)
+
+
+class XMLBase(PavoBase):
+    def for_xml(self):
+        # loosely inspired by base.PavoBase.to_record() and pydantic.BaseModel.dict()
+        # meant to be used recursively over a sprawling nested object
+        # NOTE to use it for a given subclass, all you need to do
+        # is populate the list under `def required(self)`
+        # with the keys that zeep says cannot be skipped (i.e. they're technically required)
+        return dict(self.__xmlish_items())
+
+    def __xmlish_items(self) -> Generator:
+        """
+        Generate key-value pairs for `for_xml()`.
+        """
+        for k, v in dict(self).items():
+            if v is None:
+                if k in self.required:
+                    # if it's missing but required for zeep XML validation,
+                    # set it to zeep's SkipValue constant,
+                    # which was intended for exactly this scenario
+                    yield k, SkipValue
+                else:
+                    # otherwise just skip it
+                    # no need to gum up our XML requests
+                    continue
+            elif isinstance(v, XMLBase):
+                yield k, v.for_xml()
+            elif isinstance(v, list):
+                yield k, list(XMLBase.__list_for_xml(v))
+            elif isinstance(v, date):
+                yield k, str(v)
+            else:
+                # TODO QUESTION any other type conversions like that?
+                yield k, v
+
+    @classmethod
+    def __list_for_xml(cls, obj: list) -> Generator:
+        """
+        Helper for `__xmlish_items()` for `for_xml()`,
+        for when the value in question is a list,
+        which may have Base elements in it or may not.
+        """
+        for item in obj:
+            if isinstance(item, XMLBase):
+                yield item.for_xml()
+            else:
+                yield item
+
+    @property
+    def required(self):
+        return []
+
+    @classmethod
+    def get_classes(cls):
+        return {}
 
 
 class FixJSON(json.JSONEncoder):
