@@ -1,9 +1,9 @@
 from fastapi import HTTPException
 from psycopg.rows import dict_row
-from phoenix.app.api.api_v1.models.carrier import CarrierDTO
-from app.utils import db
 from ksuid import KsuidMs
-from typing import Dict, Optional, Any
+
+from ..models.carrier import CarrierDTO
+from ....utils import db
 
 
 def save_carrier():

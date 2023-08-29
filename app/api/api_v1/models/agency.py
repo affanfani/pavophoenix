@@ -2,8 +2,9 @@ from typing import Optional, Any
 from pydantic import PrivateAttr, Field
 from ksuid import KsuidMs
 from psycopg.rows import dict_row
-from app.utils import db
+
 from . import base, address, contact
+from ....utils import db
 
 
 # TODO why are Agency, NewAgencyDTO, and ResponseAgencyDTO not subclasses of BaseAgency? 🤔

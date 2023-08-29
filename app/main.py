@@ -1,11 +1,12 @@
 import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
-from app.api.api_v1.api import router as api_router
-from app.utils import db
 from aws_lambda_powertools import Metrics, Logger, Tracer
-from app.utils import params
+
+from .api.api_v1.api import router as api_router
+from .utils import params
 
 # Set up logger
 logger = Logger(level="INFO")

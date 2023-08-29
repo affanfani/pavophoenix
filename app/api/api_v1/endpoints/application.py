@@ -1,73 +1,21 @@
 import asyncio
 import time
-from fastapi import APIRouter
-from fastapi.params import Body
-from ..models import application as app, quote as qt, quote_parameters as qp
-from app.utils import io
-from aws_lambda_powertools import Metrics, Logger, Tracer
-
-from fastapi import HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from fastapi import Depends
-from pydantic import BaseModel
 from typing import Optional
+
+from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi.params import Body
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from aws_lambda_powertools import Metrics, Logger, Tracer
 import jwt
 
-
-public_key = """-----BEGIN PUBLIC KEY-----
-MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA24hi+YJXPt3yEUCVwMe4
-DgLhUKVII4mKzQytD+Wnavu/rEsq0VXuc6DkUwUFrHBeO+sSL3A+23NYVOnDYyIP
-We858z1iE+ZK2PusbFYumAfvLTs/bYS33NE8k6AV7zrBFEIvFgDwD6VpXo4tWfsN
-/aGOSL4rmNucWYWku5qzGkbDx1IC8Hteu8QpEnMuiXOi3qyAmDYztf581NHBBP16
-AA1zds2RB3Ro2xfXsrs+VeLq53I30PQhkNW7PNuZ7m8Lt77ASdtWjSQW5EQZZ5iu
-a4eiEU/1/97mSkjAE8WGWhDEymglC2izx00AU7qnLrrHBmKz4K1dqkaghIzdIeQL
-ZBSjCDVix8/t3pD03Y51gtDJsJ6XW+jDdsqV0q6wsyDHdYDjZ4HgGm8qpaKfiGbr
-FxBC7z04oo65hyo2iqUG1Y/oGehVetlBaq0IqJTy+MvZiF3GXNE+am8z14E99Rin
-c32lfnf53O1rgVQftIZXK/jNK40SNQPdX7P5gDOY+JUljTfcPSZkPVKF4XRDY6cZ
-ZjLxtE1F8Jg10qG4ptcVvKwHjHTb8G1CHUli9pgsnmE0FO2ojS8XrkAzmENyzrHx
-lE4FWH9+Zo+zw5DCOX5hdJUS1P0Vl0oqR5d/3Ipt7s7HuRKyJEFtKDtSXXFD7Sij
-CPvSnhokd0AkrYGkgNmlTx0CAwEAAQ==
------END PUBLIC KEY-----"""
-
-
-class TokenData(BaseModel):
-    email: Optional[str] = None
-    third_party: Optional[str] = None
+from ..middleware.jwt import JWT, assert_access_conditions
+from ..models import application as app, quote as qt, quote_parameters as qp
+from ....utils import io
 
 
 # Initializing Bearer scheme
 security = HTTPBearer()
-
-
-def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    try:
-        payload = jwt.decode(credentials.credentials, public_key, algorithms=["RS256"])
-        email: str = payload.get("email")
-        third_party: str = payload.get("third_party")
-        if email is None or third_party is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Could not validate credentials",
-            )
-            # raise credentials_exception
-        token_data = TokenData(email=email, third_party=third_party)
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Signature has expired",
-        )
-    except jwt.InvalidTokenError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token or does not match the given payload",
-        )
-    except Exception:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Unable to validate credentials",
-        )
-    return token_data
-
 
 # Set up logger
 logger = Logger(level="INFO")
@@ -76,22 +24,27 @@ metrics = Metrics()
 
 router = APIRouter()
 
-# All response here can be the same.
-
-# BENJAMIN all of these are somewhat based on the minimum I know i will get from the sample send-application-request
-# That you defined. This is most apparent in the policy.
-# This is simply because otherwise there are an overwhelming amount of fields attached
-# TODO also alias all the things to make casing consistent.
-# I was moving VERY fast through here so unfortunately some little things like that have been left by the way side to
-# Priorities trying to get this thing working for now.
-
 
 @router.post("/")
 async def post_application(
     application: app.NewApplicationDTO = Body(...),
-    # token: TokenData = Depends(verify_token),
+    jwt=Depends(
+        assert_access_conditions(
+            required_scopes=["post:application"],
+            required_claims=["agencyUID", "insuredEmail"],
+        )
+    ),
 ) -> app.ApplicationResponseDTO:
     start_time = time.time()
+    if (jwt.agencyUID != application.agency_uid) or (
+        jwt.insuredEmail != application.insured.contact.email
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail=f"agency UID and insured email in JWT ({jwt.agencyUID} and {jwt.insuredEmail}) "
+            f"do not match those in JSON body ({application.agency_uid} and {application.insured.contact.email})",
+        )
+
     logger.info("Received new application:")
     logger.info(application)
 
@@ -122,8 +75,26 @@ async def post_application(
 
 
 @router.get("/{uid}")
-async def get_application(uid: str):
+async def get_application(
+    uid: str,
+    jwt=Depends(
+        assert_access_conditions(
+            required_scopes=["get:application"],
+            required_claims=["applicationUID"],
+        )
+    ),
+):
+    if jwt.applicationUID != uid:
+        raise HTTPException(
+            status_code=401,
+            detail=f"application UID in JWT ({jwt.applicationUID}) "
+            f"does not match the JSON body ({uid})",
+        )
+
     application = await app.Application.from_uid(uid)
+
+    # Assert that the provider_short_code on the application is the same as provided in the jwt
+    assert_issuer_matches_application_partner(application, jwt)
 
     # TODO MEDIUM-PRIORITY should an async loop be done any differently?
     if application.quotes:
@@ -143,6 +114,16 @@ async def get_application(uid: str):
     )
 
     return response_with_capital_first
+
+
+def assert_issuer_matches_application_partner(application: app.Application, jwt: JWT):
+    # We throw an unauthorised error if this fails.
+    # We do this because we want to make sure that the application is being accessed by the correct issuer.
+    if application.partner_uid != jwt.iss:
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized",
+        )
 
     # # TODO start building up the response again
     # application_uid = f"app_{KsuidMs()}"

@@ -1,8 +1,9 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
+
 from ..models import policy as pol
+from ..middleware.jwt import assert_access_conditions
 
 router = APIRouter()
-
 
 # @router.get("/{uid}")
 # async def get_policy(uid: str) -> ResponsePolicy:
@@ -16,12 +17,26 @@ router = APIRouter()
 @router.patch("/")
 async def patch_policy_no_path_parameters(
     policy: pol.PatchPolicyDTO,
+    jwt=Depends(
+        assert_access_conditions(
+            required_scopes=["patch:policy"],
+            required_claims=["applicationUID"],
+        )
+    ),
 ) -> pol.PolicyResponseDTO:
     """
     Workaround for Dais not yet supporting path parameters.
     """
     if not policy.uid:
         raise ValueError("must include policy UID")
+    authorized_uids = pol.get_policy_uids_from_application_uid(jwt.applicationUID)
+    if policy.uid not in authorized_uids:
+        raise HTTPException(
+            status_code=401,
+            detail=f"applicationUID {jwt.applicationUID} in JWT "
+            f"does not correspond to policyUID {policy.uid} from JSON request body",
+        )
+
     if policy.is_only_policy_number:
         # TODO SOON we need a manual workaround for this case
         # or automated in another way from re-submitting the quote
@@ -38,8 +53,27 @@ async def patch_policy_no_path_parameters(
     return response
 
 
+# TODO consider using /bind endpoint instead for adding policy number (policy.is_only_policy_number).
+# generally, other PATCH requests are done by the embed and should be scoped to the entire application.
+# however, policy bind requests may be outside the embed and, if so, should be scoped to the policy.
 @router.patch("/{uid}")
-async def patch_policy(uid: str, policy: pol.PatchPolicyDTO) -> pol.PolicyResponseDTO:
+async def patch_policy(
+    uid: str,
+    policy: pol.PatchPolicyDTO,
+    jwt=Depends(
+        assert_access_conditions(
+            required_scopes=["patch:policy"],
+            required_claims=["applicationUID"],
+        )
+    ),
+) -> pol.PolicyResponseDTO:
+    authorized_uids = pol.get_policy_uids_from_application_uid(jwt.applicationUID)
+    if uid not in authorized_uids:
+        raise HTTPException(
+            status_code=401,
+            detail=f"applicationUID {jwt.applicationUID} in JWT "
+            f"does not correspond to policyUID {uid} from path parameter",
+        )
     if policy.is_only_policy_number:
         # TODO SOON we need a manual workaround for this case
         # or automated in another way from re-submitting the quote

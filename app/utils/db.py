@@ -1,4 +1,5 @@
 import asyncio
+import os
 from typing import Iterable, Optional
 
 from psycopg import sql
@@ -35,13 +36,16 @@ class DatabaseUtil:
             return cls.pool
 
         parameters = ["dbUser", "dbPassword", "dbHost"]
-        dbParams = await params.get_parameters(parameters)
-        assert set(parameters) == set(
-            dbParams
-        ), "able to retrieve all database connection parameters"
+        dbUser = os.environ.get("DB_USER")
+        dbPassword = os.environ.get("DB_PASSWORD")
+        dbHost = os.environ.get("DB_HOST")
+        # Assert all the above where set
+        assert all(
+            [dbUser, dbPassword, dbHost]
+        ), f"Missing one or more of the following parameters: {parameters}"
 
         cls.pool = AsyncConnectionPool(
-            f"postgresql://{dbParams['dbUser']}:{dbParams['dbPassword']}@{dbParams['dbHost']}:5432",
+            f"postgresql://{dbUser}:{dbPassword}@{dbHost}:5432",
             open=False,
         )
         await cls.pool.open()

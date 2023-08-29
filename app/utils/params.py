@@ -1,4 +1,5 @@
-import os, re
+import os
+import re
 from typing import Optional, Any
 from aws_lambda_powertools import Logger
 from aws_lambda_powertools.utilities import parameters

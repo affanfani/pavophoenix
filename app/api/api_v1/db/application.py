@@ -1,9 +1,7 @@
-from typing import Dict, Optional, List
-import json
-from typing import Any, Optional
 from ksuid import KsuidMs
-from app.utils import db
 from psycopg.rows import dict_row
+
+from ....utils import db
 
 
 def create_application_in_db_required_fields_only(application: any) -> str:

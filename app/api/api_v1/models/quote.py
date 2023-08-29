@@ -4,9 +4,9 @@ from datetime import date
 from pydantic import PrivateAttr, HttpUrl
 from psycopg.rows import dict_row
 from ksuid import KsuidMs
+from app.api.api_v1.middleware.jwt import JWT
 from app.utils import db
 from . import (
-    application,
     base,
     fee,
     quote_parameters as qp,
@@ -78,6 +78,7 @@ class BaseQuote(base.PavoBase):
 
 class QuoteResponseDTO(BaseQuote, base.DTO):
     provider: Optional[str]
+    provider_short_name: Optional[str]
     quote_terms: Optional[QuoteTermsResponseDTO]
     policies: Optional[list[pq.PolicyQuoteResponseDTO]]
 
@@ -119,6 +120,7 @@ class Quote(BaseQuote):
     def to_dto(self) -> QuoteResponseDTO:
         d = self.dict()
         d["provider"] = self.parameters.provider_name
+        d["provider_short_name"] = self.parameters.provider_short_name
         if self.quote_terms:
             d["quote_terms"] = QuoteTerms.to_dto(self.quote_terms)
         if self.policies:
@@ -421,6 +423,28 @@ async def get_agreements(quote_uid: str) -> Agreements:
     return Agreements()
 
 
+async def get_quote_uids_from_application_uid(
+    application_uid: str,
+) -> list[dict[str, Any]]:
+    """
+    Get all the quote UIDs in the database associated with this application UID.
+    If none exist, returns an empty list.
+    """
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
+            await cursor.execute(
+                """
+                select qt.quote_uid
+                from funnel.quote qt
+                where qt.application_uid = %(application_uid)s;
+                """,
+                {"application_uid": application_uid},
+            )
+            quotes = await cursor.fetchall()
+            return [quote["quote_uid"] for quote in quotes]
+
+
 async def get_quote_records(application_uid: str) -> list[dict[str, Any]]:
     """
     Get all the quote records in the database associated with this application.
@@ -471,21 +495,3 @@ async def get_quotes_by_application_uid(
     # First step convert the whole quote to a dto
     quotesDtos = [quote.to_dto() for quote in quotes]
     return quotesDtos
-
-
-async def get_broker_email_for_quote_uid(uid: str):
-    """
-    First get the application_uid stored in the quote record.
-    Then delegate to the application module.
-    """
-    application_uid = await get_application_uid_from_quote_uid(uid)
-    return await application.get_broker_email_for_application_uid(application_uid)
-
-
-async def get_insured_email_for_quote_uid(uid: str):
-    """
-    First get the application_uid stored in the quote record.
-    Then delegate to the application module.
-    """
-    application_uid = await get_application_uid_from_quote_uid(uid)
-    return await application.get_insured_email_for_application_uid(application_uid)

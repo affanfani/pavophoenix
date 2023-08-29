@@ -1,10 +1,12 @@
 from typing import Optional, Any, Union, Literal
-from pydantic import validator, PrivateAttr
+
+from pydantic import PrivateAttr
 from fastapi import HTTPException
 from ksuid import KsuidMs
 from psycopg import sql
 from psycopg.rows import dict_row
-from app.utils import db
+
+from ....utils import db
 from . import base, address, contact
 
 
