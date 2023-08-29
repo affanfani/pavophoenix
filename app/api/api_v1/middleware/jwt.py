@@ -64,7 +64,7 @@ def decode_jwt(token: str) -> JWT:
         raise HTTPException(status_code=401, detail="Token has expired")
     except jwt.PyJWTError as e:
         print("Details: ", e)
-        raise HTTPException(status_code=401, detail="Token is invalid")
+        raise HTTPException(status_code=401, detail="Token is invalid ${e}")
 
 
 def get_jwt_token(request: Request) -> JWT:
