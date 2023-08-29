@@ -2,7 +2,7 @@
 # for some reason I couldn't get the imports to work
 import time, os
 from typing import Optional, Any, Literal, Generator
-import decimal, re, json
+import decimal, json
 from datetime import datetime, date
 from pathlib import Path  # used in commented code, for logging locally
 from pydantic import PrivateAttr
@@ -1106,7 +1106,7 @@ class Connector:
             else "secure.financepro.net"
         )
         self.url = f"https://{domain}/financepro/webservices/QuoteService.asmx?wsdl"
-        self.patch = PatchXml()
+        self.patch = base.PatchXml()
         self.client = AsyncClient(wsdl=self.url, plugins=[self.patch])
         self.service_values = {"bind": "QuoteService", "to": "QuoteServiceSoap12"}
         self.service = self.client.bind(
@@ -1156,7 +1156,7 @@ class Connector:
                 **self.data.quote_request_params
             )
         except Exception as e:
-            # Specifically log which provider we are dealing with and then bass the exception up the chain
+            # Specifically log which provider we are dealing with and then pass the exception up the chain
             logger.error(
                 f"Error with provider {self.data.quote.parameters.provider_short_name}"
             )
@@ -1327,37 +1327,3 @@ async def update_agency_search_code(
                 },
             )
     return
-
-
-class PatchXml(Plugin):
-    """
-    A Zeep plugin that patches XML messages to remove elements that contain the literal string "SkipValue".
-    """
-
-    """Workaround: Skip elements that *say* they're skipped, but really just say "SkipValue" as a literal string."""
-
-    # https://github.com/mvantellingen/python-zeep/issues/826#issuecomment-421286979
-    def egress(self, envelope, http_headers, operation, binding_options):
-        """
-        Modifies the outgoing SOAP message to remove elements that contain the literal string "SkipValue".
-        """
-        request_message = etree.tostring(envelope).decode("utf-8")
-
-        # SKIP THIS PATTERN:
-        # any number of whitespace characters, optionally
-        # and then SkipValue, surrounded by matching XML tags
-        # the XML tags can have an auto-generated "nsx" namespace, where x is a single digit
-        # and they can even define that namespace (which sometimes happens automatically) with xmlns=...
-        not_skipped = re.compile(
-            r'(?:\s+)?<(?:(?P<namespace>ns\d):)?(?P<tagname>\b\w+\b)(?: xmlns:(?P=namespace)="(?P<href>[^"]+)")?>SkipValue</(?:(?P=namespace):)?(?P=tagname)>'
-        )
-
-        # check whether envelope contains incorrect XML:
-        if re.search(not_skipped, request_message):
-            request_message = re.subn(not_skipped, "", request_message)[0]
-            parser = etree.XMLParser()
-            new_envelope = etree.XML(request_message, parser=parser)
-            return new_envelope, http_headers
-        # if no patching required, return unmodified envelope:
-        else:
-            return envelope, http_headers

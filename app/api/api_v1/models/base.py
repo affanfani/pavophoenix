@@ -1,9 +1,11 @@
-import json, os
+import json, os, re
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Union, Generator
 from pathlib import Path  # used in commented code, for logging locally
 from pydantic import BaseModel
+from lxml import etree
+from zeep import Plugin
 from zeep.xsd import SkipValue
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
@@ -184,6 +186,40 @@ class XMLBase(PavoBase):
     @classmethod
     def get_classes(cls):
         return {}
+
+
+class PatchXml(Plugin):
+    """
+    A Zeep plugin that patches XML messages to remove elements that contain the literal string "SkipValue".
+    """
+
+    """Workaround: Skip elements that *say* they're skipped, but really just say "SkipValue" as a literal string."""
+
+    # https://github.com/mvantellingen/python-zeep/issues/826#issuecomment-421286979
+    def egress(self, envelope, http_headers, operation, binding_options):
+        """
+        Modifies the outgoing SOAP message to remove elements that contain the literal string "SkipValue".
+        """
+        request_message = etree.tostring(envelope).decode("utf-8")
+
+        # SKIP THIS PATTERN:
+        # any number of whitespace characters, optionally
+        # and then SkipValue, surrounded by matching XML tags
+        # the XML tags can have an auto-generated "nsx" namespace, where x is a single digit
+        # and they can even define that namespace (which sometimes happens automatically) with xmlns=...
+        not_skipped = re.compile(
+            r'(?:\s+)?<(?:(?P<namespace>ns\d):)?(?P<tagname>\b\w+\b)(?: xmlns:(?P=namespace)="(?P<href>[^"]+)")?>SkipValue</(?:(?P=namespace):)?(?P=tagname)>'
+        )
+
+        # check whether envelope contains incorrect XML:
+        if re.search(not_skipped, request_message):
+            request_message = re.subn(not_skipped, "", request_message)[0]
+            parser = etree.XMLParser()
+            new_envelope = etree.XML(request_message, parser=parser)
+            return new_envelope, http_headers
+        # if no patching required, return unmodified envelope:
+        else:
+            return envelope, http_headers
 
 
 class FixJSON(json.JSONEncoder):
