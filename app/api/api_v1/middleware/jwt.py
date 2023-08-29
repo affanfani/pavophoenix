@@ -98,10 +98,13 @@ def assert_access_conditions(
         for claim in required_claims:
             try:
                 val = getattr(jwt, claim)
+                print(jwt)
             except AttributeError as e:
+                print(f"attribute {claim} not part of the JWT model")
                 raise Exception(f"attribute {claim} not part of the JWT model") from e
             if val is None:
                 claims_string = ", ".join(required_claims)
+                print(f"JWT requires {claims_string} claim(s)")
                 raise HTTPException(
                     status_code=400, detail=f"JWT requires {claims_string} claim(s)"
                 )
