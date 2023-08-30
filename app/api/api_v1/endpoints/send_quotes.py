@@ -39,7 +39,7 @@ async def send_quotes_for_application(
     recipient_email = await get_insured_uid_for_application_uid(uid)
     subject = "Premium Finance Quotes from your Broker"
     region_name = "us-east-1"
-    queue_name = os.environ.get("SQS_QUEUE_NAME")
+    queue_name = os.environ.get("SQS_QUEUE_NAME", "dev-phoenix-email-sqs")
     # Message body
     message_body = {
         "sender_email": sender_email,

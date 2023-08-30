@@ -36,7 +36,7 @@ app.add_middleware(
 @app.on_event("startup")
 async def open_pool():
     env = os.environ.get("ENV")
-    if env != "LOCAL":
+    if False:  # NOTE when fixed use `if env != "LOCAL":`
         # set ENV in your `.env` file to 'LOCAL' to skip the parameter store
         # and simply use your local environment variables
         params.ParameterHelper(f"/{env}").set_all_env_parameters()
