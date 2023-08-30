@@ -312,7 +312,9 @@ class AgencyDTO(BaseCompanyDTO):
     async def from_agency(
         cls, obj: agcy.Agency, provider_short_name: str, add_if_not_found: bool = True
     ):
-        logger.info(obj)
+        logger.info(
+            f"provider {provider_short_name}: creating AgencyDTO for from agency {obj}"
+        )
         d = {
             "Name": obj.name,
             "SearchCode": await cls.get_search_code(
@@ -546,14 +548,20 @@ class PolicyDTO(base.XMLBase):
     @classmethod
     async def yield_from_quote(cls, obj: qt.Quote) -> Generator:
         for policy_quote in obj.policies:
-            logger.info(policy_quote)
+            logger.info(
+                f"provider {obj.parameters.provider_short_name}: working with policy_quote {policy_quote}"
+            )
             yield await cls.from_quote(obj, policy_uid=policy_quote.policy_uid)
 
     @classmethod
     async def from_quote(cls, obj: qt.Quote, policy_uid: str):
-        logger.info(policy_uid)
+        logger.info(
+            f"provider {obj.parameters.provider_short_name}: working with policy_uid {policy_uid}"
+        )
         p = obj.parent.get_policy(policy_uid)
-        logger.info(p)
+        logger.info(
+            f"provider {obj.parameters.provider_short_name}: working with policy {p}"
+        )
         if p.policy_term_unit != "months":
             raise NotImplementedError(
                 "currently all policy terms are measured in months"
@@ -672,7 +680,7 @@ class PolicyDTO(base.XMLBase):
 
     @classmethod
     async def get_lob_alias(cls, lob_uid: str, provider_short_name: str) -> str:
-        logger.info(lob_uid)
+        logger.info(f"provider {provider_short_name}: getting alias for lob {lob_uid}")
         dbUtil = await db.DatabaseUtil.create()
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
@@ -958,7 +966,9 @@ class Data(base.XMLBase):
 
     @classmethod
     async def from_quote(cls, obj: qt.Quote):
-        logger.info(obj)
+        logger.info(
+            f"provider {obj.parameters.provider_short_name}: creating Data object from quote {obj}"
+        )
         quote_class = cls.get_classes()["Quote"]
         header_class = cls.get_classes()["AuthHeader"]
         d = {}
@@ -1031,7 +1041,9 @@ class Connector:
         View the content of the quote request XML message going out.
         For debugging.
         """
-        logger.info(self.data.quote_request_params)
+        logger.info(
+            f"provider {self.data.quote.parameters.provider_short_name}: getting XML for request parameters {self.data.quote_request_params}"
+        )
         request_message = self.client.create_message(
             self.service, "SubmitQuote", **self.data.quote_request_params
         )
@@ -1051,8 +1063,12 @@ class Connector:
         #     "w+",
         # ) as f:
         #     f.write(self.get_quote_request_xml())
-        logger.info(f"quote request URL: {self.url}")
-        logger.info(f"quote request XML dump: {self.get_quote_request_xml()}")
+        logger.info(
+            f"provider {self.data.quote.parameters.provider_short_name} quote request URL: {self.url}"
+        )
+        logger.info(
+            f"provider {self.data.quote.parameters.provider_short_name} quote request XML dump: {self.get_quote_request_xml()}"
+        )
         start_time = time.time()
         # Normally arround 1.301990032196045
         try:
@@ -1062,12 +1078,12 @@ class Connector:
         except Exception as e:
             # Specifically log which provider we are dealing with and then pass the exception up the chain
             logger.error(
-                f"Error with provider {self.data.quote.parameters.provider_short_name}"
+                f"provider {self.data.quote.parameters.provider_short_name}: error"
             )
             raise e
         end_time = time.time()
         logger.info(
-            f"🕰️ Time to retrieve quote request from FinancePro {end_time - start_time} seconds"
+            f"provider {self.data.quote.parameters.provider_short_name}: 🕰️ time to retrieve quote request from FinancePro {end_time - start_time} seconds"
         )
         response_dict = helpers.serialize_object(response_message)
         # with open(
@@ -1075,7 +1091,9 @@ class Connector:
         #     "w+",
         # ) as f:
         #     json.dump(response_dict, f, cls=base.FixJSON, indent=4)
-        logger.info(f"quote response body: {response_dict}")
+        logger.info(
+            f"provider {self.data.quote.parameters.provider_short_name} quote response body: {response_dict}"
+        )
         self.data.quote_response = quote_response_class(**response_dict)
         await self.to_lake("SubmitQuote", "response")
         return
