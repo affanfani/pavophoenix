@@ -17,10 +17,11 @@ class SQSMessageSender:
         try:
             # Get the queue URL by name
             queue_url = self.sqs_client.get_queue_url(QueueName=queue_name)["QueueUrl"]
+            logger.info(f"{queue_url}")
 
             # Prepare the message parameters
             response = self.sqs_client.send_message(
-                QueueUrl=queue_url,
+                QueueUrl="https://sqs.us-east-1.amazonaws.com/318108814388/dev-phoenix-email-sqs",
                 MessageBody=json.dumps(message_body),
                 MessageAttributes=message_attributes,
             )
