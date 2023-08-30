@@ -1051,6 +1051,7 @@ class Connector:
         #     "w+",
         # ) as f:
         #     f.write(self.get_quote_request_xml())
+        logger.info("XML dump", self.get_quote_request_xml())
         start_time = time.time()
         # Normally arround 1.301990032196045
         try:
