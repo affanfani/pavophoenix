@@ -20,7 +20,7 @@ class SQSMessageSender:
 
             # Prepare the message parameters
             response = self.sqs_client.send_message(
-                QueueUrl=queue_url,
+                QueueUrl='https://sqs.us-east-1.amazonaws.com/318108814388/dev-phoenix-email-sqs',
                 MessageBody=json.dumps(message_body),
                 MessageAttributes=message_attributes,
             )
