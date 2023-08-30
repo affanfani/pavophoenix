@@ -77,8 +77,8 @@ async def get_quote(
     application_uid = await qt.get_application_uid_from_quote_uid(uid)
     application = await app.Application.from_uid(application_uid)
 
-    if application.partner_uid != jwt.iss:
-        raise ValueError("JWT issuer does not match application partner")
+    # if application.partner_uid != jwt.iss:
+    #     raise ValueError("JWT issuer does not match application partner")
 
     quote = application.get_quote(uid)
     connector_class = io.get_class(
