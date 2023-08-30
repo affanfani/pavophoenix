@@ -1051,8 +1051,8 @@ class Connector:
         #     "w+",
         # ) as f:
         #     f.write(self.get_quote_request_xml())
-        logger.info("quote request URL", self.url)
-        logger.info("quote request XML dump", self.get_quote_request_xml())
+        logger.info(f"quote request URL: {self.url}")
+        logger.info(f"quote request XML dump: {self.get_quote_request_xml()}")
         start_time = time.time()
         # Normally arround 1.301990032196045
         try:
@@ -1075,7 +1075,7 @@ class Connector:
         #     "w+",
         # ) as f:
         #     json.dump(response_dict, f, cls=base.FixJSON, indent=4)
-        logger.info("quote response body", response_dict)
+        logger.info(f"quote response body: {response_dict}")
         self.data.quote_response = quote_response_class(**response_dict)
         await self.to_lake("SubmitQuote", "response")
         return

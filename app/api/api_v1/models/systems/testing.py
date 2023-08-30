@@ -161,8 +161,10 @@ async def get_agreement_url(
             provider_short_name=provider_short_name,
             ga_short_name=ga_short_name,
         )
-        logger.info("SOAP request URL for premium finance agreement", WSDL_URL)
-        logger.info("SOAP request body for premium finance agreement", request_payload)
+        logger.info(f"SOAP request URL for premium finance agreement: {WSDL_URL}")
+        logger.info(
+            f"SOAP request body for premium finance agreement: {request_payload}"
+        )
         response = await service.GetQuoteAgreementURL(**request_payload)
     except ConnectError as ce:
         # Internal detailed log
@@ -175,9 +177,9 @@ async def get_agreement_url(
         raise HTTPException(status_code=500, detail="SOAP request failed") from ze
 
     url = serialize_object(response)
-    logger.info("premium finance agreement URL returned", url)
+    logger.info(f"premium finance agreement URL returned: {url}")
     fixed_url = preprod(url) if provider_short_name == "capital" else url
-    logger.info("premium finance agreement URL, edited", fixed_url)
+    logger.info(f"premium finance agreement URL, edited: {fixed_url}")
     return fixed_url
 
 
