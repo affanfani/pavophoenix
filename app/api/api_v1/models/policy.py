@@ -7,7 +7,7 @@ from ksuid import KsuidMs
 from psycopg.rows import dict_row
 
 from app.utils import db
-from app.utils.db import lob as db_lob
+from ..db import lob as db_lob
 from . import base, fee, carrier as carr, intermediary as inty
 
 
