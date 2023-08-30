@@ -12,7 +12,6 @@ from aws_lambda_powertools import Metrics, Logger, Tracer
 
 # Set up logger
 logger = Logger(level="INFO")
-tracer = Tracer()
 metrics = Metrics()
 
 

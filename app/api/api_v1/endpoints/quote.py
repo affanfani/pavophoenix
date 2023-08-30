@@ -8,7 +8,6 @@ from app.utils import io
 router = APIRouter()
 
 logger = Logger(level="INFO")
-tracer = Tracer()
 metrics = Metrics()
 
 

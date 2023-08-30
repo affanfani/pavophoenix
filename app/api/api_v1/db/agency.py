@@ -7,7 +7,6 @@ from app.utils import db
 
 # Set up logger
 logger = Logger(level="INFO")
-tracer = Tracer()
 metrics = Metrics()
 
 # def save_new_agency(new_agency: NewAgency) -> None:

@@ -11,7 +11,6 @@ from . import base, fee
 
 # Set up logger
 logger = Logger(level="INFO")
-tracer = Tracer()
 metrics = Metrics()
 
 

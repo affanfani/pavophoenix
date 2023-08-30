@@ -2,17 +2,14 @@ import json
 import os
 import boto3
 from aws_lambda_powertools.logging import Logger
-from aws_lambda_powertools.tracing import Tracer
 
 logger = Logger()
-tracer = Tracer()
 
 
 class SQSMessageSender:
     def __init__(self, region_name):
         self.sqs_client = boto3.client("sqs", region_name=region_name)
 
-    @tracer.capture_method
     def send_message(self, queue_name, message_body, message_attributes):
         try:
             # Get the queue URL by name

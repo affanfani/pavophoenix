@@ -16,7 +16,6 @@ security = HTTPBearer()
 
 # Set up logger
 logger = Logger(level="INFO")
-tracer = Tracer()
 metrics = Metrics()
 
 router = APIRouter()

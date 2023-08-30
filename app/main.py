@@ -10,7 +10,6 @@ from .utils import params
 
 # Set up logger
 logger = Logger(level="INFO")
-tracer = Tracer()
 metrics = Metrics()
 
 app = FastAPI()
