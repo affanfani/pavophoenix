@@ -1,9 +1,15 @@
 import os
 from typing import Optional
-
 import jwt
 from pydantic import BaseModel
 from fastapi import Depends, HTTPException, Request
+import boto3
+
+s3 = boto3.client("s3")
+
+bucket_name = os.environ.get("BUCKET_NAME")
+file_name = os.environ.get("FILE_NAME")
+download_path = "/tmp/public_key.txt"
 
 
 class JWT(BaseModel):
@@ -26,45 +32,60 @@ def decode_jwt(token: str) -> JWT:
     """
     Decode the JWT token and verify its signature.
     """
-    # Decode the JWT without verification to get the issuer
-    unverified_payload = jwt.decode(token, options={"verify_signature": False})
-    issuer = unverified_payload.get("iss")
 
-    # Define a mapping or logic to get the environment variable based on the issuer
-    algo_varname = f"PARTNERS_{issuer.upper()}_ALGO"
-    pub_key_varname = f"PARTNERS_{issuer.upper()}_PUBLIC_KEY"
-    ALGO = os.environ.get(algo_varname, "RS256")
-    PUBLIC_KEY = os.environ.get(pub_key_varname)
+    s3.download_file(bucket_name, file_name, download_path)
+    with open(download_path, "rb") as file:
+        # read the public pem key
+        data = file.read()
+        PUBLIC_KEY = data.decode("utf-8")
 
-    if not PUBLIC_KEY:
-        raise HTTPException(
-            status_code=401,
-            detail=f"Server misconfigured. {pub_key_varname} missing.",
-        )
+        if not data or not PUBLIC_KEY:
+            raise HTTPException(
+                status_code=401,
+                detail="Server misconfigured. Public key missing.",
+            )
 
-    try:
-        # Decode JWT token and verify with the public key
-        payload = jwt.decode(token, PUBLIC_KEY, algorithms=[ALGO], audience="pavo")
+        # Decode the JWT without verification to get the issuer
+        unverified_payload = jwt.decode(token, options={"verify_signature": False})
+        issuer = unverified_payload.get("iss")
 
-        return JWT(
-            iss=payload["iss"],
-            aud=payload["aud"],
-            exp=payload["exp"],
-            nbf=payload["nbf"],
-            iat=payload["iat"],
-            scope=payload["scope"],
-            agencyUID=payload.get("https://pavoinsure.com/agencyUID"),
-            agencyContactEmail=payload.get("https://pavoinsure.com/agencyContactEmail"),
-            insuredEmail=payload.get("https://pavoinsure.com/insuredEmail"),
-            applicationUID=payload.get("https://pavoinsure.com/applicationUID"),
-        )
+        # Define a mapping or logic to get the environment variable based on the issuer
+        algo_varname = f"PARTNERS_{issuer.upper()}_ALGO"
+        pub_key_varname = f"PARTNERS_{issuer.upper()}_PUBLIC_KEY"
+        ALGO = os.environ.get(algo_varname, "RS256")
+        # PUBLIC_KEY = os.environ.get(pub_key_varname)
 
-    except jwt.ExpiredSignatureError as e:
-        print("Details: ", e)
-        raise HTTPException(status_code=401, detail="Token has expired")
-    except jwt.PyJWTError as e:
-        print("Details: ", e)
-        raise HTTPException(status_code=401, detail="Token is invalid ${e}")
+        if not PUBLIC_KEY:
+            raise HTTPException(
+                status_code=401,
+                detail=f"Server misconfigured. {pub_key_varname} missing.",
+            )
+
+        try:
+            # Decode JWT token and verify with the public key
+            payload = jwt.decode(token, PUBLIC_KEY, algorithms=[ALGO], audience="pavo")
+
+            return JWT(
+                iss=payload["iss"],
+                aud=payload["aud"],
+                exp=payload["exp"],
+                nbf=payload["nbf"],
+                iat=payload["iat"],
+                scope=payload["scope"],
+                agencyUID=payload.get("https://pavoinsure.com/agencyUID"),
+                agencyContactEmail=payload.get(
+                    "https://pavoinsure.com/agencyContactEmail"
+                ),
+                insuredEmail=payload.get("https://pavoinsure.com/insuredEmail"),
+                applicationUID=payload.get("https://pavoinsure.com/applicationUID"),
+            )
+
+        except jwt.ExpiredSignatureError as e:
+            print("Details: ", e)
+            raise HTTPException(status_code=401, detail="Token has expired")
+        except jwt.PyJWTError as e:
+            print("Details: ", e)
+            raise HTTPException(status_code=401, detail="Token is invalid")
 
 
 def get_jwt_token(request: Request) -> JWT:
