@@ -7,6 +7,7 @@ from zeep import AsyncClient
 from zeep.exceptions import Error
 from zeep.helpers import serialize_object
 from psycopg.rows import dict_row
+from app.api.api_v1.models.base import PatchXml
 from app.utils import db, signature
 from .fp import AuthHeaderDTO
 from .. import quote as qt
