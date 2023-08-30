@@ -5,7 +5,7 @@ from pydantic import Field, PrivateAttr
 from psycopg.rows import dict_row
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
-from ....utils import db
+from app.utils import db
 from . import base, fee
 
 

@@ -5,7 +5,7 @@ from psycopg.rows import dict_row
 # from app.api.api_v1.endpoints.application import (
 #     InsuredRequestDTO,
 # )
-from ....utils import db
+from app.utils import db
 
 
 # If this clears we just carry on.

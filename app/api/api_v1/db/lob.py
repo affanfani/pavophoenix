@@ -1,6 +1,6 @@
 from psycopg.rows import dict_row
 
-from ....utils import db
+from app.utils import db
 
 
 async def ensure_existing_lob_and_retrieve_uid(lob: str) -> str:

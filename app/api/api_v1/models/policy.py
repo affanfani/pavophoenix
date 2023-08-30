@@ -6,8 +6,8 @@ from pydantic import PrivateAttr, Field
 from ksuid import KsuidMs
 from psycopg.rows import dict_row
 
-from ....utils import db
-from ..db import lob as db_lob
+from app.utils import db
+from app.utils.db import lob as db_lob
 from . import base, fee, carrier as carr, intermediary as inty
 
 

@@ -1,17 +1,14 @@
 import asyncio
 import time
-from typing import Optional
 
-from pydantic import BaseModel
-from fastapi import APIRouter, HTTPException, status, Depends
+from fastapi import APIRouter, HTTPException, Depends
 from fastapi.params import Body
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPBearer
 from aws_lambda_powertools import Metrics, Logger, Tracer
-import jwt
 
 from ..middleware.jwt import JWT, assert_access_conditions
 from ..models import application as app, quote as qt, quote_parameters as qp
-from ....utils import io
+from app.utils import io
 
 
 # Initializing Bearer scheme

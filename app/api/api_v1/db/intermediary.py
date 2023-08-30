@@ -3,7 +3,7 @@ from ksuid import KsuidMs
 from psycopg.rows import dict_row
 
 # from app.api.api_v1.endpoints.application import IntermediaryRequestDTO
-from ....utils import db
+from app.utils import db
 
 
 def check_intermediary_in_db(intermediary_uid: str):

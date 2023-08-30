@@ -7,8 +7,8 @@ from fastapi.responses import HTMLResponse
 from ..models.application import get_insured_uid_for_application_uid
 from ..models import quote as qt
 from ..middleware.jwt import assert_access_conditions
-from ....utils.email.email import generate_email_content
-from ....utils.email_queue import SQSMessageSender
+from app.utils.email.email import generate_email_content
+from app.utils.email_queue import SQSMessageSender
 
 router = APIRouter()
 

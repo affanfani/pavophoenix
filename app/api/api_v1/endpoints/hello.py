@@ -3,8 +3,8 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import HTMLResponse
 
 from ..middleware.jwt import JWT, assert_access_conditions, get_jwt_token
-from ....utils.email.email import generate_mock_email_content
-from ....utils.email_queue import SQSMessageSender
+from app.utils.email.email import generate_mock_email_content
+from app.utils.email_queue import SQSMessageSender
 
 router = APIRouter()
 

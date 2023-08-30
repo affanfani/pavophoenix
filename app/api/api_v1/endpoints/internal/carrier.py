@@ -1,15 +1,15 @@
 from fastapi import APIRouter
 
-from ...db.carrier import save_carrier
-from ...models.carrier import NewCarrier
-from .....utils.models import RequestCarrier, ResponseCarrier
+from app.utils.models import RequestCarrier, ResponseCarrier
+from app.api.api_v1.models.carrier import NewCarrierDTO
+from app.api.api_v1.db.carrier import save_carrier
 
 router = APIRouter()
 
 
 # Only for us now low priority
 @router.post("/")
-async def post_carrier(carrier: NewCarrier) -> ResponseCarrier:
+async def post_carrier(carrier: NewCarrierDTO) -> ResponseCarrier:
     # Use DB to save carrer
     # TODO add error handling
     # TODO dicuss the fact that this indirectly sets a uid

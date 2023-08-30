@@ -4,7 +4,7 @@ from ksuid import KsuidMs
 from psycopg.rows import dict_row
 
 from . import base, address, contact
-from ....utils import db
+from app.utils import db
 
 
 # TODO why are Agency, NewAgencyDTO, and ResponseAgencyDTO not subclasses of BaseAgency? 🤔

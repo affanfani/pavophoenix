@@ -3,7 +3,7 @@ from psycopg.rows import dict_row
 from ksuid import KsuidMs
 
 from ..models.carrier import CarrierDTO
-from ....utils import db
+from app.utils import db
 
 
 def save_carrier():

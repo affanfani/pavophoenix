@@ -3,7 +3,7 @@ from pydantic import validator, PrivateAttr
 from psycopg.rows import dict_row
 from ksuid import KsuidMs
 
-from ....utils import db
+from app.utils import db
 from ..models import (
     base,
     insured as insd,

@@ -5,7 +5,7 @@ from psycopg.rows import dict_row
 # from app.api.api_v1.models.policy import NewPolicy
 
 # from app.api.api_v1.endpoints.application import PolicyRequestDTO
-from ....utils import db
+from app.utils import db
 
 #  carrierSameAsApplication: bool
 #     policyNumber: str

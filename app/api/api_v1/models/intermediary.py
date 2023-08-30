@@ -6,7 +6,7 @@ from ksuid import KsuidMs
 from psycopg import sql
 from psycopg.rows import dict_row
 
-from ....utils import db
+from app.utils import db
 from . import base, address, contact
 
 
