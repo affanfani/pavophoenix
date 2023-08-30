@@ -26,7 +26,7 @@ async def accept_offer_no_path_parameters(
     assert "uid" in uid_dict, "request dict includes UID"
 
     uid = uid_dict["uid"]
-    authorized_uids = qt.get_quote_uids_from_application_uid(jwt.applicationUID)
+    authorized_uids = await qt.get_quote_uids_from_application_uid(jwt.applicationUID)
     if uid not in authorized_uids:
         raise HTTPException(
             status_code=401,
@@ -61,7 +61,7 @@ async def accept_offer(
         )
     ),
 ):
-    authorized_uids = qt.get_quote_uids_from_application_uid(jwt.applicationUID)
+    authorized_uids = await qt.get_quote_uids_from_application_uid(jwt.applicationUID)
     if uid not in authorized_uids:
         raise HTTPException(
             status_code=401,

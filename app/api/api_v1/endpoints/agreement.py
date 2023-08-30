@@ -27,7 +27,7 @@ async def get_agreement_by_post(
     assert "uid" in uid_dict, "request dict includes UID"
 
     uid = uid_dict["uid"]
-    authorized_uids = qt.get_quote_uids_from_application_uid(jwt.applicationUID)
+    authorized_uids = await qt.get_quote_uids_from_application_uid(jwt.applicationUID)
     if uid not in authorized_uids:
         raise HTTPException(
             status_code=401,
@@ -54,7 +54,7 @@ async def get_agreement(
     ),
 ) -> qt.Agreements:
     # TODO SOON add query string where you can request the signed, the unsigned, or both
-    authorized_uids = qt.get_quote_uids_from_application_uid(jwt.applicationUID)
+    authorized_uids = await qt.get_quote_uids_from_application_uid(jwt.applicationUID)
     if uid not in authorized_uids:
         raise HTTPException(
             status_code=401,

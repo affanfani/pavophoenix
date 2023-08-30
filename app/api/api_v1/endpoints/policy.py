@@ -67,7 +67,7 @@ async def patch_policy(
         )
     ),
 ) -> pol.PolicyResponseDTO:
-    authorized_uids = pol.get_policy_uids_from_application_uid(jwt.applicationUID)
+    authorized_uids = await pol.get_policy_uids_from_application_uid(jwt.applicationUID)
     if uid not in authorized_uids:
         raise HTTPException(
             status_code=401,

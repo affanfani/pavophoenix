@@ -151,6 +151,7 @@ class Agency(base.PavoBase):
         Get any existing database record for this object (as a dictionary).
         If there is none returns None.
         """
+
         dbUtil = await db.DatabaseUtil.create()
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
