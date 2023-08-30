@@ -15,14 +15,12 @@ from ....utils import db
 class BaseAgency:
     uid: Optional[str]
     name: Optional[str]
-    partner_agency_id: Optional[str]
     ga_uid: Optional[str]
     # addresses and contact are added in subclasses
 
 
 class NewAgencyDTO(base.DTO):
     name: str
-    partner_agency_id: Optional[str]
     addresses: address.AddressesDTO
     contact: contact.ReachableContactRequestDTO
     ga_uid: Optional[str] = Field(alias="generalAgencyUID")
@@ -31,7 +29,6 @@ class NewAgencyDTO(base.DTO):
 class AgencyResponseDTO(base.DTO):
     uid: str
     name: str
-    partner_agency_id: Optional[str]
     addresses: address.AddressesDTO
     contact: contact.ReachableContactResponseDTO
     ga_uid: Optional[str] = Field(alias="generalAgencyUID")
@@ -50,7 +47,6 @@ class Agency(base.PavoBase):
 
     uid: Optional[str]
     name: Optional[str]
-    partner_agency_id: Optional[str]
     addresses: Optional[address.Addresses]
     contact: Optional[contact.ReachableContact]
     ga_uid: Optional[str]

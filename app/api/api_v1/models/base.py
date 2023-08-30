@@ -1,8 +1,9 @@
 import json, os, re
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Union, Generator
+from typing import Any, Union, Generator, Optional, Literal
 from pathlib import Path  # used in commented code, for logging locally
+
 from pydantic import BaseModel
 from lxml import etree
 from zeep import Plugin
@@ -246,6 +247,111 @@ class FixJSON(json.JSONEncoder):
         if obj == SkipValue:
             return None
         return json.JSONEncoder.default(self, obj)
+
+
+class ImporterErrorDTO(XMLBase):
+    """FinancePro SubmitQuote and SettingsManager both use these fields.
+    They all have a really long list of error types, and they also share severity levels, so why not write it just once.
+    """
+
+    ErrorCode: Optional[
+        Literal[
+            "Unspecified",
+            "GenericError",
+            "PolicyRequired",
+            "LoginPasswordRequired",
+            "LoginNameRequired",
+            "AgencyNameRequired",
+            "AgencyAddress1Required",
+            "AgencyCityRequired",
+            "AgencyStateRequired",
+            "AgencyPostalCodeRequired",
+            "AgencyPhoneRequired",
+            "AgencyMatchNotFound",
+            "InsuredPhoneRequired",
+            "InsuredAddress1Required",
+            "InsuredCityRequired",
+            "InsuredStateRequired",
+            "InsuredPostalCodeRequired",
+            "InsuredNameRequired",
+            "InceptionDateRequired",
+            "ExpirationDateRequired",
+            "GrossPremiumRequired",
+            "CoverageTypeRequired",
+            "InsuranceCompanyMatchNotFound",
+            "GeneralAgencyMatchNotFound",
+            "BrokerMatchNotFound",
+            "InsuredFeinRequired",
+            "FirstPaymentDueRequired",
+            "AccountDoesNotExist",
+            "InvalidPaymentMethod",
+            "ElectronicPaymentProcessingNotConfigured",
+            "AccountBillingInformationRequired",
+            "PaymentServiceError",
+            "EmailAddressRequired",
+            "InsuredPotentialDuplicatesFound",
+            "InsuredPotentialRenewalFound",
+            "InvalidPaymentAmount",
+            "CreditCardPaymentAmountExceedsLimitPerTransaction",
+            "CheckNumberRequired",
+            "PaymentNotAllowedOnClosedOrFlatCancelledAccount",
+            "CancelTermsNotFound",
+            "InsuredRiskAddress1Required",
+            "InsuredRiskCityRequired",
+            "InsuredRiskStateRequired",
+            "InsuredRiskPostalCodeRequired",
+            "ElectronicPaymentNotSupported",
+            "OriginationStateRequiredForStateForLaws",
+            "InsuredStateRequiredForStateForLaws",
+            "InsuredRiskStateRequiredForStateForLaws",
+            "AgencyStateRequiredForStateForLaws",
+            "CannotSpecifyOriginationStateForAPOrEndorsements",
+            "CreditCardPaymentAmountExceedsLimitPerMonth",
+            "AgencyUserRequired",
+            "UserNotAssignedToTerritory",
+            "InvalidTerritoryCode",
+            "InvalidUserPassword",
+            "QuoteNumberAlreadyUsed",
+            "QuoteNumberAlreadyActivated",
+            "QuoteCalculationError",
+            "QuoteActivationError",
+            "QuoteNumberAlreadyAuthorizeRequested",
+            "QuoteNumberAlreadyAuthorized",
+            "QuoteAuthorizationError",
+            "QuoteActivationValidationError",
+            "BillingInformationValidationError",
+            "QuoteAlreadyLockedError",
+            "QuoteReadOnlyError",
+            "QuoteDoesNotExistError",
+            "InvalidConvenienceFeeFlat",
+            "ConfirmationNumberRequired",
+            "InvalidAccountAddonProductId",
+            "DuplicateAgencyFound",
+            "InvalidNAICCode",
+            "InsuredInformationRequired",
+            "InvalidCountryCode",
+            "InvalidStateForCountryCode",
+            "InvalidRequestedViewCode",
+            "DuplicateGeneralAgencyFound",
+            "InvalidExpirationDate",
+            "FinanceAgreementCannotBeViewed",
+            "UserPermissionError",
+            "NotSupportedError",
+            "NotImplemented",
+            "UserAuthenticationError",
+            "UndefinedSystemError",
+        ]
+    ]
+    Description: Optional[str]
+    Message: Optional[str]
+    Severity: Optional[
+        Literal[
+            "Unspecified",
+            "Minor",
+            "Major",
+            "Fatal",
+        ]
+    ]
 
 
 def __camel_generator(components: list[str]) -> Generator[str, None, None]:

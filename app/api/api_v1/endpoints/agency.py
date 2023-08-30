@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..models import agency as agcy
 from ..middleware.jwt import assert_access_conditions
+from ..models.systems import fp_settings
 
 router = APIRouter()
 
@@ -24,8 +25,18 @@ async def post_agency(
             f"does not match email {new_agency.contact.email} in JSON request",
         )
 
-    # TODO add agency to Agile, and add Agile identifier to database
+    # save new agency to database
     await new_agency.save_to_db()
+
+    # add new agency to Agile, and add their identifier to database
+    agile_connector = await fp_settings.Connector.from_agency(
+        new_agency,
+        provider_short_name="agile",
+    )
+    await agile_connector.create_agency()
+    await agile_connector.update_database()
+
+    # create DTO and return it to calling application
     response = new_agency.to_dto()
     return response
 

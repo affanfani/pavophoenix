@@ -9,14 +9,18 @@ relative_folder_location = "phoenix/tests/benjamin/dumps"
 
 
 def main():
-    dump = get_it_all()
+    asyncio.run(async_main())
+
+
+async def async_main():
+    dump = await get_it_all()
     dump_to_file(dump, relative_folder_location)
 
 
-def get_it_all():
+async def get_it_all():
     dump = {}
 
-    pool = get_pool()
+    pool = await get_pool()
     with pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             table_info_rows = cur.execute(
@@ -41,7 +45,7 @@ def get_it_all():
     return dump
 
 
-def get_pool() -> ConnectionPool:
+async def get_pool() -> ConnectionPool:
     parameters = ["dbUser", "dbPassword", "dbHost"]
     dbParams = await params.get_parameters(parameters)
     assert set(parameters) == set(
