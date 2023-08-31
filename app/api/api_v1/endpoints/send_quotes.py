@@ -1,8 +1,11 @@
 # Endpoint that sends all quotes by application uid to the insured.
 import os
+from aws_lambda_powertools import Logger
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
+
+from app.api.api_v1.models.insured import get_insured_email_for_insured_uid
 
 from ..models.application import get_insured_uid_for_application_uid
 from ..models import quote as qt
@@ -36,7 +39,8 @@ async def send_quotes_for_application(
 
     # Usage
     sender_email = "noreply@pavoinsure.com"
-    recipient_email = await get_insured_uid_for_application_uid(uid)
+    recipient_uid = await get_insured_uid_for_application_uid(uid)
+    recipient_email = await get_insured_email_for_insured_uid(recipient_uid)
     subject = "Premium Finance Quotes from your Broker"
     region_name = "us-east-1"
     queue_name = os.environ.get("SQS_QUEUE_NAME", "dev-phoenix-email-sqs")
@@ -47,6 +51,8 @@ async def send_quotes_for_application(
         "subject": subject,
         "body_text": email_html,
     }
+
+    print("Message body:", message_body)
 
     # Message attributes
     message_attributes = {
