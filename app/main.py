@@ -30,15 +30,20 @@ app.add_middleware(
 
 
 # NOTE using @app.on_event() even though some sources seem to suggest it's deprecated
-# lifespan events from FastAPI docs (@asynccontextmanager; see https://fastapi.tiangolo.com/advanced/events/#lifespan) did not work
-# see notes at https://github.com/PavoInsuranceSolutions/phoenix/issues/6
+# lifespan events from FastAPI docs (@asynccontextmanager; see https://fastapi.tiangolo.com/advanced/events/#lifespan) did not wor# see notes at https://github.com/PavoInsuranceSolutions/phoenix/issues/6
 @app.on_event("startup")
 async def open_pool():
     env = os.environ.get("ENV")
-    if False:  # NOTE when fixed use `if env != "LOCAL":`
+    logger.info(f"ENVIRON == {env}")
+    #if False:  # NOTE when fixed use `if env != "LOCAL":`
+    if env != "LOCAL":
         # set ENV in your `.env` file to 'LOCAL' to skip the parameter store
         # and simply use your local environment variables
-        params.ParameterHelper(f"/{env}").set_all_env_parameters()
+        env_manager = params.ParameterHelper()
+        logger.info(f"{env_manager}")
+        env_manager.load_env_variables()
+        env_manager.update_environment_variables()
+    print(f"{os.environ['DB_HOST']}")
     # await db.DatabaseUtil.create()
     logger.info("Re-created non-existent database pool")
     logger.info("Database pool opened")
