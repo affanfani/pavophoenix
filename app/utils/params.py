@@ -9,7 +9,7 @@ logger = Logger()
 
 
 class ParameterHelper:
-    def __init__(self, ):
+    def __init__(self):
         logger.info("init the ssm boto3 client")
         self.ssm_client = boto3.client("ssm")
         self.env_variables = []
@@ -17,11 +17,8 @@ class ParameterHelper:
     def get_parameter_from_ssm(self, name):
         try:
             logger.info(f"decrypt param {name}")
-            response = self.ssm_client.get_parameter(
-                Name=name,
-                WithDecryption=True
-            )
-            return response['Parameter']['Value']
+            response = self.ssm_client.get_parameter(Name=name, WithDecryption=True)
+            return response["Parameter"]["Value"]
         except self.ssm_client.exceptions.ParameterNotFound:
             logger.info(f"Parameter {name} not found in SSM")
             return None
@@ -29,15 +26,18 @@ class ParameterHelper:
     def load_env_variables(self):
         env_variables = os.environ.keys()
         logger.info("load env vars")
-        self.env_variables = [var for var in env_variables if os.environ[var].startswith('/dev/')]
+        self.env_variables = [
+            var for var in env_variables if os.environ[var].startswith("/dev/")
+        ]
 
     def update_environment_variables(self):
-       for var in self.env_variables:
-           ssm_value = self.get_parameter_from_ssm(os.environ[var])
-           if ssm_value is not None:
-               logger.info(f"Overwriting environment variable {var} with value from SSM")
-               os.environ[var] = ssm_value
-
+        for var in self.env_variables:
+            ssm_value = self.get_parameter_from_ssm(os.environ[var])
+            if ssm_value is not None:
+                logger.info(
+                    f"Overwriting environment variable {var} with value from SSM"
+                )
+                os.environ[var] = ssm_value
 
 
 # when retrieving values from the environment, we use MACRO_CASE, with slashes converted to underscores.
