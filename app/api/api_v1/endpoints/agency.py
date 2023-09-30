@@ -25,14 +25,14 @@ async def post_agency(
             f"does not match email {new_agency.contact.email} in JSON request",
         )
 
-    response = help_post_agency(new_agency)
+    response = await help_post_agency(new_agency)
     return response
 
 
 @router.post("/raw")
 async def post_agency_raw(agency: agcy.NewAgencyDTO) -> agcy.AgencyResponseDTO:
     new_agency = agcy.Agency.from_dto(agency)
-    response = help_post_agency(new_agency)
+    response = await help_post_agency(new_agency)
     return response
 
 
