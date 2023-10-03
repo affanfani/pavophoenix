@@ -24,6 +24,10 @@ from .. import (
 logger = Logger(level="INFO")
 metrics = Metrics()
 
+# bandaid = True sets Capital to production credentials, even in pre-prod
+# more importantly, it uses "initial test GA" provider credentials, w/o setting the GA to that
+bandaid = True
+
 
 class NotFoundError(Exception):
     """
@@ -644,7 +648,7 @@ class PolicyDTO(base.XMLBase):
         the first as GA, the second as broker.
         """
         entities, entity_names = [], ["GeneralAgency", "Broker"]
-        if obj.parent.ga_intermediary_uid:
+        if obj.parent.ga_intermediary_uid and not bandaid:
             entities.append(
                 await cls.get_classes()["Intermediary"].from_uid(
                     obj.parent.ga_intermediary_uid, obj.parameters.provider_short_name
@@ -1014,6 +1018,7 @@ class Connector:
             "uatx5.vertafore.com"
             if self.data.quote.parameters.provider_short_name == "capital"
             and os.environ.get("ENV") != "stg"
+            and not bandaid
             else "secure.financepro.net"
         )
         self.url = f"https://{domain}/financepro/webservices/QuoteService.asmx?wsdl"
