@@ -13,8 +13,8 @@ class SQSMessageSender:
     def send_message(self, queue_name, message_body, message_attributes):
         try:
             # Get the queue URL by name
-            queue_url = self.sqs_client.get_queue_url(QueueName=queue_name)["QueueUrl"]
-
+            # queue_url = self.sqs_client.get_queue_url(QueueName=queue_name)["QueueUrl"]
+            # print(f"queue url {queue_url}")
             # Prepare the message parameters
             response = self.sqs_client.send_message(
                 QueueUrl="https://sqs.us-east-1.amazonaws.com/318108814388/dev-phoenix-email-sqs",
