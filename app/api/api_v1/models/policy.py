@@ -42,7 +42,7 @@ class NewPolicyDTO(BasePolicy, base.DTO):
     intermediaries_same_as_application: Optional[bool] = Field(
         alias="intermediariesSameAsApplication"
     )
-    intermediaries: Optional[list[inty.IntermediaryRequestDTO]]
+    intermediaries: Optional[list[inty.NumberedIntermediaryRequestDTO]]
     inception_date: date
     expiration_date: date
     policy_term: int  # usually 12, but required
@@ -179,7 +179,7 @@ class Policy(BasePolicy):
                 d["carrier"] = await carr.Carrier.from_dto(obj.carrier)
             if obj.intermediaries:
                 d["intermediaries"] = [
-                    inty.NumberedIntermediary.from_dto(this)
+                    await inty.NumberedIntermediary.from_dto(this)
                     for this in obj.intermediaries
                 ]
             if obj.lob:
@@ -248,16 +248,17 @@ class Policy(BasePolicy):
         record.pop("lob_name", None)
         dbUtil = await db.DatabaseUtil.create()
         query = dbUtil.insert(record.keys(), "funnel", "policy")
+        # Print query nicely
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
                 # view the query: logger.info(query.as_string(cursor))
                 await cursor.execute(query, record)
                 await connection.commit()
-        if self.carrier:
-            self.carrier.save_to_db()
+        # if self.carrier:
+        #     await self.carrier.save_to_db()
         if self.intermediaries:
             for this in self.intermediaries:
-                this.save_to_db()
+                await this.save_to_db()
         self._new = False
         self._synced_with_db = True
         return
@@ -508,7 +509,7 @@ class Policy(BasePolicy):
         for k, v in {"policy_uid": "uid", "lob_name": "lob"}.items():
             record[k] = record.pop(v)
         if record["carrier"] is not None:
-            record["carrier_uid"] = record.pop("carrier")["uid"]
+            record["carrier_uid"] = record.pop("carrier").uid
         else:
             # Handle the case where the carrier is None
             record["carrier_uid"] = None
