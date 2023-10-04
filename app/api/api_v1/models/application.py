@@ -453,8 +453,15 @@ class Application(base.PavoBase):
         record = {field: getattr(self, field) for field in simple_fields}
         for k, v in renamed_fields.items():
             record[v] = getattr(self, k)
+        # for field in need_uids:
+        #     record[f"{field}_uid"] = getattr(self, field).uid
         for field in need_uids:
-            record[f"{field}_uid"] = getattr(self, field).uid
+            field_value = getattr(self, field)
+            if field_value is not None:
+                record[f"{field}_uid"] = field_value.uid
+            else:
+                record[f"{field}_uid"] = None
+
         record["fees"] = fee.fees_to_record(self.fees)
         return record
 
