@@ -21,7 +21,7 @@ async def say_hello(
     # Usage
 
     region_name = "us-east-1"
-    queue_name = os.environ.get("SQS_QUEUE_NAME")
+    queue_name = "dev-phoenix-email-sqs"
     # Message body
     message_body = {
         "sender_email": "noreply@pavoinsure.com",
