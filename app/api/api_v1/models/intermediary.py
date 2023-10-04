@@ -37,7 +37,7 @@ class IntermediaryRequestDTO(BaseIntermediary, base.DTO):
         # the `values` argument only includes fields that have already been validated
         # https://docs.pydantic.dev/usage/validators/
         super().__init__(**data)
-        if self.uid:
+        if not self.uid:
             for field in ["name", "addresses"]:
                 if not getattr(self, field):
                     raise ValueError(
