@@ -17,25 +17,13 @@ router = APIRouter()
 @router.patch("/")
 async def patch_policy_no_path_parameters(
     policy: pol.PatchPolicyDTO,
-    jwt=Depends(
-        assert_access_conditions(
-            required_scopes=["patch:policy"],
-            required_claims=["applicationUID"],
-        )
-    ),
 ) -> pol.PolicyResponseDTO:
     """
     Workaround for Dais not yet supporting path parameters.
+    Since Dais does not support JWTs, we're ripping out JWT checking for this endpoint for now.
     """
     if not policy.uid:
         raise ValueError("must include policy UID")
-    authorized_uids = pol.get_policy_uids_from_application_uid(jwt.applicationUID)
-    if policy.uid not in authorized_uids:
-        raise HTTPException(
-            status_code=401,
-            detail=f"applicationUID {jwt.applicationUID} in JWT "
-            f"does not correspond to policyUID {policy.uid} from JSON request body",
-        )
 
     if policy.is_only_policy_number:
         # TODO SOON we need a manual workaround for this case

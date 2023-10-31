@@ -41,6 +41,24 @@ async def post_application(
             f"do not match those in JSON body ({application.agency_uid} and {application.insured.contact.email})",
         )
 
+    response_with_capital_first = await help_post_application(application, start_time)
+    return response_with_capital_first
+
+
+@router.post("/raw")
+async def post_application_raw(
+    application: app.NewApplicationDTO,
+) -> app.ApplicationResponseDTO:
+    start_time = time.time()
+
+    response_with_capital_first = await help_post_application(application, start_time)
+    return response_with_capital_first
+
+
+async def help_post_application(
+    application: app.NewApplicationDTO,
+    start_time,
+) -> app.ApplicationResponseDTO:
     logger.info("Received new application:")
     logger.info(application)
 
@@ -92,6 +110,21 @@ async def get_application(
     # Assert that the provider_short_code on the application is the same as provided in the jwt
     assert_issuer_matches_application_partner(application, jwt)
 
+    response_with_capital_first = await help_get_application(application)
+    return response_with_capital_first
+
+
+@router.post("/raw/{uid}")
+async def get_application_raw(uid: str):
+    application = await app.Application.from_uid(uid)
+
+    response_with_capital_first = await help_get_application(application)
+    return response_with_capital_first
+
+
+async def help_get_application(
+    application: app.Application,
+) -> app.ApplicationResponseDTO:
     # TODO MEDIUM-PRIORITY should an async loop be done any differently?
     if application.quotes:
         for quote in application.quotes:

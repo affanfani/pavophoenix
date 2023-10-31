@@ -10,30 +10,15 @@ router = APIRouter()
 
 
 @router.post("/")
-async def accept_offer_no_path_parameters(
-    uid_dict: dict[str, str],
-    jwt=Depends(
-        assert_access_conditions(
-            required_scopes=["post:quote"],
-            required_claims=["applicationUID"],
-        )
-    ),
-):
+async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
     """
     Workaround for Dais not yet supporting path parameters.
+    Since Dais does not support JWTs, we're ripping out JWT checking for this endpoint for now.
     """
     assert isinstance(uid_dict, dict), "request is a dictionary"
     assert "uid" in uid_dict, "request dict includes UID"
 
     uid = uid_dict["uid"]
-    authorized_uids = await qt.get_quote_uids_from_application_uid(jwt.applicationUID)
-    if uid not in authorized_uids:
-        raise HTTPException(
-            status_code=401,
-            detail=f"applicationUID {jwt.applicationUID} in JWT does not correspond "
-            f"to quoteUID {uid} in JSON request",
-        )
-
     record = await testing.add_agreement_to_db(
         uid, stop_if_accepted=True, return_db_record=True
     )
