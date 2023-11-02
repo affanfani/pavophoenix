@@ -4,60 +4,47 @@ from pydantic import PrivateAttr
 from fastapi import HTTPException
 from ksuid import KsuidMs
 from psycopg.rows import dict_row
+from aws_lambda_powertools import (
+    Metrics,
+    Logger,
+)  # used in commented code for debugging
 
 from app.utils import db
-from . import base, address
+from . import base
+
+# Set up logger
+logger = Logger(level="INFO")
+metrics = Metrics()
 
 
 class BaseCarrier(base.PavoBase):
     name: Optional[str]
-    naic_code: Optional[str]
-    # uid and addresses are added in subclasses
 
 
-class NewCarrierDTO(base.DTO):
+class NewCarrierDTO(BaseCarrier, base.DTO):
+    # name is required; still no UID
     name: str
-    naic_code: str
-    addresses: address.AddressesDTO
+
+
+class PatchCarrierDTO(NewCarrierDTO):
+    # name required; UID included as path parameter
+    pass
 
 
 class CarrierRequestDTO(BaseCarrier, base.DTO):
-    # if they have a UID, yay they use it
-    # if not, they need name and either NAIC code or address(es)
-    uid: Optional[str]
-    addresses: Optional[address.AddressesDTO]
-
-    def __init__(self, **data):
-        # TODO CLEANING consider how to do multi-field validation nicely
-        # the way I was doing validation was not working here
-        # the `values` argument only includes fields that have already been validated
-        # https://docs.pydantic.dev/usage/validators/
-        super().__init__(**data)
-        if self.uid:
-            enough = False
-            for field in ["name", "naic_code"]:
-                if getattr(self, field):
-                    enough = True
-            if not getattr(self, "name"):
-                enough = False
-            if not enough:
-                raise ValueError(
-                    "if not supplying a UID for a carrier, "
-                    "you must include a name and either its NAIC code "
-                    "or its business address."
-                )
+    # UID is required; name is not
+    uid: str
 
 
 class CarrierResponseDTO(BaseCarrier, base.DTO):
+    # UID and name are required
     uid: str
     name: str
-    naic_code: str
-    addresses: address.AddressesDTO
 
 
 class Carrier(BaseCarrier):
+    # both UID and name; neither is required
     uid: Optional[str]
-    addresses: Optional[address.Addresses]
     _parent: Optional[Any] = PrivateAttr()
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
@@ -78,7 +65,11 @@ class Carrier(BaseCarrier):
         return CarrierResponseDTO(**self.dict())
 
     @classmethod
-    async def from_dto(cls, obj: Union[NewCarrierDTO, CarrierRequestDTO, None]):
+    async def from_dto(
+        cls,
+        obj: Union[NewCarrierDTO, PatchCarrierDTO, CarrierRequestDTO, None],
+        uid: str = None,
+    ):
         """
         Create a Carrier object from a request DTO.
         Does not set `_parent`.
@@ -87,18 +78,22 @@ class Carrier(BaseCarrier):
             return None
 
         if isinstance(obj, NewCarrierDTO):
+            # add a UID
             d = {"uid": f"carr_{KsuidMs()}", **dict(obj)}
-            if obj.addresses:
-                d["addresses"] = address.Addresses.from_dto(obj.addresses)
             this = cls(**d)
             this._new = True
             this._synced_with_db = False
+        elif isinstance(obj, PatchCarrierDTO):
+            # require and use existing UID
+            assert uid is not None
+            d = {"uid": uid, **dict(obj)}
+            this = cls(**d)
+            this._new = False
+            this._synced_with_db = False
         else:
-            # there is no patch request
-            # so incoming carrier requests can just be read from the database
+            # just part of an incoming parent object
+            # check against database, update from database, and continue
             d = dict(obj)
-            if obj.addresses:
-                d["addresses"] = address.Addresses.from_dto(obj.addresses)
             this = cls(**d)
             record = await this.get_record()
             if not record:
@@ -115,6 +110,8 @@ class Carrier(BaseCarrier):
     async def from_uid(cls, uid: str):
         assert uid is not None
 
+        # NOTE why is this `new` and not `_new`?
+        # comes to mind either that's built-in functionality or I set that up somewhere
         this = cls(uid=uid, new=False)
         this_record = await this.get_record()
 
@@ -151,8 +148,6 @@ class Carrier(BaseCarrier):
         """
         translations = {f"carrier_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
-        if d.get("addresses", None):
-            d["addresses"] = address.Addresses(**d["addresses"])
         for k, v in d.items():
             if hasattr(self, k):
                 setattr(self, k, v)
@@ -167,28 +162,6 @@ class Carrier(BaseCarrier):
         dbUtil = await db.DatabaseUtil.create()
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                if self.new:
-                    # is it really new? or have we seen this person before?
-                    await cursor.execute(
-                        """
-                        SELECT *
-                        FROM reference.carrier
-                        WHERE naic_code = %(naic_code)s
-                            OR (
-                                    carrier_name = %(carrier_name)s
-                                AND left(carrier_address ->> 'zip', 5) = left(%(zip)s, 5)
-                                AND carrier_address ->> 'canonical' = %(canonical)s
-                            );
-                        """,
-                        {
-                            "naic_code": self.naic_code,
-                            "name": self.name,
-                            "business_zip": self.addresses.business.zip,
-                            "business_canonical": self.addresses.business.canonical,
-                        },
-                    )
-                    return await cursor.fetchone()
-
                 await cursor.execute(
                     "select * from reference.carrier where carrier_uid = %(uid)s;",
                     {"uid": self.uid},
@@ -213,7 +186,7 @@ class Carrier(BaseCarrier):
         query = dbUtil.insert(record.keys(), "reference", "carrier")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: logger.info(query.as_string(cursor))
+                # view the query: logger.info(f"query: {query.as_string(cursor)}")
                 await cursor.execute(query, record)
                 await connection.commit()
         self._new = False
@@ -231,7 +204,7 @@ class Carrier(BaseCarrier):
         query = dbUtil.update(record, "carrier_uid", "reference", "carrier")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: logger.info(query.as_string(cursor))
+                # view the query: logger.info(f"query: {query.as_string(cursor)}")
                 await cursor.execute(query, record)
                 await connection.commit()
         self._new = False
