@@ -155,28 +155,8 @@ class IntermediaryDTO(BaseCompanyDTO):
 
     @classmethod
     async def from_uid(cls, uid: str, provider_short_name: str):
-        record = await cls.get_record(uid, provider_short_name)
-        d = {
-            "Name": record["intermediary_name"],
-            "SearchCode": cls.__get_search_code_from_record(record),
-            "ContactName": (record["contact"] or {}).get("name", None),
-            "Phone": (record["contact"] or {}).get("phone", None),
-            "Fax": (record["contact"] or {}).get("fax", None),
-            "Email": (record["contact"] or {}).get("email", None),
-            "Address1": (record["addresses"] or {})
-            .get("business", {})
-            .get("address1", None),
-            "Address2": (record["addresses"] or {})
-            .get("business", {})
-            .get("address2", None),
-            "City": (record["addresses"] or {}).get("business", {}).get("city", None),
-            "State": (record["addresses"] or {}).get("business", {}).get("state", None),
-            "Zip": (record["addresses"] or {}).get("business", {}).get("zip", None),
-            # FinancePro will not take our UIDs as GUIDs
-            # they're listed in the XML schema as actual "GUIDs"
-            # and they have to be RFC-4122 (especially all hex characters)
-        }
-        return cls(**d)
+        search_code = await cls.get_search_code(uid, provider_short_name)
+        return cls(SearchCode=search_code)
 
     @classmethod
     async def get_search_code(cls, uid: str, provider_short_name: str):
@@ -239,27 +219,8 @@ class InsuranceCompanyDTO(BaseCompanyDTO):
     @classmethod
     async def from_uid(cls, uid: str, provider_short_name: str):
         record = await cls.get_record(uid, provider_short_name)
-        d = {
-            "Name": record["carrier_name"],
-            "SearchCode": cls.__get_search_code_from_record(record),
-            "ContactName": (record["contact"] or {}).get("name", None),
-            "Phone": (record["contact"] or {}).get("phone", None),
-            "Fax": (record["contact"] or {}).get("fax", None),
-            "Email": (record["contact"] or {}).get("email", None),
-            "Address1": (record["addresses"] or {})
-            .get("business", {})
-            .get("address1", None),
-            "Address2": (record["addresses"] or {})
-            .get("business", {})
-            .get("address2", None),
-            "City": (record["addresses"] or {}).get("business", {}).get("city", None),
-            "State": (record["addresses"] or {}).get("business", {}).get("state", None),
-            "Zip": (record["addresses"] or {}).get("business", {}).get("zip", None),
-            # FinancePro will not take our UIDs as GUIDs
-            # they're listed in the XML schema as actual "GUIDs"
-            # and they have to be RFC-4122 (especially all hex characters)
-        }
-        return cls(**d)
+        search_code = cls.__get_search_code_from_record(record)
+        return cls(SearchCode=search_code)
 
     @classmethod
     def __get_search_code_from_record(cls, record: dict) -> str:
