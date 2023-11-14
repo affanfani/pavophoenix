@@ -2,9 +2,6 @@ from fastapi import HTTPException
 from ksuid import KsuidMs
 from psycopg.rows import dict_row
 
-# from app.api.api_v1.endpoints.application import (
-#     InsuredRequestDTO,
-# )
 from app.utils import db
 
 
@@ -29,11 +26,6 @@ async def check_insured_in_db(insured_uid: str):
             )
 
 
-#   uid: Optional[str]
-#     name: str
-#     dba: Optional[str]
-#     addresses: address.InsuredAddresses
-#     contact: Contact
 async def save_insured_to_db(insuredDTO: any):
     with db.pool.connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:

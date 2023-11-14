@@ -122,7 +122,7 @@ class PolicyQuote(base.PavoBase):
         query = dbUtil.insert(record.keys(), "funnel", "policy_quote", returning="*")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: logger.info(query.as_string(cursor))
+                # view the query: logger.info(f"query: {query.as_string(cursor)}")
                 await cursor.execute(query, record)
                 saved_record = await cursor.fetchone()
                 self.id = saved_record["policy_quote_id"]
@@ -141,7 +141,7 @@ class PolicyQuote(base.PavoBase):
         query = dbUtil.update(record, "policy_quote_id", "funnel", "policy_quote")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: logger.info(query.as_string(cursor))
+                # view the query: logger.info(f"query: {query.as_string(cursor)}")
                 await cursor.execute(query, record)
                 await connection.commit()
         self._new = False
