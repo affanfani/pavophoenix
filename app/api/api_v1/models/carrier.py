@@ -108,10 +108,8 @@ class Carrier(BaseCarrier):
 
     @classmethod
     async def from_uid(cls, uid: str):
-        assert uid is not None
-
-        # NOTE why is this `new` and not `_new`?
-        # comes to mind either that's built-in functionality or I set that up somewhere
+        # NOTE FYI for uniformity I wanted to be able to use `new` not `_new` here
+        # see __init__ on how that is accomplished
         this = cls(uid=uid, new=False)
         this_record = await this.get_record()
 

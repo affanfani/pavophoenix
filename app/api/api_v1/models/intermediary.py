@@ -5,44 +5,37 @@ from fastapi import HTTPException
 from ksuid import KsuidMs
 from psycopg import sql
 from psycopg.rows import dict_row
+from aws_lambda_powertools import (
+    Metrics,
+    Logger,
+)  # used in commented code for debugging
 
 from app.utils import db
-from . import base, address, contact
+from . import base
+
+# Set up logger
+logger = Logger(level="INFO")
+metrics = Metrics()
 
 
 class BaseIntermediary(base.PavoBase):
     name: Optional[str]
-    # uid, addresses, contact, and placement are added in subclasses
+    # uid and placement are added in subclasses
 
 
 class NewIntermediaryDTO(base.DTO):
-    # only requiring the contact to be reachable here, on initial intake
     name: str
-    addresses: address.AddressesDTO
-    contact: contact.ReachableContactRequestDTO
+
+
+class PatchIntermediaryDTO(NewIntermediaryDTO):
+    # name required; UID included as path parameter
+    pass
 
 
 class IntermediaryRequestDTO(BaseIntermediary, base.DTO):
-    # if they have a UID, yay they use it
-    # if not, they need name and address(es)
-    # NOTE we do not check or require contact info for such cases
-    # *placement* only comes into play within policies and applications
-    uid: Optional[str]
-    addresses: Optional[address.AddressesDTO]
-    contact: Optional[contact.ContactRequestDTO]
-
-    def __init__(self, **data):
-        # TODO CLEANING consider how to do multi-field validation nicely
-        # the way I was doing validation was not working here
-        # the `values` argument only includes fields that have already been validated
-        # https://docs.pydantic.dev/usage/validators/
-        super().__init__(**data)
-        if not self.uid:
-            for field in ["name", "addresses"]:
-                if not getattr(self, field):
-                    raise ValueError(
-                        "intermediary name and address(es) are required unless you have a UID"
-                    )
+    # UID is required; name is not
+    # NOTE *placement* only comes into play within policies and applications
+    uid: str
 
 
 class NumberedIntermediaryRequestDTO(IntermediaryRequestDTO):
@@ -52,8 +45,6 @@ class NumberedIntermediaryRequestDTO(IntermediaryRequestDTO):
 class IntermediaryResponseDTO(BaseIntermediary, base.DTO):
     uid: str
     name: str
-    addresses: address.AddressesDTO
-    contact: Optional[contact.ContactResponseDTO]
 
 
 class NumberedIntermediaryResponseDTO(IntermediaryResponseDTO):
@@ -61,10 +52,9 @@ class NumberedIntermediaryResponseDTO(IntermediaryResponseDTO):
 
 
 class Intermediary(BaseIntermediary):
+    # both UID and name; neither is required
     # NOTE no _parent field; only numbered intermediaries have parents
     uid: Optional[str]
-    addresses: Optional[address.Addresses]
-    contact: Optional[contact.Contact]
     _new: Optional[bool] = PrivateAttr()
     _synced_with_db: Optional[bool] = PrivateAttr()
 
@@ -88,34 +78,33 @@ class Intermediary(BaseIntermediary):
         cls,
         obj: Union[
             NewIntermediaryDTO,
+            PatchIntermediaryDTO,
             IntermediaryRequestDTO,
-            NumberedIntermediaryRequestDTO,  # for NumberedIntermediaryRequest.from_dto()
+            NumberedIntermediaryRequestDTO,  # see NumberedIntermediaryRequest.from_dto()
             None,
         ],
+        uid: str = None,
     ):
         """Create an Carrier object from a request DTO."""
         if not obj:
             return None
 
-        # take advantage of the explicit from_dto() methods of these models
-        # otherwise addresses, for example, will not populate its canonical form
-        models = {}
-        if obj.addresses:
-            models["addresses"] = address.Addresses.from_dto(obj.addresses)
-        if obj.contact:
-            models["contact"] = contact.ReachableContact.from_dto(obj.contact)
-
         if isinstance(obj, NewIntermediaryDTO):
             d = {"uid": f"int_{KsuidMs()}", **dict(obj)}
-            d.update(models)
             this = cls(**d)
             this._new = True
             this._synced_with_db = False
+        elif isinstance(obj, PatchIntermediaryDTO):
+            # require and use existing UID
+            assert uid is not None
+            d = {"uid": uid, **dict(obj)}
+            this = cls(**d)
+            this._new = False
+            this._synced_with_db = False
         else:
-            # there is no patch request
-            # so incoming intermediary requests can just be read from the database
+            # just part of an incoming parent object
+            # check against database, update from database, and continue
             d = dict(obj)
-            d.update(models)
             this = cls(**d)
             record = await this.get_record()
             if not record:
@@ -130,6 +119,8 @@ class Intermediary(BaseIntermediary):
 
     @classmethod
     async def from_uid(cls, uid: str):
+        # NOTE FYI for uniformity I wanted to be able to use `new` not `_new` here
+        # see __init__ on how that is accomplished
         this = cls(uid=uid, new=False)
         this_record = await this.get_record()
         this.update_from_record(this_record)
@@ -147,7 +138,7 @@ class Intermediary(BaseIntermediary):
         query = dbUtil.insert(record.keys(), "reference", "intermediary")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: logger.info(query.as_string(cursor))
+                # view the query: logger.info(f"query: {query.as_string(cursor)}")
                 await cursor.execute(query, record)
                 await connection.commit()
         self._new = False
@@ -165,7 +156,7 @@ class Intermediary(BaseIntermediary):
         query = dbUtil.update(record, "intermediary_uid", "reference", "intermediary")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: logger.info(query.as_string(cursor))
+                # view the query: logger.info(f"query: {query.as_string(cursor)}")
                 await cursor.execute(query, record)
                 await connection.commit()
         self._new = False
@@ -195,10 +186,6 @@ class Intermediary(BaseIntermediary):
         """
         translations = {f"intermediary_{field}": field for field in ["uid", "name"]}
         d = {translations.get(k, k): v for k, v in record.items()}
-        if d.get("addresses", None):
-            d["addresses"] = address.Addresses(**d["addresses"])
-        if d.get("contact", None):
-            d["contact"] = contact.Contact(**d["contact"])
         for k, v in d.items():
             if hasattr(self, k):
                 setattr(self, k, v)
@@ -213,24 +200,6 @@ class Intermediary(BaseIntermediary):
         dbUtil = await db.DatabaseUtil.create()
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                if self.new:
-                    # is it really new? or have we seen this person before?
-                    await cursor.execute(
-                        """
-                        SELECT *
-                        FROM reference.intermediary
-                        WHERE intermediary_name = %(name)s
-                            AND left(intermediary_address ->> 'zip', 5) = left(%(zip)s, 5)
-                            AND intermediary_address ->> 'canonical' = %(canonical)s;
-                        """,
-                        {
-                            "name": self.name,
-                            "zip": self.addresses.business.zip,
-                            "canonical": self.addresses.business.canonical,
-                        },
-                    )
-                    return await cursor.fetchone()
-
                 await cursor.execute(
                     "select * from reference.intermediary where intermediary_uid = %(uid)s;",
                     {"uid": self.uid},
@@ -323,7 +292,7 @@ class NumberedIntermediary(base.PavoBase):
         )
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: logger.info(query.as_string(cursor))
+                # view the query: logger.info(f"query: {query.as_string(cursor)}")
                 await cursor.execute(query, record)
                 await connection.commit()
         self._new = False
@@ -369,7 +338,7 @@ class NumberedIntermediary(base.PavoBase):
         dbUtil = await db.DatabaseUtil.create()
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: logger.info(query.as_string(cursor))
+                # view the query: logger.info(f"query: {query.as_string(cursor)}")
                 await cursor.execute(
                     query, {"parent_uid": parent_uid, "placement": placement}
                 )
@@ -422,7 +391,7 @@ async def get_numbered_records(
     dbUtil = await db.DatabaseUtil.create()
     async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            # view the query: logger.info(query.as_string(cursor))
+            # view the query: logger.info(f"query: {query.as_string(cursor)}")
             await cursor.execute(query, {"parent_uid": parent_uid})
             return await cursor.fetchall()
 
@@ -441,6 +410,6 @@ async def delete_numbered_intermediaries(
     dbUtil = await db.DatabaseUtil.create()
     async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
-            # view the query: logger.info(query.as_string(cursor))
+            # view the query: logger.info(f"query: {query.as_string(cursor)}")
             await cursor.execute(query, {"parent_uid": parent_uid})
             await connection.commit()
