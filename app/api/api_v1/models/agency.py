@@ -7,34 +7,31 @@ from . import base, address, contact
 from app.utils import db
 
 
-# TODO why are Agency, NewAgencyDTO, and ResponseAgencyDTO not subclasses of BaseAgency? 🤔
 # NOTE reminder: DTOs inherit from `base.DTO` instead of just `base.PavoBase`.
 #      `base.DTO` is the same except that it aliases fields as camelCase! 🐫
 
 
-class BaseAgency:
-    uid: Optional[str]
+class BaseAgency(base.PavoBase):
     name: Optional[str]
     ga_uid: Optional[str]
-    # addresses and contact are added in subclasses
+    # UID, addresses, and contact, and field aliases are added in subclasses
 
 
-class NewAgencyDTO(base.DTO):
+class NewAgencyDTO(BaseAgency, base.DTO):
+    # name, addresses, contact required; UID is irrelevant
     name: str
     addresses: address.AddressesDTO
     contact: contact.ReachableContactRequestDTO
     ga_uid: Optional[str] = Field(alias="generalAgencyUID")
 
 
-class AgencyResponseDTO(base.DTO):
+class AgencyResponseDTO(NewAgencyDTO):
+    # same as NewAgencyDTO but will always have a UID
     uid: str
-    name: str
-    addresses: address.AddressesDTO
-    contact: contact.ReachableContactResponseDTO
-    ga_uid: Optional[str] = Field(alias="generalAgencyUID")
 
 
-class Agency(base.PavoBase):
+class Agency(BaseAgency, base.PavoBase):
+    # add UID, addresses, and contact, all optional
     """
     A note on how the `ga_uid` and `ga_intermediary_uid` fields work:
     All general agencies (GAs) are also intermediaries.
@@ -46,10 +43,8 @@ class Agency(base.PavoBase):
     """
 
     uid: Optional[str]
-    name: Optional[str]
     addresses: Optional[address.Addresses]
     contact: Optional[contact.ReachableContact]
-    ga_uid: Optional[str]
     ga_intermediary_uid: Optional[str]
     ga_short_name: Optional[str]
     _parent: Optional[Any] = PrivateAttr()
@@ -78,7 +73,7 @@ class Agency(base.PavoBase):
         Does not set `_parent` or `_ga_intermediary_uid`.
         """
         # take advantage of the explicit from_dto() methods of these models
-        # otherwise addresses, for example, will not populate its canonical form
+        # this was especially important when we had special handlers for address formats
         models = {}
         if obj.addresses:
             models["addresses"] = address.Addresses.from_dto(obj.addresses)
@@ -204,7 +199,7 @@ class Agency(base.PavoBase):
         query = dbUtil.insert(record.keys(), "reference", "agency")
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
-                # view the query: logger.info(query.as_string(cursor))
+                # view the query: logger.info(f"query: {query.as_string(cursor)}")
                 await cursor.execute(query, record)
                 await connection.commit()
         self._new = False
@@ -234,8 +229,8 @@ class Agency(base.PavoBase):
         return self._synced_with_db
 
 
-# How the contact field is stored as jsonb
-# "{""name"": ""Katie Wexler"", ""email"": ""hello@pavoinsure.com"", ""phone"": ""(949) 683-7050""}"
+# How the contact field is stored as JSONB
+# '{"name": "Katie Wexler", "email": "hello@pavoinsure.com", "phone": "(949) 683-7050"}'
 
 
 async def get_broker_email_for_agency_uid(agency_uid: str) -> str:
