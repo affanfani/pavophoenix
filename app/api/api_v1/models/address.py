@@ -1,7 +1,6 @@
 from enum import Enum
 from typing import Optional, Any
-from pydantic import Field, validator
-from postal.expand import expand_address
+from pydantic import Field
 from . import base
 
 # JONAH I did a bulk copy from my earlier refactoring
@@ -163,36 +162,24 @@ class AddressDTO(BaseAddress, base.DTO):
 
 
 class Address(BaseAddress):
-    # JONAH honestly to me the canonical form of an address does some of the legwork of a UID
-    # between the canonical form and the zip
-    # I did some reading and zip codes sometimes change, so I kept these separate
-    # also sometimes we might want to match on just one or just the other
-
-    # canonical is an expanded, normalized version of this address
-    # we simply use the first one returned by `libpostal`
-    # leaving zip out, on this advice: https://www.smarty.com/docs/addresses-have-unique-identifier
-    # and also because we will keep zip separately to use in matching logic
-    canonical: Optional[str]
-
+    # TODO ripe for refactoring
+    # at one point we kept canonical forms of addresses, for the purpose of address matching
+    # this was because we assumed we would need to help users select, say, intermediaries like Risk Placement Services - Long Island
+    # and to do that we might need to introduce complex matching logic on both name and address
+    # and to do *that* it would help to have standard address forms
+    # furthermore, we did not need to validate that they were *actual addresses* (using, e.g. SmartyStreets)
+    # for example what would we do if SmartyStreets said it was invalid? who would build out those parts of the flow chart? 😳
+    # so we used a library called `libpostal` to create imperfect standardized forms
+    # TLDR we slimmed all of that down and do not even keep addresses for those entities now!
+    # previously, we added a canonical address each time we read it in from DTO to internal object
+    # we no longer do that... so we no longer even need this class, let alone its methods
+    # BUT now is not the time to rip that out throughout the code base, so we're simply paring down here
     @classmethod
     def from_dto(cls, obj: AddressDTO):
-        # NOTE libpostal's first answer is far from perfect;
-        # for "709 S. Harbor City Boulevard, Ste 400, Melbourne, FL, 32901",
-        # we get "709 san harbor city boulevard suite 400 melbourne flat 32901".
-        # using the full state name helps some.
-        # but generally speaking this field is not for accuracy so much as for DB standardization anyway.
-        one_line = (
-            f"{obj.address1}, "
-            + ("" if obj.address2 is None else f"{obj.address2}, ")
-            + f"{obj.city}, {obj.state.full_name}"
-        )
-        canonical = expand_address(one_line)[0]
-        result = cls(**obj.dict(), canonical=canonical)
+        result = cls(**obj.dict())
         return result
 
     def to_dto(self) -> AddressDTO:
-        # JONAH I switched this from a class method to a mnethod of an instantiated object
-        # BaseModel automatically ignores any unnecessary keyword arguments (canonical)
         return AddressDTO(**self.dict())
 
 
@@ -248,7 +235,6 @@ class Addresses(base.PavoBase):
         return result
 
     def to_dto(self) -> AddressesDTO:
-        # BaseModel automatically ignores any unnecessary keyword arguments (i.e. "canonical" here)
         return AddressesDTO(**self.dict())
 
     def to_record(self) -> str:
@@ -276,5 +262,4 @@ class InsuredAddresses(Addresses):
         return result
 
     def to_dto(self) -> InsuredAddressesResponseDTO:
-        # BaseModel automatically ignores any unnecessary keyword arguments (i.e. "canonical" here)
         return InsuredAddressesResponseDTO(**self.dict())

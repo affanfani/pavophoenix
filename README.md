@@ -1,4 +1,7 @@
 # Phoenix
+TODO: Remove all mentions of `libpostal`!
+We have removed it from the code base.
+
 ## Current State Notes
 The code in its current state continues to need significant refactoring.
 We've been learning a lot our first time through!
