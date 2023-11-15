@@ -2,7 +2,6 @@ from fastapi import HTTPException
 from ksuid import KsuidMs
 from psycopg.rows import dict_row
 
-# from app.api.api_v1.endpoints.application import IntermediaryRequestDTO
 from app.utils import db
 
 
@@ -25,11 +24,6 @@ def check_intermediary_in_db(intermediary_uid: str):
             )
 
 
-#   uid: Optional[str]
-#     name: Optional[str]
-#     address: Optional[address.Address]
-#     contact: Optional[Contact]
-#     placement: Optional[int] = 1  # numbering starts from the agent
 def save_intermediary_to_db(intermediaryDto: any):
     intermediaryDto.uid = f"int_{KsuidMs()}"
     with db.pool.connection() as conn:

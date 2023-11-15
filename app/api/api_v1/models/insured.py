@@ -92,10 +92,7 @@ class Insured(BaseInsured):
             return None
 
         # take advantage of the explicit from_dto() methods of these models
-        # otherwise addresses, for example, will not populate its canonical form
         models = {}
-        if obj.addresses:
-            models["addresses"] = address.InsuredAddresses.from_dto(obj.addresses)
         if obj.contact:
             models["contact"] = contact.ReachableContact.from_dto(obj.contact)
 
@@ -218,17 +215,13 @@ class Insured(BaseInsured):
                         where insured_name = %(name)s
                             and dba = %(dba)s
                             and left(addresses #>> '{business, zip}', 5) = left(%(business_zip)s, 5)
-                            and addresses #>> '{business, canonical}' = %(business_canonical)s
-                            and left(addresses #>> '{risk, zip}', 5) = left(%(risk_zip)s, 5)
-                            and addresses #>> '{risk, canonical}' = %(risk_canonical)s;
+                            and left(addresses #>> '{risk, zip}', 5) = left(%(risk_zip)s, 5);
                         """,
                         {
                             "name": self.name,
                             "dba": self.dba,
                             "business_zip": business.zip,
-                            "business_canonical": business.canonical,
                             "risk_zip": risk.zip,
-                            "risk_canonical": risk.canonical,
                         },
                     )
                     return await cursor.fetchone()
