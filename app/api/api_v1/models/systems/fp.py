@@ -24,8 +24,9 @@ from .. import (
 logger = Logger(level="INFO")
 metrics = Metrics()
 
-# bandaid = True sets Capital to production credentials, even in pre-prod
-# more importantly, it uses "initial test GA" provider credentials, w/o setting the GA to that
+# bandaid = True sets Capital to the production environment, even in pre-prod
+# more importantly, it allows us to use "initial test GA" provider credentials, w/o setting the GA to that
+# also set this in ../testing.py (this is a hell of an annoying workaround 🙄)
 bandaid = True
 
 

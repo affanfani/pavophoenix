@@ -1,5 +1,5 @@
-import json
-from typing import Optional, Literal, Any
+import json, os
+from typing import Optional, Any
 from aws_lambda_powertools import Logger
 from fastapi import HTTPException
 from httpx import ConnectError
@@ -8,7 +8,7 @@ from zeep.exceptions import Error
 from zeep.helpers import serialize_object
 from psycopg.rows import dict_row
 from app.api.api_v1.models.base import PatchXml
-from app.utils import db, signature
+from app.utils import db
 from .fp import AuthHeaderDTO
 from .. import quote as qt
 
@@ -16,6 +16,10 @@ logger = Logger(level="INFO")
 
 # TODO LOW PRIORITY: work this into the way we do things elsewhere, e.g. fp.py
 # TODO HIGHER PRIORITY: this is all completely dependent on FinancePro and needs to be broadened
+
+# bandaid = True sets Capital to the production URL, even in pre-prod
+# also set this in ../fp.py (this is a hell of an annoying workaround 🙄)
+bandaid = True
 
 
 async def add_agreement_to_db(
@@ -149,7 +153,11 @@ async def get_agreement_url(
     WSDL_URL = (
         "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl"
     )
-    if provider_short_name == "capital":
+    if (
+        provider_short_name == "capital"
+        and os.environ.get("ENV") != "stg"
+        and not bandaid
+    ):
         WSDL_URL = preprod(WSDL_URL)
 
     try:
@@ -182,7 +190,14 @@ async def get_agreement_url(
     logger.info(
         f"provider {provider_short_name}: premium finance agreement URL returned: {url}"
     )
-    fixed_url = preprod(url) if provider_short_name == "capital" else url
+    # NOTE: this had to be fixed early on because Capital's pre-prod environment was returning agreement URLs for their prod environment
+    fixed_url = (
+        preprod(url)
+        if provider_short_name == "capital"
+        and os.environ.get("ENV") != "stg"
+        and not bandaid
+        else url
+    )
     logger.info(
         f"provider {provider_short_name}: premium finance agreement URL, edited: {fixed_url}"
     )
