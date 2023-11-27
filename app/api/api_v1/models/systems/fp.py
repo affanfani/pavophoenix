@@ -71,6 +71,7 @@ class AuthHeaderDTO(base.XMLBase):
     @classmethod
     async def from_quote(cls, obj: qt.Quote):
         credentials = await cls.get_credentials_from_quote(obj)
+        print("Gotcreds: ", credentials)
         return cls(**credentials)
 
     @classmethod
@@ -949,6 +950,7 @@ class Data(base.XMLBase):
 
     @property
     def quote_request_params(self) -> dict:
+        print("SECOHEADERS " + str(self.headers.for_xml()))
         return {
             "q": self.quote_request.for_xml(),
             "replaceExisting": (self.quote_request.QuoteNumber is not None)
@@ -1024,11 +1026,21 @@ class Connector:
         """
         quote_response_class = type(self).get_classes()["QuoteResponse"]
         await self.to_lake("SubmitQuote", "request")
+
+        # Print quote response class
+        print("Quote response class" + str(quote_response_class))
+
         # with open(
         #     Path(__file__).parents[5] / "logs" / f"{self.data.quote.uid}_request.xml",
         #     "w+",
         # ) as f:
         #     f.write(self.get_quote_request_xml())
+
+        # Additional code to ensure CoverageType is set correctly
+        # for policy in self.data.quote_request_params.get('ns0:q', {}).get('ns0:Policies', {}).get('ns0:Policy', []):
+        #     if policy.get('ns0:CoverageType') == 'Cyber Liab':
+        #         policy['ns0:CoverageType'] = 'Cyber Liability'
+        #         print("JONAHJONAH replaced it")
         logger.info(
             f"provider {self.data.quote.parameters.provider_short_name} quote request URL: {self.url}"
         )
@@ -1036,17 +1048,30 @@ class Connector:
             f"provider {self.data.quote.parameters.provider_short_name} quote request XML dump: {self.get_quote_request_xml()}"
         )
         start_time = time.time()
-        # Normally arround 1.301990032196045
         try:
+            # Make sure we are calling
+
             response_message = await self.service.SubmitQuote(
                 **self.data.quote_request_params
             )
         except Exception as e:
-            # Specifically log which provider we are dealing with and then pass the exception up the chain
+            error_message = str(e)
+            if hasattr(e, "fault"):  # Checking if the exception has a 'fault' attribute
+                if hasattr(e.fault, "detail"):  # Additional details in the fault
+                    error_detail = e.fault.detail
+                    error_message += f"\nDetailed Fault: {error_detail}"
+
+            # Log the error with more details
             logger.error(
-                f"provider {self.data.quote.parameters.provider_short_name}: error"
+                f"provider {self.data.quote.parameters.provider_short_name}: error - {error_message}"
             )
-            raise e
+
+            # Optionally, you can also log the full traceback for complete error context
+            import traceback
+
+            logger.error(traceback.format_exc())
+
+            raise e  # Re-raise the exception to maintain the existing flow
         end_time = time.time()
         logger.info(
             f"provider {self.data.quote.parameters.provider_short_name}: 🕰️ time to retrieve quote request from FinancePro {end_time - start_time} seconds"
