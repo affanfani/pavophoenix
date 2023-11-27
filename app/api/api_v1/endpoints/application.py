@@ -6,7 +6,7 @@ from fastapi.params import Body
 from fastapi.security import HTTPBearer
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
-from ..middleware.jwt import JWT, assert_access_conditions
+from ..middleware.jwt import JWT, assert_access_conditions, verify_token
 from ..models import application as app, quote as qt, quote_parameters as qp
 from app.utils import io
 
@@ -24,6 +24,7 @@ router = APIRouter()
 @router.post("/")
 async def post_application(
     application: app.NewApplicationDTO = Body(...),
+    token=Depends(verify_token)  # Use the token verification dependency
     # jwt=Depends(
     #     assert_access_conditions(
     #         required_scopes=["post:application"],

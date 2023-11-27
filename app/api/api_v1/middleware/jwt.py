@@ -2,7 +2,7 @@ import os
 from typing import Optional
 import jwt
 from pydantic import BaseModel
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Header, Request
 import boto3
 
 s3 = boto3.client("s3")
@@ -132,3 +132,10 @@ def assert_access_conditions(
         return jwt
 
     return inner
+
+
+# Dependency to verify the token in the request header
+def verify_token(authorization: str = Header(None)):
+    hardcoded_token = "your_hardcoded_token_here"  # Replace with your actual token
+    if not authorization or authorization != hardcoded_token:
+        raise HTTPException(status_code=401, detail="Invalid or missing token")
