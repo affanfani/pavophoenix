@@ -134,8 +134,13 @@ def assert_access_conditions(
     return inner
 
 
-# Dependency to verify the token in the request header
-def verify_token(authorization: str = Header(None)):
-    hardcoded_token = "your_hardcoded_token_here"  # Replace with your actual token
-    if not authorization or authorization != hardcoded_token:
-        raise HTTPException(status_code=401, detail="Invalid or missing token")
+async def verify_token(feathery_token: str = Header(None)):
+    if not feathery_token:
+        raise HTTPException(status_code=401, detail="Feathery-Token header missing")
+    # Add your token validation logic here
+
+    # Check it against hard coded value
+    if feathery_token != "E3NwfpGevnkZTEXwDlfBKpvB8BqzHFnMWmNpScDanXo":
+        raise HTTPException(status_code=401, detail="Invalid Feathery-Token")
+
+    return feathery_token
