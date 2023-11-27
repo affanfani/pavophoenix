@@ -31,12 +31,12 @@ class PavoBase(BaseModel):
     """
 
     def __init__(self, **data):
-        if os.environ.get("VERBOSE", None):
+        if os.environ.get("VERBOSE", "False") == "True":
             log(
                 f"validating {type(self).__name__}: {json.dumps(data, cls=FixJSON, indent=4)}"
             )
         super().__init__(**data)
-        if os.environ.get("VERBOSE", None):
+        if os.environ.get("VERBOSE", "False") == "True":
             log(f"validated {type(self).__name__}: {self.json(indent=4)}")
 
     def dict(self, *args, **kwargs) -> dict[str, Any]:

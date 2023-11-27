@@ -308,8 +308,8 @@ class NumberedIntermediary(base.PavoBase):
         technically we can't know any of these from a detached record.
         """
         d = {
-            "id": record[f"{level.lower()}_intermediary_uid"],
-            "intermediary": Intermediary.from_uid(record["intermediary_uid"]),
+            "id": record[f"{level.lower()}_intermediary_id"],
+            "intermediary": await Intermediary.from_uid(record["intermediary_uid"]),
             "placement": record["placement"],
         }
         this = cls(**d)

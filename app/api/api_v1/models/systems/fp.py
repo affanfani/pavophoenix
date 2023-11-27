@@ -1025,17 +1025,13 @@ class Connector:
         quote_response_class = type(self).get_classes()["QuoteResponse"]
         await self.to_lake("SubmitQuote", "request")
 
+        ## NOTE: UNCOMMENT to write to file when running locally
         # with open(
         #     Path(__file__).parents[5] / "logs" / f"{self.data.quote.uid}_request.xml",
         #     "w+",
         # ) as f:
         #     f.write(self.get_quote_request_xml())
 
-        # Additional code to ensure CoverageType is set correctly
-        # for policy in self.data.quote_request_params.get('ns0:q', {}).get('ns0:Policies', {}).get('ns0:Policy', []):
-        #     if policy.get('ns0:CoverageType') == 'Cyber Liab':
-        #         policy['ns0:CoverageType'] = 'Cyber Liability'
-        #         print("JONAHJONAH replaced it")
         logger.info(
             f"provider {self.data.quote.parameters.provider_short_name} quote request URL: {self.url}"
         )
@@ -1072,6 +1068,7 @@ class Connector:
             f"provider {self.data.quote.parameters.provider_short_name}: 🕰️ time to retrieve quote request from FinancePro {end_time - start_time} seconds"
         )
         response_dict = helpers.serialize_object(response_message)
+        ## NOTE: UNCOMMENT to write to file when running locally
         # with open(
         #     Path(__file__).parents[5] / "logs" / f"{self.data.quote.uid}_response.json",
         #     "w+",

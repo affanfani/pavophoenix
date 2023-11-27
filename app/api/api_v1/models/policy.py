@@ -395,7 +395,7 @@ class Policy(BasePolicy):
             d["carrier"] = await carr.Carrier.from_uid(carrier_uid)
         this = cls(**d)
         intermediary_records = await inty.get_numbered_records(
-            record["application_uid"], level="Policy"
+            record["policy_uid"], level="Policy"
         )
         if len(intermediary_records):
             this.intermediaries = [
