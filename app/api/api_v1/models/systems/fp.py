@@ -71,7 +71,6 @@ class AuthHeaderDTO(base.XMLBase):
     @classmethod
     async def from_quote(cls, obj: qt.Quote):
         credentials = await cls.get_credentials_from_quote(obj)
-        print("Gotcreds: ", credentials)
         return cls(**credentials)
 
     @classmethod
@@ -950,7 +949,6 @@ class Data(base.XMLBase):
 
     @property
     def quote_request_params(self) -> dict:
-        print("SECOHEADERS " + str(self.headers.for_xml()))
         return {
             "q": self.quote_request.for_xml(),
             "replaceExisting": (self.quote_request.QuoteNumber is not None)
@@ -1026,9 +1024,6 @@ class Connector:
         """
         quote_response_class = type(self).get_classes()["QuoteResponse"]
         await self.to_lake("SubmitQuote", "request")
-
-        # Print quote response class
-        print("Quote response class" + str(quote_response_class))
 
         # with open(
         #     Path(__file__).parents[5] / "logs" / f"{self.data.quote.uid}_request.xml",
