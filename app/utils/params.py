@@ -86,9 +86,8 @@ def get_environ_parameters(parameters: dict[str, str]) -> dict:
         short_name: ps_to_environ(name) for short_name, name in parameters.items()
     }
     result = {
-        short_name: os.environ.get(name)
+        short_name: os.environ.get(name, None)
         for short_name, name in parameter_dict.items()
-        if name in os.environ
     }
     return result
 
