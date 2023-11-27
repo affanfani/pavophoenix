@@ -101,6 +101,6 @@ async def get_quotes_by_application_uid(
     return quotes
 
 
-def assert_issuer_matches_quote_partner(jwt: JWT, quote: qt.Quote):
-    if jwt.iss != quote.parameters.quote_partner:
-        raise ValueError("JWT issuer does not match quote partner")
+# def assert_issuer_matches_quote_partner(jwt: JWT, quote: qt.Quote):
+#     if jwt.iss != quote.parameters.quote_partner:
+#         raise ValueError("JWT issuer does not match quote partner")
