@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter  # , Depends, HTTPException
 
 from ..models import quote as qt
 from ..models.systems import testing
-from ..middleware.jwt import assert_access_conditions
+
+# from ..middleware.jwt import assert_access_conditions
 
 router = APIRouter()
 
@@ -33,21 +34,21 @@ async def get_agreement_by_post(
 @router.get("/{uid}")
 async def get_agreement(
     uid: str,
-    jwt=Depends(
-        assert_access_conditions(
-            required_scopes=["get:agreement"],
-            required_claims=["applicationUID"],
-        )
-    ),
+    # jwt=Depends(
+    #     assert_access_conditions(
+    #         required_scopes=["get:agreement"],
+    #         required_claims=["applicationUID"],
+    #     )
+    # ),
 ) -> qt.Agreements:
-    # TODO SOON add query string where you can request the signed, the unsigned, or both
-    authorized_uids = await qt.get_quote_uids_from_application_uid(jwt.applicationUID)
-    if uid not in authorized_uids:
-        raise HTTPException(
-            status_code=401,
-            detail=f"applicationUID {jwt.applicationUID} in JWT "
-            f"does not correspond to quoteUID {uid} from path parameter",
-        )
+    ## TODO SOON add query string where you can request the signed, the unsigned, or both
+    # authorized_uids = await qt.get_quote_uids_from_application_uid(jwt.applicationUID)
+    # if uid not in authorized_uids:
+    #     raise HTTPException(
+    #         status_code=401,
+    #         detail=f"applicationUID {jwt.applicationUID} in JWT "
+    #         f"does not correspond to quoteUID {uid} from path parameter",
+    #     )
 
     quote = await qt.Quote.from_uid(uid)
     if quote.agreements_refreshed:

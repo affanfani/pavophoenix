@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter  # , Depends, HTTPException
 
 from ..models import agency as agcy
-from ..middleware.jwt import assert_access_conditions
+
+# from ..middleware.jwt import assert_access_conditions
 from ..models.systems import fp_settings
 
 router = APIRouter()
@@ -10,20 +11,20 @@ router = APIRouter()
 @router.post("/")
 async def post_agency(
     agency: agcy.NewAgencyDTO,
-    jwt=Depends(
-        assert_access_conditions(
-            required_scopes=["post:agency"],
-            required_claims=["agencyContactEmail"],
-        )
-    ),
+    # jwt=Depends(
+    #     assert_access_conditions(
+    #         required_scopes=["post:agency"],
+    #         required_claims=["agencyContactEmail"],
+    #     )
+    # ),
 ) -> agcy.AgencyResponseDTO:
     new_agency = agcy.Agency.from_dto(agency)
-    if jwt.agencyContactEmail.upper() != new_agency.contact.email.upper():
-        raise HTTPException(
-            status_code=401,
-            detail=f"agency contact email {jwt.agencyContactEmail} in JWT "
-            f"does not match email {new_agency.contact.email} in JSON request",
-        )
+    # if jwt.agencyContactEmail.upper() != new_agency.contact.email.upper():
+    #     raise HTTPException(
+    #         status_code=401,
+    #         detail=f"agency contact email {jwt.agencyContactEmail} in JWT "
+    #         f"does not match email {new_agency.contact.email} in JSON request",
+    #     )
 
     response = await help_post_agency(new_agency)
     return response

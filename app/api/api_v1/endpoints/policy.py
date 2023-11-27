@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter  # , Depends, HTTPException
 
 from ..models import policy as pol
-from ..middleware.jwt import assert_access_conditions
+
+# from ..middleware.jwt import assert_access_conditions
 
 router = APIRouter()
 
@@ -48,20 +49,20 @@ async def patch_policy_no_path_parameters(
 async def patch_policy(
     uid: str,
     policy: pol.PatchPolicyDTO,
-    jwt=Depends(
-        assert_access_conditions(
-            required_scopes=["patch:policy"],
-            required_claims=["applicationUID"],
-        )
-    ),
+    # jwt=Depends(
+    #     assert_access_conditions(
+    #         required_scopes=["patch:policy"],
+    #         required_claims=["applicationUID"],
+    #     )
+    # ),
 ) -> pol.PolicyResponseDTO:
-    authorized_uids = await pol.get_policy_uids_from_application_uid(jwt.applicationUID)
-    if uid not in authorized_uids:
-        raise HTTPException(
-            status_code=401,
-            detail=f"applicationUID {jwt.applicationUID} in JWT "
-            f"does not correspond to policyUID {uid} from path parameter",
-        )
+    # authorized_uids = await pol.get_policy_uids_from_application_uid(jwt.applicationUID)
+    # if uid not in authorized_uids:
+    #     raise HTTPException(
+    #         status_code=401,
+    #         detail=f"applicationUID {jwt.applicationUID} in JWT "
+    #         f"does not correspond to policyUID {uid} from path parameter",
+    #     )
     if policy.is_only_policy_number:
         # TODO SOON we need a manual workaround for this case
         # or automated in another way from re-submitting the quote

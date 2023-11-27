@@ -1,8 +1,9 @@
 from aws_lambda_powertools import Logger, Metrics, Tracer
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter  # , Depends, HTTPException
 
 from ..models import quote as qt, application as app
-from ..middleware.jwt import JWT, assert_access_conditions
+
+# from ..middleware.jwt import JWT, assert_access_conditions
 from app.utils import io
 
 router = APIRouter()
@@ -43,20 +44,20 @@ async def get_quote_by_post(
 @router.get("/{uid}")
 async def get_quote(
     uid: str,
-    jwt=Depends(
-        assert_access_conditions(
-            required_scopes=["get:quote"],
-            required_claims=["applicationUID"],
-        )
-    ),
+    # jwt=Depends(
+    #     assert_access_conditions(
+    #         required_scopes=["get:quote"],
+    #         required_claims=["applicationUID"],
+    #     )
+    # ),
 ) -> qt.QuoteResponseDTO:
-    authorized_uids = await qt.get_quote_uids_from_application_uid(jwt.applicationUID)
-    if uid not in authorized_uids:
-        raise HTTPException(
-            status_code=401,
-            detail=f"applicationUID {jwt.applicationUID} in JWT "
-            f"does not correspond to quoteUID {uid} from path parameter",
-        )
+    # authorized_uids = await qt.get_quote_uids_from_application_uid(jwt.applicationUID)
+    # if uid not in authorized_uids:
+    #     raise HTTPException(
+    #         status_code=401,
+    #         detail=f"applicationUID {jwt.applicationUID} in JWT "
+    #         f"does not correspond to quoteUID {uid} from path parameter",
+    #     )
 
     # we hydrate the application first so that the quote has a parent
     # we will need things like the policy information when we re-submit the quote
@@ -82,19 +83,19 @@ async def get_quote(
 @router.get("/application/{uid}")
 async def get_quotes_by_application_uid(
     uid: str,
-    jwt=Depends(
-        assert_access_conditions(
-            required_scopes=["get:quote"],
-            required_claims=["applicationUID"],
-        )
-    ),
+    # jwt=Depends(
+    #     assert_access_conditions(
+    #         required_scopes=["get:quote"],
+    #         required_claims=["applicationUID"],
+    #     )
+    # ),
 ) -> object:
-    if uid != jwt.applicationUID:
-        raise HTTPException(
-            status_code=401,
-            detail=f"applicationUID {jwt.applicationUID} in JWT "
-            f"does not match path parameter ({uid})",
-        )
+    # if uid != jwt.applicationUID:
+    #     raise HTTPException(
+    #         status_code=401,
+    #         detail=f"applicationUID {jwt.applicationUID} in JWT "
+    #         f"does not match path parameter ({uid})",
+    #     )
 
     quotes = await qt.get_quotes_by_application_uid(uid)
     return quotes
