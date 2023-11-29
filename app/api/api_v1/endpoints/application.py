@@ -6,6 +6,8 @@ from fastapi.params import Body
 from fastapi.security import HTTPBearer
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
+from app.api.api_v1.models.systems.fp import NotFoundError
+
 from ..middleware.jwt import JWT, assert_access_conditions, verify_token
 from ..models import application as app, quote as qt, quote_parameters as qp
 from app.utils import io
@@ -130,13 +132,16 @@ async def help_get_application(
     if application.quotes:
         for quote in application.quotes:
             if not quote.refreshed:
-                connector_class = io.get_class(
-                    f"..models.providers.{quote.parameters.provider_short_name}.Connector"
-                )
-                connector = await connector_class.from_quote(quote)
-                await connector.get_quote()
-                await connector.update_object(quote)
-                await quote.update_db()
+                try:
+                    connector_class = io.get_class(
+                        f"..models.providers.{quote.parameters.provider_short_name}.Connector"
+                    )
+                    connector = await connector_class.from_quote(quote)
+                    await connector.get_quote()
+                    await connector.update_object(quote)
+                    await quote.update_db()
+                except NotFoundError as e:
+                    logger.error(f"Quote processing failed with NotFoundError: {e}")
 
     response = application.to_dto()
     response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
@@ -174,24 +179,37 @@ async def save_application_to_db(new_application):
 
 
 async def process_quote(quote):
+    # app.api.api_v1.models.systems.fp.NotFoundError can be expected.
+    # Wrap the below code to catch this error gracefully so as to not halt execution and log it out instead.
+
     start_quote_time = time.time()
     logger.info(f"Processing quote: {quote}")
 
-    connector_class = io.get_class(
-        f"..models.providers.{quote.parameters.provider_short_name}.Connector"
-    )
-    logger.info(f"Retrieved connector class: {connector_class}")
+    try:
+        connector_class = io.get_class(
+            f"..models.providers.{quote.parameters.provider_short_name}.Connector"
+        )
+        logger.info(f"Retrieved connector class: {connector_class}")
 
-    connector = await connector_class.from_quote(quote)
-    logger.info(f"Created connector object: {connector}")
+        connector = await connector_class.from_quote(quote)
+        logger.info(f"Created connector object: {connector}")
 
-    await connector.get_quote()
-    logger.info("Retrieved quote data from provider")
+        await connector.get_quote()
+        logger.info("Retrieved quote data from provider")
 
-    await connector.update_object(quote)
-    logger.info("Updated quote object with provider data")
+        await connector.update_object(quote)
+        logger.info("Updated quote object with provider data")
 
-    await quote.update_db()
+        await quote.update_db()
+    except NotFoundError as e:
+        logger.error(f"Quote processing failed with NotFoundError: {e}")
+        # Delete the quote here
+        # await delete_quote(quote)
+        # Remove the quote from the application
+        # Assuming there's a method in the Application class to remove a quote
+        # if quote._parent:
+        #     quote._parent.remove_quote(quote)
+        return  # Exit the function after handling the error
 
     end_quote_time = time.time()
     logger.info(f"Processing quote took {end_quote_time - start_quote_time} seconds")
