@@ -98,6 +98,8 @@ async def get_quotes_by_application_uid(
     #     )
 
     quotes = await qt.get_quotes_by_application_uid(uid)
+    # filter to avoid any that have verified = False
+    quotes = [quote for quote in quotes if quote.verified]
     return quotes
 
 
