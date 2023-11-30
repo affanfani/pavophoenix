@@ -36,6 +36,8 @@ async def send_quotes_for_application(
     #     )
 
     quotes = await qt.get_quotes_by_application_uid(uid)
+    # Filter to only verified quotes
+    quotes = [quote for quote in quotes if quote.verified]
     email_html = generate_email_content(quotes)
 
     # Usage
