@@ -494,4 +494,63 @@ async def get_quotes_by_application_uid(
     # Now we want to convert them all to dtos and then grab just the QuoteTermsResponseDTO and return that as a list
     # First step convert the whole quote to a dto
     quotesDtos = [quote.to_dto() for quote in quotes]
+
     return quotesDtos
+
+
+async def get_insured_state_code(quote_uid: str) -> Optional[str]:
+    """
+    Retrieves the state code of the insured for a given quote.
+    """
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
+            # Step 2: Get application_uid from funnel.quote
+            await cursor.execute(
+                """
+                SELECT application_uid
+                FROM funnel.quote
+                WHERE quote_uid = %(quote_uid)s;
+                """,
+                {"quote_uid": quote_uid},
+            )
+            application_record = await cursor.fetchone()
+
+            if not application_record:
+                return None  # Quote ID not found
+
+            # Step 3: Get insured_uid from funnel.application
+            await cursor.execute(
+                """
+                SELECT insured_uid
+                FROM funnel.application
+                WHERE application_uid = %(application_uid)s;
+                """,
+                {"application_uid": application_record["application_uid"]},
+            )
+            insured_record = await cursor.fetchone()
+
+            if not insured_record:
+                return None  # Application ID not found
+
+            # Step 4: Get addresses from reference.insured
+            await cursor.execute(
+                """
+                SELECT addresses
+                FROM reference.insured
+                WHERE insured_uid = %(insured_uid)s;
+                """,
+                {"insured_uid": insured_record["insured_uid"]},
+            )
+            address_record = await cursor.fetchone()
+
+            if not address_record or not address_record["addresses"]:
+                return None  # Insured ID not found or no address recorded
+
+            # Step 5: Parse the JSON for the state code
+            addresses = address_record["addresses"]
+            business_address = addresses.get("business", {})
+            state_code = business_address.get("state")
+
+            # Step 6: Return the state code in uppercase
+            return state_code.upper() if state_code else None

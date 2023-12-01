@@ -8,7 +8,11 @@ from . import params
 
 
 async def send_signing_invites(
-    signer1_email: str, signer2_email: str, pdf_url: str, provider_short_code: str
+    signer1_email: str,
+    signer2_email: str,
+    pdf_url: str,
+    provider_short_code: str,
+    state_code: str,
 ):
     """
     This is the orchestrator that will primarily be used outside of this module. May in the future want
@@ -17,7 +21,8 @@ async def send_signing_invites(
     parameters = await get_signnow_parameters()
     configure_signnow_sdk(parameters=parameters)
     access_token = create_access_token(parameters=parameters)
-    doc_payload = prepare_document_payload(provider_short_code)
+    doc_payload = prepare_document_payload(provider_short_code, state_code)
+    print("doc payload", doc_payload)
     file_path = "/tmp/FinanceAgreement.pdf"
     if os.path.exists(file_path) and os.path.isfile(file_path):
         os.remove(file_path)
@@ -26,6 +31,7 @@ async def send_signing_invites(
     put_doc_response = upload_document_to_signnow(file_path, access_token)
     doc_id = put_doc_response["id"]
     update_document_fields(doc_id, doc_payload, access_token)
+
     invite_payload = create_invite_payload(
         signer1_email, signer2_email, from_email=signer2_email
     )
@@ -60,12 +66,23 @@ def create_access_token(parameters: dict[str, Any]):
     )
 
 
-def prepare_document_payload(provider_short_code: str):
+def prepare_document_payload(provider_short_code: str, state_code: str):
     # signature_fields = SIGNATURE_FIELDS_BY_PROVIDER.get(provider_short_code, None)
     # TODO change this after demo
-    placement = (
-        "capital_CA" if provider_short_code == "capital" else provider_short_code
-    )
+    print("Doc shortcode", provider_short_code)
+
+    # if the provider is capital, first check if it is one of the states with unique placements
+    # if its not it is capital_other
+    # if it is unique add the state code after.
+    placement = provider_short_code
+
+    if provider_short_code == "capital":
+        if state_code in CAPITAL_STATES_WITH_UNIQUE_PLACEMENTS:
+            placement = f"capital_{state_code}"
+        else:
+            placement = "capital_other"
+
+    print("finalplacement code chosen:", placement)
     signature_fields = SIGNATURE_FIELDS_BY_PROVIDER.get(placement, None)
     return {"fields": signature_fields}
 

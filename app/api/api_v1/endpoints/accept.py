@@ -1,4 +1,4 @@
-from fastapi import APIRouter, status  # , Depends, HTTPException
+from fastapi import APIRouter, HTTPException, status  # , Depends, HTTPException
 from fastapi.responses import Response, JSONResponse
 
 from ..models import quote as qt
@@ -55,6 +55,16 @@ async def accept_offer(
     #         f"does not correspond to quoteUID {uid} from path parameter",
     #     )
 
+    insured_state_code = await qt.get_insured_state_code(uid)
+    print("Insured state code for signature:", insured_state_code)
+
+    # Throw error if no state code found.
+    if insured_state_code is None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"quote {uid} has no state code",
+        )
+
     record = await testing.add_agreement_to_db(
         uid, stop_if_accepted=True, return_db_record=True
     )
@@ -66,6 +76,7 @@ async def accept_offer(
         signer2_email=broker_email,
         pdf_url=agreement_url,
         provider_short_code=record["provider_short_name"],
+        state_code=insured_state_code,
     )
     await qt.mark_quote_accepted(uid)
 
