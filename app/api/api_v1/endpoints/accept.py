@@ -18,16 +18,16 @@ async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
     """
     assert isinstance(uid_dict, dict), "request is a dictionary"
     assert "uid" in uid_dict, "request dict includes UID"
+
+    uid = uid_dict["uid"]
     insured_state_code = await qt.get_insured_state_code(uid)
     print("Insured state code for signature:", insured_state_code)
-
     # Throw error if no state code found.
     if insured_state_code is None:
         raise HTTPException(
             status_code=400,
             detail=f"quote {uid} has no state code",
         )
-    uid = uid_dict["uid"]
     record = await testing.add_agreement_to_db(
         uid, stop_if_accepted=True, return_db_record=True
     )
