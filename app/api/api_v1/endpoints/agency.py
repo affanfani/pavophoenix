@@ -1,4 +1,4 @@
-from fastapi import APIRouter  # , Depends, HTTPException
+from fastapi import APIRouter, HTTPException # , Depends, HTTPException
 
 from ..models import agency as agcy
 
@@ -18,6 +18,13 @@ async def post_agency(
     #     )
     # ),
 ) -> agcy.AgencyResponseDTO:
+    agency_exists = await agcy.Agency.does_exist(agency)
+    if agency_exists is True:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Agency already exists",
+        )
+
     new_agency = agcy.Agency.from_dto(agency)
     # if jwt.agencyContactEmail.upper() != new_agency.contact.email.upper():
     #     raise HTTPException(

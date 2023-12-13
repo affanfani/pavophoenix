@@ -67,6 +67,48 @@ class Agency(BaseAgency, base.PavoBase):
         return AgencyResponseDTO(**self.dict())
 
     @classmethod
+    async def does_exist(cls, obj: Optional[NewAgencyDTO]):
+        """
+        Check if Agency already exists.
+        """
+
+
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                await cursor.execute(
+                    """
+                    SELECT COUNT(*) as match_count
+                    FROM reference.agency
+                    WHERE (
+                    agency_name = %(name)s
+                    AND addresses->'business'->>'state' = %(state)s
+                    AND addresses->'business'->>'zip' = %(zip)s
+                    )
+                    OR (
+                    addresses->'business'->>'state' = %(state)s
+                    AND addresses->'business'->>'zip' = %(zip)s
+                    AND addresses->'business'->>'address1' = %(address1)s
+                    AND addresses->'business'->>'address2' = %(address2)s
+                    );
+                    """,
+                    {
+                    "name": obj.name,
+                    "state": obj.addresses.business.state,
+                    "zip": obj.addresses.business.zip,
+                    "address1": obj.addresses.business.address1,
+                    "address2": obj.addresses.business.address2
+                    }
+                )
+
+                record = await cursor.fetchone()
+                if record and record["match_count"] > 0:
+                    return True
+            
+            return False
+
+    
+    @classmethod
     def from_dto(cls, obj: Optional[NewAgencyDTO]):
         """
         Create an Agency object from a request DTO.
