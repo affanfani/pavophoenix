@@ -89,15 +89,13 @@ class Agency(BaseAgency, base.PavoBase):
                     addresses->'business'->>'state' = %(state)s
                     AND addresses->'business'->>'zip' = %(zip)s
                     AND addresses->'business'->>'address1' = %(address1)s
-                    AND addresses->'business'->>'address2' = %(address2)s
                     );
                     """,
                     {
                     "name": obj.name,
                     "state": obj.addresses.business.state,
                     "zip": obj.addresses.business.zip,
-                    "address1": obj.addresses.business.address1,
-                    "address2": obj.addresses.business.address2
+                    "address1": obj.addresses.business.address1
                     }
                 )
 
