@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
-from .api.api_v1.api import router as api_router
+from .api.api_v1.api import router_secured, router_public
 from .utils import params
 
 # Set up logger
@@ -56,8 +56,10 @@ async def close_pool():
     logger.info("Database pool destroyed")
 
 
-app.include_router(api_router, prefix="/api/v1")
-logger.info("API router added")
+app.include_router(router_secured, prefix="/api/v1")
+logger.info("Secured API router added")
+app.include_router(router_public, prefix="/api/v1")
+logger.info("Public API router added")
 
 handler = Mangum(app)
 logger.info("mangum handler created")

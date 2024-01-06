@@ -1,8 +1,8 @@
-from fastapi import APIRouter, HTTPException # , Depends, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 
 from ..models import agency as agcy
 
-# from ..middleware.jwt import assert_access_conditions
+from ..middleware.jwt import verify_token
 from ..models.systems import fp_settings
 
 router = APIRouter()
@@ -11,6 +11,7 @@ router = APIRouter()
 @router.post("/")
 async def post_agency(
     agency: agcy.NewAgencyDTO,
+    token=Depends(verify_token)
     # jwt=Depends(
     #     assert_access_conditions(
     #         required_scopes=["post:agency"],

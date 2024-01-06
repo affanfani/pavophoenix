@@ -16,7 +16,7 @@ async def say_hello(
     # Return the mock email content for now.
     # return {"message": "Hello from Pavo!"}
     # This will return as raw html
-    email_html = generate_mock_email_content()
+    email_html = "<h1>Hello from Pavo!</h1>"
 
     # Usage
 
@@ -25,7 +25,7 @@ async def say_hello(
     # Message body
     message_body = {
         "sender_email": "noreply@pavoinsure.com",
-        "recipient_email": "jonahease@gmail.com",
+        "recipient_email": "geoff@pavoinsure.com",
         "subject": "Email from Lambda",
         "body_text": email_html,
     }

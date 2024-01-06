@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from fastapi import Depends, HTTPException, Header, Request
 import boto3
 
-s3 = boto3.client("s3")
+s3 = boto3.client("s3", region_name=os.environ.get("AWS_REGION"))
 
 bucket_name = os.environ.get("BUCKET_NAME")
 file_name = os.environ.get("FILE_NAME")
