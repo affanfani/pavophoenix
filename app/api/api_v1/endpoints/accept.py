@@ -32,7 +32,7 @@ async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
         uid, stop_if_accepted=True, return_db_record=True
     )
     agreement_url = record["agreements"]["unsigned"]["url"]
-    broker_email = record["agency_contact"]["email"]
+    broker_email = record["broker_signature_email"]
     insured_email = record["insured_contact"]["email"]
     await signature.send_signing_invites(
         signer1_email=insured_email,
@@ -78,7 +78,7 @@ async def accept_offer(
         uid, stop_if_accepted=True, return_db_record=True
     )
     agreement_url = record["agreements"]["unsigned"]["url"]
-    broker_email = record["agency_contact"]["email"]
+    broker_email = record["broker_signature_email"]
     insured_email = record["insured_contact"]["email"]
     await signature.send_signing_invites(
         signer1_email=insured_email,
