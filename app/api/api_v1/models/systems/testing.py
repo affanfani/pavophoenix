@@ -88,6 +88,8 @@ async def get_record_for_agreement(quote_uid: str):
                     , qt.agreements
                     , insd.contact as insured_contact
                     , agcy.contact as agency_contact
+                    , app.broker_signature_email
+                    , app.insured_signature_email
                 from funnel.quote qt
                     left join funnel.application app
                         on qt.application_uid = app.application_uid
