@@ -4,6 +4,7 @@ from psycopg.rows import dict_row
 from ksuid import KsuidMs
 
 from app.utils import db
+from app.utils.validators import validate_email
 from ..models import (
     base,
     insured as insd,
@@ -31,10 +32,20 @@ class NewApplicationDTO(base.DTO):
     intermediaries: Optional[list[inty.NumberedIntermediaryRequestDTO]]
     policies: list[pol.NewPolicyDTO]
     fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
+    broker_signature_email: Optional[str]
+    insured_signature_email: Optional[str]
 
     @validator("intermediaries")
     def validate_intermediary_numbering(cls, v):
         return check_intermediary_numbering(v)
+    
+    @validator("broker_signature_email")
+    def validate_broker_signature_email(cls, v):
+        return check_email(v, "broker_signature_email")
+    
+    @validator("insured_signature_email")
+    def validate_insured_signature_email(cls, v):
+        return check_email(v, "insured_signature_email")
 
 
 class PatchApplicationDTO(base.DTO):
@@ -50,10 +61,20 @@ class PatchApplicationDTO(base.DTO):
     policies: Optional[list[pol.NewPolicyDTO]]
     abandoned: Optional[bool]
     fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
+    broker_signature_email: Optional[str]
+    insured_signature_email: Optional[str]
 
     @validator("intermediaries")
     def validate_intermediary_numbering(cls, v):
         return check_intermediary_numbering(v)
+    
+    @validator("broker_signature_email")
+    def validate_broker_signature_email(cls, v):
+        return check_email(v, "broker_signature_email")
+    
+    @validator("insured_signature_email")
+    def validate_insured_signature_email(cls, v):
+        return check_email(v, "insured_signature_email")
 
     def add_uid(self, uid: str):
         self.uid = uid
@@ -70,6 +91,8 @@ class ApplicationResponseDTO(base.DTO):
     intermediaries: Optional[list[inty.NumberedIntermediaryResponseDTO]]
     policies: Optional[list[pol.PolicyResponseDTO]]
     fees: Optional[list[fee.ApplicationLevelFeeResponseDTO]]
+    broker_signature_email: Optional[str]
+    insured_signature_email: Optional[str]
     quotes: Optional[list[qt.QuoteResponseDTO]]
     abandoned: Optional[bool]
 
@@ -90,6 +113,8 @@ class Application(base.PavoBase):
     intermediaries: Optional[list[inty.NumberedIntermediary]]
     policies: Optional[list[pol.Policy]]
     fees: Optional[list[fee.ApplicationLevelFee]]
+    broker_signature_email: Optional[str]
+    insured_signature_email: Optional[str]
     quotes: Optional[list[qt.Quote]]
     abandoned: Optional[bool]
     ga_short_name: Optional[str]
@@ -444,7 +469,7 @@ class Application(base.PavoBase):
     def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
         # all the fields we need, split out. except fees; that's handled separately below.
-        simple_fields = ["partner_uid", "agency_uid", "abandoned"]
+        simple_fields = ["partner_uid", "agency_uid", "abandoned", "broker_signature_email", "insured_signature_email"]
         renamed_fields = {"uid": "application_uid", "type": "application_type"}
         # need_uids = ["insured", "carrier"]
         need_uids = ["insured", "carrier"]
@@ -545,6 +570,16 @@ def check_intermediary_numbering(
         raise ValueError(
             "multiple intermediaries should be numbered sequentially from 1"
         )
+    
+def check_email(
+        v: str, field_name: str
+    ) -> str:
+        if v is None:
+            return v
+        v = v.lower()
+        if not validate_email(v):
+            raise ValueError("Invalid email address for field {field_name}")
+        return v
 
 
 # Takes an ApplicationResponseDTO, orders the quotes so that quotes by provider capital are always first. Rest of quote ordering doesnt matter for the time being.
