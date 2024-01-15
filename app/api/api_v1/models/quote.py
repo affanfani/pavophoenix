@@ -4,7 +4,6 @@ from datetime import date
 from pydantic import PrivateAttr, HttpUrl
 from psycopg.rows import dict_row
 from ksuid import KsuidMs
-from app.api.api_v1.middleware.jwt import JWT
 from app.utils import db
 from . import (
     base,

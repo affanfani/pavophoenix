@@ -4,7 +4,6 @@ from fastapi.responses import Response, JSONResponse
 from ..models import quote as qt
 from ..models.systems import testing
 
-# from ..middleware.jwt import assert_access_conditions
 from app.utils import signature
 
 router = APIRouter()
@@ -49,20 +48,7 @@ async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
 @router.post("/{uid}")
 async def accept_offer(
     uid: str,
-    # jwt=Depends(
-    #     assert_access_conditions(
-    #         required_scopes=["post:quote"],
-    #         required_claims=["applicationUID"],
-    #     )
-    # ),
 ):
-    # authorized_uids = await qt.get_quote_uids_from_application_uid(jwt.applicationUID)
-    # if uid not in authorized_uids:
-    #     raise HTTPException(
-    #         status_code=401,
-    #         detail=f"applicationUID {jwt.applicationUID} in JWT "
-    #         f"does not correspond to quoteUID {uid} from path parameter",
-    #     )
 
     insured_state_code = await qt.get_insured_state_code(uid)
     print("Insured state code for signature:", insured_state_code)

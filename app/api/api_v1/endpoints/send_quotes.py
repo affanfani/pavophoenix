@@ -10,7 +10,6 @@ from app.api.api_v1.models.insured import get_insured_email_for_insured_uid
 from ..models.application import get_insured_uid_for_application_uid
 from ..models import quote as qt
 
-# from ..middleware.jwt import assert_access_conditions
 from app.utils.email.email import generate_email_content
 from app.utils.email_queue import SQSMessageSender
 
@@ -21,19 +20,7 @@ router = APIRouter()
 @router.post("/{uid}")
 async def send_quotes_for_application(
     uid: str,
-    # jwt=Depends(
-    #     assert_access_conditions(
-    #         required_scopes=["post:send_quotes"],
-    #         required_claims=["applicationUID"],
-    #     )
-    # ),
 ) -> object:
-    # if uid != jwt.applicationUID:
-    #     raise HTTPException(
-    #         status_code=401,
-    #         detail=f"applicationUID {jwt.applicationUID} in JWT "
-    #         f"does not match path parameter ({uid})",
-    #     )
 
     quotes = await qt.get_quotes_by_application_uid(uid)
     # Filter to only verified quotes

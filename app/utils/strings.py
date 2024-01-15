@@ -1,0 +1,27 @@
+import bcrypt
+import secrets
+import base64
+
+def hash_string(string):
+    string = string.encode('utf-8')
+
+    salt = bcrypt.gensalt()
+
+    hashed_string = bcrypt.hashpw(string, salt)
+    
+    return hashed_string
+
+def verify_hashed_string(provided_string, hashed_string):
+    provided_string = provided_string.encode('utf-8')
+
+    # Ensuring the stored hash is also in bytes
+    if isinstance(hashed_string, str):
+        hashed_string = hashed_string.encode('utf-8')
+
+    return bcrypt.checkpw(provided_string, hashed_string)
+
+def generate_token(length=32):
+    token_bytes = secrets.token_bytes(length)
+    token = base64.urlsafe_b64encode(token_bytes).decode('utf-8')
+
+    return token

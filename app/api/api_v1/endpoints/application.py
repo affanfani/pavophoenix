@@ -8,7 +8,6 @@ from aws_lambda_powertools import Metrics, Logger, Tracer
 
 from app.api.api_v1.models.systems.fp import NotFoundError
 
-from ..middleware.jwt import JWT, assert_access_conditions, verify_token
 from ..models import application as app, quote as qt, quote_parameters as qp
 from app.utils import io
 
@@ -26,23 +25,8 @@ router = APIRouter()
 @router.post("/")
 async def post_application(
     application: app.NewApplicationDTO = Body(...),
-    token=Depends(verify_token)  # Use the token verification dependency
-    # jwt=Depends(
-    #     assert_access_conditions(
-    #         required_scopes=["post:application"],
-    #         required_claims=["agencyUID", "insuredEmail"],
-    #     )
-    # ),
 ) -> app.ApplicationResponseDTO:
     start_time = time.time()
-    # if (jwt.agencyUID != application.agency_uid) or (
-    #     jwt.insuredEmail != application.insured.contact.email
-    # ):
-    #     raise HTTPException(
-    #         status_code=401,
-    #         detail=f"agency UID and insured email in JWT ({jwt.agencyUID} and {jwt.insuredEmail}) "
-    #         f"do not match those in JSON body ({application.agency_uid} and {application.insured.contact.email})",
-    #     )
 
     response_with_capital_first = await help_post_application(application, start_time)
     return response_with_capital_first
@@ -94,24 +78,9 @@ async def help_post_application(
 @router.get("/{uid}")
 async def get_application(
     uid: str,
-    # jwt=Depends(
-    #     assert_access_conditions(
-    #         required_scopes=["get:application"],
-    #         required_claims=["applicationUID"],
-    #     )
-    # ),
 ):
-    # if jwt.applicationUID != uid:
-    #     raise HTTPException(
-    #         status_code=401,
-    #         detail=f"application UID in JWT ({jwt.applicationUID}) "
-    #         f"does not match the JSON body ({uid})",
-    #     )
 
     application = await app.Application.from_uid(uid)
-
-    # Assert that the provider_short_code on the application is the same as provided in the jwt
-    # assert_issuer_matches_application_partner(application, jwt)
 
     response_with_capital_first = await help_get_application(application)
     return response_with_capital_first
@@ -149,17 +118,6 @@ async def help_get_application(
     )
 
     return response_with_capital_first
-
-
-def assert_issuer_matches_application_partner(application: app.Application, jwt: JWT):
-    # We throw an unauthorised error if this fails.
-    # We do this because we want to make sure that the application is being accessed by the correct issuer.
-    if application.partner_uid != jwt.iss:
-        raise HTTPException(
-            status_code=401,
-            detail="Unauthorized",
-        )
-
 
 async def create_application_object(application_dto):
     new_application = await app.Application.from_dto(application_dto)

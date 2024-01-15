@@ -6,3 +6,7 @@ scrap/
 venv/
 libpostal/*
 logs/
+dev/
+dev9/
+.github/
+.vscode/
