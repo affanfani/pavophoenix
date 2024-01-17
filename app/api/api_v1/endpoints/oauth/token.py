@@ -12,7 +12,7 @@ from ..bodydata.response.token import TokenResponse
 from ...models.partner import Partner
 from ...models.authentication.auth_token import AuthorizationToken
 
-from app.utils import scopes
+from app.utils.scopes import has_scope, has_embed_scope
 from app.utils.strings import verify_hashed_string, generate_token
 
 router = APIRouter()
@@ -24,20 +24,34 @@ async def token(
     client_id = request.client_id
     client_secret = request.client_secret
     grant_type = request.grant_type
-    scope = request.scope
+    scopes = request.scope
 
     if grant_type == 'access_token':
         partner = await Partner.get_partner(client_id)
         if not partner:
             raise BadRequestException("Invalid credentials")
         
-        print(partner['client_secret'])
         if not verify_hashed_string(client_secret, partner['client_secret']):
             raise BadRequestException("Invalid credentials")
 
         partner_scopes = partner['allowed_scopes']
-        if not scopes.has_scope(scope, partner_scopes):
-            raise BadRequestException("Invalid scope")
+        scope_embed = False # we have a scope that is part of the embed scopes
+        scope_api = False # we have a scope that is part of the api scopes
+        for scope in [item.strip() for item in scopes.split(",")]:
+            if not has_scope(scope, partner_scopes):
+                raise BadRequestException("Invalid scope")
+            
+            if has_scope(scope):
+                scope_api = True
+            
+            if has_embed_scope(scope):
+                scope_embed = True
+
+        # An access_token can only be generate for the Embed OR the API.  Not both !!
+        # When a partner is using our Embed, they will need to request 2 different access_tokens
+        # One for the Embed and one for the API
+        if scope_api and scope_embed:
+                raise BadRequestException("Invalid scope both")
             
         access_token = generate_token(32)
         refresh_token = generate_token(32)

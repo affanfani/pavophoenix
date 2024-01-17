@@ -1,7 +1,7 @@
 from datetime import datetime
 import pytz
 
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
 
 from ..exceptions.exceptions import UnauthorizedException
