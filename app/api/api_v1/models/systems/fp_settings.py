@@ -16,7 +16,7 @@ from .. import (
 )
 
 # Set up logger
-logger = Logger(level="INFO")
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
 

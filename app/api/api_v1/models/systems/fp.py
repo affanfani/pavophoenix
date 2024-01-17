@@ -21,7 +21,7 @@ from .. import (
 )
 
 # Set up logger
-logger = Logger(level="INFO")
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
 # bandaid = True sets Capital to the production environment, even in pre-prod
@@ -1064,7 +1064,7 @@ class Connector:
 
             raise e  # Re-raise the exception to maintain the existing flow
         end_time = time.time()
-        logger.info(
+        logger.debug(
             f"provider {self.data.quote.parameters.provider_short_name}: 🕰️ time to retrieve quote request from FinancePro {end_time - start_time} seconds"
         )
         response_dict = helpers.serialize_object(response_message)
@@ -1074,7 +1074,7 @@ class Connector:
         #     "w+",
         # ) as f:
         #     json.dump(response_dict, f, cls=base.FixJSON, indent=4)
-        logger.info(
+        logger.debug(
             f"provider {self.data.quote.parameters.provider_short_name} quote response body: {response_dict}"
         )
         self.data.quote_response = quote_response_class(**response_dict)

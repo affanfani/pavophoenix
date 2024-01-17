@@ -1,8 +1,12 @@
 import os
-from typing import Any
 import requests
 import signnow_python_sdk
+
+from typing import Any
+from aws_lambda_powertools import Logger
 from . import params
+
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 
 # TODO MUKESH help us with the os.path.dirname(__file__) bit below for production!
 
@@ -22,11 +26,11 @@ async def send_signing_invites(
     configure_signnow_sdk(parameters=parameters)
     access_token = create_access_token(parameters=parameters)
     doc_payload = prepare_document_payload(provider_short_code, state_code)
-    print("doc payload", doc_payload)
+    logger.debug("doc payload", doc_payload)
     file_path = "/tmp/FinanceAgreement.pdf"
     if os.path.exists(file_path) and os.path.isfile(file_path):
         os.remove(file_path)
-    print(".write pdf")
+    logger.debug(".write pdf")
     download_file(pdf_url, file_path)
     put_doc_response = upload_document_to_signnow(file_path, access_token)
     doc_id = put_doc_response["id"]
@@ -69,7 +73,7 @@ def create_access_token(parameters: dict[str, Any]):
 def prepare_document_payload(provider_short_code: str, state_code: str):
     # signature_fields = SIGNATURE_FIELDS_BY_PROVIDER.get(provider_short_code, None)
     # TODO change this after demo
-    print("Doc shortcode", provider_short_code)
+    logger.debug("Doc shortcode", provider_short_code)
 
     # if the provider is capital, first check if it is one of the states with unique placements
     # if its not it is capital_other
@@ -82,7 +86,7 @@ def prepare_document_payload(provider_short_code: str, state_code: str):
         else:
             placement = "capital_other"
 
-    print("finalplacement code chosen:", placement)
+    logger.debug("finalplacement code chosen:", placement)
     signature_fields = SIGNATURE_FIELDS_BY_PROVIDER.get(placement, None)
     return {"fields": signature_fields}
 

@@ -9,7 +9,6 @@ class AuthorizationToken:
     
     async def get_token_by_client(partner_uid):
         try:
-            print(datetime.now(pytz.utc))
             dbUtil = await db.DatabaseUtil.create()
             async with dbUtil.pool.connection() as connection:
                 async with connection.cursor(row_factory=dict_row) as cursor:

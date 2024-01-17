@@ -12,7 +12,7 @@ from app.utils import db
 from .fp import AuthHeaderDTO
 from .. import quote as qt
 
-logger = Logger(level="INFO")
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 
 # TODO LOW PRIORITY: work this into the way we do things elsewhere, e.g. fp.py
 # TODO HIGHER PRIORITY: this is all completely dependent on FinancePro and needs to be broadened

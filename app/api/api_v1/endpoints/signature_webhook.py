@@ -1,10 +1,12 @@
+import os
+
 from fastapi import APIRouter, status
 from fastapi.responses import Response
 from ..models import quote as qt
 from aws_lambda_powertools import Logger
 
 # Set up logger
-logger = Logger(level="INFO")
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 
 router = APIRouter()
 

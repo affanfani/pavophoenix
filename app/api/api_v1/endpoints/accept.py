@@ -1,10 +1,16 @@
+import os
+
 from fastapi import APIRouter, HTTPException, status  # , Depends, HTTPException
 from fastapi.responses import Response, JSONResponse
 
 from ..models import quote as qt
 from ..models.systems import testing
 
+from aws_lambda_powertools.logging import Logger
+
 from app.utils import signature
+
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 
 router = APIRouter()
 
@@ -20,7 +26,7 @@ async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
 
     uid = uid_dict["uid"]
     insured_state_code = await qt.get_insured_state_code(uid)
-    print("Insured state code for signature:", insured_state_code)
+    logger.debug("Insured state code for signature:", insured_state_code)
     # Throw error if no state code found.
     if insured_state_code is None:
         raise HTTPException(
@@ -51,7 +57,7 @@ async def accept_offer(
 ):
 
     insured_state_code = await qt.get_insured_state_code(uid)
-    print("Insured state code for signature:", insured_state_code)
+    logger.debug("Insured state code for signature:", insured_state_code)
 
     # Throw error if no state code found.
     if insured_state_code is None:

@@ -5,7 +5,7 @@ import os
 import boto3
 from aws_lambda_powertools.logging import Logger
 
-logger = Logger()
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 
 
 class ParameterHelper:
@@ -69,8 +69,8 @@ async def get_parameters(params: list, prefix: Optional[str] = None) -> dict[str
     )
     results = get_environ_parameters(parameters)
     # print which param they tried to get vs got.
-    print("Tried to get param from SSM: ", json.dumps(parameters))
-    print("Got param from SSM: ", json.dumps(results))
+    logger.debug("Tried to get param from SSM: ", json.dumps(parameters))
+    logger.debug("Got param from SSM: ", json.dumps(results))
     return results
 
 

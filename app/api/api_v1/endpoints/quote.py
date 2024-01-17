@@ -1,3 +1,5 @@
+import os
+
 from aws_lambda_powertools import Logger, Metrics, Tracer
 from fastapi import APIRouter  # , Depends, HTTPException
 
@@ -7,7 +9,7 @@ from app.utils import io
 
 router = APIRouter()
 
-logger = Logger(level="INFO")
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
 

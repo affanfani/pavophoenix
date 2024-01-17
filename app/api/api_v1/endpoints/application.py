@@ -1,5 +1,6 @@
 import asyncio
 import time
+import os
 
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.params import Body
@@ -16,7 +17,7 @@ from app.utils import io
 security = HTTPBearer()
 
 # Set up logger
-logger = Logger(level="INFO")
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
 router = APIRouter()

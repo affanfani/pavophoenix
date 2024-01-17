@@ -13,6 +13,8 @@ from ..models import quote as qt
 from app.utils.email.email import generate_email_content
 from app.utils.email_queue import SQSMessageSender
 
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+
 router = APIRouter()
 
 
@@ -42,7 +44,7 @@ async def send_quotes_for_application(
         "body_text": email_html,
     }
 
-    print("Message body:", message_body)
+    logger.debug("Message body:", message_body)
 
     # Message attributes
     message_attributes = {
@@ -54,8 +56,8 @@ async def send_quotes_for_application(
     message_id = sqs_sender.send_message(queue_name, message_body, message_attributes)
 
     if message_id:
-        print("Message sent successfully. Message ID:", message_id)
+        logger.debug("Message sent successfully. Message ID:", message_id)
     else:
-        print("Failed to send message.")
+        logger.error("Failed to send message.")
 
     return HTMLResponse(content=email_html)

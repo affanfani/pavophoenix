@@ -11,7 +11,7 @@ from zeep.xsd import SkipValue
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
 # Set up logger
-logger = Logger(level="INFO")
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
 

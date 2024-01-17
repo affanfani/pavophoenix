@@ -1,4 +1,4 @@
-import decimal, json
+import decimal, json, os
 from typing import Optional, Any, Generator
 
 from pydantic import Field, PrivateAttr
@@ -10,7 +10,7 @@ from . import base, fee
 
 
 # Set up logger
-logger = Logger(level="INFO")
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
 
