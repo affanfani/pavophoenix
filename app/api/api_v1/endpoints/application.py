@@ -46,28 +46,28 @@ async def help_post_application(
     application: app.NewApplicationDTO,
     start_time,
 ) -> app.ApplicationResponseDTO:
-    logger.info("Received new application:")
-    logger.info(application)
+    logger.debug("Received new application:")
+    logger.debug(application)
 
     new_application = await create_application_object(application)
-    logger.info("Created new application object:")
-    logger.info(new_application)
+    logger.debug("Created new application object:")
+    logger.debug(new_application)
 
     await generate_quotes_for_application(new_application)
-    logger.info("Generated quotes for application:")
-    logger.info(new_application.quotes)
+    logger.debug("Generated quotes for application:")
+    logger.debug(new_application.quotes)
 
     await save_application_to_db(new_application)
-    logger.info("Saved application to database")
+    logger.debug("Saved application to database")
 
     await process_quotes(new_application)
 
     response = create_response(new_application)
-    logger.info("Created response object:")
-    logger.info(response)
+    logger.debug("Created response object:")
+    logger.debug(response)
 
     elapsed_time = time.time() - start_time
-    logger.info(f"Endpoint took {elapsed_time} seconds to process the request.")
+    logger.debug(f"Endpoint took {elapsed_time} seconds to process the request.")
     response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
         response
     )
@@ -141,22 +141,22 @@ async def process_quote(quote):
     # Wrap the below code to catch this error gracefully so as to not halt execution and log it out instead.
 
     start_quote_time = time.time()
-    logger.info(f"Processing quote: {quote}")
+    logger.debug(f"Processing quote: {quote}")
 
     try:
         connector_class = io.get_class(
             f"..models.providers.{quote.parameters.provider_short_name}.Connector"
         )
-        logger.info(f"Retrieved connector class: {connector_class}")
+        logger.debug(f"Retrieved connector class: {connector_class}")
 
         connector = await connector_class.from_quote(quote)
-        logger.info(f"Created connector object: {connector}")
+        logger.debug(f"Created connector object: {connector}")
 
         await connector.get_quote()
-        logger.info("Retrieved quote data from provider")
+        logger.debug("Retrieved quote data from provider")
 
         await connector.update_object(quote)
-        logger.info("Updated quote object with provider data")
+        logger.debug("Updated quote object with provider data")
 
         await quote.update_db()
     except NotFoundError as e:
@@ -170,7 +170,7 @@ async def process_quote(quote):
         return  # Exit the function after handling the error
 
     end_quote_time = time.time()
-    logger.info(f"Processing quote took {end_quote_time - start_quote_time} seconds")
+    logger.debug(f"Processing quote took {end_quote_time - start_quote_time} seconds")
 
 
 async def process_quotes(new_application):

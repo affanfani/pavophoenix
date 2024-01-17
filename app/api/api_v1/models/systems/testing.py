@@ -171,10 +171,10 @@ async def get_agreement_url(
             provider_short_name=provider_short_name,
             ga_short_name=ga_short_name,
         )
-        logger.info(
+        logger.debug(
             f"provider {provider_short_name}: SOAP request URL for premium finance agreement: {WSDL_URL}"
         )
-        logger.info(
+        logger.debug(
             f"provider {provider_short_name}: SOAP request body for premium finance agreement: {request_payload}"
         )
         response = await service.GetQuoteAgreementURL(**request_payload)
@@ -189,7 +189,7 @@ async def get_agreement_url(
         raise HTTPException(status_code=500, detail="SOAP request failed") from ze
 
     url = serialize_object(response)
-    logger.info(
+    logger.debug(
         f"provider {provider_short_name}: premium finance agreement URL returned: {url}"
     )
     # NOTE: this had to be fixed early on because Capital's pre-prod environment was returning agreement URLs for their prod environment
@@ -200,7 +200,7 @@ async def get_agreement_url(
         and not bandaid
         else url
     )
-    logger.info(
+    logger.debug(
         f"provider {provider_short_name}: premium finance agreement URL, edited: {fixed_url}"
     )
     return fixed_url

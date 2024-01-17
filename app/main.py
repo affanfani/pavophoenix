@@ -9,7 +9,7 @@ from .api.api_v1.api import router_secured, router_public
 from .utils import params
 
 # Set up logger
-logger = Logger(level="INFO")
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
 app = FastAPI()

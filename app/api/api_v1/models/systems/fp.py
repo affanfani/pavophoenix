@@ -277,7 +277,7 @@ class AgencyDTO(BaseCompanyDTO):
     async def from_agency(
         cls, obj: agcy.Agency, provider_short_name: str, add_if_not_found: bool = True
     ):
-        logger.info(
+        logger.debug(
             f"provider {provider_short_name}: creating AgencyDTO for from agency {obj}"
         )
         d = {
@@ -513,18 +513,18 @@ class PolicyDTO(base.XMLBase):
     @classmethod
     async def yield_from_quote(cls, obj: qt.Quote) -> Generator:
         for policy_quote in obj.policies:
-            logger.info(
+            logger.debug(
                 f"provider {obj.parameters.provider_short_name}: working with policy_quote {policy_quote}"
             )
             yield await cls.from_quote(obj, policy_uid=policy_quote.policy_uid)
 
     @classmethod
     async def from_quote(cls, obj: qt.Quote, policy_uid: str):
-        logger.info(
+        logger.debug(
             f"provider {obj.parameters.provider_short_name}: working with policy_uid {policy_uid}"
         )
         p = obj.parent.get_policy(policy_uid)
-        logger.info(
+        logger.debug(
             f"provider {obj.parameters.provider_short_name}: working with policy {p}"
         )
         if p.policy_term_unit != "months":
@@ -645,7 +645,7 @@ class PolicyDTO(base.XMLBase):
 
     @classmethod
     async def get_lob_alias(cls, lob_uid: str, provider_short_name: str) -> str:
-        logger.info(f"provider {provider_short_name}: getting alias for lob {lob_uid}")
+        logger.debug(f"provider {provider_short_name}: getting alias for lob {lob_uid}")
         dbUtil = await db.DatabaseUtil.create()
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
@@ -931,7 +931,7 @@ class Data(base.XMLBase):
 
     @classmethod
     async def from_quote(cls, obj: qt.Quote):
-        logger.info(
+        logger.debug(
             f"provider {obj.parameters.provider_short_name}: creating Data object from quote {obj}"
         )
         quote_class = cls.get_classes()["Quote"]
@@ -1007,7 +1007,7 @@ class Connector:
         View the content of the quote request XML message going out.
         For debugging.
         """
-        logger.info(
+        logger.debug(
             f"provider {self.data.quote.parameters.provider_short_name}: getting XML for request parameters {self.data.quote_request_params}"
         )
         request_message = self.client.create_message(
@@ -1032,10 +1032,10 @@ class Connector:
         # ) as f:
         #     f.write(self.get_quote_request_xml())
 
-        logger.info(
+        logger.debug(
             f"provider {self.data.quote.parameters.provider_short_name} quote request URL: {self.url}"
         )
-        logger.info(
+        logger.debug(
             f"provider {self.data.quote.parameters.provider_short_name} quote request XML dump: {self.get_quote_request_xml()}"
         )
         start_time = time.time()
