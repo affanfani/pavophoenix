@@ -215,7 +215,7 @@ pip install aws-lambda-powertools[aws-sdk]
 pip install aws_xray_sdk
 pip install aiohttp
 pip install signnow_python_sdk
-pip install PyJWT
+pip install bcrypt
 ```
 
 If you're unaccustomed to virtual environments,

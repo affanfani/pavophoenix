@@ -1,3 +1,5 @@
+import os
+
 from fastapi import HTTPException
 from psycopg.rows import dict_row
 from aws_lambda_powertools import Metrics, Logger, Tracer
@@ -6,7 +8,7 @@ from ..models import address, agency
 from app.utils import db
 
 # Set up logger
-logger = Logger(level="INFO")
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
 

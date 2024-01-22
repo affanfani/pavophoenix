@@ -1,3 +1,5 @@
+import os
+
 from typing import Optional, Any, Union, Literal
 
 from pydantic import PrivateAttr
@@ -14,7 +16,7 @@ from app.utils import db
 from . import base
 
 # Set up logger
-logger = Logger(level="INFO")
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
 

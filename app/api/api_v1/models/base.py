@@ -11,7 +11,7 @@ from zeep.xsd import SkipValue
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
 # Set up logger
-logger = Logger(level="INFO")
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
 
@@ -367,7 +367,7 @@ __abbreviations = ["UID", "GUID", "ID"]
 
 def log(message):
     if os.environ.get("LOG_TO_CONSOLE", None):
-        logger.info(message)
+        logger.debug(message)
     # if os.environ.get("LOG_TO_FILE", None):
     #     with open(Path(__file__).parents[4] / "logs" / "ongoing.log", "a") as f:
     #         f.write(f"{datetime.now()}: {message}")

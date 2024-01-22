@@ -1,5 +1,6 @@
 import asyncio
 import time
+import os
 
 from fastapi import APIRouter, HTTPException, Depends
 from fastapi.params import Body
@@ -8,7 +9,6 @@ from aws_lambda_powertools import Metrics, Logger, Tracer
 
 from app.api.api_v1.models.systems.fp import NotFoundError
 
-from ..middleware.jwt import JWT, assert_access_conditions, verify_token
 from ..models import application as app, quote as qt, quote_parameters as qp
 from app.utils import io
 
@@ -17,7 +17,7 @@ from app.utils import io
 security = HTTPBearer()
 
 # Set up logger
-logger = Logger(level="INFO")
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
 router = APIRouter()
@@ -26,23 +26,8 @@ router = APIRouter()
 @router.post("/")
 async def post_application(
     application: app.NewApplicationDTO = Body(...),
-    token=Depends(verify_token)  # Use the token verification dependency
-    # jwt=Depends(
-    #     assert_access_conditions(
-    #         required_scopes=["post:application"],
-    #         required_claims=["agencyUID", "insuredEmail"],
-    #     )
-    # ),
 ) -> app.ApplicationResponseDTO:
     start_time = time.time()
-    # if (jwt.agencyUID != application.agency_uid) or (
-    #     jwt.insuredEmail != application.insured.contact.email
-    # ):
-    #     raise HTTPException(
-    #         status_code=401,
-    #         detail=f"agency UID and insured email in JWT ({jwt.agencyUID} and {jwt.insuredEmail}) "
-    #         f"do not match those in JSON body ({application.agency_uid} and {application.insured.contact.email})",
-    #     )
 
     response_with_capital_first = await help_post_application(application, start_time)
     return response_with_capital_first
@@ -62,28 +47,28 @@ async def help_post_application(
     application: app.NewApplicationDTO,
     start_time,
 ) -> app.ApplicationResponseDTO:
-    logger.info("Received new application:")
-    logger.info(application)
+    logger.debug("Received new application:")
+    logger.debug(application)
 
     new_application = await create_application_object(application)
-    logger.info("Created new application object:")
-    logger.info(new_application)
+    logger.debug("Created new application object:")
+    logger.debug(new_application)
 
     await generate_quotes_for_application(new_application)
-    logger.info("Generated quotes for application:")
-    logger.info(new_application.quotes)
+    logger.debug("Generated quotes for application:")
+    logger.debug(new_application.quotes)
 
     await save_application_to_db(new_application)
-    logger.info("Saved application to database")
+    logger.debug("Saved application to database")
 
     await process_quotes(new_application)
 
     response = create_response(new_application)
-    logger.info("Created response object:")
-    logger.info(response)
+    logger.debug("Created response object:")
+    logger.debug(response)
 
     elapsed_time = time.time() - start_time
-    logger.info(f"Endpoint took {elapsed_time} seconds to process the request.")
+    logger.debug(f"Endpoint took {elapsed_time} seconds to process the request.")
     response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
         response
     )
@@ -94,24 +79,9 @@ async def help_post_application(
 @router.get("/{uid}")
 async def get_application(
     uid: str,
-    # jwt=Depends(
-    #     assert_access_conditions(
-    #         required_scopes=["get:application"],
-    #         required_claims=["applicationUID"],
-    #     )
-    # ),
 ):
-    # if jwt.applicationUID != uid:
-    #     raise HTTPException(
-    #         status_code=401,
-    #         detail=f"application UID in JWT ({jwt.applicationUID}) "
-    #         f"does not match the JSON body ({uid})",
-    #     )
 
     application = await app.Application.from_uid(uid)
-
-    # Assert that the provider_short_code on the application is the same as provided in the jwt
-    # assert_issuer_matches_application_partner(application, jwt)
 
     response_with_capital_first = await help_get_application(application)
     return response_with_capital_first
@@ -150,17 +120,6 @@ async def help_get_application(
 
     return response_with_capital_first
 
-
-def assert_issuer_matches_application_partner(application: app.Application, jwt: JWT):
-    # We throw an unauthorised error if this fails.
-    # We do this because we want to make sure that the application is being accessed by the correct issuer.
-    if application.partner_uid != jwt.iss:
-        raise HTTPException(
-            status_code=401,
-            detail="Unauthorized",
-        )
-
-
 async def create_application_object(application_dto):
     new_application = await app.Application.from_dto(application_dto)
     return new_application
@@ -183,22 +142,22 @@ async def process_quote(quote):
     # Wrap the below code to catch this error gracefully so as to not halt execution and log it out instead.
 
     start_quote_time = time.time()
-    logger.info(f"Processing quote: {quote}")
+    logger.debug(f"Processing quote: {quote}")
 
     try:
         connector_class = io.get_class(
             f"..models.providers.{quote.parameters.provider_short_name}.Connector"
         )
-        logger.info(f"Retrieved connector class: {connector_class}")
+        logger.debug(f"Retrieved connector class: {connector_class}")
 
         connector = await connector_class.from_quote(quote)
-        logger.info(f"Created connector object: {connector}")
+        logger.debug(f"Created connector object: {connector}")
 
         await connector.get_quote()
-        logger.info("Retrieved quote data from provider")
+        logger.debug("Retrieved quote data from provider")
 
         await connector.update_object(quote)
-        logger.info("Updated quote object with provider data")
+        logger.debug("Updated quote object with provider data")
 
         await quote.update_db()
     except NotFoundError as e:
@@ -212,7 +171,7 @@ async def process_quote(quote):
         return  # Exit the function after handling the error
 
     end_quote_time = time.time()
-    logger.info(f"Processing quote took {end_quote_time - start_quote_time} seconds")
+    logger.debug(f"Processing quote took {end_quote_time - start_quote_time} seconds")
 
 
 async def process_quotes(new_application):

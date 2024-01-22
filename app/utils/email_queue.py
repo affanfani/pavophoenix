@@ -3,7 +3,7 @@ import os
 import boto3
 from aws_lambda_powertools.logging import Logger
 
-logger = Logger()
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 
 
 class SQSMessageSender:

@@ -1,6 +1,5 @@
 import json
 import pytest
-import pytest_asyncio
 from app.api.api_v1.endpoints.application import get_application
 from app.api.api_v1.models.application import Application
 from app.api.api_v1.models.carrier import Carrier
