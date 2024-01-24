@@ -1,0 +1,19 @@
+{
+    "endpoint": "carrier",
+    "method": "post",
+    "request_body": {
+        "name": "The Hartford",
+        "naicCode": "00000",
+        "address": {
+            "address1": "One Hartford Plaza",
+            "city": "Hartford",
+            "state": "CT",
+            "zip": "06155"
+        },
+        "contact": {
+            "name": "Michelle Bothe",
+            "phone": "(202) 555-1212",
+            "email": "michelle@thehartford.com"
+        }
+    }
+}

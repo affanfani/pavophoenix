@@ -1,0 +1,23 @@
+{
+    "uid": "pol_2PZRbUYBJtNVBaRjSBsHciB4UVw",
+    "carrierSameAsApplication": true,
+    "policyNumber": "Dais-123",
+    "lob": "BOP",
+    "intermediariesSameAsApplication": true,
+    "inceptionDate": "2023-08-01",
+    "expirationDate": "2024-08-01",
+    "policyTermUnit": "months",
+    "policyTerm": 12,
+    "premium": 12000,
+    "fees": [
+        {
+            "type": "Policy Fee",
+            "amount": 20
+        }
+    ],
+    "minimumEarnedPercent": 10,
+    "daysToCancel": 10,
+    "hasShortRateTerms": false,
+    "hasFilings": false,
+    "customGUID": "17fe553b-8a50-4751-afd4-bd79b83664cd"
+}

@@ -1,0 +1,77 @@
+{
+  "endpoint": "application",
+  "method": "post",
+  "request_body": {
+    "partner": "Dais",
+    "agency": "agcy_2NhOgtYsmWvdiFXTeJzhb6SZKdO",
+    "type": "Commercial",
+    "insured": {
+      "name": "Sherman Dentistry",
+      "dba": "The Office from Finding Nemo",
+      "addresses": {
+        "business": {
+          "address1": "42 Wallaby Way",
+          "address2": "Suite 200",
+          "city": "Sydney",
+          "state": "FL",
+          "zip": "33587"
+        },
+        "riskMatchesBusinessAddress": true
+      },
+      "contact": {
+        "name": "Philip Sherman",
+        "phone": "(202) 555-1212",
+        "email": "p.sherman@42wallabyway.com"
+      }
+    },
+    "carrier": {
+      "name": "The Hartford",
+      "naicCode": "19682",
+      "address": {
+        "address1": "One Hartford Plaza",
+        "city": "Hartford",
+        "state": "CT",
+        "zip": 6155
+      },
+      "uid": "car_2NhP8pD3AKhJ6ER6bP4LftRtfmB"
+    },
+    "policies": [
+      {
+        "carrierSameAsApplication": true,
+        "policyNumber": "TBD",
+        "lob": "BOP",
+        "intermediariesSameAsApplication": true,
+        "inceptionDate": "2023-05-01",
+        "expirationDate": "2024-05-01",
+        "policyTerm": 12,
+        "policyTermUnit": "months",
+        "premium": 12000,
+        "fees": [
+          {
+            "type": "Policy Fee",
+            "amount": 20
+          }
+        ],
+        "customGuid": "17fe553b-8a50-4751-afd4-bd79b83664cd"
+      },
+      {
+        "carrierSameAsApplication": true,
+        "policyNumber": "TBD",
+        "lob": "BOP",
+        "intermediariesSameAsApplication": true,
+        "inceptionDate": "2023-05-01",
+        "expirationDate": "2024-05-01",
+        "policyTerm": 12,
+        "policyTermUnit": "months",
+        "premium": 6000,
+        "fees": [
+          {
+            "type": "Policy Fee",
+            "amount": 20
+          }
+        ],
+        "customGuid": "4a5d6367-48b7-4cf7-ba8a-e57ad6bbf197"
+      }
+    ]
+  }
+}

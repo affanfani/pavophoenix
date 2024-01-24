@@ -1,0 +1,7 @@
+{
+    "endpoint": [
+        "intermediary",
+        "{010.uid}"
+    ],
+    "method": "get"
+}

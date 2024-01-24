@@ -1,0 +1,7 @@
+{
+    "endpoint": [
+        "carrier",
+        "{008.uid}"
+    ],
+    "method": "get"
+}

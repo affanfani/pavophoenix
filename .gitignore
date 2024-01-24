@@ -1,0 +1,12 @@
+*.zip
+**/__pycache__
+.env
+test/
+scrap/
+venv/
+libpostal/*
+logs/
+dev/
+dev9/
+.github/
+.vscode/

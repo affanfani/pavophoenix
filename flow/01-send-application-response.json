@@ -1,0 +1,166 @@
+{
+    "uid": "app_2PZRbUXEU42ljuC4n67ItuZxAsM",
+    "partnerUID": "part_2NhNBJJgGFaYPEWXkpLOM1U2xiy",
+    "agencyUID": "agcy_2NhOgtYsmWvdiFXTeJzhb6SZKdO",
+    "type": "Commercial",
+    "insured": {
+        "uid": "insd_2PZRbUYLF3emtLViwqCB34PS7S8",
+        "name": "Hiccup",
+        "dba": "The Kid from How to Train Your Dragon",
+        "addresses": {
+            "business": {
+                "address1": "11709 Santa Elena Lane",
+                "city": "Austin",
+                "state": "TX",
+                "zip": "78717"
+            },
+            "riskMatchesBusinessAddress": true
+        },
+        "contact": {
+            "name": "Hiccup Horrendous Haddock III",
+            "phone": "(202) 555-1212",
+            "email": "benjamin+hiccup@finsure.us"
+        }
+    },
+    "carrier": {
+        "name": "Hartford Underwriters Insurance Company",
+        "naicCode": "19682",
+        "uid": "car_2NhP8pD3AKhJ6ER6bP4LftRtfmB",
+        "addresses": {
+            "business": {
+                "address1": "One Hartford Plaza",
+                "city": "Hartford",
+                "state": "CT",
+                "zip": "06155"
+            }
+        }
+    },
+    "policies": [
+        {
+            "carrierSameAsApplication": true,
+            "policyNumber": "TBD",
+            "lob": "BOP",
+            "intermediariesSameAsApplication": true,
+            "inceptionDate": "2023-08-01",
+            "expirationDate": "2024-08-01",
+            "policyTerm": 12,
+            "policyTermUnit": "months",
+            "premium": 12000,
+            "customGUID": "17fe553b-8a50-4751-afd4-bd79b83664cd",
+            "uid": "pol_2PZRbUYBJtNVBaRjSBsHciB4UVw",
+            "fees": [
+                {
+                    "type": "Policy Fee",
+                    "amount": 20
+                }
+            ]
+        }
+    ],
+    "quotes": [
+        {
+            "uid": "qt_2PZRbUdinRbbSb9ZevJQcJeMDCH",
+            "verified": false,
+            "pleaseVerify": {
+                "/policy/pol_2PZRbUYBJtNVBaRjSBsHciB4UVw": {
+                    "minimumEarnedPercent": 0,
+                    "hasShortRateTerms": false,
+                    "daysToCancel": 10,
+                    "hasFilings": false
+                }
+            },
+            "accepted": false,
+            "provider": "Stetson Insurance Funding",
+            "quoteTerms": {
+                "dueAtSigning": 2420,
+                "amountFinanced": 9600,
+                "numberOfPayments": 9,
+                "paymentAmount": 1108.15,
+                "firstPaymentDue": "2023-09-01"
+            },
+            "policies": [
+                {
+                    "uid": "pol_2PZRbUYBJtNVBaRjSBsHciB4UVw",
+                    "fees": [
+                        {
+                            "type": "Policy Fee",
+                            "amount": 20,
+                            "financed": true
+                        }
+                    ],
+                    "dueAtSigning": 0,
+                    "amountFinanced": 0
+                }
+            ]
+        },
+        {
+            "uid": "qt_2PZRbUc8VN61JbQUkEUOv2L2CY9",
+            "verified": false,
+            "pleaseVerify": {
+                "/policy/pol_2PZRbUYBJtNVBaRjSBsHciB4UVw": {
+                    "minimumEarnedPercent": 0,
+                    "hasShortRateTerms": false,
+                    "daysToCancel": 10,
+                    "hasFilings": false
+                }
+            },
+            "accepted": false,
+            "provider": "Capital Premium Financing",
+            "quoteTerms": {
+                "dueAtSigning": 3020,
+                "amountFinanced": 9000,
+                "numberOfPayments": 9,
+                "paymentAmount": 1076.23,
+                "firstPaymentDue": "2023-09-01"
+            },
+            "policies": [
+                {
+                    "uid": "pol_2PZRbUYBJtNVBaRjSBsHciB4UVw",
+                    "fees": [
+                        {
+                            "type": "Policy Fee",
+                            "amount": 20,
+                            "financed": true
+                        }
+                    ],
+                    "dueAtSigning": 0,
+                    "amountFinanced": 0
+                }
+            ]
+        },
+        {
+            "uid": "qt_2PZRbUdapUkRDbfHywFhjMn0jNo",
+            "verified": false,
+            "pleaseVerify": {
+                "/policy/pol_2PZRbUYBJtNVBaRjSBsHciB4UVw": {
+                    "minimumEarnedPercent": 0,
+                    "hasShortRateTerms": false,
+                    "daysToCancel": 10,
+                    "hasFilings": false
+                }
+            },
+            "accepted": false,
+            "provider": "Agile Premium Finance",
+            "quoteTerms": {
+                "dueAtSigning": 2420,
+                "amountFinanced": 9600,
+                "numberOfPayments": 9,
+                "paymentAmount": 1118.43,
+                "firstPaymentDue": "2023-09-01"
+            },
+            "policies": [
+                {
+                    "uid": "pol_2PZRbUYBJtNVBaRjSBsHciB4UVw",
+                    "fees": [
+                        {
+                            "type": "Policy Fee",
+                            "amount": 20,
+                            "financed": true
+                        }
+                    ],
+                    "dueAtSigning": 0,
+                    "amountFinanced": 0
+                }
+            ]
+        }
+    ]
+}

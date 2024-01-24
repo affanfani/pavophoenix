@@ -1,0 +1,22 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - feature/testing
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v2
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          role-to-assume: "arn:aws:iam::318108814388:role/github-actions-b17479cea1"
+          aws-region: us-east-1
+
+      - name: Run tests
+        run: pytest
+        working-directory: app

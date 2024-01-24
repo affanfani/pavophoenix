@@ -1,0 +1,183 @@
+import asyncio
+import time
+import os
+
+from fastapi import APIRouter, HTTPException, Depends
+from fastapi.params import Body
+from fastapi.security import HTTPBearer
+from aws_lambda_powertools import Metrics, Logger, Tracer
+
+from app.api.api_v1.models.systems.fp import NotFoundError
+
+from ..models import application as app, quote as qt, quote_parameters as qp
+from app.utils import io
+
+
+# Initializing Bearer scheme
+security = HTTPBearer()
+
+# Set up logger
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+metrics = Metrics()
+
+router = APIRouter()
+
+
+@router.post("/")
+async def post_application(
+    application: app.NewApplicationDTO = Body(...),
+) -> app.ApplicationResponseDTO:
+    start_time = time.time()
+
+    response_with_capital_first = await help_post_application(application, start_time)
+    return response_with_capital_first
+
+
+@router.post("/raw")
+async def post_application_raw(
+    application: app.NewApplicationDTO,
+) -> app.ApplicationResponseDTO:
+    start_time = time.time()
+
+    response_with_capital_first = await help_post_application(application, start_time)
+    return response_with_capital_first
+
+
+async def help_post_application(
+    application: app.NewApplicationDTO,
+    start_time,
+) -> app.ApplicationResponseDTO:
+    logger.debug("Received new application:")
+    logger.debug(application)
+
+    new_application = await create_application_object(application)
+    logger.debug("Created new application object:")
+    logger.debug(new_application)
+
+    await generate_quotes_for_application(new_application)
+    logger.debug("Generated quotes for application:")
+    logger.debug(new_application.quotes)
+
+    await save_application_to_db(new_application)
+    logger.debug("Saved application to database")
+
+    await process_quotes(new_application)
+
+    response = create_response(new_application)
+    logger.debug("Created response object:")
+    logger.debug(response)
+
+    elapsed_time = time.time() - start_time
+    logger.debug(f"Endpoint took {elapsed_time} seconds to process the request.")
+    response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
+        response
+    )
+
+    return response_with_capital_first
+
+
+@router.get("/{uid}")
+async def get_application(
+    uid: str,
+):
+
+    application = await app.Application.from_uid(uid)
+
+    response_with_capital_first = await help_get_application(application)
+    return response_with_capital_first
+
+
+@router.post("/raw/{uid}")
+async def get_application_raw(uid: str):
+    application = await app.Application.from_uid(uid)
+
+    response_with_capital_first = await help_get_application(application)
+    return response_with_capital_first
+
+
+async def help_get_application(
+    application: app.Application,
+) -> app.ApplicationResponseDTO:
+    # TODO MEDIUM-PRIORITY should an async loop be done any differently?
+    if application.quotes:
+        for quote in application.quotes:
+            if not quote.refreshed:
+                try:
+                    connector_class = io.get_class(
+                        f"..models.providers.{quote.parameters.provider_short_name}.Connector"
+                    )
+                    connector = await connector_class.from_quote(quote)
+                    await connector.get_quote()
+                    await connector.update_object(quote)
+                    await quote.update_db()
+                except NotFoundError as e:
+                    logger.error(f"Quote processing failed with NotFoundError: {e}")
+
+    response = application.to_dto()
+    response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
+        response
+    )
+
+    return response_with_capital_first
+
+async def create_application_object(application_dto):
+    new_application = await app.Application.from_dto(application_dto)
+    return new_application
+
+
+async def generate_quotes_for_application(new_application):
+    new_application.quotes = []
+    async for quote_params in qp.generate_quote_parameters(new_application):
+        quote = qt.Quote.from_application(new_application, quote_params=quote_params)
+        new_application.quotes.append(quote)
+    return new_application
+
+
+async def save_application_to_db(new_application):
+    await new_application.save_to_db()
+
+
+async def process_quote(quote):
+    # app.api.api_v1.models.systems.fp.NotFoundError can be expected.
+    # Wrap the below code to catch this error gracefully so as to not halt execution and log it out instead.
+
+    start_quote_time = time.time()
+    logger.debug(f"Processing quote: {quote}")
+
+    try:
+        connector_class = io.get_class(
+            f"..models.providers.{quote.parameters.provider_short_name}.Connector"
+        )
+        logger.debug(f"Retrieved connector class: {connector_class}")
+
+        connector = await connector_class.from_quote(quote)
+        logger.debug(f"Created connector object: {connector}")
+
+        await connector.get_quote()
+        logger.debug("Retrieved quote data from provider")
+
+        await connector.update_object(quote)
+        logger.debug("Updated quote object with provider data")
+
+        await quote.update_db()
+    except NotFoundError as e:
+        logger.error(f"Quote processing failed with NotFoundError: {e}")
+        # Delete the quote here
+        # await delete_quote(quote)
+        # Remove the quote from the application
+        # Assuming there's a method in the Application class to remove a quote
+        # if quote._parent:
+        #     quote._parent.remove_quote(quote)
+        return  # Exit the function after handling the error
+
+    end_quote_time = time.time()
+    logger.debug(f"Processing quote took {end_quote_time - start_quote_time} seconds")
+
+
+async def process_quotes(new_application):
+    await asyncio.gather(*(process_quote(quote) for quote in new_application.quotes))
+
+
+def create_response(new_application):
+    response = new_application.to_dto()
+    return response

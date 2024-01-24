@@ -1,0 +1,19 @@
+{
+  "endpoint": "intermediary",
+  "method": "post",
+  "request_body": {
+    "name": "Sherman Insurance Group",
+    "address": {
+      "address1": "42 Wallaby Way",
+      "address2": "Suite 200",
+      "city": "Sydney",
+      "state": "FL",
+      "zip": "33587"
+    },
+    "contact": {
+      "name": "Philip Sherman",
+      "phone": "(202) 555-1212",
+      "email": "p.sherman@42wallabyway.com"
+    }
+  }
+}

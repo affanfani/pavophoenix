@@ -1,0 +1,27 @@
+{
+    "uid": "qt_2PZRbUc8VN61JbQUkEUOv2L2CY9",
+    "provider": "Capital Premium Financing",
+    "verified": true,
+    "accepted": false,
+    "quoteTerms": {
+        "dueAtSigning": 3020,
+        "amountFinanced": 9000,
+        "numberOfPayments": 9,
+        "paymentAmount": 1076.23,
+        "firstPaymentDue": "2023-09-01"
+    },
+    "policies": [
+        {
+            "uid": "pol_2PZRbUYBJtNVBaRjSBsHciB4UVw",
+            "fees": [
+                {
+                    "type": "Policy Fee",
+                    "amount": 20,
+                    "financed": true
+                }
+            ],
+            "dueAtSigning": 0,
+            "amountFinanced": 0
+        }
+    ]
+}
