@@ -6,6 +6,7 @@ from .endpoints.oauth import token
 from .endpoints import (
     hello,
     application,
+    applications,
     policy,
     quote,
     agreement,
@@ -23,7 +24,8 @@ def is_authenticated(authenticated: dict = Depends(oauth_middleware)):
 # =====================================================
 router_secured = APIRouter(dependencies=[Depends(is_authenticated)])
 router_secured.include_router(hello.router, prefix="/hello", tags=["Greeting"])
-router_secured.include_router(application.router, prefix="/application", tags=["Applications"])
+router_secured.include_router(application.router, prefix="/application", tags=["Application"])
+router_secured.include_router(applications.router, prefix="/applications", tags=["Applications"])
 router_secured.include_router(quote.router, prefix="/quote", tags=["Quotes"])
 router_secured.include_router(policy.router, prefix="/policy", tags=["Policies"])
 router_secured.include_router(agreement.router, prefix="/agreement", tags=["Agreements"])

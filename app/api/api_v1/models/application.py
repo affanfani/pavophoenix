@@ -3,6 +3,7 @@ from pydantic import validator, PrivateAttr
 from psycopg.rows import dict_row
 from ksuid import KsuidMs
 
+from ..exceptions.exceptions import BadRequestException, InternalException
 from app.utils import db
 from app.utils.validators import validate_email
 from ..models import (
@@ -534,6 +535,55 @@ class Application(base.PavoBase):
             if each_fee.type == fee_type:
                 return each_fee.amount
         return None
+    
+    async def get_applications_by_agency(agency_uid):
+        print("get_applications_by_agency")
+        try:
+            dbUtil = await db.DatabaseUtil.create()
+            async with dbUtil.pool.connection() as connection:
+                async with connection.cursor(row_factory=dict_row) as cursor:
+                    print("cursor connected")
+                    print(agency_uid)
+                    await cursor.execute(
+                        """
+                        select app.application_uid
+                            , car.carrier_name
+                            , ins.insured_name
+                            , pro.provider_name
+                            , false as "insured_signed"
+                            , false as "broker_signed"
+                            , false as "loan_activated"
+                            , false as "intent_to_cancel"
+                            , string_agg(pol.lob_name, ', ') AS lobs
+                            , string_agg(pol.carrier_name, ', ') AS carriers
+                        from funnel.application as app
+                        left join reference.carrier as car
+                            on app.carrier_uid = car.carrier_uid 
+                        left join reference.insured as ins
+                            on app.insured_uid = ins.insured_uid 
+                        left join funnel.quote as quo
+                            on app.application_uid = quo.application_uid and quo.accepted = true 
+                        left join reference.provider as pro
+                            on quo.provider_uid = pro.provider_uid
+                        left join (
+                            select p.policy_uid, p.application_uid, l.lob_uid, l.lob_name, c.carrier_uid, c.carrier_name
+                            from reference.lob as l
+                            inner join funnel.policy as p
+                                on l.lob_uid = p.lob_uid
+                            left join reference.carrier as c
+                                on c.carrier_uid = p.carrier_uid
+                        ) as pol on app.application_uid = pol.application_uid
+                        where app.agency_uid = %s
+                        group by app.application_uid, car.carrier_name, ins.insured_name, pro.provider_name   
+                        ORDER BY app.created_at DESC
+                        """
+                        , (agency_uid,)
+                    )
+                    print("cursor executed")
+                        
+                    return await cursor.fetchall()
+        except Exception as e:
+            raise InternalException()
 
     @property
     def new(self):

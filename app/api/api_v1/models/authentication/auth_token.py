@@ -32,7 +32,7 @@ class AuthorizationToken:
                 async with connection.cursor(row_factory=dict_row) as cursor:
                     await cursor.execute(
                         """
-                        SELECT token, expires_at FROM authorization_tokens 
+                        SELECT token, expires_at, allowed_scopes FROM authorization_tokens 
                         WHERE token = %s
                         """
                         , (token, )
