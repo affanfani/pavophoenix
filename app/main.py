@@ -8,6 +8,10 @@ from aws_lambda_powertools import Metrics, Logger, Tracer
 from .api.api_v1.api import router_secured, router_public
 from .utils import params
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 # Set up logger
 logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
