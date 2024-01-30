@@ -488,6 +488,8 @@ class Application(base.PavoBase):
             else:
                 record[f"{field}_uid"] = None
 
+        if record["insured_signature_email"] is None:
+            record["insured_signature_email"] = self.insured.contact.email
         record["fees"] = fee.fees_to_record(self.fees)
         return record
 
@@ -537,13 +539,10 @@ class Application(base.PavoBase):
         return None
     
     async def get_applications_by_agency(agency_uid):
-        print("get_applications_by_agency")
         try:
             dbUtil = await db.DatabaseUtil.create()
             async with dbUtil.pool.connection() as connection:
                 async with connection.cursor(row_factory=dict_row) as cursor:
-                    print("cursor connected")
-                    print(agency_uid)
                     await cursor.execute(
                         """
                         select app.application_uid
@@ -579,9 +578,29 @@ class Application(base.PavoBase):
                         """
                         , (agency_uid,)
                     )
-                    print("cursor executed")
                         
                     return await cursor.fetchall()
+        except Exception as e:
+            raise InternalException()
+        
+    async def get_application_by_quote(quote_uid):
+        try:
+            dbUtil = await db.DatabaseUtil.create()
+            async with dbUtil.pool.connection() as connection:
+                async with connection.cursor(row_factory=dict_row) as cursor:
+                    await cursor.execute(
+                        """
+                        select app.*
+                        from funnel.application as app
+                        left join funnel.quote as quo
+                            on app.application_uid = quo.application_uid and quo.accepted = true 
+                        where quo.quote_uid = %s
+                        limit 1
+                        """
+                        , (quote_uid,)
+                    )
+                        
+                    return await cursor.fetchone()
         except Exception as e:
             raise InternalException()
 
