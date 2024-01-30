@@ -5,8 +5,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
-from .api.api_v1.api import router_secured, router_public
+from .api.api_v1.api import router_secured as api_router_secured
+from .api.api_v1.api import router_public as api_router_public
+from .api.api_v1.webhook import router_public as webhook_router_public
 from .utils import params
+
+from dotenv import load_dotenv
+
+load_dotenv()
 
 # Set up logger
 logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
@@ -43,7 +49,7 @@ async def open_pool():
         logger.info(f"{env_manager}")
         env_manager.load_env_variables()
         env_manager.update_environment_variables()
-    print(f"{os.environ['DB_HOST']}")
+    print(f"Database Hostname: {os.environ['DB_HOST']}")
     # await db.DatabaseUtil.create()
     logger.info("Re-created non-existent database pool")
     logger.info("Database pool opened")
@@ -56,10 +62,12 @@ async def close_pool():
     logger.info("Database pool destroyed")
 
 
-app.include_router(router_secured, prefix="/api/v1")
+app.include_router(api_router_secured, prefix="/api/v1")
 logger.info("Secured API router added")
-app.include_router(router_public, prefix="/api/v1")
+app.include_router(api_router_public, prefix="/api/v1")
 logger.info("Public API router added")
+app.include_router(webhook_router_public, prefix="/webhook/v1")
+logger.info("Public Webhook router added")
 
 handler = Mangum(app)
 logger.info("mangum handler created")
