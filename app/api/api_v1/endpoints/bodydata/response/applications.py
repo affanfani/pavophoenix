@@ -16,7 +16,7 @@ class Application(BaseModel):
     insuredName: str
     carrierName: Optional[str]
     policyLOBs: str
-    carriers: str
+    carriers: Optional[str]
     provider: Optional[str]
     status: Status
 

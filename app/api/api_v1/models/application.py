@@ -549,6 +549,7 @@ class Application(base.PavoBase):
                             , car.carrier_name
                             , ins.insured_name
                             , pro.provider_name
+                            , fa.status as agreement_status
                             , false as "insured_signed"
                             , false as "broker_signed"
                             , false as "loan_activated"
@@ -562,6 +563,8 @@ class Application(base.PavoBase):
                             on app.insured_uid = ins.insured_uid 
                         left join funnel.quote as quo
                             on app.application_uid = quo.application_uid and quo.accepted = true 
+                        left join finance_agreements as fa
+                            on quo.quote_uid = fa.quote_uid
                         left join reference.provider as pro
                             on quo.provider_uid = pro.provider_uid
                         left join (
@@ -573,7 +576,7 @@ class Application(base.PavoBase):
                                 on c.carrier_uid = p.carrier_uid
                         ) as pol on app.application_uid = pol.application_uid
                         where app.agency_uid = %s
-                        group by app.application_uid, car.carrier_name, ins.insured_name, pro.provider_name   
+                        group by app.application_uid, car.carrier_name, ins.insured_name, pro.provider_name, fa.status   
                         ORDER BY app.created_at DESC
                         """
                         , (agency_uid,)
