@@ -24,9 +24,6 @@ async def get_applications(
     
     applications_data = await Application.get_applications_by_agency(agency_uid)
     
-    # Convert each dict in the list to an Application object
-    applications_objects = [Application(**app) for app in applications_data]
-        
     applications_objects = []
     for app_data in applications_data:
         # Transform keys
@@ -36,6 +33,24 @@ async def get_applications(
         app_data['policyLOBs'] = app_data.pop('lobs', None)
         app_data['carriers'] = app_data.pop('carriers', None)
         app_data['provider'] = app_data.pop('provider_name', None)
+
+        # Transform agreement status
+        if app_data['agreement_status'] is not None:
+            if app_data['agreement_status'] in ('completed', 'activated', 'intent_to_cancel'):
+                app_data['insured_signed'] = True
+                app_data['broker_signed'] = True
+            elif app_data['agreement_status'] in ('insured_signed'):
+                app_data['insured_signed'] = True
+            
+            if app_data['agreement_status'] in ('activated', 'intent_to_cancel'):
+                app_data['loan_activated'] = True
+
+            if app_data['agreement_status'] in ('intent_to_cancel'):
+                app_data['intent_to_cancel'] = True
+
+        # Since agreement status is not part of the return object, we remove it
+        del app_data['agreement_status']
+
         app_data['status'] = Status(
             insuredSigned=app_data.pop('insured_signed', False),
             brokerSigned=app_data.pop('broker_signed', False),
