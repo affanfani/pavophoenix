@@ -25,9 +25,9 @@ class ParameterHelper:
 
     def load_env_variables(self):
         env_variables = os.environ.keys()
-        logger.info(f"load env vars for env name {os.environ.get('ENV')}")
+        logger.info(f"load env vars for env name {os.environ.get('ENV')} SSM Keys starts with /{os.environ.get('ENV')}/")
         self.env_variables = [
-            var for var in env_variables if os.environ[var].startswith(f"{os.environ.get('ENV')}")
+            var for var in env_variables if os.environ[var].startswith(f"/{os.environ.get('ENV')}/")
         ]
 
     def update_environment_variables(self):
