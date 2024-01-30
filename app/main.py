@@ -49,7 +49,7 @@ async def open_pool():
         logger.info(f"{env_manager}")
         env_manager.load_env_variables()
         env_manager.update_environment_variables()
-    print(f"{os.environ['DB_HOST']}")
+    print(f"Database Hostname: {os.environ['DB_HOST']}")
     # await db.DatabaseUtil.create()
     logger.info("Re-created non-existent database pool")
     logger.info("Database pool opened")
