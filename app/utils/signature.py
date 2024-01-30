@@ -6,12 +6,15 @@ from typing import Any
 from aws_lambda_powertools import Logger
 from . import params
 
+from ..api.api_v1.models.finance_agreement import FinanceAgreement
+
 logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 
 # TODO MUKESH help us with the os.path.dirname(__file__) bit below for production!
 
 
 async def send_signing_invites(
+    quote_id: str,
     signer1_email: str,
     signer2_email: str,
     pdf_url: str,
@@ -34,6 +37,9 @@ async def send_signing_invites(
     download_file(pdf_url, file_path)
     put_doc_response = upload_document_to_signnow(file_path, access_token)
     doc_id = put_doc_response["id"]
+    
+    await FinanceAgreement.add_agreement(quote_id, doc_id, signer1_email, signer2_email)
+    
     update_document_fields(doc_id, doc_payload, access_token)
 
     invite_payload = create_invite_payload(

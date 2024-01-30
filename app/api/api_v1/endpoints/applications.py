@@ -19,13 +19,11 @@ async def get_applications(
     request: ApplicationsRequest,
     _=Depends(require_scopes(["use:internal"]))
 ):
-    print("get_applications")
     partner_uid = request.partner_uid
     agency_uid = request.agency_uid
     
     applications_data = await Application.get_applications_by_agency(agency_uid)
-    print(applications_data)
-
+    
     # Convert each dict in the list to an Application object
     applications_objects = [Application(**app) for app in applications_data]
         
