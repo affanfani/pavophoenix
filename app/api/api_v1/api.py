@@ -7,6 +7,7 @@ from .endpoints import (
     hello,
     application,
     applications,
+    lines_of_business,
     policy,
     quote,
     agreement,
@@ -33,6 +34,7 @@ router_secured.include_router(accept.router, prefix="/accept", tags=["Offer Acce
 router_secured.include_router(abandon.router, prefix="/abandon", tags=["Abandon Offer"])
 router_secured.include_router(send_quotes.router, prefix="/send_quotes", tags=["Send Quotes"])
 router_secured.include_router(agency.router, prefix="/agency", tags=["Entities"])
+router_secured.include_router(lines_of_business.router, prefix="/linesofbusiness", tags=["Lines of Business"])
 
 # Below routes are all publicly accessible without OAuth Bearer token authentication
 # ==================================================================================
