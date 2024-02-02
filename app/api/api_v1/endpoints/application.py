@@ -2,12 +2,15 @@ import asyncio
 import time
 import os
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Query, Body
 from fastapi.params import Body
 from fastapi.security import HTTPBearer
+from typing import Optional
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
 from app.api.api_v1.models.systems.fp import NotFoundError
+
+from .bodydata.request.application import ApplicationRequest
 
 from ..models import application as app, quote as qt, quote_parameters as qp
 from app.utils import io
@@ -78,13 +81,13 @@ async def help_post_application(
 
 @router.get("/{uid}")
 async def get_application(
-    uid: str,
+    uid: Optional[str] = Query(None, title="The Application UID"),
+    request_data: Optional[ApplicationRequest] = Body(default=None),
 ):
-
     application = await app.Application.from_uid(uid)
 
-    response_with_capital_first = await help_get_application(application)
-    return response_with_capital_first
+    response = await help_get_application(application, request_data.dataOnly)
+    return response
 
 
 @router.post("/raw/{uid}")
@@ -97,23 +100,31 @@ async def get_application_raw(uid: str):
 
 async def help_get_application(
     application: app.Application,
+    data_only: Optional[bool] = False,
 ) -> app.ApplicationResponseDTO:
     # TODO MEDIUM-PRIORITY should an async loop be done any differently?
     if application.quotes:
-        for quote in application.quotes:
-            if not quote.refreshed:
-                try:
-                    connector_class = io.get_class(
-                        f"..models.providers.{quote.parameters.provider_short_name}.Connector"
-                    )
-                    connector = await connector_class.from_quote(quote)
-                    await connector.get_quote()
-                    await connector.update_object(quote)
-                    await quote.update_db()
-                except NotFoundError as e:
-                    logger.error(f"Quote processing failed with NotFoundError: {e}")
+        # if a quote has been accepted, only return that quote
+        accepted_quote = [quote for quote in application.quotes if quote.accepted]
+        if accepted_quote:
+            application.quotes = accepted_quote
+        elif not data_only:
+            # if the request is not for data only, refresh all quotes
+            for quote in application.quotes:
+                if not quote.refreshed:
+                    try:
+                        connector_class = io.get_class(
+                            f"..models.providers.{quote.parameters.provider_short_name}.Connector"
+                        )
+                        connector = await connector_class.from_quote(quote)
+                        await connector.get_quote()
+                        await connector.update_object(quote)
+                        await quote.update_db()
+                    except NotFoundError as e:
+                        logger.error(f"Quote processing failed with NotFoundError: {e}")
 
     response = application.to_dto()
+
     response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
         response
     )
@@ -121,6 +132,7 @@ async def help_get_application(
     return response_with_capital_first
 
 async def create_application_object(application_dto):
+
     new_application = await app.Application.from_dto(application_dto)
     return new_application
 
