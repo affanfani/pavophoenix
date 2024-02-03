@@ -94,6 +94,7 @@ class ApplicationResponseDTO(base.DTO):
     fees: Optional[list[fee.ApplicationLevelFeeResponseDTO]]
     broker_signature_email: Optional[str]
     insured_signature_email: Optional[str]
+    agreementStatus: Optional[str]
     quotes: Optional[list[qt.QuoteResponseDTO]]
     abandoned: Optional[bool]
 
