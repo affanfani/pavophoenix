@@ -13,6 +13,7 @@ from app.api.api_v1.models.systems.fp import NotFoundError
 from .bodydata.request.application import ApplicationRequest
 
 from ..models import application as app, quote as qt, quote_parameters as qp
+from ..models.finance_agreement import FinanceAgreement
 from app.utils import io
 
 
@@ -124,11 +125,15 @@ async def help_get_application(
                         logger.error(f"Quote processing failed with NotFoundError: {e}")
 
     response = application.to_dto()
+    
+    if len(response.quotes) == 1:
+        agreement = await FinanceAgreement.get_agreement_by_quoteid(accepted_quote[0].uid)
+        response.agreementStatus = agreement["status"]
 
     response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
         response
     )
-
+    
     return response_with_capital_first
 
 async def create_application_object(application_dto):
