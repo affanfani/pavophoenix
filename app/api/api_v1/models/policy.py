@@ -19,7 +19,7 @@ class BasePolicy(base.PavoBase):
     lob: Optional[str]
     intermediaries_same_as_application: Optional[bool]
     # intermediaries added in subclasses
-    inception_date: Optional[date]
+    effective_date: Optional[date]
     expiration_date: Optional[date]
     policy_term: Optional[int]
     policy_term_unit: Optional[Literal["days", "months", "years"]]
@@ -43,7 +43,7 @@ class NewPolicyDTO(BasePolicy, base.DTO):
         alias="intermediariesSameAsApplication"
     )
     intermediaries: Optional[list[inty.NumberedIntermediaryRequestDTO]]
-    inception_date: date
+    effective_date: date
     expiration_date: date
     policy_term: int  # usually 12, but required
     policy_term_unit: Optional[Literal["days", "months", "years"]] = Field(
@@ -93,7 +93,7 @@ class PolicyResponseDTO(BasePolicy, base.DTO):
         alias="intermediariesSameAsApplication"
     )
     intermediaries: Optional[list[inty.IntermediaryResponseDTO]]
-    inception_date: Optional[date]
+    effective_date: Optional[date]
     expiration_date: Optional[date]
     policy_term: Optional[int]
     policy_term_unit: Optional[Literal["days", "months", "years"]] = Field(

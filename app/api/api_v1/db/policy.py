@@ -11,7 +11,7 @@ from app.utils import db
 #     policyNumber: str
 #     lob: str
 #     intermediariesSameAsApplication: bool
-#     inceptionDate: str
+#     effectiveDate: str
 #     expirationDate: str
 #     policyTermUnit: str
 #     policyTerm: int
@@ -23,7 +23,7 @@ from app.utils import db
 #    policy_uid
 #    application_uid
 #    lob_uid
-#    inception_date
+#    effective_date
 #    expiration_date
 #    policy_term_unit
 #    policy_term
@@ -47,7 +47,7 @@ from app.utils import db
 #                         , policy_number
 #                         , lob_uid
 #                         , intermediaries_same_as_application
-#                         , inception_date
+#                         , effective_date
 #                         , expiration_date
 #                         , policy_term
 #                         , policy_term_unit
@@ -68,7 +68,7 @@ from app.utils import db
 #                         , %(policyNumber)s
 #                         , %(lob_uid)s
 #                         , %(intermediariesSameAsApplication)s
-#                         , %(inceptionDate)s
+#                         , %(effectiveDate)s
 #                         , %(expirationDate)s
 #                         , %(policyTerm)s
 #                         , %(policyTermUnit)s
@@ -111,7 +111,7 @@ def save_policies_to_db(application_uid: str, policies: list[any]):
                                 policy_uid
                                 , application_uid
                                 , lob_uid
-                                , inception_date
+                                , effective_date
                                 , expiration_date
                                 , policy_term_unit
                                 , policy_term
@@ -123,7 +123,7 @@ def save_policies_to_db(application_uid: str, policies: list[any]):
                                 %(policy_uid)s
                                 , %(application_uid)s
                                 , %(lob_uid)s
-                                , %(inception_date)s
+                                , %(effective_date)s
                                 , %(expiration_date)s
                                 , %(policy_term_unit)s
                                 , %(policy_term)s
@@ -138,7 +138,7 @@ def save_policies_to_db(application_uid: str, policies: list[any]):
                         # "lob_uid": policies.lob TODO tidy this up for now its always this one ,
                         # In the future we need to retrieve this ID.
                         "lob_uid": "lob_2NhNKTOm140PHTjp7qNCFrj7Sbu",
-                        "inception_date": policy.inceptionDate,
+                        "effective_date": policy.effectiveDate,
                         "expiration_date": policy.expirationDate,
                         "policy_term_unit": policy.policyTermUnit,
                         "policy_term": policy.policyTerm,

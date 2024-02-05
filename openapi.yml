@@ -349,7 +349,7 @@ paths:
                 intermediariesSameAsApplication: true
                 policyNumber: TBD
                 lob: Cyber Liability
-                inceptionDate: '2023-10-01'
+                effectiveDate: '2023-10-01'
                 expirationDate: '2024-10-01'
                 policyTerm: 12
                 policyTermUnit: months
@@ -492,7 +492,7 @@ paths:
                   - carrierSameAsApplication: true
                     intermediariesSameAsApplication: true
                     policyNumber: TBD
-                    inceptionDate: '2023-10-01'
+                    effectiveDate: '2023-10-01'
                     expirationDate: '2024-10-01'
                     policyTerm: 12
                     policyTermUnit: months
@@ -789,7 +789,7 @@ components:
         - $ref: '#/components/schemas/BasePolicy'
         - required:
           - lob
-          - inceptionDate
+          - effectiveDate
           - expirationDate
           - policyTerm
           - premium
@@ -812,7 +812,7 @@ components:
         - required:
           - uid
           - lob
-          - inceptionDate
+          - effectiveDate
           - expirationDate
           - policyTerm
           - premium
