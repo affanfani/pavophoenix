@@ -35,6 +35,7 @@ class NewApplicationDTO(base.DTO):
     fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
     broker_signature_email: Optional[str]
     insured_signature_email: Optional[str]
+    custom_guid: Optional[str]
 
     @validator("intermediaries")
     def validate_intermediary_numbering(cls, v):
@@ -64,6 +65,7 @@ class PatchApplicationDTO(base.DTO):
     fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
     broker_signature_email: Optional[str]
     insured_signature_email: Optional[str]
+    custom_guid: Optional[str]
 
     @validator("intermediaries")
     def validate_intermediary_numbering(cls, v):
@@ -97,6 +99,7 @@ class ApplicationResponseDTO(base.DTO):
     agreementStatus: Optional[str]
     quotes: Optional[list[qt.QuoteResponseDTO]]
     abandoned: Optional[bool]
+    custom_guid: Optional[str]
 
 
 class Application(base.PavoBase):
@@ -119,6 +122,7 @@ class Application(base.PavoBase):
     insured_signature_email: Optional[str]
     quotes: Optional[list[qt.Quote]]
     abandoned: Optional[bool]
+    custom_guid: Optional[str]
     ga_short_name: Optional[str]
     ga_intermediary_uid: Optional[str]
     _new: Optional[bool] = PrivateAttr()
@@ -471,7 +475,7 @@ class Application(base.PavoBase):
     def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
         # all the fields we need, split out. except fees; that's handled separately below.
-        simple_fields = ["partner_uid", "agency_uid", "abandoned", "broker_signature_email", "insured_signature_email"]
+        simple_fields = ["partner_uid", "agency_uid", "abandoned", "broker_signature_email", "insured_signature_email", "custom_guid"]
         renamed_fields = {"uid": "application_uid", "type": "application_type"}
         # need_uids = ["insured", "carrier"]
         need_uids = ["insured", "carrier"]
