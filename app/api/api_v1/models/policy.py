@@ -149,6 +149,7 @@ class Policy(BasePolicy):
     carrier: Optional[carr.Carrier]
     intermediaries: Optional[list[inty.NumberedIntermediary]]
     fees: Optional[list[fee.PolicyLevelFee]]
+    lob: Optional[str]
     lob_uid: Optional[str]
     _parent: Optional[Any] = PrivateAttr()
     _new: bool = PrivateAttr()
@@ -576,7 +577,13 @@ async def get_policy_records(application_uid: str) -> list[dict[str, Any]]:
     async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
-                "select * from funnel.policy where application_uid = %(application_uid)s;",
+                """
+                select pol.*, lob.lob_name 
+                from funnel.policy as pol
+                left join reference.lob as lob
+                    on pol.lob_uid = lob.lob_uid
+                where pol.application_uid = %(application_uid)s;
+                """,
                 {"application_uid": application_uid},
             )
             return await cursor.fetchall()
