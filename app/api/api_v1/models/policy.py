@@ -31,6 +31,7 @@ class BasePolicy(base.PavoBase):
     has_short_rate_terms: Optional[bool]
     has_filings: Optional[bool]
     custom_guid: Optional[str]
+    description: Optional[str]
     is_endorsement: Optional[bool]
 
 
@@ -60,6 +61,7 @@ class NewPolicyDTO(BasePolicy, base.DTO):
     has_short_rate_terms: Optional[bool]
     has_filings: Optional[bool]
     custom_guid: Optional[str]
+    description: Optional[str]
 
     def __init__(self, **data):
         # TODO CLEANING consider how to do multi-field validation nicely
@@ -110,6 +112,7 @@ class PolicyResponseDTO(BasePolicy, base.DTO):
     has_short_rate_terms: Optional[bool]
     has_filings: Optional[bool]
     custom_guid: Optional[str]
+    description: Optional[str]
 
 
 class PatchPolicyDTO(PolicyResponseDTO):
@@ -153,6 +156,7 @@ class Policy(BasePolicy):
     fees: Optional[list[fee.PolicyLevelFee]]
     lob: Optional[str]
     lob_uid: Optional[str]
+    descriptioin: Optional[str]
     is_endorsement: Optional[bool]
     is_cancellation: Optional[bool]
     _parent: Optional[Any] = PrivateAttr()
@@ -620,6 +624,7 @@ async def save_endorsement(application_uid, policy_obj):
         newPolicyNumber = policy_obj.policy_number
         fees_obj = fee.fees_to_record(policy_obj.fees)
         lob_uid = await db_lob.ensure_existing_lob_and_retrieve_uid(policy_obj.lob)
+        description = policy_obj.description
 
         try:
             dbUtil = await db.DatabaseUtil.create()
@@ -631,7 +636,7 @@ async def save_endorsement(application_uid, policy_obj):
                             policy_number, lob_uid, intermediaries_same_as_application, effective_date,
                             expiration_date, policy_term, policy_term_unit, premium, fees,
                             minimum_earned_percent, days_to_cancel, has_short_rate_terms, has_filings,
-                            custom_guid, is_endorsement
+                            custom_guid, is_endorsement, description
                         )
                         SELECT
                             %s,
@@ -642,7 +647,7 @@ async def save_endorsement(application_uid, policy_obj):
                             %s, -- Set your new premium here
                             %s, -- Set your new fees here
                             minimum_earned_percent, days_to_cancel, has_short_rate_terms, has_filings,
-                            custom_guid, true
+                            custom_guid, true, %s
                         FROM funnel.policy
                         WHERE application_uid = %s
                             AND lob_uid = %s -- specify the lob_uid
@@ -651,7 +656,8 @@ async def save_endorsement(application_uid, policy_obj):
                         LIMIT 1;
                         """
                     
-                    params = (newPolID, newPolicyNumber, newEffectiveDate, newPremium, fees_obj, application_uid, lob_uid)
+                    params = (newPolID, newPolicyNumber, newEffectiveDate, newPremium, fees_obj, description, application_uid, lob_uid,)
+                    
                     await cursor.execute(query, params)
                     
                     await connection.commit()
