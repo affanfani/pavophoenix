@@ -25,8 +25,11 @@ class NewApplicationDTO(base.DTO):
     # currently call calls come from Dais
     # in the near future, all calls will come from partners
     # long-term, some may not; so partner_uid is optional.
+    uid: Optional[str]
     partner_uid: Optional[str]
     agency_uid: str
+    is_endorsement: Optional[bool]
+    is_cancellation: Optional[bool]
     type: Literal["Commercial", "Personal"]
     insured: insd.InsuredRequestDTO
     carrier: Optional[carr.CarrierRequestDTO]
@@ -48,6 +51,19 @@ class NewApplicationDTO(base.DTO):
     @validator("insured_signature_email")
     def validate_insured_signature_email(cls, v):
         return check_email(v, "insured_signature_email")
+    
+class NewEndorsementDTO(base.DTO):
+    # currently call calls come from Dais
+    # in the near future, all calls will come from partners
+    # long-term, some may not; so partner_uid is optional.
+    uid: Optional[str]
+    partner_uid: Optional[str]
+    agency_uid: str
+    is_endorsement: Optional[bool]
+    is_cancellation: Optional[bool]
+    policies: list[pol.NewPolicyDTO]
+    fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
+    custom_guid: Optional[str]
 
 
 class PatchApplicationDTO(base.DTO):
@@ -88,6 +104,8 @@ class ApplicationResponseDTO(base.DTO):
     uid: Optional[str]
     partner_uid: Optional[str]
     agency_uid: Optional[str]
+    is_endorsement: Optional[bool]
+    is_cancellation: Optional[bool]
     type: Optional[Literal["Commercial", "Personal"]]
     insured: Optional[insd.InsuredResponseDTO]
     carrier: Optional[carr.CarrierResponseDTO]
@@ -112,6 +130,8 @@ class Application(base.PavoBase):
     uid: Optional[str]
     partner_uid: Optional[str]
     agency_uid: Optional[str]
+    is_endorsement: Optional[bool]
+    is_cancellation: Optional[bool]
     type: Optional[Literal["Commercial", "Personal"]]
     insured: Optional[insd.Insured]
     carrier: Optional[carr.Carrier]
@@ -475,7 +495,16 @@ class Application(base.PavoBase):
     def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
         # all the fields we need, split out. except fees; that's handled separately below.
-        simple_fields = ["partner_uid", "agency_uid", "abandoned", "broker_signature_email", "insured_signature_email", "custom_guid"]
+        simple_fields = [
+            "partner_uid", 
+            "agency_uid", 
+            "abandoned", 
+            "broker_signature_email", 
+            "insured_signature_email",
+            "custom_guid", 
+            "is_endorsement",
+            "is_cancellation",
+        ]
         renamed_fields = {"uid": "application_uid", "type": "application_type"}
         # need_uids = ["insured", "carrier"]
         need_uids = ["insured", "carrier"]

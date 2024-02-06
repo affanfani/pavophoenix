@@ -273,7 +273,7 @@ class ImporterErrorDTO(XMLBase):
             "InsuredStateRequired",
             "InsuredPostalCodeRequired",
             "InsuredNameRequired",
-            "InceptionDateRequired",
+            "effectiveDateRequired",
             "ExpirationDateRequired",
             "GrossPremiumRequired",
             "CoverageTypeRequired",

@@ -12,7 +12,7 @@ from app.api.api_v1.models.systems.fp import NotFoundError
 
 from .bodydata.request.application import ApplicationRequest
 
-from ..models import application as app, quote as qt, quote_parameters as qp
+from ..models import application as app, quote as qt, quote_parameters as qp, policy as pol
 from ..models.finance_agreement import FinanceAgreement
 from app.utils import io
 
@@ -79,6 +79,34 @@ async def help_post_application(
 
     return response_with_capital_first
 
+@router.post("/endorsement")
+async def post_endorsement(
+    endorsement: app.NewEndorsementDTO = Body(...),
+) -> app.ApplicationResponseDTO:
+    start_time = time.time()
+
+    response = await help_post_endorsement(endorsement, start_time)
+    return response
+
+async def help_post_endorsement(
+    endorsement: app.NewEndorsementDTO,
+    start_time,
+) -> app.ApplicationResponseDTO:
+    logger.debug("Received new endorsement:")
+    logger.debug(endorsement)
+
+    new_policies = await save_endorsement_to_db(endorsement)
+    logger.debug("Saved application to database")
+
+    endorsement.policies = new_policies
+    response = await create_endorsement_response(endorsement)
+    logger.debug("Created response object:")
+    logger.debug(response)
+
+    elapsed_time = time.time() - start_time
+    logger.debug(f"Endpoint took {elapsed_time} seconds to process the request.")
+
+    return response
 
 @router.get("/{uid}")
 async def get_application(
@@ -141,6 +169,10 @@ async def create_application_object(application_dto):
     new_application = await app.Application.from_dto(application_dto)
     return new_application
 
+async def create_endorsement_object(endorsement_dto):
+
+    new_endorsement = await app.Application.from_uid(endorsement_dto.applicatio_uid)
+    return new_endorsement
 
 async def generate_quotes_for_application(new_application):
     new_application.quotes = []
@@ -153,7 +185,15 @@ async def generate_quotes_for_application(new_application):
 async def save_application_to_db(new_application):
     await new_application.save_to_db()
 
+async def save_endorsement_to_db(new_endorsement):
+    application_uid = new_endorsement.uid
+    new_policies = []
+    for policy in new_endorsement.policies:
+        policy_result = await pol.save_endorsement(application_uid, policy)
+        new_policies.append(policy_result)
 
+    return new_policies
+    
 async def process_quote(quote):
     # app.api.api_v1.models.systems.fp.NotFoundError can be expected.
     # Wrap the below code to catch this error gracefully so as to not halt execution and log it out instead.
@@ -197,4 +237,10 @@ async def process_quotes(new_application):
 
 def create_response(new_application):
     response = new_application.to_dto()
+    return response
+
+async def create_endorsement_response(new_endorsement):
+    response = await app.Application.from_uid(new_endorsement.uid)
+    delattr(response, "quotes")
+        
     return response
