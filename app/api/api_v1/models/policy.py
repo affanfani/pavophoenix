@@ -48,7 +48,7 @@ class NewPolicyDTO(BasePolicy, base.DTO):
     intermediaries: Optional[list[inty.NumberedIntermediaryRequestDTO]]
     effective_date: date
     expiration_date: Optional[date]
-    policy_term: int  # usually 12, but required
+    policy_term: Optional[int]  # usually 12, but required
     policy_term_unit: Optional[Literal["days", "months", "years"]] = Field(
         alias="policyTermUnit", default="months"
     )
