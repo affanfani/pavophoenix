@@ -15,8 +15,8 @@ class LineOfBusiness:
                         INNER JOIN funnel.policy AS pol
                             ON lob.lob_uid = pol.lob_uid 
                         WHERE pol.application_uid =  %s
-                          AND pol.is_endorsement = FALSE
-                          AND pol.is_cancellation = FALSE
+                          AND (pol.is_endorsement IS NULL OR pol.is_endorsement = FALSE)
+                          AND (pol.is_cancellation IS NULL OR pol.is_cancellation = FALSE)
                         """
                         , (application_uid,)
                     )
