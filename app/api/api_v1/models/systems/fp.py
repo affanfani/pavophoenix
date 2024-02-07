@@ -466,7 +466,7 @@ class PolicyDTO(base.XMLBase):
             return classes
     """
 
-    # TODO QUESTION on effectiveDate, ExpirationDate, DateEntered, and LastModifiedDate:
+    # TODO QUESTION on InceptionDate, ExpirationDate, DateEntered, and LastModifiedDate:
     # originally a datetime like "0001-01-01T00:00:00". will datetime.date work?
 
     SiteID: Optional[int]
@@ -475,7 +475,7 @@ class PolicyDTO(base.XMLBase):
     InsuranceCompanyID: Optional[int]
     GeneralAgentID: Optional[int]
     BrokerID: Optional[int]
-    effectiveDate: Optional[date]
+    InceptionDate: Optional[date]
     ExpirationDate: Optional[date]
     PolicyNumber: Optional[str]
     CoverageType: Optional[str]
@@ -550,7 +550,7 @@ class PolicyDTO(base.XMLBase):
         # NOTE some of these probably should be defaultable either
         # but I'm leaving the door open
         defaultable = {
-            "effectiveDate": "effective_date",
+            "InceptionDate": "effective_date",
             "ExpirationDate": "expiration_date",
             "PolicyNumber": "policy_number",
             "MinEarnedPercent": "minimum_earned_percent",
@@ -695,7 +695,7 @@ class PolicyDTO(base.XMLBase):
             "InsuranceCompanyID",
             "GeneralAgentID",
             "BrokerID",
-            "effectiveDate",
+            "InceptionDate",
             "ExpirationDate",
             "GrossPremium",
             "MinEarnedPercent",

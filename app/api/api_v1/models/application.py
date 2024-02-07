@@ -285,7 +285,7 @@ class Application(base.PavoBase):
             if self.insured.new and not self.insured.synced_with_db:
                 await self.insured.save_to_db()
         record = self.to_record()
-        for skip in ["ga_short_name", "ga_intermediary_uid"]:
+        for skip in ["ga_short_name", "ga_intermediary_uid", "is_endorsement", "is_cancellation"]:
             record.pop(skip, None)
 
         dbUtil = await db.DatabaseUtil.create()

@@ -156,7 +156,7 @@ class Policy(BasePolicy):
     fees: Optional[list[fee.PolicyLevelFee]]
     lob: Optional[str]
     lob_uid: Optional[str]
-    descriptioin: Optional[str]
+    description: Optional[str]
     is_endorsement: Optional[bool]
     is_cancellation: Optional[bool]
     _parent: Optional[Any] = PrivateAttr()
