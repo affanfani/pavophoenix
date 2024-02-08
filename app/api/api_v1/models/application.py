@@ -30,8 +30,8 @@ class NewApplicationDTO(base.DTO):
     agency_uid: str
     is_endorsement: Optional[bool]
     is_cancellation: Optional[bool]
-    type: Literal["Commercial", "Personal"]
-    insured: insd.InsuredRequestDTO
+    type: Optional[Literal["Commercial", "Personal"]]
+    insured: Optional[insd.InsuredRequestDTO]
     carrier: Optional[carr.CarrierRequestDTO]
     intermediaries: Optional[list[inty.NumberedIntermediaryRequestDTO]]
     policies: list[pol.NewPolicyDTO]

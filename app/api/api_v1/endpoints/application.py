@@ -54,30 +54,72 @@ async def help_post_application(
     logger.debug("Received new application:")
     logger.debug(application)
 
-    new_application = await create_application_object(application)
-    logger.debug("Created new application object:")
-    logger.debug(new_application)
+    if (application.is_endorsement):
 
-    await generate_quotes_for_application(new_application)
-    logger.debug("Generated quotes for application:")
-    logger.debug(new_application.quotes)
+        endorsement = app.NewEndorsementDTO(
+            uid=application.uid,
+            partner_uid=application.partner_uid,
+            agency_uid=application.agency_uid,
+            is_endorsement=application.is_endorsement,
+            is_cancellation=application.is_cancellation,
+            policies=application.policies,
+            fees=application.fees,
+            custom_guid=application.custom_guid
+        )
+        
+        new_policies = await save_endorsement_to_db(endorsement)
+        logger.debug("Saved application to database")
 
-    await save_application_to_db(new_application)
-    logger.debug("Saved application to database")
+        endorsement.policies = new_policies
+        response = await create_endorsement_response(endorsement)
+        logger.debug("Created response object:")
+        logger.debug(response)
 
-    await process_quotes(new_application)
+    else:
+        
+        if not application.type:
+            raise HTTPException(status_code=422, detail=[
+                {
+                    "loc": ["body", "type"],
+                    "msg": "field required",
+                    "type": "value_error.missing"
+                }
+            ])
+        
+        if not application.insured:
+            raise HTTPException(status_code=422, detail=[
+                {
+                    "loc": ["body", "insured"],
+                    "msg": "field required",
+                    "type": "value_error.missing"
+                }
+            ])
 
-    response = create_response(new_application)
-    logger.debug("Created response object:")
-    logger.debug(response)
+        new_application = await create_application_object(application)
+        logger.debug("Created new application object:")
+        logger.debug(new_application)
 
+        await generate_quotes_for_application(new_application)
+        logger.debug("Generated quotes for application:")
+        logger.debug(new_application.quotes)
+
+        await save_application_to_db(new_application)
+        logger.debug("Saved application to database")
+
+        await process_quotes(new_application)
+
+        response = create_response(new_application)
+        logger.debug("Created response object:")
+        logger.debug(response)
+
+        response = app.order_application_dto_quotes_by_provider_capital(
+            response
+        )
+    
     elapsed_time = time.time() - start_time
     logger.debug(f"Endpoint took {elapsed_time} seconds to process the request.")
-    response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
-        response
-    )
 
-    return response_with_capital_first
+    return response
 
 @router.post("/endorsement")
 async def post_endorsement(
