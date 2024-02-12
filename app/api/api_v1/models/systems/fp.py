@@ -550,7 +550,7 @@ class PolicyDTO(base.XMLBase):
         # NOTE some of these probably should be defaultable either
         # but I'm leaving the door open
         defaultable = {
-            "InceptionDate": "inception_date",
+            "InceptionDate": "effective_date",
             "ExpirationDate": "expiration_date",
             "PolicyNumber": "policy_number",
             "MinEarnedPercent": "minimum_earned_percent",

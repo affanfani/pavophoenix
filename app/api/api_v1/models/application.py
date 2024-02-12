@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from typing import Literal, Optional, Any, Union
 from pydantic import validator, PrivateAttr
 from psycopg.rows import dict_row
@@ -6,6 +8,7 @@ from ksuid import KsuidMs
 from ..exceptions.exceptions import BadRequestException, InternalException
 from app.utils import db
 from app.utils.validators import validate_email
+from app.utils.signature import cancel_invite
 from ..models import (
     base,
     insured as insd,
@@ -17,6 +20,8 @@ from ..models import (
     agency as agcy,
 )
 
+from ..models.finance_agreement import FinanceAgreement
+
 # NOTE originally had a BaseApplication
 # but everything changed from one subclass to the next
 
@@ -25,16 +30,20 @@ class NewApplicationDTO(base.DTO):
     # currently call calls come from Dais
     # in the near future, all calls will come from partners
     # long-term, some may not; so partner_uid is optional.
+    uid: Optional[str]
     partner_uid: Optional[str]
     agency_uid: str
-    type: Literal["Commercial", "Personal"]
-    insured: insd.InsuredRequestDTO
+    is_endorsement: Optional[bool]
+    is_cancellation: Optional[bool]
+    type: Optional[Literal["Commercial", "Personal"]]
+    insured: Optional[insd.InsuredRequestDTO]
     carrier: Optional[carr.CarrierRequestDTO]
     intermediaries: Optional[list[inty.NumberedIntermediaryRequestDTO]]
     policies: list[pol.NewPolicyDTO]
     fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
     broker_signature_email: Optional[str]
     insured_signature_email: Optional[str]
+    custom_guid: Optional[str]
 
     @validator("intermediaries")
     def validate_intermediary_numbering(cls, v):
@@ -47,23 +56,33 @@ class NewApplicationDTO(base.DTO):
     @validator("insured_signature_email")
     def validate_insured_signature_email(cls, v):
         return check_email(v, "insured_signature_email")
+    
+class NewEndorsementDTO(base.DTO):
+    # currently call calls come from Dais
+    # in the near future, all calls will come from partners
+    # long-term, some may not; so partner_uid is optional.
+    uid: Optional[str]
+    partner_uid: Optional[str]
+    agency_uid: str
+    is_endorsement: Optional[bool]
+    is_cancellation: Optional[bool]
+    policies: list[pol.NewPolicyDTO]
+    fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
+    custom_guid: Optional[str]
 
 
 class PatchApplicationDTO(base.DTO):
-    uid: Optional[str]
-    # NOTE they cannot update the agency_uid, the partner_uid, the type, or the insured
-    # that would be ridiculous
-    # if they want to update an insured or a policy,
-    # they send a patch request to that endpoint
-    # they can however add new policies here
-    # at least as we've conceived of this today
-    carrier: Optional[carr.CarrierRequestDTO]
-    intermediaries: Optional[list[inty.NumberedIntermediaryRequestDTO]]
+    uid: str
+    agency_uid: str
+    insured: Optional[insd.InsuredRequestDTO]
+    carrier: Optional[carr.PatchCarrierDTO]
+    intermediaries: Optional[list[inty.PatchIntermediaryDTO]]
     policies: Optional[list[pol.NewPolicyDTO]]
     abandoned: Optional[bool]
     fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
     broker_signature_email: Optional[str]
     insured_signature_email: Optional[str]
+    custom_guid: Optional[str]
 
     @validator("intermediaries")
     def validate_intermediary_numbering(cls, v):
@@ -86,6 +105,8 @@ class ApplicationResponseDTO(base.DTO):
     uid: Optional[str]
     partner_uid: Optional[str]
     agency_uid: Optional[str]
+    is_endorsement: Optional[bool]
+    is_cancellation: Optional[bool]
     type: Optional[Literal["Commercial", "Personal"]]
     insured: Optional[insd.InsuredResponseDTO]
     carrier: Optional[carr.CarrierResponseDTO]
@@ -94,8 +115,10 @@ class ApplicationResponseDTO(base.DTO):
     fees: Optional[list[fee.ApplicationLevelFeeResponseDTO]]
     broker_signature_email: Optional[str]
     insured_signature_email: Optional[str]
+    agreementStatus: Optional[str]
     quotes: Optional[list[qt.QuoteResponseDTO]]
     abandoned: Optional[bool]
+    custom_guid: Optional[str]
 
 
 class Application(base.PavoBase):
@@ -108,6 +131,8 @@ class Application(base.PavoBase):
     uid: Optional[str]
     partner_uid: Optional[str]
     agency_uid: Optional[str]
+    is_endorsement: Optional[bool]
+    is_cancellation: Optional[bool]
     type: Optional[Literal["Commercial", "Personal"]]
     insured: Optional[insd.Insured]
     carrier: Optional[carr.Carrier]
@@ -118,6 +143,7 @@ class Application(base.PavoBase):
     insured_signature_email: Optional[str]
     quotes: Optional[list[qt.Quote]]
     abandoned: Optional[bool]
+    custom_guid: Optional[str]
     ga_short_name: Optional[str]
     ga_intermediary_uid: Optional[str]
     _new: Optional[bool] = PrivateAttr()
@@ -197,15 +223,19 @@ class Application(base.PavoBase):
                 obj.uid is not None
             ), "must add uid before creating an Application object"
 
+            agency = await agcy.Agency.from_uid(obj.agency_uid)
+
             # populate a dictionary and create the object
             d = {k: v for k, v in dict(obj).items() if v is not None}
+            d["ga_short_name"] = agency.ga_short_name
+            d["ga_intermediary_uid"] = agency.ga_intermediary_uid
             if obj.insured:
-                d["insured"] = insd.Insured.from_dto(obj.insured)
+                d["insured"] = await insd.Insured.from_dto(obj.insured)
             if obj.carrier:
-                d["carrier"] = carr.Carrier.from_dto(obj.carrier)
+                d["carrier"] = await carr.Carrier.from_dto(obj.carrier)
             if obj.intermediaries:
                 d["intermediaries"] = [
-                    inty.NumberedIntermediary.from_dto(this)
+                    await inty.NumberedIntermediary.from_dto(this)
                     for this in obj.intermediaries
                 ]
             if obj.policies:
@@ -227,6 +257,7 @@ class Application(base.PavoBase):
             if this.policies:
                 for policy in this.policies:
                     policy._parent = this
+                    policy.application_uid = this.uid
             this._new = False
             this._synced_with_db = False
         return this
@@ -260,7 +291,7 @@ class Application(base.PavoBase):
             if self.insured.new and not self.insured.synced_with_db:
                 await self.insured.save_to_db()
         record = self.to_record()
-        for skip in ["ga_short_name", "ga_intermediary_uid"]:
+        for skip in ["ga_short_name", "ga_intermediary_uid", "is_endorsement", "is_cancellation"]:
             record.pop(skip, None)
 
         dbUtil = await db.DatabaseUtil.create()
@@ -287,7 +318,7 @@ class Application(base.PavoBase):
         return
 
     async def update_db(
-        self, update_intermediaries_list: bool = True, insert_new_policies: bool = True
+        self, update_intermediaries_list: bool = True, insert_new_policies: bool = True, insert_new_insured: bool = True
     ):
         """
         Update the database, based on this object and its UID.
@@ -301,6 +332,9 @@ class Application(base.PavoBase):
         record = self.to_record()
         for skip in ["ga_short_name", "ga_intermediary_uid"]:
             record.pop(skip, None)
+        if insert_new_insured:
+            if self.insured:
+                await self.insured.save_to_db()
         dbUtil = await db.DatabaseUtil.create()
         query = dbUtil.update(record, "application_uid", "funnel", "application")
         async with dbUtil.pool.connection() as connection:
@@ -314,14 +348,16 @@ class Application(base.PavoBase):
             await inty.delete_numbered_intermediaries(self.uid, "Application")
             if self.intermediaries:
                 for this in self.intermediaries:
-                    this.save_to_db()
+                    await this.save_to_db()
         if insert_new_policies:
             # NOTE here we only insert *new* policies.
             # *changing existing* policies should be left for patches to that endpoint.
             if self.policies:
                 for policy in self.policies:
-                    policy.save_to_db()
-        await self.unrefresh_quotes()
+                    await policy.save_to_db()
+        if self.quotes:
+            for quote in self.quotes:
+                await quote.save_to_db_and_update_policy_quote_ids()
         self._new = False
         self._synced_with_db = True
         return
@@ -470,7 +506,16 @@ class Application(base.PavoBase):
     def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
         # all the fields we need, split out. except fees; that's handled separately below.
-        simple_fields = ["partner_uid", "agency_uid", "abandoned", "broker_signature_email", "insured_signature_email"]
+        simple_fields = [
+            "partner_uid", 
+            "agency_uid", 
+            "abandoned", 
+            "broker_signature_email", 
+            "insured_signature_email",
+            "custom_guid", 
+            "is_endorsement",
+            "is_cancellation",
+        ]
         renamed_fields = {"uid": "application_uid", "type": "application_type"}
         # need_uids = ["insured", "carrier"]
         need_uids = ["insured", "carrier"]
@@ -596,17 +641,59 @@ class Application(base.PavoBase):
                         select app.*
                         from funnel.application as app
                         left join funnel.quote as quo
-                            on app.application_uid = quo.application_uid and quo.accepted = true 
+                            on app.application_uid = quo.application_uid 
                         where quo.quote_uid = %s
                         limit 1
                         """
-                        , (quote_uid,)
+                        , (quote_uid, )
                     )
                         
                     return await cursor.fetchone()
         except Exception as e:
             raise InternalException()
 
+    async def delete_previous_data(self, start_time):
+        # delete policies, quotes and quote_policies linked to application_uid 
+        # that were created before start_time
+        agreement = await FinanceAgreement.get_agreement_by_applicationid(self.uid)
+        if (agreement):
+            await cancel_invite(agreement["document_id"])
+
+        try:
+            dbUtil = await db.DatabaseUtil.create()
+            async with dbUtil.pool.connection() as connection:
+                async with connection.cursor(row_factory=dict_row) as cursor:
+                    # add cursor to update finance_agreement for document_id that sets status to voided
+                    if (agreement):
+                        await cursor.execute(
+                            """
+                            update finance_agreements
+                            set status = 'voided'
+                            where document_id = %s
+                            """
+                            , (agreement["document_id"],)
+                        )
+                    
+                    await cursor.execute(
+                        """
+                        delete from funnel.policy 
+                        where created_at < %s
+                        and application_uid = %s
+                        """
+                        , (datetime.utcfromtimestamp(start_time),self.uid,)
+                    )
+                    await cursor.execute(
+                        """
+                        delete from funnel.quote 
+                        where created_at < %s
+                        and application_uid = %s
+                        """
+                        , (datetime.utcfromtimestamp(start_time),self.uid,)
+                    )
+                    await connection.commit()
+        except Exception as e:
+            raise InternalException()
+    
     @property
     def new(self):
         if not hasattr(self, "_new"):

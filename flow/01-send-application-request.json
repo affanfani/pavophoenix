@@ -39,7 +39,7 @@
             "policyNumber": "TBD",
             "lob": "BOP",
             "intermediariesSameAsApplication": true,
-            "inceptionDate": "2023-08-01",
+            "effectiveDate": "2023-08-01",
             "expirationDate": "2024-08-01",
             "policyTermUnit": "months",
             "policyTerm": 12,

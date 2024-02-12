@@ -29,8 +29,8 @@ class NewCarrierDTO(BaseCarrier, base.DTO):
 
 
 class PatchCarrierDTO(NewCarrierDTO):
-    # name required; UID included as path parameter
-    pass
+    # UID is required; name is not
+    uid: str
 
 
 class CarrierRequestDTO(BaseCarrier, base.DTO):

@@ -2,14 +2,18 @@ import asyncio
 import time
 import os
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Query, Body
 from fastapi.params import Body
 from fastapi.security import HTTPBearer
+from typing import Optional
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
 from app.api.api_v1.models.systems.fp import NotFoundError
 
-from ..models import application as app, quote as qt, quote_parameters as qp
+from .bodydata.request.application import ApplicationRequest
+
+from ..models import application as app, quote as qt, quote_parameters as qp, policy as pol
+from ..models.finance_agreement import FinanceAgreement
 from app.utils import io
 
 
@@ -50,41 +54,137 @@ async def help_post_application(
     logger.debug("Received new application:")
     logger.debug(application)
 
-    new_application = await create_application_object(application)
-    logger.debug("Created new application object:")
-    logger.debug(new_application)
+    if (application.is_endorsement):
 
-    await generate_quotes_for_application(new_application)
-    logger.debug("Generated quotes for application:")
-    logger.debug(new_application.quotes)
+        endorsement = app.NewEndorsementDTO(
+            uid=application.uid,
+            partner_uid=application.partner_uid,
+            agency_uid=application.agency_uid,
+            is_endorsement=application.is_endorsement,
+            is_cancellation=application.is_cancellation,
+            policies=application.policies,
+            fees=application.fees,
+            custom_guid=application.custom_guid
+        )
+        
+        new_policies = await save_endorsement_to_db(endorsement)
+        logger.debug("Saved application to database")
 
-    await save_application_to_db(new_application)
-    logger.debug("Saved application to database")
+        endorsement.policies = new_policies
+        response = await create_endorsement_response(endorsement)
+        logger.debug("Created response object:")
+        logger.debug(response)
 
-    await process_quotes(new_application)
+    else:
+        
+        if not application.type:
+            raise HTTPException(status_code=422, detail=[
+                {
+                    "loc": ["body", "type"],
+                    "msg": "field required",
+                    "type": "value_error.missing"
+                }
+            ])
+        
+        if not application.insured:
+            raise HTTPException(status_code=422, detail=[
+                {
+                    "loc": ["body", "insured"],
+                    "msg": "field required",
+                    "type": "value_error.missing"
+                }
+            ])
 
-    response = create_response(new_application)
-    logger.debug("Created response object:")
-    logger.debug(response)
+        new_application = await create_application_object(application)
+        logger.debug("Created new application object:")
+        logger.debug(new_application)
 
+        await generate_quotes_for_application(new_application)
+        logger.debug("Generated quotes for application:")
+        logger.debug(new_application.quotes)
+
+        await save_application_to_db(new_application)
+        logger.debug("Saved application to database")
+
+        await process_quotes(new_application)
+        logger.debug("Quotes processed for application:")
+
+        response = create_response(new_application)
+        logger.debug("Created response object:")
+        logger.debug(response)
+
+        response = app.order_application_dto_quotes_by_provider_capital(
+            response
+        )
+    
     elapsed_time = time.time() - start_time
     logger.debug(f"Endpoint took {elapsed_time} seconds to process the request.")
-    response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
-        response
-    )
 
-    return response_with_capital_first
+    return response
 
+@router.patch("/")
+async def patch_application(
+    application: app.PatchApplicationDTO = Body(...),
+) -> app.ApplicationResponseDTO:
+    start_time = time.time()
+
+    await check_patch_application(application)
+
+    response = await help_patch_application(application, start_time)
+    return response
+
+async def check_patch_application(application):
+    # Check if application has finance agreement with signatures.
+    # This means a finance agreement not in status "created".
+    # If so, raise an exception.
+    agreement = await FinanceAgreement.get_agreement_by_applicationid(application.uid)
+    if agreement and agreement["status"] != "created":
+        raise HTTPException(status_code=422, detail=[
+            {
+                "loc": ["body", "uid"],
+                "msg": "Application already has finance agreement with signature(s)",
+                "type": "value_error"
+            }
+        ])
+
+async def help_patch_application(
+    application: app.PatchApplicationDTO,
+    start_time,
+) -> app.ApplicationResponseDTO:
+    logger.debug("Received patch application")
+    
+    patch_application = await create_application_object(application)
+    logger.debug("Created new application object")
+    
+    await generate_quotes_for_application(patch_application)
+    logger.debug("Generated quotes for application")
+    
+    await update_application_to_db(patch_application)
+    logger.debug("Updated application to database")
+
+    await process_quotes(patch_application)
+    logger.debug("Quotes processed for application")
+
+    response = create_response(patch_application)
+    logger.debug("Created response object")
+    
+    await delete_previous_data(patch_application, start_time)
+    logger.debug("Previous data deleted for application:")
+    
+    elapsed_time = time.time() - start_time
+    logger.debug(f"Endpoint took {elapsed_time} seconds to process the request.")
+
+    return response
 
 @router.get("/{uid}")
 async def get_application(
-    uid: str,
+    uid: Optional[str] = Query(None, title="The Application UID"),
+    request_data: Optional[ApplicationRequest] = Body(default=None),
 ):
-
     application = await app.Application.from_uid(uid)
 
-    response_with_capital_first = await help_get_application(application)
-    return response_with_capital_first
+    response = await help_get_application(application, request_data.dataOnly)
+    return response
 
 
 @router.post("/raw/{uid}")
@@ -97,33 +197,50 @@ async def get_application_raw(uid: str):
 
 async def help_get_application(
     application: app.Application,
+    data_only: Optional[bool] = False,
 ) -> app.ApplicationResponseDTO:
     # TODO MEDIUM-PRIORITY should an async loop be done any differently?
     if application.quotes:
-        for quote in application.quotes:
-            if not quote.refreshed:
-                try:
-                    connector_class = io.get_class(
-                        f"..models.providers.{quote.parameters.provider_short_name}.Connector"
-                    )
-                    connector = await connector_class.from_quote(quote)
-                    await connector.get_quote()
-                    await connector.update_object(quote)
-                    await quote.update_db()
-                except NotFoundError as e:
-                    logger.error(f"Quote processing failed with NotFoundError: {e}")
+        # if a quote has been accepted, only return that quote
+        accepted_quote = [quote for quote in application.quotes if quote.accepted]
+        if accepted_quote:
+            application.quotes = accepted_quote
+        elif not data_only:
+            # if the request is not for data only, refresh all quotes
+            for quote in application.quotes:
+                if not quote.refreshed:
+                    try:
+                        connector_class = io.get_class(
+                            f"..models.providers.{quote.parameters.provider_short_name}.Connector"
+                        )
+                        connector = await connector_class.from_quote(quote)
+                        await connector.get_quote()
+                        await connector.update_object(quote)
+                        await quote.update_db()
+                    except NotFoundError as e:
+                        logger.error(f"Quote processing failed with NotFoundError: {e}")
 
     response = application.to_dto()
+    
+    if len(response.quotes) == 1:
+        agreement = await FinanceAgreement.get_agreement_by_quoteid(accepted_quote[0].uid)
+        response.agreementStatus = agreement["status"]
+
     response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
         response
     )
-
+    
     return response_with_capital_first
 
 async def create_application_object(application_dto):
+
     new_application = await app.Application.from_dto(application_dto)
     return new_application
 
+async def create_endorsement_object(endorsement_dto):
+
+    new_endorsement = await app.Application.from_uid(endorsement_dto.applicatio_uid)
+    return new_endorsement
 
 async def generate_quotes_for_application(new_application):
     new_application.quotes = []
@@ -136,7 +253,18 @@ async def generate_quotes_for_application(new_application):
 async def save_application_to_db(new_application):
     await new_application.save_to_db()
 
+async def update_application_to_db(patch_application):
+    await patch_application.update_db()
 
+async def save_endorsement_to_db(new_endorsement):
+    application_uid = new_endorsement.uid
+    new_policies = []
+    for policy in new_endorsement.policies:
+        policy_result = await pol.save_endorsement(application_uid, policy)
+        new_policies.append(policy_result)
+
+    return new_policies
+    
 async def process_quote(quote):
     # app.api.api_v1.models.systems.fp.NotFoundError can be expected.
     # Wrap the below code to catch this error gracefully so as to not halt execution and log it out instead.
@@ -161,7 +289,7 @@ async def process_quote(quote):
 
         await quote.update_db()
     except NotFoundError as e:
-        logger.error(f"Quote processing failed with NotFoundError: {e}")
+        logger.error(f"Quote processing failed for provider {quote.parameters.provider_short_name} with NotFoundError: {e}")
         # Delete the quote here
         # await delete_quote(quote)
         # Remove the quote from the application
@@ -177,7 +305,15 @@ async def process_quote(quote):
 async def process_quotes(new_application):
     await asyncio.gather(*(process_quote(quote) for quote in new_application.quotes))
 
+async def delete_previous_data(patch_application, start_time):
+    await patch_application.delete_previous_data(start_time)
 
 def create_response(new_application):
     response = new_application.to_dto()
+    return response
+
+async def create_endorsement_response(new_endorsement):
+    response = await app.Application.from_uid(new_endorsement.uid)
+    delattr(response, "quotes")
+        
     return response
