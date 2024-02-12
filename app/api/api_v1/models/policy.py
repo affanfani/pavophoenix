@@ -115,8 +115,8 @@ class PolicyResponseDTO(BasePolicy, base.DTO):
     description: Optional[str]
 
 
-class PatchPolicyDTO(PolicyResponseDTO):
-    # same as PolicyResponseDTO but add defaults and validation
+class PatchPolicyDTO(NewPolicyDTO):
+    # same as NewPolicyDTO but add defaults and validation
     # hence the otherwise unexpected order in the code
     policy_number: Optional[str] = Field(alias="policyNumber", default="TBD")
     policy_term_unit: Optional[Literal["days", "months", "years"]] = Field(

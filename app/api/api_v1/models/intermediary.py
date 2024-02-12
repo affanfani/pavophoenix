@@ -30,8 +30,7 @@ class NewIntermediaryDTO(base.DTO):
 
 
 class PatchIntermediaryDTO(NewIntermediaryDTO):
-    # name required; UID included as path parameter
-    pass
+    placement: Optional[int] = 1  # numbering starts from the agent
 
 
 class IntermediaryRequestDTO(BaseIntermediary, base.DTO):

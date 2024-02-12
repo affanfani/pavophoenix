@@ -19,6 +19,28 @@ class FinanceAgreement:
                 record = await cursor.fetchone()
                 return record
     
+    async def get_agreement_by_applicationid(application_uid):
+        try:
+            dbUtil = await db.DatabaseUtil.create()
+            async with dbUtil.pool.connection() as connection:
+                async with connection.cursor(row_factory=dict_row) as cursor:
+                    await cursor.execute(
+                        """
+                        SELECT fa.agreement_id, fa.document_id, fa.status
+                        FROM finance_agreements as fa
+                        INNER JOIN funnel.quote as quo
+                            ON fa.quote_uid = quo.quote_uid
+                        WHERE quo.application_uid = %s
+                        and fa.status != 'voided'
+                        LIMIT 1
+                        """
+                        , (application_uid,)
+                    )
+                    record = await cursor.fetchone()
+                    return record
+        except Exception as e:
+            print(f"An error occurred: {e}")
+    
     async def get_agreement_by_quoteid(quote_uid):
         dbUtil = await db.DatabaseUtil.create()
         async with dbUtil.pool.connection() as connection:
@@ -35,17 +57,17 @@ class FinanceAgreement:
                 record = await cursor.fetchone()
                 return record
 
-    async def add_agreement(quote_uid, document_id, insured_email, broker_email, platform='signNow'):
+    async def add_agreement(application_uid, quote_uid, document_id, insured_email, broker_email, platform='signNow'):
         try:
             dbUtil = await db.DatabaseUtil.create()
             async with dbUtil.pool.connection() as connection:
                 async with connection.cursor(row_factory=dict_row) as cursor:
                     await cursor.execute(
                         """
-                        INSERT INTO finance_agreements (quote_uid, document_id, platform, insured_email, broker_email, status)
-                        VALUES (%s, %s, %s, %s, %s, 'created')
+                        INSERT INTO finance_agreements (quote_uid, application_uid, document_id, platform, insured_email, broker_email, status)
+                        VALUES (%s, %s, %s, %s, %s, %s, 'created')
                         """
-                        , (quote_uid, document_id, platform, insured_email, broker_email,)
+                        , (quote_uid, application_uid, document_id, platform, insured_email, broker_email,)
                     )
                     await connection.commit()
                     return True

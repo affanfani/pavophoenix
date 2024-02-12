@@ -136,7 +136,7 @@ class Insured(BaseInsured):
                 # view the query: logger.info(f"query: {query.as_string(cursor)}")
                 await cursor.execute(query, record)
                 await connection.commit()
-        self._new = False
+        self._new = True
         self._synced_with_db = True
         return
 

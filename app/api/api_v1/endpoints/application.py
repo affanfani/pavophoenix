@@ -107,6 +107,7 @@ async def help_post_application(
         logger.debug("Saved application to database")
 
         await process_quotes(new_application)
+        logger.debug("Quotes processed for application:")
 
         response = create_response(new_application)
         logger.debug("Created response object:")
@@ -121,30 +122,55 @@ async def help_post_application(
 
     return response
 
-@router.post("/endorsement")
-async def post_endorsement(
-    endorsement: app.NewEndorsementDTO = Body(...),
+@router.patch("/")
+async def patch_application(
+    application: app.PatchApplicationDTO = Body(...),
 ) -> app.ApplicationResponseDTO:
     start_time = time.time()
 
-    response = await help_post_endorsement(endorsement, start_time)
+    await check_patch_application(application)
+
+    response = await help_patch_application(application, start_time)
     return response
 
-async def help_post_endorsement(
-    endorsement: app.NewEndorsementDTO,
+async def check_patch_application(application):
+    # Check if application has finance agreement with signatures.
+    # This means a finance agreement not in status "created".
+    # If so, raise an exception.
+    agreement = await FinanceAgreement.get_agreement_by_applicationid(application.uid)
+    if agreement and agreement["status"] != "created":
+        raise HTTPException(status_code=422, detail=[
+            {
+                "loc": ["body", "uid"],
+                "msg": "Application already has finance agreement with signature(s)",
+                "type": "value_error"
+            }
+        ])
+
+async def help_patch_application(
+    application: app.PatchApplicationDTO,
     start_time,
 ) -> app.ApplicationResponseDTO:
-    logger.debug("Received new endorsement:")
-    logger.debug(endorsement)
+    logger.debug("Received patch application")
+    
+    patch_application = await create_application_object(application)
+    logger.debug("Created new application object")
+    
+    await generate_quotes_for_application(patch_application)
+    logger.debug("Generated quotes for application")
+    
+    await update_application_to_db(patch_application)
+    logger.debug("Updated application to database")
 
-    new_policies = await save_endorsement_to_db(endorsement)
-    logger.debug("Saved application to database")
+    await process_quotes(patch_application)
+    logger.debug("Quotes processed for application")
 
-    endorsement.policies = new_policies
-    response = await create_endorsement_response(endorsement)
-    logger.debug("Created response object:")
-    logger.debug(response)
-
+    response = create_response(patch_application)
+    logger.debug("Created response object")
+    
+    await delete_previous_data(patch_application, start_time)
+    logger.debug("Previous data deleted for application:")
+    
     elapsed_time = time.time() - start_time
     logger.debug(f"Endpoint took {elapsed_time} seconds to process the request.")
 
@@ -227,6 +253,9 @@ async def generate_quotes_for_application(new_application):
 async def save_application_to_db(new_application):
     await new_application.save_to_db()
 
+async def update_application_to_db(patch_application):
+    await patch_application.update_db()
+
 async def save_endorsement_to_db(new_endorsement):
     application_uid = new_endorsement.uid
     new_policies = []
@@ -260,7 +289,7 @@ async def process_quote(quote):
 
         await quote.update_db()
     except NotFoundError as e:
-        logger.error(f"Quote processing failed with NotFoundError: {e}")
+        logger.error(f"Quote processing failed for provider {quote.parameters.provider_short_name} with NotFoundError: {e}")
         # Delete the quote here
         # await delete_quote(quote)
         # Remove the quote from the application
@@ -276,6 +305,8 @@ async def process_quote(quote):
 async def process_quotes(new_application):
     await asyncio.gather(*(process_quote(quote) for quote in new_application.quotes))
 
+async def delete_previous_data(patch_application, start_time):
+    await patch_application.delete_previous_data(start_time)
 
 def create_response(new_application):
     response = new_application.to_dto()
