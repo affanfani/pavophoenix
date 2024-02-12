@@ -38,7 +38,10 @@ async def send_signing_invites(
     put_doc_response = upload_document_to_signnow(file_path, access_token)
     doc_id = put_doc_response["id"]
     
-    await FinanceAgreement.add_agreement(quote_id, doc_id, signer1_email, signer2_email)
+    from ..api.api_v1.models.application import Application
+
+    application = await Application.get_application_by_quote(quote_id)
+    await FinanceAgreement.add_agreement(application["application_uid"], quote_id, doc_id, signer1_email, signer2_email)
     
     update_document_fields(doc_id, doc_payload, access_token)
 
@@ -48,6 +51,15 @@ async def send_signing_invites(
     invite_response = send_document_invite(doc_id, invite_payload, access_token)
     return invite_response
 
+async def cancel_invite(document_id: str):
+    parameters = await get_signnow_parameters()
+    configure_signnow_sdk(parameters=parameters)
+    access_token = create_access_token(parameters=parameters)
+
+    return signnow_python_sdk.Document.cancel_invite(
+        access_token["access_token"],
+        document_id,
+    )
 
 async def get_signnow_parameters() -> dict[str, Any]:
     # TODO LOW PRIORITY: prefer camelCase to PascalCase?
