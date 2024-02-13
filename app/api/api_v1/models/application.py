@@ -629,7 +629,6 @@ class Application(base.PavoBase):
                     )
                         
                     response = await cursor.fetchall()
-                    print(response)
                     return response
         except Exception as e:
             raise InternalException()
