@@ -625,7 +625,8 @@ async def save_endorsement(application_uid, policy_obj):
         fees_obj = fee.fees_to_record(policy_obj.fees)
         lob_uid = await db_lob.ensure_existing_lob_and_retrieve_uid(policy_obj.lob)
         description = policy_obj.description
-
+        new_policy = await Policy.from_dto(policy_obj)
+        
         try:
             dbUtil = await db.DatabaseUtil.create()
             async with dbUtil.pool.connection() as connection:
@@ -661,8 +662,8 @@ async def save_endorsement(application_uid, policy_obj):
                     await cursor.execute(query, params)
                     
                     await connection.commit()
-
-            return await Policy.from_uid(newPolID)
+            
+            return new_policy
         
         except Exception as e:
             raise InternalException()
