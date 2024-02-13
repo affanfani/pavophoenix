@@ -1,12 +1,5 @@
-*.zip
 **/__pycache__
-.env
-test/
-scrap/
+.env.*
 venv/
-libpostal/*
-logs/
-dev/
-dev9/
 .github/
 .vscode/
