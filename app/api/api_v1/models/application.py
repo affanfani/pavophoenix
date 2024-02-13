@@ -619,7 +619,7 @@ class Application(base.PavoBase):
                                 on l.lob_uid = p.lob_uid
                             left join reference.carrier as c
                                 on c.carrier_uid = p.carrier_uid
-                            where pol.is_endorsement = false
+                            where p.is_endorsement = false
                         ) as pol on app.application_uid = pol.application_uid
                         where app.agency_uid = %s
                         group by app.application_uid, car.carrier_name, ins.insured_name, pro.provider_name, fa.status   
