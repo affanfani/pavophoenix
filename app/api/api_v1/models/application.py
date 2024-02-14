@@ -621,7 +621,7 @@ class Application(base.PavoBase):
                                 on c.carrier_uid = p.carrier_uid
                         ) as pol on app.application_uid = pol.application_uid
                         where app.agency_uid = %s
-                        and pol.is_endorsement = false
+                        and (pol.is_endorsement = false or pol.is_endorsement IS NULL)
                         group by app.application_uid, car.carrier_name, ins.insured_name, pro.provider_name, fa.status   
                         ORDER BY app.created_at DESC
                         """

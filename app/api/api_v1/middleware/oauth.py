@@ -52,8 +52,11 @@ def require_scopes(allowed_scopes: list):
         if isinstance(token_scopes, str):
             token_scopes = token_scopes.split()
         
-        token_scopes_set = set(token_scopes)
-        if not token_scopes_set.intersection(set(allowed_scopes)):
-            raise UnauthorizedException("Invalid scope")
+        if "*:*" in token_scopes:
+            pass
+        else:    
+            token_scopes_set = set(token_scopes)
+            if not token_scopes_set.intersection(set(allowed_scopes)):
+                raise UnauthorizedException("Invalid scope")
     
     return scope_checker

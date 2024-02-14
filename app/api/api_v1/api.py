@@ -4,6 +4,7 @@ from .middleware.oauth import OAuthMiddleware
 from .endpoints.oauth import token
 
 from .endpoints import (
+    heartbeat,
     hello,
     application,
     applications,
@@ -24,6 +25,7 @@ def is_authenticated(authenticated: dict = Depends(oauth_middleware)):
 # Below routes are all protected by OAuth2 Bearer token
 # =====================================================
 router_secured = APIRouter(dependencies=[Depends(is_authenticated)])
+router_secured.include_router(heartbeat.router, prefix="/heartbeat", tags=["Heartbeat"])
 router_secured.include_router(hello.router, prefix="/hello", tags=["Greeting"])
 router_secured.include_router(application.router, prefix="/application", tags=["Application"])
 router_secured.include_router(applications.router, prefix="/applications", tags=["Applications"])

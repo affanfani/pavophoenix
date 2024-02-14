@@ -13,6 +13,7 @@ EMBED_SCOPES = [
 
 INTERNAL_SCOPES = [
     "use:internal",
+    "check:heartbeat",
 ]
 
 def get_scopes():
