@@ -613,7 +613,7 @@ class Application(base.PavoBase):
                         left join reference.provider as pro
                             on quo.provider_uid = pro.provider_uid
                         left join (
-                            select p.policy_uid, p.application_uid, l.lob_uid, l.lob_name, c.carrier_uid, c.carrier_name
+                            select p.policy_uid, p.application_uid, p.is_endorsement, l.lob_uid, l.lob_name, c.carrier_uid, c.carrier_name
                             from reference.lob as l
                             inner join funnel.policy as p
                                 on l.lob_uid = p.lob_uid
@@ -621,13 +621,15 @@ class Application(base.PavoBase):
                                 on c.carrier_uid = p.carrier_uid
                         ) as pol on app.application_uid = pol.application_uid
                         where app.agency_uid = %s
+                        and (pol.is_endorsement = false or pol.is_endorsement IS NULL)
                         group by app.application_uid, car.carrier_name, ins.insured_name, pro.provider_name, fa.status   
                         ORDER BY app.created_at DESC
                         """
                         , (agency_uid,)
                     )
                         
-                    return await cursor.fetchall()
+                    response = await cursor.fetchall()
+                    return response
         except Exception as e:
             raise InternalException()
         

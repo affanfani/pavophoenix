@@ -38,7 +38,9 @@ async def token(
         scope_embed = False # we have a scope that is part of the embed scopes
         scope_api = False # we have a scope that is part of the api scopes
         for scope in [item.strip() for item in scopes.split(",")]:
-            if not has_scope(scope, partner_scopes):
+            if "*:*" in partner_scopes:
+                pass
+            elif not has_scope(scope, partner_scopes):
                 raise BadRequestException("Invalid scope")
             
             if has_scope(scope):
