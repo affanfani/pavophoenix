@@ -310,7 +310,7 @@ class Data(base.XMLBase):
         agency: agcy.Agency,
         provider_short_name: Optional[str] = "agile",
     ):
-        logger.debug(agency)
+        logger.info(agency)
         d = {}
         d["agency"] = agency
         d["provider_short_name"] = provider_short_name
@@ -368,7 +368,7 @@ class Connector:
         View the content of the agency request XML message going out.
         For debugging.
         """
-        logger.debug(self.data.agency_request_params)
+        logger.info(self.data.agency_request_params)
         request_message = self.client.create_message(
             self.service,
             "SaveAgency",
@@ -403,7 +403,7 @@ class Connector:
             logger.error(f"Error with provider `{self.data.provider_short_name}`")
             raise e
         end_time = time.time()
-        logger.debug(
+        logger.info(
             f"🕰️ Time to retrieve agency request from FinancePro {end_time - start_time} seconds"
         )
         response_dict = helpers.serialize_object(response_message)

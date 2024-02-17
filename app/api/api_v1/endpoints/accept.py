@@ -26,7 +26,7 @@ async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
 
     uid = uid_dict["uid"]
     insured_state_code = await qt.get_insured_state_code(uid)
-    logger.debug("Insured state code for signature:", insured_state_code)
+    logger.info("Insured state code for signature:", insured_state_code)
     # Throw error if no state code found.
     if insured_state_code is None:
         raise HTTPException(
@@ -58,7 +58,7 @@ async def accept_offer(
 ):
 
     insured_state_code = await qt.get_insured_state_code(uid)
-    logger.debug("Insured state code for signature:", insured_state_code)
+    logger.info("Insured state code for signature:", insured_state_code)
 
     # Throw error if no state code found.
     if insured_state_code is None:

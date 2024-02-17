@@ -16,11 +16,11 @@ class ParameterHelper:
 
     def get_parameter_from_ssm(self, name):
         try:
-            logger.debug(f"decrypt param {name}")
+            logger.info(f"decrypt param {name}")
             response = self.ssm_client.get_parameter(Name=name, WithDecryption=True)
             return response["Parameter"]["Value"]
         except self.ssm_client.exceptions.ParameterNotFound:
-            logger.debug(f"Parameter {name} not found in SSM")
+            logger.info(f"Parameter {name} not found in SSM")
             return None
 
     def load_env_variables(self):
@@ -34,7 +34,7 @@ class ParameterHelper:
         for var in self.env_variables:
             ssm_value = self.get_parameter_from_ssm(os.environ[var])
             if ssm_value is not None:
-                logger.debug(
+                logger.info(
                     f"Overwriting environment variable {var} with value from SSM"
                 )
                 os.environ[var] = ssm_value
@@ -69,8 +69,8 @@ async def get_parameters(params: list, prefix: Optional[str] = None) -> dict[str
     )
     results = get_environ_parameters(parameters)
     # print which param they tried to get vs got.
-    logger.debug("Tried to get param from SSM: ", json.dumps(parameters))
-    logger.debug("Got param from SSM: ", json.dumps(results))
+    logger.info("Tried to get param from SSM: ", json.dumps(parameters))
+    logger.info("Got param from SSM: ", json.dumps(results))
     return results
 
 
