@@ -5,9 +5,9 @@ from sqlalchemy import Column, String, DateTime
 from app.db.base import Base
 
 class Insured(Base):
-    __tablename__ = "Insureds"
+    __tablename__ = "insureds"
 
-    insured_uid = Column(String(35), primary_key=True, nullable=False, unique=True)
+    insured_uid = Column(String(35), primary_key=True, nullable=False)
     name = Column(String(128), nullable=False)
     dba = Column(String(128), nullable=True)
     business_address_uid = Column(String(35), nullable=False)
@@ -15,5 +15,5 @@ class Insured(Base):
     risk_address_uid = Column(String(35), nullable=False)
     contact_uid = Column(String(35), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=True, onupdate=datetime.utcnow)
     deleted_at = Column(DateTime, nullable=True)

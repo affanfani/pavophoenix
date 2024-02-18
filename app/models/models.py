@@ -7,6 +7,7 @@ from app.models import (
     carrier,
     contact,
     contact_type,
+    fee_type,
     insured,
     intermediary,
     line_of_business,
@@ -14,5 +15,21 @@ from app.models import (
     provider,
 )
 
-from app.models.OAuth import authorization_token
+from app.models.oAuth import authorization_token
+
+from app.models.application import (
+    application,
+    application_fee,
+    finance_agreement,
+    fincance_agreement_esign_status,
+    policy,
+    policy_fee,
+    policy_intermediary,
+    quote,
+)
+
+from app.models.logging import (
+    partner_requests,
+    provider_requests,
+)
 
