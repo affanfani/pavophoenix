@@ -1,4 +1,5 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from app.core.middleware.oauth import require_scopes
 
 from app.schemas.partner import PartnerRequestDTO
 from app.services.partner import PartnerService
@@ -7,9 +8,9 @@ router = APIRouter()
 
 @router.post("/")
 async def post_partner(
-    partner: PartnerRequestDTO
+    partner: PartnerRequestDTO,
+    _=Depends(require_scopes(["post:partner", "*:api"]))
 ):
     partnerService = PartnerService(partner)
     
-    response = partnerService.create()
-    return response
+    return partnerService.create()

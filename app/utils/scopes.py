@@ -2,6 +2,7 @@ from app.utils.exceptions import BadRequestException
 
 API_SCOPES = [
     "*:api",
+    "post:partner",
     "post:agency",
     "post:application",
     "get:quotes",
@@ -15,7 +16,6 @@ EMBED_SCOPES = [
 
 INTERNAL_SCOPES = [
     "*:internal",
-    "use:internal",
     "check:heartbeat",
 ]
 
