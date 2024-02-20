@@ -13,7 +13,7 @@ class AuthorizationToken(Base):
     allowed_scopes = Column(String, nullable=False)
     expires_at = Column(DateTime, nullable=False)
     refresh_token = Column(String(64), nullable=False, index=True)
-    refresh_token_expires_at = Column(DateTime, nullable=False)
+    refresh_token_expires_at = Column(DateTime, nullable=True)
     refreshed_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=True, onupdate=datetime.utcnow)

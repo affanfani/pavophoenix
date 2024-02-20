@@ -9,6 +9,4 @@ class BaseDTO(BaseModel):
     class Config:
         alias_generator = to_camel
         allow_population_by_field_name = True
-
-    def dict(self, **kwargs):
-        return super().dict(**kwargs, exclude_none=True)
+        exclude_none = True

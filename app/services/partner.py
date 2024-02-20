@@ -1,6 +1,7 @@
 from app.db.database import session_scope
 
 from app.models.partner import Partner
+from app.models.oauth.scope_level import ScopeLevel
 from app.schemas.partner import PartnerRequestDTO, PartnerResponseDTO
 
 from app.utils.strings import generate_uid, generate_client_secret, hash_string
@@ -17,15 +18,11 @@ class PartnerService:
         with session_scope() as db_session:
         # Check if partner with the same name already exists
             partner_exists = db_session.query(Partner).filter(Partner.name == self.partner.name).first()
-            if partner_exists:
-                details = PartnerResponseDTO(
-                    partner_uid=partner_exists.partner_uid,
-                    name=partner_exists.name,
-                    short_name=partner_exists.short_name,
-                    message="Partner already exists."
-                )
-                raise ExistsException(details.dict())
+
+        if partner_exists:
+            raise ExistsException("Partner already exists")
             
+        with session_scope() as db_session:
             # Create new partner_uid
             partner_uid = generate_uid("part")
 
@@ -38,7 +35,7 @@ class PartnerService:
                 name=self.partner.name,
                 short_name=self.partner.short_name,
                 client_secret=client_secret_hashed,
-                allowed_scopes=self.partner.allowed_scopes
+                scope_level_id=self.partner.scope_level
             )
             
             db_session.add(new_partner)
@@ -48,5 +45,5 @@ class PartnerService:
             name=self.partner.name,
             short_name=self.partner.short_name,
             client_secret=client_secret,
-            allowed_scopes=self.partner.allowed_scopes
+            scope_level=self.partner.scope_level
         )

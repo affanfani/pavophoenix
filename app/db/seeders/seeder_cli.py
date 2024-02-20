@@ -3,6 +3,7 @@ import typer
 from app.db.seeders.seed_all import seed_all
 from app.db.seeders.seed_partners import seed_partners
 from app.db.seeders.seed_providers import seed_providers
+from app.db.seeders.seed_scopelevels import seed_scopelevels
 
 app = typer.Typer()
 
@@ -10,6 +11,11 @@ app = typer.Typer()
 def seedall():
     """Run All database seeders."""
     seed_all()
+
+@app.command()
+def seedscopelevels():
+    """Seed scope_levels."""
+    seed_scopelevels()
 
 @app.command()
 def seedpartners():

@@ -50,3 +50,16 @@ If you want to downgrade, there are a couple of options
 
 If you want to know all the revision codes for previous migrations, you can list the migration history  
 `alembic history`
+
+### seeders
+
+Database seeders can be found in `db/seeders`.  
+We are using `typer` to create a simple CLI for running these seeders.  You can run all table seeders (`seed_all`) at once or individual table seeders.  
+
+There is a file `seeder_cli` where you have to define the seeders, in case you add a new one.  Each command can be used from a cli command.  
+
+To run a seeder just go to the root directory of the project and use the following command:  
+`python3 -m app.db.seeders.seeder_cli <seeder_you_want_to_run>`  
+
+So if you want to run the seeder for partners, you run  
+`python3 -m app.db.seeders.seeder_cli seedpartners`

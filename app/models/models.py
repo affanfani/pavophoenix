@@ -15,7 +15,10 @@ from app.models import (
     provider,
 )
 
-from app.models.oAuth import authorization_token
+from app.models.oauth import (
+    authorization_token,
+    scope_level,
+)
 
 from app.models.application import (
     application,

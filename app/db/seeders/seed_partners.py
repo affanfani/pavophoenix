@@ -4,11 +4,11 @@ from app.models.partner import Partner
 
 seed_data = [
     {
-        "partnerUid": "part_2cSxqwxCKSflVKiRBMQtOdCKLzf",
+        "partnerUid": "part_2cbXhlKYZgOajZXHk9pP45kgokg",
         "name": "Pavo Insure",
         "shortName": "Pavo",
-        "clientSecret": "KCoKpPHHO91AiMxeAO8ArQ==",
-        "allowedScopes": "*:*"
+        "clientSecret": "$2b$12$7kQBgTBXqfuZZLGU2KnD7urjPhLls.xZdNaS9OU8kzMr7mbmjK6Cy",
+        "scopeLevel": 1
     }
 ]
 
@@ -27,7 +27,7 @@ def seed_partners(seed_data=seed_data):
                     name=data["name"],
                     short_name=data["shortName"],
                     client_secret=data["clientSecret"],
-                    allowed_scopes=data["allowedScopes"]
+                    scope_level_id=data["scopeLevel"]
                 )
                 
                 db_session.add(new_partner)
