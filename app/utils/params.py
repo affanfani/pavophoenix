@@ -69,8 +69,8 @@ async def get_parameters(params: list, prefix: Optional[str] = None) -> dict[str
     )
     results = get_environ_parameters(parameters)
     # print which param they tried to get vs got.
-    logger.info("Tried to get param from SSM: ", json.dumps(parameters))
-    logger.info("Got param from SSM: ", json.dumps(results))
+    #logger.info("Tried to get param from SSM: ", json.dumps(parameters))
+    #logger.info("Got param from SSM: ", json.dumps(results))
     return results
 
 
