@@ -44,7 +44,7 @@ async def send_quotes_for_application(
         "body_text": email_html,
     }
 
-    logger.debug("Message body:", message_body)
+    logger.info("Message body:", message_body)
 
     # Message attributes
     message_attributes = {
@@ -56,7 +56,7 @@ async def send_quotes_for_application(
     message_id = sqs_sender.send_message(queue_name, message_body, message_attributes)
 
     if message_id:
-        logger.debug("Message sent successfully. Message ID:", message_id)
+        logger.info("Message sent successfully. Message ID:", message_id)
     else:
         logger.error("Failed to send message.")
 
