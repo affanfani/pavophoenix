@@ -72,6 +72,11 @@ class AuthHeaderDTO(base.XMLBase):
             "SiteID": 0,  # hard-coded for the moment
             "LogImport": True,
         }
+
+        # Check the environment and provider_short_name to conditionally adjust LoginPassword
+        if os.environ.get('ENV') == 'prod' and provider_short_name == 'stetson':
+            credentials["Login"]["LoginPassword"] = ""
+
         return cls(**credentials)
 
     @property
