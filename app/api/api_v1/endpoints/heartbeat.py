@@ -1,4 +1,5 @@
 import json
+import os
 
 from psycopg.rows import dict_row
 from app.utils import db
@@ -8,9 +9,13 @@ from ..middleware.oauth import require_scopes
 from fastapi import APIRouter, Depends
 from fastapi.responses import HTMLResponse
 
+from aws_lambda_powertools import Logger
+
 from ..exceptions.exceptions import BadRequestException, InternalException, HTTPException
 
 from .bodydata.response.heartbeat import HeartbeatResponse
+
+logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 
 router = APIRouter()
 
@@ -23,6 +28,7 @@ async def check_heartbeat(
     query_success = False
 
     try:
+        logger.info("Checking heartbeat")
         dbUtil = await db.DatabaseUtil.create()
         async with dbUtil.pool.connection() as connection:
             async with connection.cursor(row_factory=dict_row) as cursor:
@@ -31,11 +37,14 @@ async def check_heartbeat(
                 if (result['result'] == 1):
                     query_success = True
                 db_connectivity = True
+                logger.info("Successfully checked heartbeat")
     except Exception as e:
         db_connectivity = False
         query_success = False
+        logger.error(f"Error occurred while checking heartbeat: {str(e)}")
 
     if not db_connectivity or not query_success:
+        logger.error("DB Service Unavailable")
         raise HTTPException(status_code=503, detail="DB Service Unavailable")
     
     response_body = HeartbeatResponse(
