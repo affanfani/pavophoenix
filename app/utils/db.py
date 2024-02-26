@@ -10,6 +10,7 @@ from aws_lambda_powertools import Logger
 
 logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 
+
 class DatabaseUtil:
     _instance = None
     pool = None
@@ -41,8 +42,6 @@ class DatabaseUtil:
         dbUser = os.environ.get("DB_USER")
         dbPassword = os.environ.get("DB_PASSWORD")
         dbHost = os.environ.get("DB_HOST")
-        logger.info("print db connection string")
-        logger.info(f"postgresql://{dbUser}:{dbPassword}@{dbHost}:5432")
 
         # Assert all the above where set
         assert all(
