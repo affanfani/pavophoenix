@@ -183,6 +183,9 @@ async def get_application(
 ):
     application = await app.Application.from_uid(uid)
 
+    if request_data.dataOnly is None:
+        request_data.dataOnly = False
+    
     response = await help_get_application(application, request_data.dataOnly)
     return response
 
