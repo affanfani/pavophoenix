@@ -8,7 +8,7 @@ from app.utils.email_queue import SQSMessageSender
 router = APIRouter()
 
 
-@router.get("/")
+@router.get("/", include_in_schema=False)
 async def say_hello():
     # Return the mock email content for now.
     # return {"message": "Hello from Pavo!"}

@@ -21,7 +21,7 @@ async def post_agency(
     response = await help_post_agency(new_agency)
     return response
 
-@router.post("/raw")
+@router.post("/raw", include_in_schema=False)
 async def post_agency_raw(agency: agcy.NewAgencyDTO) -> agcy.AgencyResponseDTO:
     new_agency = agcy.Agency.from_dto(agency)
     response = await help_post_agency(new_agency)

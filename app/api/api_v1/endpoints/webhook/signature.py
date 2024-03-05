@@ -21,7 +21,7 @@ EVENTS = [
     "user.document.complete"
 ]
 
-@router.post("/")
+@router.post("/", include_in_schema=False)
 
 async def signature_webhook(
     request: Request,

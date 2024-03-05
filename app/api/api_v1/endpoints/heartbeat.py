@@ -19,7 +19,7 @@ logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 
 router = APIRouter()
 
-@router.get("/")
+@router.get("/", include_in_schema=False)
 async def check_heartbeat(
     _=Depends(require_scopes(["check:heartbeat"]))
 ):

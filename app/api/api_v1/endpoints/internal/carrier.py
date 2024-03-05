@@ -8,7 +8,7 @@ router = APIRouter()
 
 
 # Only for us now low priority
-@router.post("/")
+@router.post("/", include_in_schema=False)
 async def post_carrier(carrier: NewCarrierDTO) -> ResponseCarrier:
     # Use DB to save carrer
     # TODO add error handling

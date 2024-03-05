@@ -26,10 +26,6 @@ def snake_to_camel(snake_str: str) -> str:
 
 
 class PavoBase(BaseModel):
-    """
-    A Pydantic BaseModel class with an overridden dict method that excludes None values in the response.
-    """
-
     def __init__(self, **data):
         if os.environ.get("VERBOSE", "False") == "True":
             log(
@@ -103,16 +99,6 @@ class PavoBase(BaseModel):
 
 
 class DTO(PavoBase):
-    """
-    Makes everything camelCase!
-    Without either gumming up our internals or requiring us to specify everywhere.
-    Easy to override for a particular field with `my_field: my_type = Field(alias="myAlias")`;
-    see https://docs.pydantic.dev/latest/usage/model_config/#alias-precedence
-
-    Thanks to the internet and to Ahmed Nafies:
-    https://medium.com/analytics-vidhya/camel-case-models-with-fast-api-and-pydantic-5a8acb6c0eee
-    """
-
     class Config:
         alias_generator = snake_to_camel
         allow_population_by_field_name = True

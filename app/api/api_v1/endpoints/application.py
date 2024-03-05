@@ -37,7 +37,7 @@ async def post_application(
     return response_with_capital_first
 
 
-@router.post("/raw")
+@router.post("/raw", include_in_schema=False)
 async def post_application_raw(
     application: app.NewApplicationDTO,
 ) -> app.ApplicationResponseDTO:
@@ -194,7 +194,7 @@ async def get_application(
     return response
 
 
-@router.post("/raw/{uid}")
+@router.post("/raw/{uid}", include_in_schema=False)
 async def get_application_raw(uid: str):
     application = await app.Application.from_uid(uid)
 

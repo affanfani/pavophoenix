@@ -13,7 +13,7 @@ router = APIRouter()
 #     return response
 
 
-@router.patch("/")
+@router.patch("/", include_in_schema=False)
 async def patch_policy_no_path_parameters(
     policy: pol.PatchPolicyDTO,
 ) -> pol.PolicyResponseDTO:
