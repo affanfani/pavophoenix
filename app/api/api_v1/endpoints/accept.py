@@ -15,7 +15,7 @@ logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 router = APIRouter()
 
 
-@router.post("/")
+@router.post("/", include_in_schema=False)
 async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
     """
     Workaround for Dais not yet supporting path parameters.

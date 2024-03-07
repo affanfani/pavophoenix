@@ -5,7 +5,7 @@ from app.utils.models import NewGeneralAgency, ResponseGeneralAgency
 router = APIRouter()
 
 
-@router.post("/")
+@router.post("/", include_in_schema=False)
 async def post_general_agency(
     general_agency: NewGeneralAgency,
 ) -> ResponseGeneralAgency:

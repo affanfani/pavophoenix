@@ -18,7 +18,11 @@ load_dotenv()
 logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
-app = FastAPI()
+app = FastAPI(
+    title="PAVO API Docs",
+    description="This is the custom OpenAPI schema for the PAVO API.",
+    version="1.0.0"
+)
 logger.info("FastAPI app initialized")
 
 origins = [
@@ -62,10 +66,10 @@ async def close_pool():
     logger.info("Database pool destroyed")
 
 
-app.include_router(api_router_secured, prefix="/api/v1")
-logger.info("Secured API router added")
 app.include_router(api_router_public, prefix="/api/v1")
 logger.info("Public API router added")
+app.include_router(api_router_secured, prefix="/api/v1")
+logger.info("Secured API router added")
 app.include_router(webhook_router_public, prefix="/webhook/v1")
 logger.info("Public Webhook router added")
 

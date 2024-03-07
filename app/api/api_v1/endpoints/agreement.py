@@ -5,7 +5,7 @@ from ..models.systems import testing
 
 router = APIRouter()
 
-@router.post("/")
+@router.post("/", include_in_schema=False)
 async def get_agreement_by_post(
     uid_dict: dict[str, str],
     # NOTE this is only a POST request because it includes the UID in the request body.

@@ -13,7 +13,7 @@ logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
 
-@router.post("/")
+@router.post("/", include_in_schema=False)
 async def get_quote_by_post(
     uid_dict: dict[str, str],
     # NOTE this is only a POST request because it includes the UID in the request body.

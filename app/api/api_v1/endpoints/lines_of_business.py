@@ -15,7 +15,7 @@ from ..models.line_of_business import LineOfBusiness
 
 router = APIRouter()
 
-@router.get("/")
+@router.get("/", include_in_schema=False)
 async def get_linesofbusiness(
     application_uid: Optional[str] = Query(None, title="The Application UID"),
     request_data: Optional[LinesOfBusinessRequest] = Body(default=None),

@@ -5,7 +5,7 @@ from ..models import application as app
 
 router = APIRouter()
 
-@router.post("/{uid}")
+@router.post("/{uid}", include_in_schema=False)
 async def abandon_application(
     uid: str,
 ):
