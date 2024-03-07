@@ -29,8 +29,14 @@ async def generate_quote_parameters(
                 SELECT provider_uid
                     , provider_name
                     , short_name as provider_short_name
-                FROM reference.provider;
-                """
+                FROM reference.provider
+                WHERE provider_uid NOT IN (
+                    SELECT provider_uid
+                    FROM mapping.provider_blacklist
+                    WHERE agency_uid = %(agency_uid)s
+                );
+                """,
+                {"agency_uid": application.agency_uid},
             )
             async for record in cursor:
                 yield QuoteParameters(**record)
