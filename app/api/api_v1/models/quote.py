@@ -553,3 +553,27 @@ async def get_insured_state_code(quote_uid: str) -> Optional[str]:
 
             # Step 6: Return the state code in uppercase
             return state_code.upper() if state_code else None
+        
+async def get_agency(quote_uid: str) -> Optional[str]:
+    """
+    Retrieves the Agency for a given quote.
+    """
+    dbUtil = await db.DatabaseUtil.create()
+    async with dbUtil.pool.connection() as connection:
+        async with connection.cursor(row_factory=dict_row) as cursor:
+            
+            await cursor.execute(
+                """
+                SELECT agy.agency_name
+                FROM reference.agency as agy
+                INNER JOIN funnel.application as app
+                    ON app.agency_uid = agy.agency_uid
+                INNER JOIN funnel.quote as quo
+                    ON quo.application_uid = app.application_uid
+                WHERE quo.quote_uid = %(quote_uid)s;
+                """,
+                {"quote_uid": quote_uid},
+            )
+            agency_record = await cursor.fetchone()
+
+            return agency_record["agency_name"]
