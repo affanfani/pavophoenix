@@ -26,6 +26,7 @@ async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
 
     uid = uid_dict["uid"]
     insured_state_code = await qt.get_insured_state_code(uid)
+    agency_name = await qt.get_agency(uid)
     logger.info("Insured state code for signature:", insured_state_code)
     # Throw error if no state code found.
     if insured_state_code is None:
@@ -46,6 +47,7 @@ async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
         pdf_url=agreement_url,
         provider_short_code=record["provider_short_name"],
         state_code=insured_state_code,
+        agency_name=agency_name,
     )
     await qt.mark_quote_accepted(uid)
 

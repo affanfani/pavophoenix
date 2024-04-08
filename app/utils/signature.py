@@ -20,6 +20,7 @@ async def send_signing_invites(
     pdf_url: str,
     provider_short_code: str,
     state_code: str,
+    agency_name: str,
 ):
     """
     This is the orchestrator that will primarily be used outside of this module. May in the future want
@@ -46,7 +47,7 @@ async def send_signing_invites(
     update_document_fields(doc_id, doc_payload, access_token)
 
     invite_payload = create_invite_payload(
-        signer1_email, signer2_email, from_email=signer2_email
+        signer1_email, signer2_email, from_email=signer2_email, agency_name=agency_name
     )
     invite_response = send_document_invite(doc_id, invite_payload, access_token)
     return invite_response
@@ -133,13 +134,14 @@ def update_document_fields(document_id, data_payload, access_token):
     )
 
 
-def create_invite_payload(signer1_email, signer2_email, from_email):
+def create_invite_payload(signer1_email, signer2_email, from_email, agency_name="Pavo Insurance Solutions"):
     return {
         "to": [
             {"email": signer1_email, "role_id": "", "role": "Recipient 1", "order": 1},
             {"email": signer2_email, "role_id": "", "role": "Recipient 2", "order": 2},
         ],
         "from": from_email,
+        "subject": "Signature Request from " + agency_name,
     }
 
 
