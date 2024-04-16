@@ -28,12 +28,13 @@ router_public = APIRouter()
 
 # OAuth2 endpoints
 router_public.include_router(token.router, prefix="/oauth/token", tags=["Authorization"])
+router_public.include_router(hello.router, prefix="/hello", tags=["Greeting"])
 
 # Below routes are all protected by OAuth2 Bearer token
 # =====================================================
 router_secured = APIRouter(dependencies=[Depends(is_authenticated)])
 router_secured.include_router(heartbeat.router, prefix="/heartbeat", tags=["Heartbeat"])
-router_secured.include_router(hello.router, prefix="/hello", tags=["Greeting"])
+
 router_secured.include_router(application.router, prefix="/application", tags=["Application"])
 router_secured.include_router(applications.router, prefix="/applications", tags=["Applications"])
 router_secured.include_router(quote.router, prefix="/quote", tags=["Quotes"])
