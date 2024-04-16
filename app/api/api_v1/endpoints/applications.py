@@ -36,17 +36,21 @@ async def get_applications(
 
         # Transform agreement status
         if app_data['agreement_status'] is not None:
-            if app_data['agreement_status'] in ('completed', 'activated', 'intent_to_cancel'):
-                app_data['insured_signed'] = True
-                app_data['broker_signed'] = True
-            elif app_data['agreement_status'] in ('insured_signed'):
+            if app_data['agreement_status'] in ('insured_signed'):
                 app_data['insured_signed'] = True
             
-            if app_data['agreement_status'] in ('activated', 'intent_to_cancel'):
+            if app_data['agreement_status'] in ('completed', 'activated', 'intent_to_cancel', 'cancelled'):
+                app_data['insured_signed'] = True
+                app_data['broker_signed'] = True
+            
+            if app_data['agreement_status'] in ('activated', 'intent_to_cancel', 'cancelled'):
                 app_data['loan_activated'] = True
 
-            if app_data['agreement_status'] in ('intent_to_cancel'):
+            if app_data['agreement_status'] in ('intent_to_cancel', 'cancelled'):
                 app_data['intent_to_cancel'] = True
+
+            if app_data['agreement_status'] in ('cancelled'):
+                app_data['cancelled'] = True
 
         # Since agreement status is not part of the return object, we remove it
         del app_data['agreement_status']

@@ -6,10 +6,12 @@ def to_camel(string: str) -> str:
     return ''.join(word.capitalize() if i else word for i, word in enumerate(string.split('_')))
 
 class Status(BaseModel):
-    insuredSigned: bool
-    brokerSigned: bool
-    activated: bool
-    intentToCancel: bool
+    quoteSelected: bool = False
+    insuredSigned: bool = False
+    brokerSigned: bool = False
+    activated: bool = False
+    intentToCancel: bool = False
+    cancelled: bool = False
 
 class Application(BaseModel):
     uid: str
