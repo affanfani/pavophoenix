@@ -30,6 +30,7 @@ class BasePolicy(base.PavoBase):
     days_to_cancel: Optional[int]
     has_short_rate_terms: Optional[bool]
     has_filings: Optional[bool]
+    auditable_policy: Optional[bool]
     custom_guid: Optional[str]
     description: Optional[str]
     is_endorsement: Optional[bool]
@@ -60,6 +61,7 @@ class NewPolicyDTO(BasePolicy, base.DTO):
     days_to_cancel: Optional[int]
     has_short_rate_terms: Optional[bool]
     has_filings: Optional[bool]
+    auditable_policy: Optional[bool]
     custom_guid: Optional[str]
     description: Optional[str]
 
@@ -111,6 +113,7 @@ class PolicyResponseDTO(BasePolicy, base.DTO):
     days_to_cancel: Optional[int]
     has_short_rate_terms: Optional[bool]
     has_filings: Optional[bool]
+    auditable_policy: Optional[bool]
     custom_guid: Optional[str]
     description: Optional[str]
 
@@ -636,7 +639,7 @@ async def save_endorsement(application_uid, policy_obj):
                             policy_uid, application_uid, carrier_same_as_application, carrier_uid,
                             policy_number, lob_uid, intermediaries_same_as_application, effective_date,
                             expiration_date, policy_term, policy_term_unit, premium, fees,
-                            minimum_earned_percent, days_to_cancel, has_short_rate_terms, has_filings,
+                            minimum_earned_percent, days_to_cancel, has_short_rate_terms, has_filings, auditable_policy,
                             custom_guid, is_endorsement, description
                         )
                         SELECT
@@ -647,7 +650,7 @@ async def save_endorsement(application_uid, policy_obj):
                             expiration_date, policy_term, policy_term_unit, 
                             %s, -- Set your new premium here
                             %s, -- Set your new fees here
-                            minimum_earned_percent, days_to_cancel, has_short_rate_terms, has_filings,
+                            minimum_earned_percent, days_to_cancel, has_short_rate_terms, has_filings, auditable_policy,
                             custom_guid, true, %s
                         FROM funnel.policy
                         WHERE application_uid = %s
