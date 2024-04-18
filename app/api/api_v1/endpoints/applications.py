@@ -54,6 +54,8 @@ async def get_applications(
 
             if app_data['agreement_status'] in ('created'):
                 app_data['quote_selected'] = True
+        else:
+            app_data['nothing_selected'] = True
 
         # Since agreement status is not part of the return object, we remove it
         del app_data['agreement_status']
