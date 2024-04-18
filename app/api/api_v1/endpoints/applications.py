@@ -59,10 +59,12 @@ async def get_applications(
         del app_data['agreement_status']
 
         app_data['status'] = Status(
+            quoteSelected=app_data.pop('quote_selected', False),
             insuredSigned=app_data.pop('insured_signed', False),
             brokerSigned=app_data.pop('broker_signed', False),
             activated=app_data.pop('loan_activated', False),
-            intentToCancel=app_data.pop('intent_to_cancel', False)
+            intentToCancel=app_data.pop('intent_to_cancel', False),
+            cancelled=app_data.pop('cancelled', False),
         )
         applications_objects.append(ApplicationResponse(**app_data))
     
