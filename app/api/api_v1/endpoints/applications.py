@@ -34,7 +34,7 @@ async def get_applications(
         app_data['carriers'] = app_data.pop('carriers', None)
         app_data['provider'] = app_data.pop('provider_name', None)
 
-        app_data['newstatus'] = []
+        app_data['newstatus'] = {}
 
         # Transform agreement status
         if app_data['agreement_status'] is not None:
