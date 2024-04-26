@@ -778,6 +778,7 @@ class QuoteDTO(base.XMLBase):
     ]
     SetupFee: Optional[decimal.Decimal]
     OverrideCalc: Optional[bool]
+    EqualPayments: Optional[bool]
     Renewal: Optional[bool]
     NumberOfPayments: Optional[int]
     NumPaymentsTowardsDown: Optional[int]
