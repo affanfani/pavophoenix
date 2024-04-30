@@ -778,7 +778,7 @@ class QuoteDTO(base.XMLBase):
     ]
     SetupFee: Optional[decimal.Decimal]
     OverrideCalc: Optional[bool]
-    EqualPayments: Optional[bool]
+    EqualPayments: Optional[bool] = False
     Renewal: Optional[bool]
     NumberOfPayments: Optional[int]
     NumPaymentsTowardsDown: Optional[int]
@@ -992,6 +992,7 @@ class Connector:
         self.url = f"https://{domain}/financepro/webservices/QuoteService.asmx?wsdl"
         self.patch = base.PatchXml()
         self.client = AsyncClient(wsdl=self.url, plugins=[self.patch])
+        self.client.wsdl.dump()
         self.service_values = {"bind": "QuoteService", "to": "QuoteServiceSoap12"}
         self.service = self.client.bind(
             self.service_values["bind"], self.service_values["to"]
