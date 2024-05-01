@@ -992,7 +992,6 @@ class Connector:
         self.url = f"https://{domain}/financepro/webservices/QuoteService.asmx?wsdl"
         self.patch = base.PatchXml()
         self.client = AsyncClient(wsdl=self.url, plugins=[self.patch])
-        self.client.wsdl.dump()
         self.service_values = {"bind": "QuoteService", "to": "QuoteServiceSoap12"}
         self.service = self.client.bind(
             self.service_values["bind"], self.service_values["to"]
@@ -1138,6 +1137,16 @@ class Connector:
                 for fee_amount in q.parent.fees
             ]
         q.quote_terms = qt.QuoteTerms(**updates)
+        if self.data.quote_response.RedirectURL:
+            # Replace "default.aspx" with "quote/FinanceAgreement.aspx" in the RedirectURL:
+            agreement_url = self.data.quote_response.RedirectURL.replace("default.aspx", "quote/FinanceAgreement.aspx")
+            if q.agreements:
+                q.agreements.unsigned = agreement_url
+            else:
+                q.agreements = qt.Agreements(
+                    unsigned=qt.Agreement(url=agreement_url),
+                    signed=None,
+                )
         if self.data.agreement_url:
             if q.agreements:
                 q.agreements.unsigned = self.data.agreement_url
