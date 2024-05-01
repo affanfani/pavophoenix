@@ -610,6 +610,7 @@ class Application(base.PavoBase):
                             on app.application_uid = quo.application_uid and quo.accepted = true 
                         left join finance_agreements as fa
                             on quo.quote_uid = fa.quote_uid
+                            and fa.status != 'voided'
                         left join reference.provider as pro
                             on quo.provider_uid = pro.provider_uid
                         left join (
