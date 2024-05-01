@@ -2,13 +2,13 @@
 import os
 from aws_lambda_powertools import Logger
 
-from fastapi import APIRouter  # , Depends, HTTPException
+from fastapi import APIRouter, Body  # , Depends, HTTPException
 from fastapi.responses import HTMLResponse
 
 from app.api.api_v1.models.insured import get_insured_email_for_insured_uid
 
 from ..models.application import get_insured_uid_for_application_uid
-from ..models import quote as qt
+from ..models import quote as qt, base
 
 from app.utils.email.email import generate_email_content
 from app.utils.email_queue import SQSMessageSender
@@ -17,11 +17,15 @@ logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 
 router = APIRouter()
 
+class SendQuotesData(base.PavoBase):
+    email: str
+
 
 # Get quotes by application UID then send email to insured.
 @router.post("/{uid}")
 async def send_quotes_for_application(
     uid: str,
+    data: SendQuotesData = Body(...),
 ) -> object:
 
     quotes = await qt.get_quotes_by_application_uid(uid)
@@ -31,8 +35,9 @@ async def send_quotes_for_application(
 
     # Usage
     sender_email = "noreply@pavoinsure.com"
-    recipient_uid = await get_insured_uid_for_application_uid(uid)
-    recipient_email = await get_insured_email_for_insured_uid(recipient_uid)
+    #recipient_uid = await get_insured_uid_for_application_uid(uid)
+    #recipient_email = await get_insured_email_for_insured_uid(recipient_uid)
+    recipient_email = data.email
     subject = "Premium Finance Quotes from your Broker"
     region_name = "us-east-1"
     queue_name = os.environ.get("SQS_QUEUE_NAME", "dev-phoenix-email-sqs")
