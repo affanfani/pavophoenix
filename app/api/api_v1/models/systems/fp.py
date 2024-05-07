@@ -778,6 +778,7 @@ class QuoteDTO(base.XMLBase):
     ]
     SetupFee: Optional[decimal.Decimal]
     OverrideCalc: Optional[bool]
+    EqualPayments: Optional[bool] = False
     Renewal: Optional[bool]
     NumberOfPayments: Optional[int]
     NumPaymentsTowardsDown: Optional[int]
@@ -1136,6 +1137,16 @@ class Connector:
                 for fee_amount in q.parent.fees
             ]
         q.quote_terms = qt.QuoteTerms(**updates)
+        if self.data.quote_response.RedirectURL:
+            # Replace "default.aspx" with "quote/FinanceAgreement.aspx" in the RedirectURL:
+            agreement_url = self.data.quote_response.RedirectURL.replace("default.aspx", "quote/FinanceAgreement.aspx")
+            if q.agreements:
+                q.agreements.unsigned = agreement_url
+            else:
+                q.agreements = qt.Agreements(
+                    unsigned=qt.Agreement(url=agreement_url),
+                    signed=None,
+                )
         if self.data.agreement_url:
             if q.agreements:
                 q.agreements.unsigned = self.data.agreement_url

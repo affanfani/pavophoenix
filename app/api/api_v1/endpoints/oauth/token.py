@@ -1,6 +1,6 @@
 import json
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Form
 from fastapi.responses import HTMLResponse
 
 from ...exceptions.exceptions import BadRequestException, InternalException
@@ -19,14 +19,24 @@ router = APIRouter()
 
 @router.post("/")
 async def token(
-    request: TokenRequest,
+    request: TokenRequest = None,
+    client_id: str = Form(None),
+    client_secret: str = Form(None),
+    grant_type: str = Form(None),
+    scope: str = Form(None)
 ):
-    client_id = request.client_id
-    client_secret = request.client_secret
-    grant_type = request.grant_type
-    scopes = request.scope
+    if request:
+        client_id = request.client_id
+        client_secret = request.client_secret
+        grant_type = request.grant_type
+        scopes = request.scope
+    else:
+        if client_id is None or client_secret is None or grant_type is None or scope is None:
+            raise HTTPException(status_code=400, detail="Missing form data")
+        else:
+            scopes = scope
 
-    if grant_type == 'access_token':
+    if grant_type == 'access_token' or grant_type == 'client_credentials':
         partner = await Partner.get_partner(client_id)
         if not partner:
             raise BadRequestException("Invalid credentials")

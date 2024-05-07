@@ -25,6 +25,7 @@ class QuoteDTO(fp.QuoteDTO):
         Literal["Unspecified", "Coupons", "ACH", "CreditCard", "Statements"]
     ] = "Unspecified"
     OverrideCalc: Optional[bool] = False
+    EqualPayments: Optional[bool] = False
     Locked: Optional[bool] = False
     StateForLaws: Optional[
         Literal["Unspecified", "Agent", "Insured", "InsuredRisk", "Other"]

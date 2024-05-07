@@ -215,17 +215,18 @@ async def help_get_application(
         elif not data_only:
             # if the request is not for data only, refresh all quotes
             for quote in application.quotes:
-                if not quote.refreshed:
-                    try:
-                        connector_class = io.get_class(
-                            f"..models.providers.{quote.parameters.provider_short_name}.Connector"
-                        )
-                        connector = await connector_class.from_quote(quote)
-                        await connector.get_quote()
-                        await connector.update_object(quote)
-                        await quote.update_db()
-                    except NotFoundError as e:
-                        logger.error(f"Quote processing failed with NotFoundError: {e}")
+                if quote.quote_terms is not None:
+                    if not quote.refreshed:
+                        try:
+                            connector_class = io.get_class(
+                                f"..models.providers.{quote.parameters.provider_short_name}.Connector"
+                            )
+                            connector = await connector_class.from_quote(quote)
+                            await connector.get_quote()
+                            await connector.update_object(quote)
+                            await quote.update_db()
+                        except NotFoundError as e:
+                            logger.error(f"Quote processing failed with NotFoundError: {e}")
 
     response = application.to_dto()
     
@@ -272,45 +273,48 @@ async def save_endorsement_to_db(new_endorsement):
 
     return new_policies
     
-async def process_quote(quote):
+async def process_quote(quote, type="New"):
     # app.api.api_v1.models.systems.fp.NotFoundError can be expected.
     # Wrap the below code to catch this error gracefully so as to not halt execution and log it out instead.
 
-    start_quote_time = time.time()
-    logger.info(f"Processing quote: {quote}")
+    if (type == "New" or quote.quote_terms is not None):
+        start_quote_time = time.time()
+        logger.info(f"Processing quote: {quote}")
 
-    try:
-        connector_class = io.get_class(
-            f"..models.providers.{quote.parameters.provider_short_name}.Connector"
-        )
-        logger.info(f"Retrieved connector class: {connector_class}")
+        try:
+            connector_class = io.get_class(
+                f"..models.providers.{quote.parameters.provider_short_name}.Connector"
+            )
+            logger.info(f"Retrieved connector class: {connector_class}")
 
-        connector = await connector_class.from_quote(quote)
-        logger.info(f"Created connector object: {connector}")
+            connector = await connector_class.from_quote(quote)
+            logger.info(f"Created connector object: {connector}")
 
-        await connector.get_quote()
-        logger.info("Retrieved quote data from provider")
+            await connector.get_quote()
+            logger.info("Retrieved quote data from provider")
 
-        await connector.update_object(quote)
-        logger.info("Updated quote object with provider data")
+            await connector.update_object(quote)
+            logger.info("Updated quote object with provider data")
 
-        await quote.update_db()
-    except NotFoundError as e:
-        logger.error(f"Quote processing failed for provider {quote.parameters.provider_short_name} with NotFoundError: {e}")
-        # Delete the quote here
-        # await delete_quote(quote)
-        # Remove the quote from the application
-        # Assuming there's a method in the Application class to remove a quote
-        # if quote._parent:
-        #     quote._parent.remove_quote(quote)
-        return  # Exit the function after handling the error
+            await quote.update_db()
+        except NotFoundError as e:
+            logger.error(f"Quote processing failed for provider {quote.parameters.provider_short_name} with NotFoundError: {e}")
+            # Delete the quote here
+            # await delete_quote(quote)
+            # Remove the quote from the application
+            # Assuming there's a method in the Application class to remove a quote
+            # if quote._parent:
+            #     quote._parent.remove_quote(quote)
+            return  # Exit the function after handling the error
 
-    end_quote_time = time.time()
-    logger.info(f"Processing quote took {end_quote_time - start_quote_time} seconds")
+        end_quote_time = time.time()
+        logger.info(f"Processing quote took {end_quote_time - start_quote_time} seconds")
+    else:
+        logger.info(f"Skip quote: {quote}")
 
 
-async def process_quotes(new_application):
-    await asyncio.gather(*(process_quote(quote) for quote in new_application.quotes))
+async def process_quotes(application, type="New"):
+    await asyncio.gather(*(process_quote(quote, type) for quote in application.quotes))
 
 async def delete_previous_data(patch_application, start_time):
     await patch_application.delete_previous_data(start_time)
