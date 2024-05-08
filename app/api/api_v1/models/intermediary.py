@@ -44,8 +44,8 @@ class NumberedIntermediaryRequestDTO(IntermediaryRequestDTO):
 
 
 class IntermediaryResponseDTO(BaseIntermediary, base.DTO):
-    uid: str
-    name: str
+    uid: Optional[str]
+    name: Optional[str]
 
 
 class NumberedIntermediaryResponseDTO(IntermediaryResponseDTO):
