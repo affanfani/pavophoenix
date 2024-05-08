@@ -27,7 +27,12 @@ class SQSMessageSender:
             else:
                 print("[ERROR] Invalid environment variable")
 
-            SQS_QUEUE_URL = f"https://sqs.us-east-1.amazonaws.com/{ACCOUNT_ID}/{os.environ.get('ENV')}-phoenix-email-sqs"
+            if os.environ.get("ENV") == "prod":
+                logger.info("Temp fix to use the dev sqs queue for prod")
+                SQS_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/318108814388/dev-phoenix-email-sqs"
+            else:
+                SQS_QUEUE_URL = f"https://sqs.us-east-1.amazonaws.com/{ACCOUNT_ID}/{os.environ.get('ENV')}-phoenix-email-sqs"
+
             logger.info(f"Send Quotes SQS_QUEUE_URL for {os.environ.get('ENV')} -  {SQS_QUEUE_URL}")
 
             response = self.sqs_client.send_message(
