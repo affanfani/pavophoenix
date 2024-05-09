@@ -22,6 +22,7 @@ class NewAgencyDTO(BaseAgency, base.DTO):
     name: str
     addresses: address.AddressesDTO
     contact: contact.ReachableContactRequestDTO
+    referral: Optional[str] = None
     ga_uid: Optional[str] = Field(alias="generalAgencyUID")
 
 
@@ -45,6 +46,7 @@ class Agency(BaseAgency, base.PavoBase):
     uid: Optional[str]
     addresses: Optional[address.Addresses]
     contact: Optional[contact.ReachableContact]
+    referral: Optional[str] = None
     ga_intermediary_uid: Optional[str]
     ga_short_name: Optional[str]
     _parent: Optional[Any] = PrivateAttr()
