@@ -247,6 +247,21 @@ class Agency(BaseAgency, base.PavoBase):
         self._new = False
         self._synced_with_db = True
         return
+    
+    async def add_to_blacklist(self):
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
+            async with connection.cursor() as cursor:
+                await cursor.execute(
+                    """
+                    insert into mapping.provider_blacklist
+                    (agency_uid, provider_uid)
+                    values (%(agency_uid)s, 'prov_2NhNBJHqi9JVYBQirwpTFc0iTNw');
+                    """,
+                    {"agency_uid": self.uid},
+                )
+                await connection.commit()
+        return
 
     async def update_db(self):
         # TODO much later, add code to patch agencies

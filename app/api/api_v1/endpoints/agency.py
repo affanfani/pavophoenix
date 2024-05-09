@@ -41,5 +41,9 @@ async def help_post_agency(new_agency: agcy.Agency) -> agcy.AgencyResponseDTO:
     # await agile_connector.update_database()
 
     # create DTO and return it to calling application
+
+    await new_agency.add_to_blacklist()
+
     response = new_agency.to_dto()
+
     return response

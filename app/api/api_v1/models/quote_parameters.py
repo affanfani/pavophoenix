@@ -34,6 +34,7 @@ async def generate_quote_parameters(
                     SELECT provider_uid
                     FROM mapping.provider_blacklist
                     WHERE agency_uid = %(agency_uid)s
+                    AND deleted_at IS NULL
                 );
                 """,
                 {"agency_uid": application.agency_uid},
