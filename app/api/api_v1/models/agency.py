@@ -22,6 +22,7 @@ class NewAgencyDTO(BaseAgency, base.DTO):
     name: str
     addresses: address.AddressesDTO
     contact: contact.ReachableContactRequestDTO
+    referral: Optional[str] = None
     ga_uid: Optional[str] = Field(alias="generalAgencyUID")
 
 
@@ -45,6 +46,7 @@ class Agency(BaseAgency, base.PavoBase):
     uid: Optional[str]
     addresses: Optional[address.Addresses]
     contact: Optional[contact.ReachableContact]
+    referral: Optional[str] = None
     ga_intermediary_uid: Optional[str]
     ga_short_name: Optional[str]
     _parent: Optional[Any] = PrivateAttr()
@@ -244,6 +246,21 @@ class Agency(BaseAgency, base.PavoBase):
                 await connection.commit()
         self._new = False
         self._synced_with_db = True
+        return
+    
+    async def add_to_blacklist(self):
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
+            async with connection.cursor() as cursor:
+                await cursor.execute(
+                    """
+                    insert into mapping.provider_blacklist
+                    (agency_uid, provider_uid)
+                    values (%(agency_uid)s, 'prov_2NhNBJHqi9JVYBQirwpTFc0iTNw');
+                    """,
+                    {"agency_uid": self.uid},
+                )
+                await connection.commit()
         return
 
     async def update_db(self):

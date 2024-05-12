@@ -69,11 +69,11 @@ async def token(
         refresh_token = generate_token(32)
         
         response_body = TokenResponse(
-            accessToken = access_token,
-            refreshToken = refresh_token,
+            access_token = access_token,
+            refresh_token = refresh_token,
             scope = scope,
-            expiresIn = 3600,
-            tokenType = "Bearer",
+            expires_in = 3600,
+            token_type = "Bearer",
         ).json(by_alias=True)
 
         await AuthorizationToken.save_token(client_id, access_token, scope, refresh_token)
