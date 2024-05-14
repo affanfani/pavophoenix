@@ -5,6 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
 from aws_lambda_powertools import Metrics, Logger, Tracer
 
+from .api.api_v1.middleware.logging import DBLoggerMiddleware
+
 from .api.api_v1.api import router_secured as api_router_secured
 from .api.api_v1.api import router_public as api_router_public
 from .api.api_v1.webhook import router_public as webhook_router_public
@@ -37,6 +39,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(DBLoggerMiddleware)
 
 
 # NOTE using @app.on_event() even though some sources seem to suggest it's deprecated

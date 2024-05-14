@@ -1119,79 +1119,81 @@ class Connector:
 
         # TODO!! SOON how will I handle errors if any arise?
         # (hopefully we'll have sorted out things that cause errors *proactively*)
-        incoming = self.data.quote_response.Quote
-        updates = {
-            "due_at_signing": incoming.DownPayment,
-            "amount_financed": incoming.AmountFinanced,
-            "number_of_payments": incoming.NumberOfPayments,
-            "payment_amount": incoming.PaymentAmount,
-            "first_payment_due": incoming.FirstPaymentDue,
-            "base_interest_rate": incoming.BaseInterestRate,
-            "interest_rate": incoming.InterestRate,
-            "finance_charge": incoming.FinanceCharge,
-            "effective_apr": incoming.EffectiveAPR,
-        }
-        if q.parent.fees:
-            updates["fees"] = [
-                fee.ApplicationLevelFeeQuote.from_fee(fee_amount)
-                for fee_amount in q.parent.fees
-            ]
-        q.quote_terms = qt.QuoteTerms(**updates)
-        if self.data.quote_response.RedirectURL:
-            # Replace "default.aspx" with "quote/FinanceAgreement.aspx" in the RedirectURL:
-            agreement_url = self.data.quote_response.RedirectURL.replace("default.aspx", "quote/FinanceAgreement.aspx")
-            if q.agreements:
-                q.agreements.unsigned = agreement_url
-            else:
-                q.agreements = qt.Agreements(
-                    unsigned=qt.Agreement(url=agreement_url),
-                    signed=None,
-                )
-        if self.data.agreement_url:
-            if q.agreements:
-                q.agreements.unsigned = self.data.agreement_url
-                if q.agreements.signed:
-                    q.agreements.signed = None
-            else:
-                q.agreements_refreshed = False
-        q.external_identifiers = {
-            "ImportID": self.data.quote_response.ImportID,
-            "QuoteID": self.data.quote_response.QuoteID,
-            "QuoteNumber": self.data.quote_response.Quote.QuoteNumber,
-        }
-        for response_policy in self.data.quote_response.Quote.Policies.Policy:
-            uid = response_policy.ReferenceNumber
-            request_policy = self.data.quote_request.get_policy(uid)
-            policy_quote = q.get_policy_quote(uid)
-            if not request_policy or not policy_quote:
-                # TODO! NOW QUESTION not really sure if this is how it works
-                # I've asked Capital whether we get to set the ReferenceNumber
-                # and use it to match incoming policies with outgoing ones
-                raise Exception(
-                    f"FinancePro policy ReferenceNumber not recognized: {uid}"
-                )
-            policy_quote.due_at_signing = response_policy.DownPayment
-            policy_quote.amount_financed = response_policy.AmountFinanced
-            policy_quote.defaulted = request_policy.defaulted
-            if request_policy.defaulted and len(request_policy.defaulted):
-                verified = False
-                if not q.please_verify:
-                    q.please_verify = {}
-                endpoint = f"/policy/{uid}"
-                q.please_verify[endpoint] = request_policy.defaulted
-        q.refreshed = True
-        q.verified = verified
-        q.accepted = False
-        q._synced_with_db = False
+        if self.data.quote_response.Quote:
+            incoming = self.data.quote_response.Quote
+            updates = {
+                "due_at_signing": incoming.DownPayment,
+                "amount_financed": incoming.AmountFinanced,
+                "number_of_payments": incoming.NumberOfPayments,
+                "payment_amount": incoming.PaymentAmount,
+                "first_payment_due": incoming.FirstPaymentDue,
+                "base_interest_rate": incoming.BaseInterestRate,
+                "interest_rate": incoming.InterestRate,
+                "finance_charge": incoming.FinanceCharge,
+                "effective_apr": incoming.EffectiveAPR,
+            }
+            
+            if q.parent.fees:
+                updates["fees"] = [
+                    fee.ApplicationLevelFeeQuote.from_fee(fee_amount)
+                    for fee_amount in q.parent.fees
+                ]
+            q.quote_terms = qt.QuoteTerms(**updates)
+            if self.data.quote_response.RedirectURL:
+                # Replace "default.aspx" with "quote/FinanceAgreement.aspx" in the RedirectURL:
+                agreement_url = self.data.quote_response.RedirectURL.replace("default.aspx", "quote/FinanceAgreement.aspx")
+                if q.agreements:
+                    q.agreements.unsigned = agreement_url
+                else:
+                    q.agreements = qt.Agreements(
+                        unsigned=qt.Agreement(url=agreement_url),
+                        signed=None,
+                    )
+            if self.data.agreement_url:
+                if q.agreements:
+                    q.agreements.unsigned = self.data.agreement_url
+                    if q.agreements.signed:
+                        q.agreements.signed = None
+                else:
+                    q.agreements_refreshed = False
+            q.external_identifiers = {
+                "ImportID": self.data.quote_response.ImportID,
+                "QuoteID": self.data.quote_response.QuoteID,
+                "QuoteNumber": self.data.quote_response.Quote.QuoteNumber,
+            }
+            for response_policy in self.data.quote_response.Quote.Policies.Policy:
+                uid = response_policy.ReferenceNumber
+                request_policy = self.data.quote_request.get_policy(uid)
+                policy_quote = q.get_policy_quote(uid)
+                if not request_policy or not policy_quote:
+                    # TODO! NOW QUESTION not really sure if this is how it works
+                    # I've asked Capital whether we get to set the ReferenceNumber
+                    # and use it to match incoming policies with outgoing ones
+                    raise Exception(
+                        f"FinancePro policy ReferenceNumber not recognized: {uid}"
+                    )
+                policy_quote.due_at_signing = response_policy.DownPayment
+                policy_quote.amount_financed = response_policy.AmountFinanced
+                policy_quote.defaulted = request_policy.defaulted
+                if request_policy.defaulted and len(request_policy.defaulted):
+                    verified = False
+                    if not q.please_verify:
+                        q.please_verify = {}
+                    endpoint = f"/policy/{uid}"
+                    q.please_verify[endpoint] = request_policy.defaulted
+            q.refreshed = True
+            q.verified = verified
+            q.accepted = False
+            q._synced_with_db = False
 
-        # if a new agency SearchCode comes in that we didn't have before,
-        # add it to the database!
-        if incoming.Agency.SearchCode and not self.data.quote_request.Agency.SearchCode:
-            await update_agency_search_code(
-                q.parent.agency_uid,
-                self.data.quote.parameters.provider_short_name,
-                incoming.Agency.SearchCode,
-            )
+            # if a new agency SearchCode comes in that we didn't have before,
+            # add it to the database!
+            if incoming.Agency.SearchCode and not self.data.quote_request.Agency.SearchCode:
+                await update_agency_search_code(
+                    q.parent.agency_uid,
+                    self.data.quote.parameters.provider_short_name,
+                    incoming.Agency.SearchCode,
+                )
         return
 
     async def to_lake(
