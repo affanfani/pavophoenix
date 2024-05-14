@@ -23,6 +23,7 @@ class CloneableRequest(Request):
 class DBLoggerMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         # Initialize an empty request body
+        print("Request received")
         request_body = await request.body()
         
         # Check if there is content to read
@@ -36,8 +37,11 @@ class DBLoggerMiddleware(BaseHTTPMiddleware):
         async def receive():
             return {"type": "http.request", "body": request_body}
 
+        print("Process request")
         # Process the request
         response = await call_next(Request(request.scope, receive))
+        print("Request processed")
+        print("Response received: ", response.status_code)
         
         # Ensure the response can be read
         body = b""
@@ -65,6 +69,8 @@ class DBLoggerMiddleware(BaseHTTPMiddleware):
 
         # Log to the database (this function needs to be implemented)
         await log_to_database(request_data, response_data)
+
+        print("Response logged to DB")
         
         # Create a new response to send back to the client
         return Response(content=response_body, status_code=response.status_code, headers=dict(response.headers))
