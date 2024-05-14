@@ -64,7 +64,7 @@ class DBLoggerMiddleware(BaseHTTPMiddleware):
         }
 
         # Log to the database (this function needs to be implemented)
-        asyncio.create_task(log_to_database(request_data, response_data))
+        await log_to_database(request_data, response_data)
         
         # Create a new response to send back to the client
         return Response(content=response_body, status_code=response.status_code, headers=dict(response.headers))
