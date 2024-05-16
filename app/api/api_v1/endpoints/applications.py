@@ -15,6 +15,7 @@ from ..models.application import Application
 router = APIRouter()
 
 @router.get("/", include_in_schema=False)
+@router.get("", include_in_schema=False)
 async def get_applications(
     request: ApplicationsRequest,
     _=Depends(require_scopes(["use:internal"]))

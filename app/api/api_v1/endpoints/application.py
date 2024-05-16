@@ -16,6 +16,8 @@ from ..models import application as app, quote as qt, quote_parameters as qp, po
 from ..models.finance_agreement import FinanceAgreement
 from app.utils import io, logging
 
+from ..api_router import RouterWrapper
+
 
 # Initializing Bearer scheme
 security = HTTPBearer()
@@ -25,9 +27,11 @@ logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 metrics = Metrics()
 
 router = APIRouter()
+wrapper = RouterWrapper(router)
 
 
 @router.post("/")
+@router.post("")
 async def post_application(
     application: app.NewApplication = Body(...),
 ) -> app.ApplicationResponse:
@@ -128,6 +132,7 @@ async def help_post_application(
     return response
 
 @router.patch("/")
+@router.patch("")
 async def patch_application(
     application: app.PatchApplication = Body(...),
 ) -> app.ApplicationResponse:
@@ -186,6 +191,7 @@ async def help_patch_application(
     return response
 
 @router.get("/{uid}")
+@router.get("/{uid}/")
 async def get_application(
     uid: Optional[str] = Query(None, title="The Application UID"),
     request_data: Optional[ApplicationRequest] = Body(default=None),
