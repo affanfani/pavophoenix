@@ -2,20 +2,18 @@ import json
 import os
 
 from psycopg.rows import dict_row
-from app.utils import db
+from app.utils import db, logging
 
 from ..middleware.oauth import require_scopes
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import HTMLResponse
 
-from aws_lambda_powertools import Logger
-
 from ..exceptions.exceptions import BadRequestException, InternalException, HTTPException
 
 from .bodydata.response.heartbeat import HeartbeatResponse
 
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 
 router = APIRouter()
 

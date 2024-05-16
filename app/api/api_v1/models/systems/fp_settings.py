@@ -7,16 +7,16 @@ from pydantic import Field, PrivateAttr
 from lxml import etree
 from zeep import helpers, AsyncClient
 from psycopg.rows import dict_row
-from aws_lambda_powertools import Metrics, Logger, Tracer
+from aws_lambda_powertools import Metrics, Tracer
 
-from app.utils import db
+from app.utils import db, logging
 from .. import (
     base,
     agency as agcy,
 )
 
 # Set up logger
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 metrics = Metrics()
 
 

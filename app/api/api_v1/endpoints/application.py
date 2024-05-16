@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Depends, Query, Body
 from fastapi.params import Body
 from fastapi.security import HTTPBearer
 from typing import Optional
-from aws_lambda_powertools import Metrics, Logger, Tracer
+from aws_lambda_powertools import Metrics, Tracer
 
 from app.api.api_v1.models.systems.fp import NotFoundError
 
@@ -14,14 +14,14 @@ from .bodydata.request.application import ApplicationRequest
 
 from ..models import application as app, quote as qt, quote_parameters as qp, policy as pol
 from ..models.finance_agreement import FinanceAgreement
-from app.utils import io
+from app.utils import io, logging
 
 
 # Initializing Bearer scheme
 security = HTTPBearer()
 
 # Set up logger
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 metrics = Metrics()
 
 router = APIRouter()

@@ -3,12 +3,13 @@ import requests
 import signnow_python_sdk
 
 from typing import Any
-from aws_lambda_powertools import Logger
+
 from . import params
+from app.utils import logging
 
 from ..api.api_v1.models.finance_agreement import FinanceAgreement
 
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 
 # TODO MUKESH help us with the os.path.dirname(__file__) bit below for production!
 

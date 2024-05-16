@@ -1,6 +1,5 @@
 # Endpoint that sends all quotes by application uid to the insured.
 import os
-from aws_lambda_powertools import Logger
 
 from fastapi import APIRouter, Body  # , Depends, HTTPException
 from fastapi.responses import HTMLResponse
@@ -12,8 +11,9 @@ from ..models import quote as qt, base
 
 from app.utils.email.email import generate_email_content
 from app.utils.email_queue import SQSMessageSender
+from app.utils import logging
 
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 
 router = APIRouter()
 

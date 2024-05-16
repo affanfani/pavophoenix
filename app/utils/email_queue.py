@@ -1,9 +1,10 @@
 import json
 import os
 import boto3
-from aws_lambda_powertools import Logger
 
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+from app.utils import logging
+
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 
 
 class SQSMessageSender:
