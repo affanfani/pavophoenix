@@ -1,6 +1,5 @@
 import json, os
 from typing import Optional, Any
-from aws_lambda_powertools import Logger
 from fastapi import HTTPException
 from httpx import ConnectError
 from zeep import AsyncClient
@@ -8,11 +7,11 @@ from zeep.exceptions import Error
 from zeep.helpers import serialize_object
 from psycopg.rows import dict_row
 from app.api.api_v1.models.base import PatchXml
-from app.utils import db
+from app.utils import db, logging
 from .fp import AuthHeaderDTO
 from .. import quote as qt
 
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 
 # TODO LOW PRIORITY: work this into the way we do things elsewhere, e.g. fp.py
 # TODO HIGHER PRIORITY: this is all completely dependent on FinancePro and needs to be broadened

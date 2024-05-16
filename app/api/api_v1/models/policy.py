@@ -27,16 +27,15 @@ class BasePolicy(base.PavoBase):
     premium: Optional[decimal.Decimal]
     # fees added in subclasses
     minimum_earned_percent: Optional[decimal.Decimal]
-    days_to_cancel: Optional[int]
-    has_short_rate_terms: Optional[bool]
-    has_filings: Optional[bool]
-    auditable_policy: Optional[bool]
+    days_to_cancel: Optional[int] = 10
+    has_short_rate_terms: Optional[bool] = False
+    has_filings: Optional[bool] = False
+    auditable_policy: Optional[bool] = False
     custom_guid: Optional[str]
     description: Optional[str]
-    is_endorsement: Optional[bool]
+    is_endorsement: Optional[bool] = False
 
-
-class NewPolicyDTO(BasePolicy, base.DTO):
+class NewPolicy(BasePolicy, base.DTO):
     carrier_same_as_application: Optional[bool] = Field(
         alias="carrierSameAsApplication"
     )
@@ -54,14 +53,14 @@ class NewPolicyDTO(BasePolicy, base.DTO):
         alias="policyTermUnit", default="months"
     )
     premium: decimal.Decimal
-    fees: Optional[list[fee.PolicyLevelFeeRequestDTO]]
+    fees: Optional[fee.PolicyFeesDTO]
     minimum_earned_percent: Optional[decimal.Decimal] = Field(
         alias="minimumEarnedPercent"
     )
-    days_to_cancel: Optional[int]
-    has_short_rate_terms: Optional[bool]
-    has_filings: Optional[bool]
-    auditable_policy: Optional[bool]
+    days_to_cancel: Optional[int] = 10
+    has_short_rate_terms: Optional[bool] = False
+    has_filings: Optional[bool] = False
+    auditable_policy: Optional[bool] = False
     custom_guid: Optional[str]
     description: Optional[str]
 
@@ -84,8 +83,10 @@ class NewPolicyDTO(BasePolicy, base.DTO):
             self.intermediaries = None
         return
 
+class NewPolicyDTO(NewPolicy, base.DTO):
+    fees: Optional[list[fee.PolicyLevelFeeRequestDTO]]
 
-class PolicyResponseDTO(BasePolicy, base.DTO):
+class PolicyResponse(BasePolicy, base.DTO):
     # same as NewPolicyDTO, but add UID and make everything optional
     # this allows us to reuse the field definitions in PatchPolicyDTO
     uid: Optional[str]
@@ -106,7 +107,7 @@ class PolicyResponseDTO(BasePolicy, base.DTO):
         alias="policyTermUnit"
     )
     premium: Optional[decimal.Decimal]
-    fees: Optional[list[fee.PolicyLevelFeeResponseDTO]]
+    fees: Optional[fee.PolicyFeesDTO]
     minimum_earned_percent: Optional[decimal.Decimal] = Field(
         alias="minimumEarnedPercent"
     )
@@ -117,6 +118,8 @@ class PolicyResponseDTO(BasePolicy, base.DTO):
     custom_guid: Optional[str]
     description: Optional[str]
 
+class PolicyResponseDTO(PolicyResponse, base.DTO):
+    fees: Optional[list[fee.PolicyLevelFeeResponseDTO]]
 
 class PatchPolicyDTO(NewPolicyDTO):
     # same as NewPolicyDTO but add defaults and validation

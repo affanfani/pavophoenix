@@ -1,15 +1,15 @@
 import os
 
-from aws_lambda_powertools import Logger, Metrics, Tracer
+from aws_lambda_powertools import Metrics, Tracer
 from fastapi import APIRouter  # , Depends, HTTPException
 
 from ..models import quote as qt, application as app
 
-from app.utils import io
+from app.utils import io, logging
 
 router = APIRouter()
 
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 metrics = Metrics()
 
 

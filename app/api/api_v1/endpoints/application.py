@@ -6,22 +6,22 @@ from fastapi import APIRouter, HTTPException, Depends, Query, Body
 from fastapi.params import Body
 from fastapi.security import HTTPBearer
 from typing import Optional
-from aws_lambda_powertools import Metrics, Logger, Tracer
+from aws_lambda_powertools import Metrics, Tracer
 
 from app.api.api_v1.models.systems.fp import NotFoundError
 
 from .bodydata.request.application import ApplicationRequest
 
-from ..models import application as app, quote as qt, quote_parameters as qp, policy as pol
+from ..models import application as app, quote as qt, quote_parameters as qp, policy as pol, fee as fee
 from ..models.finance_agreement import FinanceAgreement
-from app.utils import io
+from app.utils import io, logging
 
 
 # Initializing Bearer scheme
 security = HTTPBearer()
 
 # Set up logger
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 metrics = Metrics()
 
 router = APIRouter()
@@ -29,11 +29,15 @@ router = APIRouter()
 
 @router.post("/")
 async def post_application(
-    application: app.NewApplicationDTO = Body(...),
-) -> app.ApplicationResponseDTO:
+    application: app.NewApplication = Body(...),
+) -> app.ApplicationResponse:
     start_time = time.time()
 
-    response_with_capital_first = await help_post_application(application, start_time)
+    new_application = await convert_new_application(application)
+
+    response_with_capital_first = await help_post_application(new_application, start_time)
+    
+    logger.info(f"Post Application Response: {response_with_capital_first}")
     return response_with_capital_first
 
 
@@ -45,7 +49,6 @@ async def post_application_raw(
 
     response_with_capital_first = await help_post_application(application, start_time)
     return response_with_capital_first
-
 
 async def help_post_application(
     application: app.NewApplicationDTO,
@@ -113,6 +116,8 @@ async def help_post_application(
         logger.info("Created response object:")
         logger.info(response)
 
+        response = await convert_application_response(response)
+
         response = app.order_application_dto_quotes_by_provider_capital(
             response
         )
@@ -124,13 +129,15 @@ async def help_post_application(
 
 @router.patch("/")
 async def patch_application(
-    application: app.PatchApplicationDTO = Body(...),
-) -> app.ApplicationResponseDTO:
+    application: app.PatchApplication = Body(...),
+) -> app.ApplicationResponse:
     start_time = time.time()
 
     await check_patch_application(application)
 
-    response = await help_patch_application(application, start_time)
+    patch_application = await convert_patch_application(application)
+
+    response = await help_patch_application(patch_application, start_time)
     return response
 
 async def check_patch_application(application):
@@ -174,6 +181,8 @@ async def help_patch_application(
     elapsed_time = time.time() - start_time
     logger.info(f"Endpoint took {elapsed_time} seconds to process the request.")
 
+    response = await convert_application_response(response)
+
     return response
 
 @router.get("/{uid}")
@@ -191,6 +200,9 @@ async def get_application(
     print("data_only: ", data_only)
     
     response = await help_get_application(application, data_only)
+
+    response = await convert_application_response(response)
+
     return response
 
 
@@ -327,4 +339,149 @@ async def create_endorsement_response(new_endorsement):
     response = await app.Application.from_uid(new_endorsement.uid)
     delattr(response, "quotes")
         
+    return response
+
+async def convert_new_application(application) -> app.NewApplicationDTO:
+    # Convert the policy fees
+    if hasattr(application, "policies"):
+        for policy in application.policies:
+            if hasattr(policy, "fees"):
+                policy.fees = await convert_fees(policy.fees)
+
+    if hasattr(application, "intermediaries"):
+        if application.intermediaries is None:
+            application.intermediaries = []
+
+    logger.info("Converted new application object:")
+    logger.info(application)
+
+    attributes = {
+        "partner_uid": application.partner_uid,
+        "agency_uid": application.agency_uid,
+        "type": application.type,
+        "insured": application.insured,
+        "carrier": application.carrier if hasattr(application, "carrier") else None,
+        "policies": application.policies,
+        "fees": application.fees,
+        "broker_signature_email": application.broker_signature_email if hasattr(application, "broker_signature_email") else None,
+        "custom_guid": application.custom_guid if hasattr(application, "custom_guid") else None,
+    }
+
+    if hasattr(application, "intermediaries") and application.intermediaries is not None:
+        attributes["intermediaries"] = application.intermediaries
+
+    if hasattr(application, "insured_signature_email") and application.insured_signature_email is not None:
+        attributes["insured_signature_email"] = application.insured_signature_email
+    
+    return app.NewApplicationDTO(**attributes)
+
+async def convert_patch_application(application) -> app.PatchApplicationDTO:
+    # Convert the policy fees
+    if hasattr(application, "policies"):
+        for policy in application.policies:
+            if hasattr(policy, "fees"):
+                policy.fees = await convert_fees(policy.fees)
+
+    if hasattr(application, "intermediaries"):
+        if application.intermediaries is None:
+            application.intermediaries = []
+
+    logger.info("Converted new application object:")
+    logger.info(application)
+
+    attributes = {
+        "uid": application.uid,
+        "agency_uid": application.agency_uid,
+        "insured": application.insured,
+        "carrier": application.carrier if hasattr(application, "carrier") else None,
+        "policies": application.policies,
+        "fees": application.fees,
+        "broker_signature_email": application.broker_signature_email if hasattr(application, "broker_signature_email") else None,
+        "custom_guid": application.custom_guid if hasattr(application, "custom_guid") else None,
+    }
+
+    if hasattr(application, "intermediaries") and application.intermediaries is not None:
+        attributes["intermediaries"] = application.intermediaries
+    
+    if hasattr(application, "insured_signature_email") and application.insured_signature_email is not None:
+        attributes["insured_signature_email"] = application.insured_signature_email
+
+    if hasattr(application, "abandoned") and application.abandoned is not None:
+        attributes["abandoned"] = application.abandoned
+    
+    return app.PatchApplicationDTO(**attributes)
+
+async def convert_fees(fees, reverse=False):
+    logger.info(f"Converting fees: {fees}")
+    logger.info(f"Reverse: {reverse}")
+    if reverse:
+        logger.info("Reversing fees")
+        new_fees = {}
+        for fee_item in fees:
+            if fee_item.type == "Tax or Stamp Fee":
+                new_fees["tax_stamp_fee"] =  {"amount": fee_item.amount}
+            if fee_item.type == "Policy Fee":
+                new_fees["policy_fee"] = {"amount": fee_item.amount}
+            if fee_item.type == "Broker Fee":
+                new_fees["broker_fee"] = {"amount": fee_item.amount}
+    else:
+        new_fees = []
+        if hasattr(fees, "tax_stamp_fee"):
+            new_fees.append(
+                fee.PolicyLevelFeeRequestDTO(
+                    type="Tax or Stamp Fee",
+                    amount=fees.tax_stamp_fee.amount
+                ))
+        if hasattr(fees, "policy_fee"):
+            new_fees.append(
+                fee.PolicyLevelFeeRequestDTO(
+                    type="Policy Fee",
+                    amount=fees.policy_fee.amount
+                ))
+        if hasattr(fees, "broker_fee"):
+            new_fees.append(
+                fee.PolicyLevelFeeRequestDTO(
+                    type="Broker Fee",
+                    amount=fees.broker_fee.amount
+                ))
+
+    return new_fees
+
+async def convert_application_response(response) -> app.ApplicationResponseDTO:
+    
+    logger.info("Converting application response object")
+
+    converted_policies = []
+    if hasattr(response, "policies"):
+        for policy in response.policies:
+            if hasattr(policy, "fees"):
+                policy.fees = await convert_fees(policy.fees, True)
+            converted_policies.append(policy)
+    
+    response.policies = converted_policies
+    logger.info(f"Converted policies: {response.policies}")
+
+    attributes = {
+        "uid": response.uid,
+        "partner_uid": response.partner_uid,
+        "agency_uid": response.agency_uid,
+        "type": response.type,
+        "insured": response.insured,
+        "carrier": response.carrier,
+        "policies": response.policies,
+        "fees": response.fees,
+        "broker_signature_email": response.broker_signature_email,
+        "insured_signature_email": response.insured_signature_email,
+        "custom_guid": response.custom_guid,
+        "quotes": response.quotes,
+    }
+
+    if hasattr(response, "intermediaries") and response.intermediaries is not None:
+        attributes["intermediaries"] = response.intermediaries
+
+    logger.info(f"Converted attributes: {attributes}")
+
+    response = app.ApplicationResponseDTO(**attributes)
+    
+    logger.info(f"Converted application response object: {response}")
     return response

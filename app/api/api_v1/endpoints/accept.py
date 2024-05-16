@@ -6,11 +6,9 @@ from fastapi.responses import Response, JSONResponse
 from ..models import quote as qt
 from ..models.systems import testing
 
-from aws_lambda_powertools.logging import Logger
+from app.utils import signature, logging
 
-from app.utils import signature
-
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 
 router = APIRouter()
 

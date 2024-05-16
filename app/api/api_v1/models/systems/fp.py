@@ -9,8 +9,8 @@ from pydantic import PrivateAttr
 from lxml import etree
 from zeep import xsd, helpers, Plugin, AsyncClient
 from psycopg.rows import dict_row
-from app.utils import db, params
-from aws_lambda_powertools import Metrics, Logger, Tracer
+from app.utils import db, params, logging
+from aws_lambda_powertools import Metrics, Tracer
 
 from .. import (
     base,
@@ -21,7 +21,7 @@ from .. import (
 )
 
 # Set up logger
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 metrics = Metrics()
 
 # bandaid = True sets Capital to the production environment, even in pre-prod
@@ -594,6 +594,7 @@ class PolicyDTO(base.XMLBase):
             amount = p.get_fee(v)
             if amount is not None:
                 d[k] = amount
+
         # NOTE add entities
         entities = await cls.get_entities(obj, policy_uid)
         d.update(**entities)
@@ -832,6 +833,7 @@ class QuoteDTO(base.XMLBase):
             and "QuoteNumber" in obj.external_identifiers
         ):
             d["QuoteNumber"] = obj.external_identifiers["QuoteNumber"]
+        
         # NOTE currently none of these are implemented
         # but they're all possible now! 🎉
         fee_types = {
@@ -842,6 +844,7 @@ class QuoteDTO(base.XMLBase):
             amount = obj.parent.get_fee(v)
             if amount is not None:
                 d[k] = amount
+        
         return cls(**d)
 
     def get_policy(self, policy_uid: str) -> Optional[PolicyDTO]:
@@ -1132,12 +1135,13 @@ class Connector:
                 "finance_charge": incoming.FinanceCharge,
                 "effective_apr": incoming.EffectiveAPR,
             }
-            
+
             if q.parent.fees:
                 updates["fees"] = [
                     fee.ApplicationLevelFeeQuote.from_fee(fee_amount)
                     for fee_amount in q.parent.fees
                 ]
+
             q.quote_terms = qt.QuoteTerms(**updates)
             if self.data.quote_response.RedirectURL:
                 # Replace "default.aspx" with "quote/FinanceAgreement.aspx" in the RedirectURL:

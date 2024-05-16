@@ -3,21 +3,21 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from mangum import Mangum
-from aws_lambda_powertools import Metrics, Logger, Tracer
+from aws_lambda_powertools import Metrics, Tracer
 
 from .api.api_v1.middleware.logging import DBLoggerMiddleware
 
 from .api.api_v1.api import router_secured as api_router_secured
 from .api.api_v1.api import router_public as api_router_public
 from .api.api_v1.webhook import router_public as webhook_router_public
-from .utils import params
+from .utils import params, logging
 
 from dotenv import load_dotenv
 
 load_dotenv()
 
 # Set up logger
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 metrics = Metrics()
 
 app = FastAPI(

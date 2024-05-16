@@ -5,10 +5,9 @@ from typing import Iterable, Optional
 from psycopg import sql
 from psycopg_pool import AsyncConnectionPool
 
-from app.utils import params
-from aws_lambda_powertools import Logger
+from app.utils import params, logging
 
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 
 
 class DatabaseUtil:
@@ -84,6 +83,7 @@ class DatabaseUtil:
     ) -> sql.Composed:
         try:
             fields = list(fields)
+            logger.info(f"Fields: {fields}")
         except:
             raise TypeError("fields cannot be coerced to a list")
 
@@ -91,6 +91,7 @@ class DatabaseUtil:
         sql_values = sql.SQL(", ").join(
             [sql.Placeholder(name=field) for field in fields]
         )
+        logger.info(f"SQL Fields: {sql_values}")
         returning_clause = (
             sql.SQL("")
             if returning is None
