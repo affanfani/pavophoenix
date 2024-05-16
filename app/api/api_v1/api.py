@@ -1,5 +1,7 @@
-from fastapi import APIRouter, FastAPI, Depends
+from fastapi import FastAPI, Depends
 from .middleware.oauth import OAuthMiddleware
+
+from .api_router import APIRouter, RouterWrapper
 
 from .endpoints.oauth import token
 
@@ -25,6 +27,7 @@ def is_authenticated(authenticated: dict = Depends(oauth_middleware)):
 # Below routes are all publicly accessible without OAuth Bearer token authentication
 # ==================================================================================
 router_public = APIRouter()
+wrapper_public = RouterWrapper(router_public)
 
 # OAuth2 endpoints
 router_public.include_router(token.router, prefix="/oauth/token", tags=["Authorization"])
@@ -32,6 +35,7 @@ router_public.include_router(token.router, prefix="/oauth/token", tags=["Authori
 # Below routes are all protected by OAuth2 Bearer token
 # =====================================================
 router_secured = APIRouter(dependencies=[Depends(is_authenticated)])
+wrapper_secured = RouterWrapper(router_secured)
 router_secured.include_router(heartbeat.router, prefix="/heartbeat", tags=["Heartbeat"])
 router_secured.include_router(hello.router, prefix="/hello", tags=["Greeting"])
 router_secured.include_router(application.router, prefix="/application", tags=["Application"])

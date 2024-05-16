@@ -6,6 +6,7 @@ from ..models.systems import fp_settings
 router = APIRouter()
 
 @router.post("/")
+@router.post("")
 async def post_agency(
     agency: agcy.NewAgencyDTO,
 ) -> agcy.AgencyResponseDTO:

@@ -18,6 +18,7 @@ from app.utils.strings import verify_hashed_string, generate_token
 router = APIRouter()
 
 @router.post("/")
+@router.post("")
 async def token(
     request: TokenRequest = None,
     client_id: str = Form(None),
@@ -87,6 +88,7 @@ async def token(
     
 
 @router.post("/refresh")
+@router.post("/refresh/")
 async def refresh_token(
     request: RefreshTokenRequest,
 ):

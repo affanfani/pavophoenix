@@ -14,6 +14,7 @@ metrics = Metrics()
 
 
 @router.post("/", include_in_schema=False)
+@router.post("", include_in_schema=False)
 async def get_quote_by_post(
     uid_dict: dict[str, str],
     # NOTE this is only a POST request because it includes the UID in the request body.
@@ -43,6 +44,7 @@ async def get_quote_by_post(
 
 
 @router.get("/{uid}")
+@router.get("/{uid}/")
 async def get_quote(
     uid: str,
 ) -> qt.QuoteResponseDTO:
@@ -66,6 +68,7 @@ async def get_quote(
 
 # Get quotes by application uuid.
 @router.get("/application/{uid}")
+@router.get("/application/{uid}/")
 async def get_quotes_by_application_uid(
     uid: str,
 ) -> object:

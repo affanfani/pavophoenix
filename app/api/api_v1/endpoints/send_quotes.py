@@ -23,6 +23,7 @@ class SendQuotesData(base.PavoBase):
 
 # Get quotes by application UID then send email to insured.
 @router.post("/{uid}")
+@router.post("/{uid}/")
 async def send_quotes_for_application(
     uid: str,
     data: SendQuotesData = Body(...),

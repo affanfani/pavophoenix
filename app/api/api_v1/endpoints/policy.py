@@ -14,6 +14,7 @@ router = APIRouter()
 
 
 @router.patch("/", include_in_schema=False)
+@router.patch("", include_in_schema=False)
 async def patch_policy_no_path_parameters(
     policy: pol.PatchPolicyDTO,
 ) -> pol.PolicyResponseDTO:
@@ -44,6 +45,7 @@ async def patch_policy_no_path_parameters(
 # generally, other PATCH requests are done by the embed and should be scoped to the entire application.
 # however, policy bind requests may be outside the embed and, if so, should be scoped to the policy.
 @router.patch("/{uid}")
+@router.patch("/{uid}/")
 async def patch_policy(
     uid: str,
     policy: pol.PatchPolicyDTO,

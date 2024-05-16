@@ -14,6 +14,7 @@ router = APIRouter()
 
 
 @router.post("/", include_in_schema=False)
+@router.post("", include_in_schema=False)
 async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
     """
     Workaround for Dais not yet supporting path parameters.
@@ -53,6 +54,7 @@ async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
 
 
 @router.post("/{uid}")
+@router.post("/{uid}/")
 async def accept_offer(
     uid: str,
 ):
