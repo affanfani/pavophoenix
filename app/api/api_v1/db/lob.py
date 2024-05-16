@@ -8,8 +8,8 @@ async def ensure_existing_lob_and_retrieve_uid(lob: str) -> str:
     async with dbUtil.pool.connection() as connection:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
-                "select * from reference.lob where lob_name = %(lob_name)s",
-                {"lob_name": lob},
+                "select * from reference.lob where lob_uid = %(lob_uid)s",
+                {"lob_uid": lob},
             )
             properties = await cursor.fetchone()
             if not properties:
