@@ -548,9 +548,6 @@ class PolicyDTO(base.XMLBase):
                 p.lob_uid, obj.parameters.provider_short_name
             ),
             "GrossPremium": p.premium,
-            "PolicyFee": p.fees.policy_fee.amount,
-            "TaxStampFee": p.fees.tax_stamp_fee.amount,
-            "BrokerFee": p.fees.broker_fee.amount,
         }
         # NOTE all of these should be populated
         # not just officially (via SkipValue)
@@ -585,7 +582,19 @@ class PolicyDTO(base.XMLBase):
                 f"policy '{policy_uid}' is missing these fields, "
                 f"with no default: {json.dumps(missing, indent=4)}"
             )
-        
+        # NOTE currently only the first 2 of these are implemented
+        # but they're all possible now! 🎉
+        fee_types = {
+            "PolicyFee": fee.PolicyLevelFeeType.POLICY_FEE,
+            "TaxStampFee": fee.PolicyLevelFeeType.TAX_STAMP_FEE,
+            "BrokerFee": fee.PolicyLevelFeeType.BROKER_FEE,
+            "InspectionFee": fee.PolicyLevelFeeType.INSPECTION_FEE,
+        }
+        for k, v in fee_types.items():
+            amount = p.get_fee(v)
+            if amount is not None:
+                d[k] = amount
+
         # NOTE add entities
         entities = await cls.get_entities(obj, policy_uid)
         d.update(**entities)
@@ -817,8 +826,6 @@ class QuoteDTO(base.XMLBase):
             "Insured": await insured_class.from_insured(obj.parent.insured),
             "ReferenceNumber": obj.uid,
             "Policies": ArrayOfPolicyDTO(Policy=policies),
-            "TaxStampFee": obj.parent.fees.tax_stamp_fee.amount,
-            "PolicyFee": obj.parent.fees.policy_fee.amount,
         }
         if (
             obj.external_identifiers
@@ -826,6 +833,17 @@ class QuoteDTO(base.XMLBase):
             and "QuoteNumber" in obj.external_identifiers
         ):
             d["QuoteNumber"] = obj.external_identifiers["QuoteNumber"]
+        
+        # NOTE currently none of these are implemented
+        # but they're all possible now! 🎉
+        fee_types = {
+            "TaxStampFee": fee.ApplicationLevelFeeType.SETUP_FEE,
+            "PolicyFee": fee.ApplicationLevelFeeType.DOC_STAMP_FEE,
+        }
+        for k, v in fee_types.items():
+            amount = obj.parent.get_fee(v)
+            if amount is not None:
+                d[k] = amount
         
         return cls(**d)
 
@@ -1117,7 +1135,13 @@ class Connector:
                 "finance_charge": incoming.FinanceCharge,
                 "effective_apr": incoming.EffectiveAPR,
             }
-            
+
+            if q.parent.fees:
+                updates["fees"] = [
+                    fee.ApplicationLevelFeeQuote.from_fee(fee_amount)
+                    for fee_amount in q.parent.fees
+                ]
+
             q.quote_terms = qt.QuoteTerms(**updates)
             if self.data.quote_response.RedirectURL:
                 # Replace "default.aspx" with "quote/FinanceAgreement.aspx" in the RedirectURL:
