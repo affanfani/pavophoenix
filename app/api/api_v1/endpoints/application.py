@@ -482,6 +482,9 @@ async def convert_application_response(response) -> app.ApplicationResponseDTO:
         "quotes": response.quotes,
     }
 
+    if hasattr(response, "agreementStatus") and response.agreementStatus is not None:
+        attributes["agreementStatus"] = response.agreementStatus
+
     if hasattr(response, "intermediaries") and response.intermediaries is not None:
         attributes["intermediaries"] = response.intermediaries
 
