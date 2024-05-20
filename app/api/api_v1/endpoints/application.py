@@ -343,6 +343,8 @@ def create_response(new_application):
 
 async def create_endorsement_response(new_endorsement):
     response = await app.Application.from_uid(new_endorsement.uid)
+    for policy in response.policies:
+        policy.fees = await convert_fees(policy.fees, True)
     delattr(response, "quotes")
         
     return response
@@ -429,11 +431,11 @@ async def convert_fees(fees, reverse=False):
         new_fees = {}
         for fee_item in fees:
             if fee_item.type == "Tax or Stamp Fee":
-                new_fees["tax_stamp_fee"] =  {"amount": fee_item.amount}
+                new_fees["taxStampFee"] =  {"amount": fee_item.amount}
             if fee_item.type == "Policy Fee":
-                new_fees["policy_fee"] = {"amount": fee_item.amount}
+                new_fees["policyFee"] = {"amount": fee_item.amount}
             if fee_item.type == "Broker Fee":
-                new_fees["broker_fee"] = {"amount": fee_item.amount}
+                new_fees["brokerFee"] = {"amount": fee_item.amount}
     else:
         new_fees = []
         if hasattr(fees, "tax_stamp_fee"):
