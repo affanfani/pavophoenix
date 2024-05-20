@@ -365,13 +365,17 @@ async def convert_new_application(application) -> app.NewApplicationDTO:
         "partner_uid": application.partner_uid,
         "agency_uid": application.agency_uid,
         "type": application.type,
-        "insured": application.insured,
+        "insured": application.insured if hasattr(application, "insured") else None,
         "carrier": application.carrier if hasattr(application, "carrier") else None,
         "policies": application.policies,
         "fees": application.fees,
+        "is_endorsement": application.is_endorsement if hasattr(application, "is_endorsement") else False,
         "broker_signature_email": application.broker_signature_email if hasattr(application, "broker_signature_email") else None,
         "custom_guid": application.custom_guid if hasattr(application, "custom_guid") else None,
     }
+
+    if hasattr(application, "uid") and application.uid is not None:
+        attributes["uid"] = application.uid
 
     if hasattr(application, "intermediaries") and application.intermediaries is not None:
         attributes["intermediaries"] = application.intermediaries
