@@ -403,7 +403,7 @@ class Policy(BasePolicy):
         self.get_record() will also include application_uid and lob_uid;
         if your dictionary includes that, Policy.from_record() will add it to the object.
         """
-        translations = {"policy_uid": "uid", "lob_name": "lob"}
+        translations = {"policy_uid": "uid", "lob_uid": "lob"}
         d = {translations.get(k, k): v for k, v in record.items()}
         carrier_uid = d.pop("carrier_uid")
         if carrier_uid:
@@ -448,7 +448,7 @@ class Policy(BasePolicy):
         self.get_record() will also include application_uid and lob_uid;
         if your dictionary includes that, self.update_from_record() will add it to the object.
         """
-        translations = {"policy_uid": "uid", "lob_name": "lob"}
+        translations = {"policy_uid": "uid", "lob_uid": "lob"}
         d = {translations.get(k, k): v for k, v in record.items()}
         carrier_uid = d.pop("carrier_uid")
         if carrier_uid:
@@ -498,7 +498,7 @@ class Policy(BasePolicy):
 
                     await cursor.execute(
                         """
-                        select p.*, l.lob_name
+                        select p.*, l.lob_uid
                         from funnel.policy p
                             left join reference.lob l
                                 on p.lob_uid = l.lob_uid
@@ -510,7 +510,7 @@ class Policy(BasePolicy):
 
                 await cursor.execute(
                     """
-                    select p.*, l.lob_name
+                    select p.*, l.lob_uid
                     from funnel.policy p
                         left join reference.lob l
                             on p.lob_uid = l.lob_uid
@@ -523,7 +523,7 @@ class Policy(BasePolicy):
     def to_record(self) -> dict[str, Any]:
         """Create a dictionary shaped like a database record out of this object."""
         record = dict(self)
-        for k, v in {"policy_uid": "uid", "lob_name": "lob"}.items():
+        for k, v in {"policy_uid": "uid", "lob_uid": "lob"}.items():
             record[k] = record.pop(v)
         if record["carrier"] is not None:
             record["carrier_uid"] = record.pop("carrier").uid
@@ -594,7 +594,7 @@ async def get_policy_records(application_uid: str) -> list[dict[str, Any]]:
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 """
-                select pol.*, lob.lob_name 
+                select pol.*, lob.lob_uid 
                 from funnel.policy as pol
                 left join reference.lob as lob
                     on pol.lob_uid = lob.lob_uid
