@@ -17,19 +17,23 @@ class SQSMessageSender:
             # queue_url = self.sqs_client.get_queue_url(QueueName=queue_name)["QueueUrl"]
             # print(f"queue url {queue_url}")
             # Prepare the message parameters
-            if os.environ.get("ENV") == "prod":
-                logger.info("prod env")
-                ACCOUNT_ID = "090120836790"
-                logger.info(f"ACCOUNT_ID prod {ACCOUNT_ID}")
-            elif os.environ.get("ENV") == "dev":
-                logger.info("dev env")
-                ACCOUNT_ID = "318108814388"
-                logger.info(f"ACCOUNT_ID dev {ACCOUNT_ID}")
-            else:
-                print("[ERROR] Invalid environment variable")
+            environment = os.environ.get("ENV")
 
-            SQS_QUEUE_URL = f"https://sqs.us-east-1.amazonaws.com/{ACCOUNT_ID}/{os.environ.get('ENV')}-phoenix-email-sqs"
-            logger.info(f"Send Quotes SQS_QUEUE_URL for {os.environ.get('ENV')} env -{SQS_QUEUE_URL}")
+            account_ids = {
+                    "prod": "090120836790",
+                    "dev": "318108814388"
+            }
+
+            if environment in account_ids:
+                account_id = account_ids[environment]
+                logger.info(f"{environment} env")
+                logger.info(f"ACCOUNT_ID {environment} {account_id}")
+            else:
+                logger.error("[ERROR] Invalid environment variable")
+                raise ValueError("Invalid environment setting")
+
+            SQS_QUEUE_URL = f"https://sqs.us-east-1.amazonaws.com/{account_id}/{environment}-phoenix-email-sqs"
+            logger.info(f"Send Quotes SQS_QUEUE_URL for {environment} env -{SQS_QUEUE_URL}")
 
             response = self.sqs_client.send_message(
                 QueueUrl=SQS_QUEUE_URL,
@@ -40,7 +44,7 @@ class SQSMessageSender:
             return response["MessageId"]
 
         except Exception as e:
-            logger.error("An error occurred: %s", e)
+            logger.error(f"An error occurred: {e}")
             return None
 
 
