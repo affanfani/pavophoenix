@@ -16,6 +16,15 @@ class PolicyLevelFeeType(str, Enum):
     INSPECTION_FEE = "Inspection Fee"
 
 
+class Fee(base.DTO):
+    amount: decimal.Decimal
+    financed: Optional[bool]
+
+class PolicyFeesDTO(base.DTO):
+    tax_stamp_fee: Optional[Fee] = Fee(amount=0)
+    policy_fee: Optional[Fee] = Fee(amount=0)
+    broker_fee: Optional[Fee] = Fee(amount=0)
+
 class PolicyLevelFee(base.PavoBase):
     type: PolicyLevelFeeType
     amount: Optional[decimal.Decimal]

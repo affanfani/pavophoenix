@@ -6,16 +6,15 @@ from fastapi.responses import Response, JSONResponse
 from ..models import quote as qt
 from ..models.systems import testing
 
-from aws_lambda_powertools.logging import Logger
+from app.utils import signature, logging
 
-from app.utils import signature
-
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 
 router = APIRouter()
 
 
 @router.post("/", include_in_schema=False)
+@router.post("", include_in_schema=False)
 async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
     """
     Workaround for Dais not yet supporting path parameters.
@@ -27,7 +26,7 @@ async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
     uid = uid_dict["uid"]
     insured_state_code = await qt.get_insured_state_code(uid)
     agency_name = await qt.get_agency(uid)
-    logger.info("Insured state code for signature:", insured_state_code)
+    logger.info(f"Insured state code for signature: {insured_state_code}")
     # Throw error if no state code found.
     if insured_state_code is None:
         raise HTTPException(
@@ -55,12 +54,13 @@ async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
 
 
 @router.post("/{uid}")
+@router.post("/{uid}/")
 async def accept_offer(
     uid: str,
 ):
 
     insured_state_code = await qt.get_insured_state_code(uid)
-    logger.info("Insured state code for signature:", insured_state_code)
+    logger.info(f"Insured state code for signature: {insured_state_code}")
 
     # Throw error if no state code found.
     if insured_state_code is None:

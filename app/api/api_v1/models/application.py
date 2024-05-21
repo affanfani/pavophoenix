@@ -25,8 +25,7 @@ from ..models.finance_agreement import FinanceAgreement
 # NOTE originally had a BaseApplication
 # but everything changed from one subclass to the next
 
-
-class NewApplicationDTO(base.DTO):
+class NewApplication(base.DTO):
     # currently call calls come from Dais
     # in the near future, all calls will come from partners
     # long-term, some may not; so partner_uid is optional.
@@ -39,7 +38,7 @@ class NewApplicationDTO(base.DTO):
     insured: Optional[insd.InsuredRequestDTO]
     carrier: Optional[carr.CarrierRequestDTO]
     intermediaries: Optional[list[inty.NumberedIntermediaryRequestDTO]]
-    policies: list[pol.NewPolicyDTO]
+    policies: list[pol.NewPolicy]
     fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
     broker_signature_email: Optional[str]
     insured_signature_email: Optional[str]
@@ -47,6 +46,11 @@ class NewApplicationDTO(base.DTO):
 
     @validator("intermediaries")
     def validate_intermediary_numbering(cls, v):
+        if v is None:
+            return v
+        if not v:
+            return v
+        
         return check_intermediary_numbering(v)
     
     @validator("broker_signature_email")
@@ -56,6 +60,10 @@ class NewApplicationDTO(base.DTO):
     @validator("insured_signature_email")
     def validate_insured_signature_email(cls, v):
         return check_email(v, "insured_signature_email")
+
+class NewApplicationDTO(NewApplication, base.DTO):
+    policies: list[pol.NewPolicyDTO]
+    fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
     
 class NewEndorsementDTO(base.DTO):
     # currently call calls come from Dais
@@ -71,13 +79,13 @@ class NewEndorsementDTO(base.DTO):
     custom_guid: Optional[str]
 
 
-class PatchApplicationDTO(base.DTO):
+class PatchApplication(base.DTO):
     uid: str
     agency_uid: str
     insured: Optional[insd.InsuredRequestDTO]
     carrier: Optional[carr.PatchCarrierDTO]
     intermediaries: Optional[list[inty.PatchIntermediaryDTO]]
-    policies: Optional[list[pol.NewPolicyDTO]]
+    policies: Optional[list[pol.NewPolicy]]
     abandoned: Optional[bool]
     fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
     broker_signature_email: Optional[str]
@@ -86,6 +94,11 @@ class PatchApplicationDTO(base.DTO):
 
     @validator("intermediaries")
     def validate_intermediary_numbering(cls, v):
+        if v is None:
+            return v
+        if not v:
+            return v
+        
         return check_intermediary_numbering(v)
     
     @validator("broker_signature_email")
@@ -99,9 +112,13 @@ class PatchApplicationDTO(base.DTO):
     def add_uid(self, uid: str):
         self.uid = uid
         return
+    
+class PatchApplicationDTO(PatchApplication, base.DTO):
+    policies: Optional[list[pol.NewPolicyDTO]]
+    fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
 
 
-class ApplicationResponseDTO(base.DTO):
+class ApplicationResponse(base.DTO):
     uid: Optional[str]
     partner_uid: Optional[str]
     agency_uid: Optional[str]
@@ -111,7 +128,7 @@ class ApplicationResponseDTO(base.DTO):
     insured: Optional[insd.InsuredResponseDTO]
     carrier: Optional[carr.CarrierResponseDTO]
     intermediaries: Optional[list[inty.NumberedIntermediaryResponseDTO]]
-    policies: Optional[list[pol.PolicyResponseDTO]]
+    policies: Optional[list[pol.PolicyResponse]]
     fees: Optional[list[fee.ApplicationLevelFeeResponseDTO]]
     broker_signature_email: Optional[str]
     insured_signature_email: Optional[str]
@@ -120,6 +137,9 @@ class ApplicationResponseDTO(base.DTO):
     abandoned: Optional[bool]
     custom_guid: Optional[str]
 
+class ApplicationResponseDTO(ApplicationResponse, base.DTO):
+    policies: Optional[list[pol.PolicyResponseDTO]]
+    fees: Optional[list[fee.ApplicationLevelFeeResponseDTO]]
 
 class Application(base.PavoBase):
     # TODO!! validate somewhere that every policy has a carrier
@@ -623,6 +643,7 @@ class Application(base.PavoBase):
                         ) as pol on app.application_uid = pol.application_uid
                         where app.agency_uid = %s
                         and (pol.is_endorsement = false or pol.is_endorsement IS NULL)
+                        and pol.policy_uid IS NOT NULL
                         group by app.application_uid, car.carrier_name, ins.insured_name, pro.provider_name, fa.status   
                         ORDER BY app.created_at DESC
                         """

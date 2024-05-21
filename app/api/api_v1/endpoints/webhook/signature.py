@@ -8,10 +8,10 @@ from fastapi.responses import Response
 from ...models.finance_agreement import FinanceAgreement, FinanceAgreementEsignStatus
 from ...models.application import Application
 
-from aws_lambda_powertools import Logger
+from app.utils import logging
 
 # Set up logger
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 
 router = APIRouter()
 

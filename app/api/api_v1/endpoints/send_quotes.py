@@ -1,6 +1,5 @@
 # Endpoint that sends all quotes by application uid to the insured.
 import os
-from aws_lambda_powertools import Logger
 
 from fastapi import APIRouter, Body  # , Depends, HTTPException
 from fastapi.responses import HTMLResponse
@@ -12,8 +11,9 @@ from ..models import quote as qt, base
 
 from app.utils.email.email import generate_email_content
 from app.utils.email_queue import SQSMessageSender
+from app.utils import logging
 
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 
 router = APIRouter()
 
@@ -23,6 +23,7 @@ class SendQuotesData(base.PavoBase):
 
 # Get quotes by application UID then send email to insured.
 @router.post("/{uid}")
+@router.post("/{uid}/")
 async def send_quotes_for_application(
     uid: str,
     data: SendQuotesData = Body(...),
@@ -49,7 +50,7 @@ async def send_quotes_for_application(
         "body_text": email_html,
     }
 
-    logger.info("Message body:", message_body)
+    logger.info(f"Message body: {message_body}")
 
     # Message attributes
     message_attributes = {
@@ -61,7 +62,7 @@ async def send_quotes_for_application(
     message_id = sqs_sender.send_message(queue_name, message_body, message_attributes)
 
     if message_id:
-        logger.info("Message sent successfully. Message ID:", message_id)
+        logger.info(f"Message sent successfully. Message ID: {message_id}")
     else:
         logger.error("Failed to send message.")
 

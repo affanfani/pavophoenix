@@ -8,14 +8,13 @@ from ksuid import KsuidMs
 from psycopg.rows import dict_row
 from aws_lambda_powertools import (
     Metrics,
-    Logger,
 )  # used in commented code for debugging
 
-from app.utils import db
+from app.utils import db, logging
 from . import base
 
 # Set up logger
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 metrics = Metrics()
 
 

@@ -8,10 +8,12 @@ from pydantic import BaseModel
 from lxml import etree
 from zeep import Plugin
 from zeep.xsd import SkipValue
-from aws_lambda_powertools import Metrics, Logger, Tracer
+from aws_lambda_powertools import Metrics, Tracer
+
+from app.utils import logging
 
 # Set up logger
-logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 metrics = Metrics()
 
 
