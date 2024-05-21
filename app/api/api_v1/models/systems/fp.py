@@ -545,7 +545,7 @@ class PolicyDTO(base.XMLBase):
                 obj.parameters.provider_short_name,
             ),
             "CoverageType": await cls.get_lob_alias(
-                p.lob_uid, obj.parameters.provider_short_name
+                p.lob, obj.parameters.provider_short_name
             ),
             "GrossPremium": p.premium,
         }
@@ -641,12 +641,13 @@ class PolicyDTO(base.XMLBase):
         else:
             if p.intermediaries:
                 for i in range(1, len(p.intermediaries) + 1):
-                    entities.append(
-                        await cls.get_classes()["Intermediary"].from_uid(
-                            p.get_intermediary(i).uid,
-                            obj.parameters.provider_short_name,
+                    if p.get_intermediary(i).uid not in ("0", "1"):
+                        entities.append(
+                            await cls.get_classes()["Intermediary"].from_uid(
+                                p.get_intermediary(i).uid,
+                                obj.parameters.provider_short_name
+                            )
                         )
-                    )
         return dict(zip(entity_names[: len(entities)], entities))
 
     @classmethod
