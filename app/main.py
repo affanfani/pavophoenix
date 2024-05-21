@@ -29,6 +29,7 @@ logger.info("FastAPI app initialized")
 
 origins = [
     "*",
+    "https://d12nqouadwsnz9.cloudfront.net",
     "http://localhost:5173",  # Your frontend's origin
 ]
 

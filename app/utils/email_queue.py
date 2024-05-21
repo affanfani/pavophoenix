@@ -17,8 +17,27 @@ class SQSMessageSender:
             # queue_url = self.sqs_client.get_queue_url(QueueName=queue_name)["QueueUrl"]
             # print(f"queue url {queue_url}")
             # Prepare the message parameters
+            if os.environ.get("ENV") == "prod":
+                logger.info("prod env")
+                ACCOUNT_ID = "090120836790"
+                logger.info(f"ACCOUNT_ID prod {ACCOUNT_ID}")
+            elif os.environ.get("ENV") == "dev":
+                logger.info("dev env")
+                ACCOUNT_ID = "318108814388"
+                logger.info(f"ACCOUNT_ID dev {ACCOUNT_ID}")
+            else:
+                print("[ERROR] Invalid environment variable")
+
+            if os.environ.get("ENV") == "prod":
+                logger.info("Temp fix to use the dev sqs queue for prod")
+                SQS_QUEUE_URL = "https://sqs.us-east-1.amazonaws.com/318108814388/dev-phoenix-email-sqs"
+            else:
+                SQS_QUEUE_URL = f"https://sqs.us-east-1.amazonaws.com/{ACCOUNT_ID}/{os.environ.get('ENV')}-phoenix-email-sqs"
+
+            logger.info(f"Send Quotes SQS_QUEUE_URL for {os.environ.get('ENV')} -  {SQS_QUEUE_URL}")
+
             response = self.sqs_client.send_message(
-                QueueUrl="https://sqs.us-east-1.amazonaws.com/318108814388/dev-phoenix-email-sqs",
+                QueueUrl=SQS_QUEUE_URL,
                 MessageBody=json.dumps(message_body),
                 MessageAttributes=message_attributes,
             )

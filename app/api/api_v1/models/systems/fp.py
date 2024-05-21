@@ -785,6 +785,7 @@ class QuoteDTO(base.XMLBase):
     NumberOfPayments: Optional[int]
     NumPaymentsTowardsDown: Optional[int]
     AmountFinanced: Optional[decimal.Decimal]
+    EqualPayments: Optional[bool]
     DownPayment: Optional[decimal.Decimal]
     PaymentAmount: Optional[decimal.Decimal]
     InterestRate: Optional[decimal.Decimal]  # double in the docs
@@ -866,6 +867,7 @@ class QuoteDTO(base.XMLBase):
             "NumberOfPayments",
             "NumPaymentsTowardsDown",
             "AmountFinanced",
+            "EqualPayments",
             "DownPayment",
             "PaymentAmount",
             "InterestRate",
@@ -1136,7 +1138,6 @@ class Connector:
                 "finance_charge": incoming.FinanceCharge,
                 "effective_apr": incoming.EffectiveAPR,
             }
-
             if q.parent.fees:
                 updates["fees"] = [
                     fee.ApplicationLevelFeeQuote.from_fee(fee_amount)
