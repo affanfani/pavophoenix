@@ -3,6 +3,49 @@
 This is the codebase for Pavo's API Suite
 
 ---
+## Local setup
+
+### create your virtual environment  
+
+`virtualenv -p python3.12 venv`  
+
+**NOTE:**Python 3.12 must be installed on your machine.  If not, you can install it through `brew install python@3.12` or download it from https://www.python.org/downloads/  
+
+Start your virtual environment  
+`source .env`  
+`source ./venv/bin/activate`  
+
+To install all the required packages, run the following command  
+`pip install -r requirements.txt`
+
+### Start your app  
+
+Load the changes to your .env file into your virtual environment
+`source .env`
+
+Start the app through:  
+`uvicorn main:app --reload`  
+
+Your app will be accessible through `http://127.0.0.1:8000/`
+
+### Address already in use
+
+If, after starting the app, you get an error like this `[Errno XX] Address already in use`, do the following:  
+
+```bash
+ps -fA | grep python
+```
+
+The first column of numbers that comes back is the IDs of Python processes. Use the ID of the one that has `uvicorn main:app --reload` at the end.   Then run the command `kill -9 12345` where 12345 is replaced by the ID
+
+
+## add new requirements to project  
+  
+When you have installed new requirements to the project (through `pip install`), you need to add these to the requirements.txt file.  
+From within the virtual environment, just run the following command  
+`pip freeze > requirements.txt`
+
+---
 ## Models / SQLAlchemy
 
 For our Model definitions and ORM, we use SQLAlchemy.  
