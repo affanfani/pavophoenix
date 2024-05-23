@@ -67,8 +67,9 @@ class DBLoggerMiddleware(BaseHTTPMiddleware):
             "headers": dict(response.headers)
         }
 
-        # Log to the database (this function needs to be implemented)
-        await log_to_database(request_data, response_data)
+        if request.url.path not in ["/api/v1/heartbeat/", "/api/v1/heartbeat"]:
+            # Log to the database (this function needs to be implemented)
+            await log_to_database(request_data, response_data)
 
         print("Response logged to DB")
         
