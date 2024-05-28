@@ -5,21 +5,16 @@ from app.models.oauth.scope_level import ScopeLevel
 seed_data = [
     {
         "id": "1",
-        "name": "Pavo_internal",
+        "name": "Pavo Portal",
         "allowedScopes": "*:api *:embed *:internal"
     },
     {
         "id": "2",
-        "name": "Feathery",
-        "allowedScopes": "*:api *:embed *:internal"
-    },
-    {
-        "id": "3",
         "name": "Partner Embed",
         "allowedScopes": "*:agency *:application *:embed"
     },
     {
-        "id": "4",
+        "id": "3",
         "name": "Partner Native",
         "allowedScopes": "*:api"
     },

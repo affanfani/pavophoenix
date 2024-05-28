@@ -11,6 +11,6 @@ async def post_partner(
     partner: PartnerRequestDTO,
     _=Depends(require_scopes(["post:partner", "*:api"]))
 ):
-    partnerService = PartnerService(partner)
+    partner_service = PartnerService(partner)
     
-    return partnerService.create()
+    return partner_service.create()

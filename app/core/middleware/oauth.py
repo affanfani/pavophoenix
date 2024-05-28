@@ -8,6 +8,8 @@ from app.utils.exceptions import UnauthorizedException
 
 from app.models.oauth.authorization_token import AuthorizationToken
 
+from app.services.oauth.token import TokenService
+
 # We use this to extract the token from the request
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
 
@@ -16,8 +18,9 @@ class OAuthMiddleware:
         self = self
 
     async def __call__(self, token: str = Depends(oauth2_scheme)):
-        token_data = await AuthorizationToken.get_token(token)
-        
+        token_service = TokenService(token)
+        token_data = await token_service.get_token()
+
         token_status = await self.verify_token(token_data)
         if token_status == "NotFound":
             raise UnauthorizedException("Authentication failed")
@@ -38,7 +41,7 @@ class OAuthMiddleware:
     
     async def verify_scopes(self, token_scopes, required_scopes):
         if not all(scope in token_scopes for scope in required_scopes):
-            raise UnauthorizedException("Invalid scope")
+            raise UnauthorizedException("Invalid scope 1")
 
 oauth_middleware = OAuthMiddleware()
         
@@ -69,6 +72,6 @@ def require_scopes(allowed_scopes: list):
         
         # Check if any token scope matches the allowed scopes
         if not any(is_scope_allowed(scope, allowed_scopes) for scope in token_scopes):
-            raise UnauthorizedException("Invalid scope")
+            raise UnauthorizedException("Invalid scope 2")
     
     return scope_checker

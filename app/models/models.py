@@ -7,12 +7,10 @@ from app.models import (
     carrier,
     contact,
     contact_type,
-    fee_type,
     insured,
     intermediary,
     line_of_business,
     partner,
-    provider,
 )
 
 from app.models.oauth import (
@@ -23,6 +21,7 @@ from app.models.oauth import (
 from app.models.application import (
     application,
     application_fee,
+    fee_type,
     finance_agreement,
     fincance_agreement_esign_status,
     policy,
@@ -35,4 +34,11 @@ from app.models.logging import (
     partner_requests,
     provider_requests,
 )
-
+from app.models.provider import (
+    provider,
+    provider_agency,
+    provider_blacklist,
+    provider_carrier,
+    provider_intermediary,
+    provider_line_of_business,
+)

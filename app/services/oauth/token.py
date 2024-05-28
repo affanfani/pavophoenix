@@ -81,6 +81,16 @@ class TokenService:
         return HTMLResponse(content=response_body, status_code=200)
     
     
+    async def get_token(self):
+        with session_scope() as db_session:
+            data = db_session.query(AuthorizationToken).filter(AuthorizationToken.token == self.authToken).first()
+            if data:
+                return {
+                    "allowed_scopes": data.allowed_scopes,
+                    "refresh_token": data.refresh_token,
+                    "expires_at": data.expires_at
+                }
+    
     async def expire_tokens(self, partner_uid: str, requested_scopes: str, db_session = None):
         """
         Expires active tokens for a given partner that have overlapping scopes with the requested token.

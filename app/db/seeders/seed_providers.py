@@ -1,6 +1,6 @@
 from app.db.database import session_scope
 
-from app.models.provider import Provider
+from app.models.provider.provider import Provider
 
 seed_data = [
     {

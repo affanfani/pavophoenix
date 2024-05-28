@@ -4,6 +4,7 @@ from app.core.middleware.oauth import OAuthMiddleware
 
 from .v1.routes import (
     heartbeat,
+    agency,
     partner
 )
 
@@ -17,6 +18,7 @@ def is_authenticated(authenticated: dict = Depends(oauth_middleware)):
 # =============================================================================
 router_v1_secured = APIRouter()
 router_v1_secured.include_router(heartbeat.router, prefix="/heartbeat", tags=["heartbeat"])
+router_v1_secured.include_router(agency.router, prefix="/agency", tags=["agency"])
 router_v1_secured.include_router(partner.router, prefix="/partner", tags=["partner"])
 
 # Below routes are publicly accessible witout OAuth Bearer Token authentication

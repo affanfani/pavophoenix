@@ -1,0 +1,10 @@
+class Constants:
+
+    CONTACTTYPE_AGENCY = 1
+    CONTACTTYPE_INSURED = 2
+    CONTACTTYPE_CARRIER = 3
+    CONTACTTYPE_PROVIDER = 4
+
+    BLACKLIST_PROVIDERS = [
+        'stetson',
+    ]

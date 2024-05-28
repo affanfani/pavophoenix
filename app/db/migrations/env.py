@@ -7,6 +7,7 @@ from app.db.base import Base
 from app.models import models
 
 from alembic import context
+from alembic.operations import Operations, MigrateOperation
 import os
 
 from dotenv import load_dotenv
@@ -22,8 +23,8 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 # Dynamically set the SQLAlchemy URL from the .env file
-postgreql_url = f"postgresql://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASS')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
-config.set_main_option("sqlalchemy.url", postgreql_url)
+mysql_url = f"mysql+mysqldb://{os.environ.get('DB_USER')}:{os.environ.get('DB_PASS')}@{os.environ.get('DB_HOST')}:{os.environ.get('DB_PORT')}/{os.environ.get('DB_NAME')}"
+config.set_main_option("sqlalchemy.url", mysql_url)
 
 # add your model's MetaData object here
 # for 'autogenerate' support
@@ -35,7 +36,6 @@ target_metadata = Base.metadata
 # can be acquired:
 # my_important_option = config.get_main_option("my_important_option")
 # ... etc.
-
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
@@ -53,6 +53,7 @@ def run_migrations_offline() -> None:
     context.configure(
         url=url,
         target_metadata=target_metadata,
+        compare_server_default=True,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
@@ -63,20 +64,20 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """Run migrations in 'online' mode.
-
+    
     In this scenario we need to create an Engine
     and associate a connection with the context.
 
     """
     connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
+        config.get_section(config.config_ini_section),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection, target_metadata=target_metadata, compare_server_default=True, 
         )
 
         with context.begin_transaction():

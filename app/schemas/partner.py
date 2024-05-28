@@ -8,8 +8,6 @@ class PartnerRequestDTO(BaseDTO):
     short_name: str
     scope_level: int
 
-
-
 # RESPONSE SCHEMAS
 # ===================================================================================================
     
