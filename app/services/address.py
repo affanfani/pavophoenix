@@ -1,3 +1,5 @@
+from sqlalchemy.orm import Session
+
 from app.models.address import Address
 from app.schemas.address import AddressDTO
 
@@ -5,8 +7,8 @@ from app.utils.strings import generate_uid
 
 class AddressService:
     
-    def __init__(self, db_session, address: AddressDTO = None):
-        self.db_session = db_session
+    def __init__(self, db: Session, address: AddressDTO = None):
+        self.db = db
         self.address = address
 
     def create(self) -> Address:
@@ -23,6 +25,6 @@ class AddressService:
             address_attributes["address2"] = self.address.address2
         
         address = Address(**address_attributes)
-        self.db_session.add(address)
+        self.db.add(address)
         
         return address

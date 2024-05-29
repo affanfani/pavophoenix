@@ -4,6 +4,10 @@ import pytz
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
 
+from sqlalchemy.orm import Session
+
+from app.db.database import session_scope
+
 from app.utils.exceptions import UnauthorizedException
 
 from app.models.oauth.authorization_token import AuthorizationToken
@@ -17,8 +21,8 @@ class OAuthMiddleware:
     def __init__(self):
         self = self
 
-    async def __call__(self, token: str = Depends(oauth2_scheme)):
-        token_service = TokenService(token)
+    async def __call__(self, db: Session = Depends(session_scope), token: str = Depends(oauth2_scheme)):
+        token_service = TokenService(db, token)
         token_data = await token_service.get_token()
 
         token_status = await self.verify_token(token_data)
@@ -51,7 +55,7 @@ def require_scopes(allowed_scopes: list):
         token_scopes = token_data['allowed_scopes']
         
         if isinstance(token_scopes, str):
-            token_scopes = token_scopes.split()
+            token_scopes = token_scopes.split(",")
         
         # Function to check if a given token scope matches any allowed scope
         def is_scope_allowed(token_scope, allowed_scopes):
