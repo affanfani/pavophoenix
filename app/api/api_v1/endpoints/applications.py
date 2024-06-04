@@ -27,7 +27,7 @@ async def get_applications(
     limit = request.limit if request.limit is not None else 1000
     offset = request.offset if request.offset is not None else 0
     
-    applications_data = await Application.get_applications_by_agency(agency_uid, search, limit, offset)
+    applications_data = await Application.get_applications_by_agency(agency_uid, search, offset, limit)
     
     applications_objects = []
     for app_data in applications_data:
