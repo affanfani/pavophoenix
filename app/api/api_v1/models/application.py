@@ -604,6 +604,7 @@ class Application(base.PavoBase):
         return None
     
     async def get_applications_by_agency(agency_uid, search, offset, limit):
+        search = f"%{search}%"
         try:
             dbUtil = await db.DatabaseUtil.create()
             async with dbUtil.pool.connection() as connection:
