@@ -23,7 +23,11 @@ async def get_applications(
     partner_uid = request.partner_uid
     agency_uid = request.agency_uid
     
-    applications_data = await Application.get_applications_by_agency(agency_uid)
+    search = request.search if request.search is not None else ""
+    limit = request.limit if request.limit is not None else 1000
+    offset = request.offset if request.offset is not None else 0
+    
+    applications_data = await Application.get_applications_by_agency(agency_uid, search, offset, limit)
     
     applications_objects = []
     for app_data in applications_data:
