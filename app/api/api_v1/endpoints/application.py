@@ -366,6 +366,7 @@ async def convert_new_application(application) -> app.NewApplicationDTO:
     attributes = {
         "partner_uid": application.partner_uid,
         "agency_uid": application.agency_uid,
+        "broker_email": application.broker_email if hasattr(application, "broker_email") else None,
         "type": application.type,
         "insured": application.insured if hasattr(application, "insured") else None,
         "carrier": application.carrier if hasattr(application, "carrier") else None,
@@ -404,6 +405,7 @@ async def convert_patch_application(application) -> app.PatchApplicationDTO:
     attributes = {
         "uid": application.uid,
         "agency_uid": application.agency_uid,
+        "broker_email": application.broker_email if hasattr(application, "broker_email") else None,
         "insured": application.insured,
         "carrier": application.carrier if hasattr(application, "carrier") else None,
         "policies": application.policies,
@@ -477,6 +479,7 @@ async def convert_application_response(response) -> app.ApplicationResponseDTO:
         "uid": response.uid,
         "partner_uid": response.partner_uid,
         "agency_uid": response.agency_uid,
+        "broker_email": response.broker_email,
         "type": response.type,
         "insured": response.insured,
         "carrier": response.carrier,

@@ -32,6 +32,7 @@ class NewApplication(base.DTO):
     uid: Optional[str]
     partner_uid: Optional[str]
     agency_uid: str
+    broker_email: Optional[str]
     is_endorsement: Optional[bool]
     is_cancellation: Optional[bool]
     type: Optional[Literal["Commercial", "Personal"]]
@@ -53,6 +54,10 @@ class NewApplication(base.DTO):
         
         return check_intermediary_numbering(v)
     
+    @validator("broker_email")
+    def validate_broker_email(cls, v):
+        return check_email(v, "broker_email")
+
     @validator("broker_signature_email")
     def validate_broker_signature_email(cls, v):
         return check_email(v, "broker_signature_email")
@@ -82,6 +87,7 @@ class NewEndorsementDTO(base.DTO):
 class PatchApplication(base.DTO):
     uid: str
     agency_uid: str
+    broker_email: Optional[str]
     insured: Optional[insd.InsuredRequestDTO]
     carrier: Optional[carr.PatchCarrierDTO]
     intermediaries: Optional[list[inty.PatchIntermediaryDTO]]
@@ -100,6 +106,10 @@ class PatchApplication(base.DTO):
             return v
         
         return check_intermediary_numbering(v)
+    
+    @validator("broker_email")
+    def validate_broker_email(cls, v):
+        return check_email(v, "broker_email")
     
     @validator("broker_signature_email")
     def validate_broker_signature_email(cls, v):
@@ -122,6 +132,7 @@ class ApplicationResponse(base.DTO):
     uid: Optional[str]
     partner_uid: Optional[str]
     agency_uid: Optional[str]
+    broker_email: Optional[str]
     is_endorsement: Optional[bool]
     is_cancellation: Optional[bool]
     type: Optional[Literal["Commercial", "Personal"]]
@@ -151,6 +162,7 @@ class Application(base.PavoBase):
     uid: Optional[str]
     partner_uid: Optional[str]
     agency_uid: Optional[str]
+    broker_email: Optional[str]
     is_endorsement: Optional[bool]
     is_cancellation: Optional[bool]
     type: Optional[Literal["Commercial", "Personal"]]
@@ -529,6 +541,7 @@ class Application(base.PavoBase):
         simple_fields = [
             "partner_uid", 
             "agency_uid", 
+            "broker_email",
             "abandoned", 
             "broker_signature_email", 
             "insured_signature_email",
