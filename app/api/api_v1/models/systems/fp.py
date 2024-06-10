@@ -598,6 +598,8 @@ class PolicyDTO(base.XMLBase):
         # NOTE add entities
         entities = await cls.get_entities(obj, policy_uid)
         d.update(**entities)
+        if obj.parameters.provider_short_name == "capital":
+            d["CancelTerms"] = 10
         result = cls(**d)
         # NOTE remember which fields have been defaulted
         result._defaulted = defaulted
