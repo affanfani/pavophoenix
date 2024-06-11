@@ -657,7 +657,7 @@ class Application(base.PavoBase):
                                 on c.carrier_uid = p.carrier_uid
                         ) as pol on app.application_uid = pol.application_uid
                         where app.agency_uid = %s
-                        and (app.broker_email ILIKE %s or (app.broker_email IS NULL and %s = '%%'))
+                        and (app.broker_email ILIKE %s or (app.broker_email IS NULL and %s = '%%%%'))
                         and ins.insured_name ILIKE %s
                         and (pol.is_endorsement = false or pol.is_endorsement IS NULL)
                         and pol.policy_uid IS NOT NULL
