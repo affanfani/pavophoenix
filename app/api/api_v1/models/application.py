@@ -616,8 +616,9 @@ class Application(base.PavoBase):
                 return each_fee.amount
         return None
     
-    async def get_applications_by_agency(agency_uid, search, offset, limit):
+    async def get_applications_by_agency(agency_uid, broker_email, search, offset, limit):
         search = f"%{search}%"
+        broker_email = f"%{broker_email}%"
         try:
             dbUtil = await db.DatabaseUtil.create()
             async with dbUtil.pool.connection() as connection:
@@ -656,6 +657,7 @@ class Application(base.PavoBase):
                                 on c.carrier_uid = p.carrier_uid
                         ) as pol on app.application_uid = pol.application_uid
                         where app.agency_uid = %s
+                        and app.broker_email ILIKE %s
                         and ins.insured_name ILIKE %s
                         and (pol.is_endorsement = false or pol.is_endorsement IS NULL)
                         and pol.policy_uid IS NOT NULL
@@ -663,7 +665,7 @@ class Application(base.PavoBase):
                         ORDER BY app.created_at DESC
                         LIMIT %s OFFSET %s
                         """
-                        , (agency_uid, search, limit, offset)
+                        , (agency_uid, broker_email, search, limit, offset)
                     )
                         
                     response = await cursor.fetchall()
