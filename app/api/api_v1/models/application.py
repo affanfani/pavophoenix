@@ -665,7 +665,7 @@ class Application(base.PavoBase):
                         ORDER BY app.created_at DESC
                         LIMIT %s OFFSET %s
                         """
-                        , (agency_uid, broker_email, search, limit, offset)
+                        , (agency_uid, broker_email, broker_email, search, limit, offset)
                     )
                         
                     response = await cursor.fetchall()
