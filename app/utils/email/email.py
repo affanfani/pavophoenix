@@ -144,7 +144,7 @@ def generate_email_content(quotes: QuoteResponseDTO):
 
     return email_content
 
-def generate_payment_email_content(broker_name, quote):
+def generate_payment_email_content(quote):
     if quote["quote_parameters"]["provider_short_name"] == "stetson":
         payment_link = "https://uspremiumfinancedownpayment.epaypolicy.com/"
         provider_name = "Stetson Insurance Funding"
@@ -160,10 +160,10 @@ def generate_payment_email_content(broker_name, quote):
     
     email_content = f"""
         <div style="padding:20px; background-color: #f8f8f8; max-width: 500px;">
-        <p>Hi, {broker_name}</p>
+        <p>Hi,</p>
         <p>Thank you for choosing PAVO for your premium finance needs. We're delighted to assist you in securing financing for your clients' insurance policies.</p>
         <p>To proceed with initiating the loan, we kindly request your prompt attention in submitting the down payment. Please follow the link below and provide the necessary information:</p>
-        <p>{provider_name}: <a href="{payment_link}"></a></p>
+        <p>{provider_name}: <a href="{payment_link}">{payment_link}</a></p>
         <p>Required Information:</p>
         <ul>
             <li>Quote ID: {quote_id}</li>
@@ -175,6 +175,7 @@ def generate_payment_email_content(broker_name, quote):
         <p>Should you have any inquiries or require assistance throughout the process, please feel free to reach out to us at <a href="mailto:hello@pavoinsure.com">hello@pavoinsure.com</a>.</p>
         <p>Thank you for your business from everyone here at PAVO!</p>
         <p>Best regards,</p>
+        {signature_html}
         </div>"""
 
     return email_content

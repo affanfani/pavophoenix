@@ -76,7 +76,7 @@ async def send_payment_email(agreement_data):
     logger.info(f"Broker email: {broker_email}")
     
     # send email to insured
-    email_html = generate_payment_email_content(broker_email, quote)
+    email_html = generate_payment_email_content(quote)
     logger.info(f"Email HTML: {email_html}")
     sender_email = "hello@pavoinsure.com"
     recipient_email = broker_email
