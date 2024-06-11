@@ -45,7 +45,7 @@ class SQSMessageSender:
             return response["MessageId"]
 
         except Exception as e:
-            logger.error("An error occurred: %s", e)
+            logger.error(f"An error occurred: {e}")
             return None
 
 

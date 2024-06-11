@@ -144,6 +144,41 @@ def generate_email_content(quotes: QuoteResponseDTO):
 
     return email_content
 
+def generate_payment_email_content(broker_name, quote):
+    if quote["quote_parameters"]["provider_short_name"] == "stetson":
+        payment_link = "https://uspremiumfinancedownpayment.epaypolicy.com/"
+        provider_name = "Stetson Insurance Funding"
+        quote_id = quote["external_identifiers"]["QuoteNumber"]
+    elif quote["quote_parameters"]["provider_short_name"] == "agile":
+        payment_link = "https://agile-pf.epaypolicy.com/"
+        provider_name = "Agile Premium Finance"
+        quote_id = quote["external_identifiers"]["QuoteNumber"]
+    elif quote["quote_parameters"]["provider_short_name"] == "capital":
+        payment_link = "https://capitalpremium2.epaypolicy.com/"
+        provider_name = "Capital Premium Financing"
+        quote_id = quote["external_identifiers"]["QuoteNumber"]
+    
+    email_content = f"""
+        <div style="padding:20px; background-color: #f8f8f8; max-width: 500px;">
+        <p>Hi, {broker_name}</p>
+        <p>Thank you for choosing PAVO for your premium finance needs. We're delighted to assist you in securing financing for your clients' insurance policies.</p>
+        <p>To proceed with initiating the loan, we kindly request your prompt attention in submitting the down payment. Please follow the link below and provide the necessary information:</p>
+        <p>{provider_name}: <a href="{payment_link}"></a></p>
+        <p>Required Information:</p>
+        <ul>
+            <li>Quote ID: {quote_id}</li>
+            <li>Down Payment: {format_dollars(quote["quote_terms"]["due_at_signing"])}</li>
+            <li>First Payment Due: {quote["quote_terms"]["first_payment_due"]}</li>
+            <li>Installment Amount: {format_dollars(quote["quote_terms"]["payment_amount"])}</li>
+        </ul>
+        <p>Please be on the lookout for a digital signature request, which will enable us to lock in the financing terms securely.</p>
+        <p>Should you have any inquiries or require assistance throughout the process, please feel free to reach out to us at <a href="mailto:hello@pavoinsure.com">hello@pavoinsure.com</a>.</p>
+        <p>Thank you for your business from everyone here at PAVO!</p>
+        <p>Best regards,</p>
+        </div>"""
+
+    return email_content
+
 
 def generate_mock_email_content():
     return generate_email_content(mock_quotes)
