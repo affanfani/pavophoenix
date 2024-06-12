@@ -174,7 +174,6 @@ def generate_payment_email_content(quote):
         <p>Please be on the lookout for a digital signature request, which will enable us to lock in the financing terms securely.</p>
         <p>Should you have any inquiries or require assistance throughout the process, please feel free to reach out to us at <a href="mailto:hello@pavoinsure.com">hello@pavoinsure.com</a>.</p>
         <p>Thank you for your business from everyone here at PAVO!</p>
-        <p>Best regards,</p>
         {signature_html}
         </div>"""
 
