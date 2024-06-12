@@ -7,6 +7,10 @@ from fastapi.responses import Response
 
 from ...models.finance_agreement import FinanceAgreement, FinanceAgreementEsignStatus
 from ...models.application import Application
+from ...models.quote import Quote
+
+from app.utils.email.email import generate_payment_email_content
+from app.utils.email_queue import SQSMessageSender
 
 from app.utils import logging
 
@@ -51,9 +55,56 @@ async def signature_webhook(
         
         if signer == application["insured_signature_email"]:
             await FinanceAgreement.update_status(agreement_id, "insured_signed")
+
+        await send_payment_email(agreement_data)
     
     if event == "user.document.complete":
         # update status to complete
         await FinanceAgreement.update_status(agreement_id, "completed")
 
     return Response(status_code=status.HTTP_200_OK)
+
+async def send_payment_email(agreement_data):
+    """
+    Send email to insured with payment link
+    """
+    quote_object = Quote(uid=agreement_data["quote_uid"], new=False)
+    quote = await quote_object.get_record()
+    logger.info(f"Quote: {quote}")
+    application = await Application.get_application_by_quote(agreement_data["quote_uid"])
+    broker_email = application["broker_email"]
+    logger.info(f"Broker email: {broker_email}")
+    
+    # send email to insured
+    email_html = generate_payment_email_content(quote)
+    logger.info(f"Email HTML: {email_html}")
+    sender_email = "hello@pavoinsure.com"
+    recipient_email = broker_email
+    subject = "Action Required: Down Payment for Premium Finance Loan Activation"
+
+    region_name = "us-east-1"
+    queue_name = os.environ.get("SQS_QUEUE_NAME", "dev-phoenix-email-sqs")
+
+    # Message body
+    message_body = {
+        "sender_email": sender_email,
+        "recipient_email": recipient_email,
+        "subject": subject,
+        "body_text": email_html,
+    }
+
+    logger.info(f"Message body: {message_body}")
+
+    # Message attributes
+    message_attributes = {
+        "MessageType": {"DataType": "String", "StringValue": "Email"},
+        "Priority": {"DataType": "Number", "StringValue": "1"},
+    }
+
+    sqs_sender = SQSMessageSender(region_name)
+    message_id = sqs_sender.send_message(queue_name, message_body, message_attributes)
+
+    if message_id:
+        logger.info(f"Message sent successfully. Message ID: {message_id}")
+    else:
+        logger.error("Failed to send message.")

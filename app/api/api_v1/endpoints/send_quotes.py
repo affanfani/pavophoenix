@@ -35,7 +35,7 @@ async def send_quotes_for_application(
     email_html = generate_email_content(quotes)
 
     # Usage
-    sender_email = "noreply@pavoinsure.com"
+    sender_email = f"PAVO Insure <noreply@pavoinsure.com>"
     #recipient_uid = await get_insured_uid_for_application_uid(uid)
     #recipient_email = await get_insured_email_for_insured_uid(recipient_uid)
     recipient_email = data.email
