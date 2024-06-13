@@ -10,6 +10,7 @@ class Status(BaseModel):
     insuredSigned: bool = False
     brokerSigned: bool = False
     activated: bool = False
+    latePayment: bool = False
     intentToCancel: bool = False
     cancelled: bool = False
 

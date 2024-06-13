@@ -54,6 +54,9 @@ async def get_applications(
             if app_data['agreement_status'] in ('activated', 'intent_to_cancel', 'cancelled'):
                 app_data['newstatus']['loan_activated'] = True
 
+            if app_data['agreement_status'] in ('late_payment', 'intent_to_cancel', 'cancelled'):
+                app_data['newstatus']['late_payment'] = True
+            
             if app_data['agreement_status'] in ('intent_to_cancel', 'cancelled'):
                 app_data['newstatus']['intent_to_cancel'] = True
 
@@ -73,6 +76,7 @@ async def get_applications(
             insuredSigned=app_data['newstatus'].pop('insured_signed', False),
             brokerSigned=app_data['newstatus'].pop('broker_signed', False),
             activated=app_data['newstatus'].pop('loan_activated', False),
+            latePayment=app_data['newstatus'].pop('late_payment', False),
             intentToCancel=app_data['newstatus'].pop('intent_to_cancel', False),
             cancelled=app_data['newstatus'].pop('cancelled', False),
         )
