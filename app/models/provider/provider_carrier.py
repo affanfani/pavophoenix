@@ -12,7 +12,7 @@ class ProviderCarrier(Base):
     id = Column(Integer, primary_key=True, nullable=False)
     provider_uid = Column(String(35), ForeignKey('providers.provider_uid', name='fk_procar_providers_provider_uid'), nullable=False, index=True)
     carrier_uid = Column(String(35), ForeignKey('carriers.carrier_uid', name='fk_procar_carriers_carrier_uid'), nullable=False, index=True)
-    name = Column(String(128), nullable=False)
+    name = Column(String(128), nullable=True)
     reference = Column(Text, nullable=False)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)

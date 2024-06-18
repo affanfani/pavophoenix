@@ -9,6 +9,7 @@ from app.services.agency import AgencyService
 
 router = APIRouter()
 
+@router.post("")
 @router.post("/")
 async def post_agency(
     agency: AgencyRequestDTO,

@@ -1,7 +1,7 @@
 import pytz
 from datetime import datetime
 
-from sqlalchemy import Column, String, DateTime, func
+from sqlalchemy import Column, String, DateTime, Boolean, func
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
@@ -13,6 +13,8 @@ class Provider(Base):
     name = Column(String(128), nullable=False)
     short_name = Column(String(32), nullable=False)
     last_agency_reference = Column(String(128), nullable=True)
+    accepts_new_quotes = Column(Boolean, default=False)
+    active = Column(Boolean, default=False)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)

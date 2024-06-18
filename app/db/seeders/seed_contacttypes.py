@@ -1,4 +1,4 @@
-from app.db.database import session_scope
+from app.db.database import session_scope_context
 
 from app.models.contact_type import ContactType
 
@@ -23,7 +23,7 @@ seed_data = [
 
 def seed_contacttypes(seed_data=seed_data):
     
-    with session_scope() as db_session:
+    with session_scope_context() as db_session:
 
         for data in seed_data:
             # Check if record with the same name already exists

@@ -281,12 +281,12 @@ def upgrade() -> None:
     "ALTER TABLE intermediaries MODIFY COLUMN updated_at DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP"
     )
     op.create_table('partner_requests',
-    sa.Column('id', sa.Integer(), nullable=False),
+    sa.Column('request_uid', sa.String(length=35), nullable=False),
     sa.Column('partner_uid', sa.String(length=35), nullable=False),
     sa.Column('endpoint', sa.String(length=128), nullable=False),
     sa.Column('query_string', sa.Text(), nullable=True),
     sa.Column('request_data', sa.Text(), nullable=True),
-    sa.Column('return_code', sa.Integer(), nullable=False),
+    sa.Column('return_code', sa.Integer(), nullable=True),
     sa.Column('response_data', sa.Text(), nullable=True),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
@@ -441,7 +441,7 @@ def upgrade() -> None:
     sa.Column('has_short_rate_terms', sa.Boolean(), nullable=True),
     sa.Column('has_filings', sa.Boolean(), nullable=True),
     sa.Column('description', sa.Text(), nullable=True),
-    sa.Column('custom_guid', sa.String(length=64), nullable=False),
+    sa.Column('custom_guid', sa.String(length=64), nullable=True),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
     sa.Column('deleted_at', sa.DateTime(), nullable=True),

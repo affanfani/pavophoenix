@@ -1,5 +1,8 @@
 from pydantic import BaseModel, ConfigDict
 from typing import Any
+from lxml import etree
+
+from app.utils.xml import create_xml_element, model_to_xml
 
 def to_camel(string: str) -> str:
     # Split the string into words, capitalize the first letter of each word
@@ -20,3 +23,12 @@ class BaseDTO(BaseModel):
     def json(self, **kwargs: Any) -> str:
         # Extend the json method to use the customized dict method
         return super().model_dump_json(**kwargs, exclude_none=True)
+    
+class XMLBase(BaseDTO):
+    def to_xml(self) -> str:
+        # Create the root element of the XML document
+        root = create_xml_element(self.__class__.__name__)
+        # Convert the model to XML
+        model_to_xml(root, self)
+        # Return the XML string
+        return etree.tostring(root, encoding='unicode', xml_declaration=True)
