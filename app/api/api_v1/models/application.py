@@ -617,10 +617,10 @@ class Application(base.PavoBase):
         return None
     
     async def get_applications_by_agency(agency_uid, filter, offset, limit):
-        search = f"%{filter.get("search", "")}%"
-        broker_email = f"%{filter.get("broker_email", "")}%"
-        provider = f"%{filter.get("provider", "")}%"
-        status = {filter.get("status", "")}
+        search = f"%{filter.get('search', '')}%"
+        broker_email = f"%{filter.get('broker_email', '')}%"
+        provider = f"%{filter.get('provider', '')}%"
+        status = filter.get('status', '')
         try:
             dbUtil = await db.DatabaseUtil.create()
             async with dbUtil.pool.connection() as connection:
@@ -662,7 +662,7 @@ class Application(base.PavoBase):
                         and (app.broker_email ILIKE %s or (app.broker_email IS NULL and %s = '%%%%'))
                         and ins.insured_name ILIKE %s
                         and pro.provider_name ILIKE %s
-                        and fa.status = %s or (fa.status IS NULL and %s = '')
+                        and (fa.status = %s or %s = '')
                         and (pol.is_endorsement = false or pol.is_endorsement IS NULL)
                         and pol.policy_uid IS NOT NULL
                         group by app.application_uid, car.carrier_name, ins.insured_name, pro.provider_name, fa.status   
