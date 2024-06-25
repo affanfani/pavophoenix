@@ -616,15 +616,14 @@ class Application(base.PavoBase):
                 return each_fee.amount
         return None
     
-    async def get_applications_by_agency(agency_uid, filter, offset, limit):
+    async def get_applications_by_agency(agency_uid, filter, offset, limit, count):
         search = f"%{filter.get('search', '')}%"
         broker_email = f"%{filter.get('broker_email', '')}%"
         provider = f"%{filter.get('provider', '')}%"
         status = filter.get('status', '')
 
         query = """
-            select count(app.*) as count
-                , app.application_uid
+                select app.application_uid
                 , car.carrier_name
                 , ins.insured_name
                 , pro.provider_name
@@ -634,7 +633,7 @@ class Application(base.PavoBase):
                 , false as "loan_activated"
                 , false as "intent_to_cancel"
                 , string_agg(pol.lob_name, ', ') AS lobs
-                , string_agg(pol.carrier_name, ', ') AS carriers
+                , string_agg(pol.carrier_name, ', ') AS carriers 
             from funnel.application as app
             left join reference.carrier as car
                 on app.carrier_uid = car.carrier_uid 
@@ -667,12 +666,19 @@ class Application(base.PavoBase):
             LIMIT %s OFFSET %s
             """
         
+        if count:
+            new_query = "SELECT count(*) AS count FROM (" + query + ") AS count_query"
+            query = new_query
+        
         try:
             dbUtil = await db.DatabaseUtil.create()
             async with dbUtil.pool.connection() as connection:
                 async with connection.cursor(row_factory=dict_row) as cursor:
                     await cursor.execute(query, (agency_uid, broker_email, broker_email, search, provider, provider, status, status, limit, offset))
-                    response = await cursor.fetchall()
+                    if count:
+                        response = await cursor.fetchone()
+                    else:
+                        response = await cursor.fetchall()
                     return response
         except Exception as e:
             raise InternalException()

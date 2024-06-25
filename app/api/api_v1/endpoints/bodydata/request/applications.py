@@ -7,3 +7,4 @@ class ApplicationsRequest(BaseModel):
     filter: Optional[dict] = {}
     limit: Optional[int] = 1000
     offset: Optional[int] = 0
+    count: Optional[bool] = False
