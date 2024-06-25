@@ -86,6 +86,7 @@ async def get_applications(
     response_body = ApplicationsResponse(
         partnerUID = partner_uid,
         agencyUID = agency_uid,
+        count=len(applications_objects),
         applications = applications_objects
     ).json(by_alias=True)
 

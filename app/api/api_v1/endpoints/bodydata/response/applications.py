@@ -26,6 +26,7 @@ class Application(BaseModel):
 class ApplicationsResponse(BaseModel):
     partnerUID: str
     agencyUID: str
+    count: int
     applications: List[Application]
 
     class Config:

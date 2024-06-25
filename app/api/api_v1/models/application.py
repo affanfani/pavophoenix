@@ -621,57 +621,57 @@ class Application(base.PavoBase):
         broker_email = f"%{filter.get('broker_email', '')}%"
         provider = f"%{filter.get('provider', '')}%"
         status = filter.get('status', '')
+
+        query = """
+            select count(app.*) as count
+                , app.application_uid
+                , car.carrier_name
+                , ins.insured_name
+                , pro.provider_name
+                , fa.status as agreement_status
+                , false as "insured_signed"
+                , false as "broker_signed"
+                , false as "loan_activated"
+                , false as "intent_to_cancel"
+                , string_agg(pol.lob_name, ', ') AS lobs
+                , string_agg(pol.carrier_name, ', ') AS carriers
+            from funnel.application as app
+            left join reference.carrier as car
+                on app.carrier_uid = car.carrier_uid 
+            left join reference.insured as ins
+                on app.insured_uid = ins.insured_uid 
+            left join funnel.quote as quo
+                on app.application_uid = quo.application_uid and quo.accepted = true 
+            left join finance_agreements as fa
+                on quo.quote_uid = fa.quote_uid
+                and fa.status != 'voided'
+            left join reference.provider as pro
+                on quo.provider_uid = pro.provider_uid
+            left join (
+                select p.policy_uid, p.application_uid, p.is_endorsement, l.lob_uid, l.lob_name, c.carrier_uid, c.carrier_name
+                from reference.lob as l
+                inner join funnel.policy as p
+                    on l.lob_uid = p.lob_uid
+                left join reference.carrier as c
+                    on c.carrier_uid = p.carrier_uid
+            ) as pol on app.application_uid = pol.application_uid
+            where app.agency_uid = %s
+            and (app.broker_email ILIKE %s or (app.broker_email IS NULL and %s = '%%%%'))
+            and ins.insured_name ILIKE %s
+            and (pro.provider_name ILIKE %s or (pro.provider_name IS NULL and %s = '%%%%'))
+            and (fa.status = %s or %s = '')
+            and (pol.is_endorsement = false or pol.is_endorsement IS NULL)
+            and pol.policy_uid IS NOT NULL
+            group by app.application_uid, car.carrier_name, ins.insured_name, pro.provider_name, fa.status   
+            ORDER BY app.created_at DESC
+            LIMIT %s OFFSET %s
+            """
+        
         try:
             dbUtil = await db.DatabaseUtil.create()
             async with dbUtil.pool.connection() as connection:
                 async with connection.cursor(row_factory=dict_row) as cursor:
-                    await cursor.execute(
-                        """
-                        select app.application_uid
-                            , car.carrier_name
-                            , ins.insured_name
-                            , pro.provider_name
-                            , fa.status as agreement_status
-                            , false as "insured_signed"
-                            , false as "broker_signed"
-                            , false as "loan_activated"
-                            , false as "intent_to_cancel"
-                            , string_agg(pol.lob_name, ', ') AS lobs
-                            , string_agg(pol.carrier_name, ', ') AS carriers
-                        from funnel.application as app
-                        left join reference.carrier as car
-                            on app.carrier_uid = car.carrier_uid 
-                        left join reference.insured as ins
-                            on app.insured_uid = ins.insured_uid 
-                        left join funnel.quote as quo
-                            on app.application_uid = quo.application_uid and quo.accepted = true 
-                        left join finance_agreements as fa
-                            on quo.quote_uid = fa.quote_uid
-                            and fa.status != 'voided'
-                        left join reference.provider as pro
-                            on quo.provider_uid = pro.provider_uid
-                        left join (
-                            select p.policy_uid, p.application_uid, p.is_endorsement, l.lob_uid, l.lob_name, c.carrier_uid, c.carrier_name
-                            from reference.lob as l
-                            inner join funnel.policy as p
-                                on l.lob_uid = p.lob_uid
-                            left join reference.carrier as c
-                                on c.carrier_uid = p.carrier_uid
-                        ) as pol on app.application_uid = pol.application_uid
-                        where app.agency_uid = %s
-                        and (app.broker_email ILIKE %s or (app.broker_email IS NULL and %s = '%%%%'))
-                        and ins.insured_name ILIKE %s
-                        and pro.provider_name ILIKE %s
-                        and (fa.status = %s or %s = '')
-                        and (pol.is_endorsement = false or pol.is_endorsement IS NULL)
-                        and pol.policy_uid IS NOT NULL
-                        group by app.application_uid, car.carrier_name, ins.insured_name, pro.provider_name, fa.status   
-                        ORDER BY app.created_at DESC
-                        LIMIT %s OFFSET %s
-                        """
-                        , (agency_uid, broker_email, broker_email, search, provider, status, status, limit, offset)
-                    )
-                        
+                    await cursor.execute(query, (agency_uid, broker_email, broker_email, search, provider, provider, status, status, limit, offset))
                     response = await cursor.fetchall()
                     return response
         except Exception as e:
