@@ -131,7 +131,16 @@ def generate_email_content(quotes: QuoteResponseDTO):
     email_content = ""
     disclaimer = "<p>All quotes subject to review<p/>"
 
-    for quote in quotes:
+    # Separate the quote with short_name = 'capital'
+    capital_quotes = [quote for quote in quotes if quote.provider_short_name == 'capital']
+
+    # Separate the rest of the quotes
+    other_quotes = [quote for quote in quotes if quote.provider_short_name != 'capital']
+
+    # Concatenate the capital_quotes at the beginning of the list
+    quotelist = capital_quotes + other_quotes
+
+    for quote in quotelist:
         email_content += render_finance_option_card(quote)
 
     email_content = f"""
