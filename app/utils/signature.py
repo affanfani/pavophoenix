@@ -27,31 +27,32 @@ async def send_signing_invites(
     This is the orchestrator that will primarily be used outside of this module. May in the future want
     to expand on the logic as to which pre filled fields we are including. Although we could also base this off the email as per Katies request.
     """
-    parameters = await get_signnow_parameters()
-    configure_signnow_sdk(parameters=parameters)
-    access_token = create_access_token(parameters=parameters)
-    doc_payload = prepare_document_payload(provider_short_code, state_code)
-    logger.info(f"doc payload {doc_payload}")
-    file_path = "/tmp/FinanceAgreement.pdf"
-    if os.path.exists(file_path) and os.path.isfile(file_path):
-        os.remove(file_path)
-    logger.info(".write pdf")
-    download_file(pdf_url, file_path)
-    put_doc_response = upload_document_to_signnow(file_path, access_token)
-    doc_id = put_doc_response["id"]
-    
-    from ..api.api_v1.models.application import Application
+    #parameters = await get_signnow_parameters()
+    #configure_signnow_sdk(parameters=parameters)
+    #access_token = create_access_token(parameters=parameters)
+    #doc_payload = prepare_document_payload(provider_short_code, state_code)
+    #logger.info(f"doc payload {doc_payload}")
+    #file_path = "/tmp/FinanceAgreement.pdf"
+    #if os.path.exists(file_path) and os.path.isfile(file_path):
+    #    os.remove(file_path)
+    #logger.info(".write pdf")
+    #download_file(pdf_url, file_path)
+    #put_doc_response = upload_document_to_signnow(file_path, access_token)
+    #doc_id = put_doc_response["id"]
+    doc_id = 9999999
+
+    from ..api.api_v1.models.application import Application # needs to be loaded here because of circular imports conflict
 
     application = await Application.get_application_by_quote(quote_id)
     await FinanceAgreement.add_agreement(application["application_uid"], quote_id, doc_id, signer1_email, signer2_email)
     
-    update_document_fields(doc_id, doc_payload, access_token)
+    #update_document_fields(doc_id, doc_payload, access_token)
 
-    invite_payload = create_invite_payload(
-        signer1_email, signer2_email, from_email=signer2_email, agency_name=agency_name
-    )
-    invite_response = send_document_invite(doc_id, invite_payload, access_token)
-    return invite_response
+    #invite_payload = create_invite_payload(
+    #    signer1_email, signer2_email, from_email=signer2_email, agency_name=agency_name
+    #)
+    #invite_response = send_document_invite(doc_id, invite_payload, access_token)
+    #return invite_response
 
 async def cancel_invite(document_id: str):
     parameters = await get_signnow_parameters()

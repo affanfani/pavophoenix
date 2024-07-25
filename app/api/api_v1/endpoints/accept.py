@@ -39,15 +39,15 @@ async def accept_offer_no_path_parameters(uid_dict: dict[str, str]):
     agreement_url = record["agreements"]["unsigned"]["url"]
     broker_email = record["broker_signature_email"]
     insured_email = record["insured_contact"]["email"]
-    #await signature.send_signing_invites(
-    #    quote_id=uid,
-    #    signer1_email=insured_email,
-    #    signer2_email=broker_email,
-    #    pdf_url=agreement_url,
-    #    provider_short_code=record["provider_short_name"],
-    #    state_code=insured_state_code,
-    #    agency_name=agency_name,
-    #)
+    await signature.send_signing_invites(
+        quote_id=uid,
+        signer1_email=insured_email,
+        signer2_email=broker_email,
+        pdf_url=agreement_url,
+        provider_short_code=record["provider_short_name"],
+        state_code=insured_state_code,
+        agency_name=agency_name,
+    )
     await qt.mark_quote_accepted(uid)
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -75,14 +75,14 @@ async def accept_offer(
     agreement_url = record["agreements"]["unsigned"]["url"]
     broker_email = record["broker_signature_email"]
     insured_email = record["insured_contact"]["email"]
-    #await signature.send_signing_invites(
-    #    quote_id=uid,
-    #    signer1_email=insured_email,
-    #    signer2_email=broker_email,
-    #    pdf_url=agreement_url,
-    #    provider_short_code=record["provider_short_name"],
-    #    state_code=insured_state_code,
-    #)
+    await signature.send_signing_invites(
+        quote_id=uid,
+        signer1_email=insured_email,
+        signer2_email=broker_email,
+        pdf_url=agreement_url,
+        provider_short_code=record["provider_short_name"],
+        state_code=insured_state_code,
+    )
     await qt.mark_quote_accepted(uid)
 
     return JSONResponse(
