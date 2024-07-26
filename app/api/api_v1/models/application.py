@@ -621,6 +621,11 @@ class Application(base.PavoBase):
         broker_email = f"%{filter.get('broker_email', '')}%"
         provider = f"%{filter.get('provider', '')}%"
         status = filter.get('status', '')
+        status_array = []
+        if status == 'pendingApproval':
+            status_array = ['insured_signed', 'completed']
+        elif not status == '':
+            status_array.append(status)
 
         query = """
                 select app.application_uid
@@ -658,7 +663,7 @@ class Application(base.PavoBase):
             and (app.broker_email ILIKE %s or (app.broker_email IS NULL and %s = '%%%%'))
             and ins.insured_name ILIKE %s
             and (pro.provider_name ILIKE %s or (pro.provider_name IS NULL and %s = '%%%%'))
-            and (fa.status = %s or %s = '')
+            and (fa.status = ANY(%s) OR %s = ARRAY[]::varchar[])
             and (pol.is_endorsement = false or pol.is_endorsement IS NULL)
             and pol.policy_uid IS NOT NULL
             group by app.application_uid, car.carrier_name, ins.insured_name, pro.provider_name, fa.status   
@@ -674,7 +679,7 @@ class Application(base.PavoBase):
             dbUtil = await db.DatabaseUtil.create()
             async with dbUtil.pool.connection() as connection:
                 async with connection.cursor(row_factory=dict_row) as cursor:
-                    await cursor.execute(query, (agency_uid, broker_email, broker_email, search, provider, provider, status, status, limit, offset))
+                    await cursor.execute(query, (agency_uid, broker_email, broker_email, search, provider, provider, status_array, status_array, limit, offset))
                     if count:
                         response = await cursor.fetchone()
                     else:
