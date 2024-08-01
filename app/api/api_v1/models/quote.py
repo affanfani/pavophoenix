@@ -26,6 +26,7 @@ class QuoteTermsResponseDTO(base.DTO):
     number_of_payments: int
     payment_amount: decimal.Decimal
     first_payment_due: date
+    effective_apr: decimal.Decimal
 
     class Config:
         json_encoders = {
