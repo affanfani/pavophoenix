@@ -140,7 +140,7 @@ def create_invite_payload(signer1_email, signer2_email, from_email, agency_name=
     return {
         "to": [
             {"email": signer1_email, "role_id": "", "role": "Recipient 1", "order": 1},
-            {"email": signer2_email, "role_id": "", "role": "Recipient 2", "order": 2},
+            {"email": signer2_email, "role_id": "", "role": "Recipient 2", "order": 1},
         ],
         "from": from_email,
         "subject": "Signature Request from " + agency_name,
