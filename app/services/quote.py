@@ -1,6 +1,7 @@
 import asyncio
 import time
 import os
+import boto3
 
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import func, or_, and_
@@ -13,7 +14,7 @@ from app.schemas.finance_application import FinanceApplicationDTO
 
 from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO
 from app.services.providers.provider import ProviderService
-from app.utils.exceptions import InternalException
+from app.utils.exceptions import BadRequestException, InternalException
 from app.utils.strings import generate_uid
 from app.utils.slack import Slack
 
@@ -25,6 +26,11 @@ class QuoteService:
         self.db = db
         self.finance_application = finance_application
 
+    def get_quotes_by_application_uid(self, application_uid: str) -> list:
+        quotes = self.db.query(Quote).filter(Quote.application_uid == application_uid, Quote.deleted_at.is_(None)).all()
+        
+        return quotes
+    
     async def create_quotes(self):
         if self.finance_application is None:
             slack_message = f"Create Quotes: No finance application object found"
@@ -68,9 +74,6 @@ class QuoteService:
             return False
 
     async def create_quote(self, provider: Provider):
-        print("--------------------------------------------------")
-        print(f"Create quote for provider: {provider.name}")
-        print(f"Start time - Create Quote - {provider.short_name}: {time.time()}")
         # create provider service
         provider_service = ProviderService(self.db, provider=provider)
 
@@ -94,11 +97,30 @@ class QuoteService:
                     "amount_financed": quote_dto.quote_terms.amount_financed,
                     "number_of_payments": quote_dto.quote_terms.number_of_payments,
                     "payment_amount": quote_dto.quote_terms.payment_amount,
-                    "first_payment_due": quote_dto.quote_terms.first_payment_due,
                     "external_identifiers": quote_dto.external_identifiers,
                     "status": "created",
-                    "quote_url": quote_dto.quote_url,
                 }
+                if quote_dto.quote_url:
+                    quote_url = quote_dto.quote_url
+                elif quote_dto.pfa_binary:
+                    s3 = boto3.client('s3')
+                    bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
+                    object_key = f'pfa_{quote_uid}.pdf'
+
+                    # Upload the document to S3
+                    s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote_dto.pfa_binary)
+                    
+                    quote_url = f'{os.environ.get('FINANCE_AGREEMENTS_URL')}/{object_key}'
+                else:
+                    quote_url = None
+
+                quote_data["quote_url"] = quote_url
+
+                if quote_dto.quote_terms.first_payment_due:
+                    quote_data["first_payment_due"] = quote_dto.quote_terms.first_payment_due
+                else:
+                    quote_data["first_payment_due"] = None
+
                 self.db.add(Quote(**quote_data))
                 self.db.commit()
 
@@ -107,7 +129,7 @@ class QuoteService:
                     verified=False,
                     accepted=False,
                     agreements=QuoteAgreementDTO(
-                        unsigned=QuoteAgreementUrlDTO(url=quote_dto.quote_url)
+                        unsigned=QuoteAgreementUrlDTO(url=quote_url)
                     ),
                     provider=provider.provider_uid,
                     provider_short_name=provider.short_name,
@@ -121,8 +143,6 @@ class QuoteService:
                     )
                 )
             
-                print("--------------------------------------------------")
-                print(f"End time - Create Quote - {provider.short_name}: {time.time()}")
                 return quote_dto
             except Exception as e:
                 slack_message = f"Create Quote: Error creating {provider.short_name} quote for {self.finance_application.application_uid} - {e}"
@@ -172,5 +192,52 @@ class QuoteService:
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
     
-    def accept(self, quote_uid: str):
-        pass
+    async def accept(self, quote_uid: str):
+        # Retrieve Quote
+        quote = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
+
+        # check if application already has an accepted quote
+        accepted_quote = self.db.query(Quote).filter(
+            Quote.application_uid == quote.application_uid, 
+            Quote.status == "Accepted",
+            Quote.deleted_at.is_(None)
+        ).first()
+        if accepted_quote:
+            raise BadRequestException(detail="Application already has an accepted quote")
+
+        # Mark Quote as accepted
+        quote.status = "Accepted"
+        self.db.commit()
+
+        # Update Application Status to quoteAccepted
+        from app.services.application import ApplicationService # Circular import
+        application_service = ApplicationService(self.db)
+        await application_service.update_status(quote.application_uid, "quoteAccepted")
+
+    def to_dto(self, quotes):
+        quote_dtos = []
+
+        for quote in quotes:
+            if not quote.quote_url is None:
+                quote_dto = QuoteDTO(
+                    uid=quote.quote_uid,
+                    verified=quote.verified,
+                    agreements=QuoteAgreementDTO(
+                        unsigned=QuoteAgreementUrlDTO(url=quote.quote_url)
+                    ),
+                    provider=quote.provider_uid,
+                    provider_short_name=quote.provider.short_name,
+                    quote_terms=QuoteTermsDTO(
+                        due_at_signing=quote.due_at_signing,
+                        amount_financed=quote.amount_financed,
+                        number_of_payments=quote.number_of_payments,
+                        payment_amount=quote.payment_amount,
+                        first_payment_due=quote.first_payment_due.strftime("%Y-%m-%d") if quote.first_payment_due else None,
+                        apr=quote.apr
+                    )
+                )
+                quote_dtos.append(quote_dto)
+        
+        return quote_dtos
+
+        

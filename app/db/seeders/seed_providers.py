@@ -17,7 +17,12 @@ seed_data = [
         "providerUid": "prov_2NhNBJKyZoHXfagPg3wfQk1Iev3",
         "name": "Capital Premium Financing",
         "shortName": "capital",
-    }
+    },
+    {
+        "providerUid": "prov_2iSLb4MAyRpPBOHVDaOk1aBKSPa",
+        "name": "Input 1",
+        "shortName": "input1",
+    },
 ]
 
 def seed_providers(seed_data=seed_data):

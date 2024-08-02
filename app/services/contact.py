@@ -30,3 +30,22 @@ class ContactService:
         self.db.add(contact)
         
         return contact
+    
+    def has_changed(self, contact: ContactDTO, existing_contact: Contact) -> bool:
+        if contact.name != existing_contact.name:
+            return True
+        if contact.email != existing_contact.email:
+            return True
+        if contact.phone != existing_contact.phone:
+            return True
+        if contact.fax != existing_contact.fax:
+            return True
+        return False
+    
+    def to_dto(self, contact: Contact) -> ContactDTO:
+        return ContactDTO(
+            name=contact.name,
+            email=contact.email,
+            phone=contact.phone,
+            fax=contact.fax
+        )

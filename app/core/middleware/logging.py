@@ -91,7 +91,7 @@ def save_request_to_database(request_data):
         partner_uid = result.partner_uid if result else None
         
         if not partner_uid:
-            partner_uid = "unknown"
+            partner_uid = None
         else:
             partner_uid = partner_uid
 

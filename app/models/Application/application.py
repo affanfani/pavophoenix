@@ -11,7 +11,7 @@ class Application(Base):
 
     application_uid = Column(String(35), primary_key=True, nullable=False)
     custom_guid = Column(String(64), nullable=True)
-    application_type = Column(Enum('personal', 'commercial', name='applications_application_type_enum', create_type=False), nullable=False)
+    application_type = Column(Enum('Personal', 'Commercial', name='applications_application_type_enum', create_type=False), nullable=False)
     partner_uid = Column(String(35), ForeignKey('partners.partner_uid', name='fk_app_partners_partner_uid'), nullable=False, index=True)
     agency_uid = Column(String(35), ForeignKey('agencies.agency_uid', name='fk_app_agencies_agency_uid'), nullable=False, index=True)
     insured_uid = Column(String(35), ForeignKey('insureds.insured_uid', name='fk_app_insureds_insured_uid'), nullable=False, index=True)
@@ -31,6 +31,7 @@ class Application(Base):
 
     # return relationships from other models
     application_fees = relationship("ApplicationFee", back_populates="application")
+    application_statuses = relationship("ApplicationStatus", back_populates="application")
     policies = relationship("Policy", back_populates="application")
     quotes = relationship("Quote", back_populates="application")
     finance_agreements = relationship("FinanceAgreement", back_populates="application")

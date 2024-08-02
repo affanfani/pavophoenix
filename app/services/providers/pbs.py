@@ -1,0 +1,406 @@
+from datetime import datetime
+import os
+import asyncio
+import aiohttp
+import requests
+import time
+import base64
+import xml.etree.ElementTree as ET
+import html
+import re
+import boto3
+
+from concurrent.futures import ThreadPoolExecutor
+from sqlalchemy.orm import Session
+from pydantic import BaseModel
+from typing import Any, Optional
+from zeep import Client, xsd
+from zeep.exceptions import ValidationError
+from lxml import etree
+from lxml.etree import QName
+
+from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
+from app.schemas.finance_application import FinanceApplicationDTO
+from app.schemas.provider.pbs import (
+    PBSRequestDTO,
+    AuthenticationDTO,
+    PolicyDTO,
+)
+
+from app.models.provider.provider import Provider
+from app.models.provider.provider_line_of_business import ProviderLineOfBusiness
+from app.models.provider.provider_carrier import ProviderCarrier
+from app.models.application.quote import Quote
+
+from app.services.providers.provider_contract import ProviderContract
+
+from app.utils.constants import Constants
+from app.utils.exceptions import InternalException
+from app.utils.slack import Slack
+
+class PBSService(ProviderContract):
+
+    slack_util = Slack()
+    
+    def __init__(self, db: Session, provider: Provider = None):
+        super().__init__(db, provider)
+        self.client_service = None
+        self.finance_application = None
+        self.url = "https://www.pbsnetaccess.com/ExternalServices/WS/Common/AccountServices.svc/Soap"
+        self.quote_id = None
+        
+    async def create_quote(self, finance_application: FinanceApplicationDTO) -> FAQuoteDTO:
+        self.finance_application = finance_application
+        quote_request_body_data = await self.generate_body_data()
+
+        request_body_data = self.add_base64_encoding(quote_request_body_data)
+        
+        headers = {
+            "Content-Type": "text/xml; charset=utf-8",
+            "SOAPAction": "http://tempuri.org/IAccountServices/ImportQuote",
+        }
+
+        async with aiohttp.ClientSession() as session:
+            async with session.post(self.url, data=request_body_data, headers=headers) as response:
+                if response.status == 200:
+                    response_text = await response.text()
+                    quote_data = await self.process_quote_response(response_text, session)           
+                    return FAQuoteDTO(**quote_data)
+                else:
+                    response_text = await response.text()
+                    print("--------------------------------------------------")
+                    print(f"FAIL: Response Text: {response_text}")
+                    slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
+                    self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                    return None
+                    
+    async def refresh_quote(self, quote_id: str = None) -> FAQuoteDTO:
+        if not quote_id:
+            raise InternalException("No Quote UID found")
+        
+        self.quote_id = int(quote_id)
+        
+        # Pull the latest Quote data from FinancePro
+        headers = {
+            "Content-Type": "text/xml; charset=utf-8",
+        }
+        quote_body_data = await self.generate_body_data(method='GetQuoteByID')
+        response = requests.post(self.url, data=quote_body_data, headers=headers)
+
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.post(self.url, data=quote_body_data, headers=headers) as response:
+                    if response.status == 200:
+                        response_text = await response.text()
+                        quote_data = await self.process_quote_response(response_text, session) 
+                        quote_data.pop('external_identifiers')       
+
+                        return FAQuoteDTO(**quote_data)
+                    else:
+                        response_text = await response.text()
+                        slack_message = f"Refresh Quote for quoteID: {quote_id} failed with status code {response.status}: {response_text}"
+                        self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                        return None
+        except Exception as e:
+            slack_message = f"Refresh Quote for quoteID: {quote_id} failed with exception: {e}"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+
+    
+    async def process_quote_response(self, response, session):
+        # Decode HTML entities
+        decoded_response = html.unescape(response)
+
+        # Extract the actual XML content using a regular expression
+        xml_content_match = re.search(r'<ImportQuoteResult>(.*)</ImportQuoteResult>', decoded_response, re.DOTALL)
+        if xml_content_match:
+            import_quote_result = xml_content_match.group(1)
+        else:
+            raise ValueError("Could not find the ImportQuoteResult content in the response.")
+        
+        # Decode the inner XML entities
+        inner_xml = html.unescape(import_quote_result)
+
+        # Parse the inner XML
+        inner_root = ET.fromstring(inner_xml)
+        
+        # Extract desired fields
+        quote_information = inner_root.find('.//QuoteInformation')
+        quote_details = {
+            'QuoteNumber': quote_information.find('QuoteNumber').text,
+            'TotalPaymentAmount': quote_information.find('TotalPaymentAmount').text,
+            'TotalPremium': quote_information.find('TotalPremium').text,
+            'DownPayment': quote_information.find('DownPayment').text,
+            'AmountFinanced': quote_information.find('AmountFinanced').text,
+            'FinanceCharge': quote_information.find('FinanceCharge').text,
+            'DocStampTax': quote_information.find('DocStampTax').text,
+            'NonRefundableFee': quote_information.find('NonRefundableFee').text,
+            'NumberOfInstallments': quote_information.find('NumberOfInstallments').text,
+            'InstallmentAmount': quote_information.find('InstallmentAmount').text,
+            'APR': quote_information.find('APR').text,
+            'AgentReferralFeeAmount': quote_information.find('AgentReferralFeeAmount').text,
+            'QuotingForReferralFeeAmount': quote_information.find('QuotingForReferralFeeAmount').text,
+        }
+
+        quote_terms = {
+            'due_at_signing': quote_information.find('DownPayment').text,
+            'amount_financed': quote_information.find('AmountFinanced').text,
+            'number_of_payments': quote_information.find('NumberOfInstallments').text,
+            'payment_amount': quote_information.find('InstallmentAmount').text,
+            'apr': quote_information.find('APR').text,
+            'finance_charge': quote_information.find('FinanceCharge').text,
+        }
+
+        quote_data = {
+            'provider_uid': self.provider.provider_uid,
+            'accepted': True,
+            'quote_number': quote_information.find('QuoteNumber').text,
+            'quote_id': quote_information.find('QuoteNumber').text,
+            'quote_terms': quote_terms,
+            'external_identifiers': {
+                'quote_number': quote_information.find('QuoteNumber').text,
+            }
+        }
+
+        # TODO: add functionaliy to save the finance agreement and create the url
+        # Extract the PFA field
+        pfa_element = inner_root.find('.//PFA')
+        pfa_base64 = pfa_element.text if pfa_element is not None else None
+
+        # Decode the Base64 PFA content to binary
+        if pfa_base64:
+            pfa_binary = base64.b64decode(pfa_base64)
+        else:
+            raise ValueError("PFA content is missing.")
+        
+        quote_data['pfa_binary'] = pfa_binary
+        
+        return quote_data
+    
+    async def generate_body_data(self, method: str = 'QuoteInfo'):
+        if method == 'QuoteInfo':
+            quote = await self.generate_quote_data()
+        
+            xml_body_data = self.create_request_xml(quote)
+        
+        return xml_body_data
+
+    async def get_auth_header(self):
+
+        auth_header_data = {
+            'UserName': self.get_credential('username'),
+            'Password': self.get_credential('password'),
+            'PortfolioCode': self.get_credential('portfolio_code'),
+            'UserType': 'Entity'
+        }
+        
+        return AuthenticationDTO (**auth_header_data)
+
+    def get_credential(self, credential_name: str):
+        return os.environ.get(
+            f"PROVIDERS_{self.provider.short_name}_{credential_name}".upper()
+        )
+
+    async def generate_quote_data(self):
+        customer_info = {
+            'Quoting_For': self.finance_application.insured.name,
+            'Name_1': self.finance_application.insured.name,
+            'Address_Line_1': self.finance_application.insured.business_address.address1,
+            'City': self.finance_application.insured.business_address.city,
+            'Region': self.finance_application.insured.business_address.state,
+            'Postal_Code': self.finance_application.insured.business_address.zip,
+            'Address_IsMailing': True,
+            'Additional_Address_IsMailing': False,
+            'E_Mail': self.finance_application.insured.contact.email,
+            'Main_Phone': self.finance_application.insured.contact.phone,
+            'Agent_Name': self.finance_application.agency.name,
+            'Agent_Address': self.finance_application.agency.address.address1,
+            'Agent_City': self.finance_application.agency.address.city,
+            'Agent_Region': self.finance_application.agency.address.state,
+            'Agent_Postal_Code': self.finance_application.agency.address.zip,
+            'Agent_Phone': self.finance_application.agency.contact.phone,
+            'Quote_Profile': 'Commercial',
+        }
+
+        financed_broker_fee = 0
+        policies = []
+        for policy in self.finance_application.policies:
+            '''
+            coverage = self.db.query(ProviderLineOfBusiness).filter(
+                ProviderLineOfBusiness.line_of_business_uid == policy.line_of_business.uid,
+                ProviderLineOfBusiness.provider_uid == self.provider.provider_uid
+            ).first()
+
+            if not coverage:
+                slack_message = f"No Line of Business found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Line of business UID {policy.line_of_business.uid}"
+                self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                coverage_name = policy.line_of_business.name
+            else:
+                coverage_name = coverage.name
+
+            carrier = self.db.query(ProviderCarrier).filter(
+                ProviderCarrier.carrier_uid == policy.carrier.uid,
+                ProviderCarrier.provider_uid == self.provider.provider_uid
+            ).first()
+
+            if not carrier:
+                slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Carrier UID {policy.carrier.uid}"
+                self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                insurance_company = {
+                    'Name': policy.carrier.name,
+                }
+            else:
+                insurance_company = {
+                    'SearchCode': carrier.reference,
+                }
+            '''
+
+            coverage_name = "gl"
+            insurance_company = "c00003"
+            ga_code = "G00100"
+
+            earned_taxes_fees = 0
+            financed_taxes_fees = 0
+
+            return_method = 'Short-Rate' if policy.has_short_rate_terms else 'Pro-Rata'
+                
+            date_obj = datetime.strptime(policy.effective_date, "%Y-%m-%d")
+            effective_date = date_obj.strftime("%m/%d/%Y")
+
+            policy_data = {
+                'Effective_Date': effective_date,
+                'Coverage_Code': coverage_name,
+                'Policy_Term': str(policy.policy_term),
+                'Days_To_Cancel': str(policy.days_to_cancel),
+                'Carrier_Code': insurance_company,
+                'Premium': str(policy.premium),
+                'Earned_Taxes_Fees': str(earned_taxes_fees),
+                'Financed_Taxes_Fees': str(financed_taxes_fees),
+                'Return_Method': return_method,
+            }
+
+            if policy.policy_number:
+                policy_data['Policy_Number'] = policy.policy_number
+            else:
+                policy_data['Policy_Number'] = "tba"
+
+            if ga_code:
+                policy_data['GA_Code'] = ga_code
+
+            policies.append(PolicyDTO(**policy_data))
+            financed_broker_fee += policy.fees.broker_fee.amount
+        
+        policy_count = policies.__len__()
+        policy_info = {
+            "Policy_Count": str(policy_count),
+            "Policy": policies
+        }
+        
+        terms_info = {
+            "Rate_Chart": "",
+            "Quoting_For_ReferralFeePlan_Name": "",
+            "Agent_ReferralFeePlan_Name": "",
+            "Earned_Broker_Fee": "0",
+            "Financed_Broker_Fee": str(financed_broker_fee)
+        }
+        
+        quote_info = {
+            'CustomerInfo': customer_info,
+            'PolicyInfo': policy_info,
+            'TermsInfo': terms_info,
+        }
+        
+        quote_data = {
+            'QuoteInfo': quote_info,
+            'RequestOptions': {
+                'ReturnQuoteInfo': True,
+                'ReturnPFA': True,
+            },
+        }
+
+        pbs_data = {
+            'Authentication': await self.get_auth_header(),
+            'Data': quote_data
+        }
+
+        return PBSRequestDTO(**pbs_data)
+
+    def add_base64_encoding(self, xml_data: str) -> str:
+        xml_bytes = xml_data.encode('utf-8')
+        base64_bytes = base64.b64encode(xml_bytes)
+        base64_string = base64_bytes.decode('utf-8')
+        
+        return f'''
+            <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+                <s:Body>
+                    <ImportQuote xmlns="http://tempuri.org/">
+                        <data>
+                            {base64_string}
+                        </data>
+                    </ImportQuote>
+                </s:Body>
+            </s:Envelope>
+        '''
+      
+    # Methods to create the XML data
+    # ========================================
+    
+    def create_request_xml(self, request: BaseModel) -> str:
+        root = self.create_xml_element('Request')
+        
+        auth = self.create_xml_element('Authentication')
+        username = self.create_xml_element('UserName', text=request.Authentication.UserName)
+        auth.append(username)
+        password = self.create_xml_element('Password', text=request.Authentication.Password)
+        auth.append(password)
+        portfolio_code = self.create_xml_element('PortfolioCode', text=request.Authentication.PortfolioCode)
+        auth.append(portfolio_code)
+        user_type = self.create_xml_element('UserType', text=request.Authentication.UserType)
+        auth.append(user_type)
+        root.append(auth)
+
+        data = self.create_xml_element('Data')
+        quote_info = self.create_xml_element('{TemporaryQuote}QuoteInfo', nsmap={'tq': 'TemporaryQuote'})
+        self.model_to_xml(request.Data.QuoteInfo, quote_info, namespace_prefix='tq')
+        data.append(quote_info)
+        
+        request_options = self.create_xml_element('RequestOptions')
+        return_quote_info = self.create_xml_element('ReturnQuoteInfo', text=str(request.Data.RequestOptions.ReturnQuoteInfo))
+        request_options.append(return_quote_info)
+        return_pfa = self.create_xml_element('ReturnPFA', text=str(request.Data.RequestOptions.ReturnPFA))
+        request_options.append(return_pfa)
+        data.append(request_options)
+        
+        root.append(data)
+        
+        return etree.tostring(root, pretty_print=True, xml_declaration=True, encoding='UTF-8').decode('utf-8')
+    
+    def create_xml_element(self, tag, text=None, nsmap=None, **attributes):
+        element = etree.Element(tag, nsmap=nsmap, **attributes)
+        if text:
+            element.text = text
+        return element
+
+    def model_to_xml(self, model: BaseModel, root: etree.Element, namespace_prefix=None) -> etree.Element:
+        
+        for field_name, field_value in model:
+            tag = field_name
+            if namespace_prefix and (isinstance(field_value, BaseModel) or isinstance(field_value, list) or field_name == 'Policy_Count'):
+                tag = f"{{TemporaryQuote}}{tag}"
+            if isinstance(field_value, BaseModel):
+                child = self.create_xml_element(tag)
+                self.model_to_xml(field_value, child, namespace_prefix)
+                root.append(child)
+            elif field_name == 'Policy_Count':
+                child = self.create_xml_element(tag, text=field_value)
+                root.append(child)
+            elif isinstance(field_value, list):
+                for item in field_value:
+                    child = self.create_xml_element(tag)
+                    self.model_to_xml(item, child, namespace_prefix)
+                    root.append(child)
+            else:
+                if field_value is not None:
+                    root.set(tag, str(field_value))
+                else:
+                    root.set(tag, "")
+        return root

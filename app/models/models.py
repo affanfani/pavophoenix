@@ -20,6 +20,7 @@ from app.models.oauth import (
 
 from app.models.application import (
     application,
+    application_status,
     application_fee,
     fee_type,
     finance_agreement,

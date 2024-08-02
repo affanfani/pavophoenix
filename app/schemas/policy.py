@@ -19,7 +19,7 @@ class PolicyDTO(BaseDTO):
     policy_term_unit: Optional[Literal["days", "months", "years"]] = "months"
     carrier_uid: Optional[str] = None
     carrier_same_as_application: Optional[bool] = None
-    intermediaries: list[IntermediaryDTO]
+    intermediaries: list[IntermediaryDTO] = []
     line_of_business_uid: str = Field(..., alias='lobUid')
     premium: decimal.Decimal
     fees: Optional[PolicyFeesDTO] = None

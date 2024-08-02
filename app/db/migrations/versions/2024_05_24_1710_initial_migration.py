@@ -282,7 +282,7 @@ def upgrade() -> None:
     )
     op.create_table('partner_requests',
     sa.Column('request_uid', sa.String(length=35), nullable=False),
-    sa.Column('partner_uid', sa.String(length=35), nullable=False),
+    sa.Column('partner_uid', sa.String(length=35), nullable=True),
     sa.Column('endpoint', sa.String(length=128), nullable=False),
     sa.Column('query_string', sa.Text(), nullable=True),
     sa.Column('request_data', sa.Text(), nullable=True),
@@ -303,7 +303,7 @@ def upgrade() -> None:
     op.create_table('applications',
     sa.Column('application_uid', sa.String(length=35), nullable=False),
     sa.Column('custom_guid', sa.String(length=64), nullable=True),
-    sa.Column('application_type', sa.Enum('personal', 'commercial', name='applications_application_type_enum'), nullable=False),
+    sa.Column('application_type', sa.Enum('Personal', 'Commercial', name='applications_application_type_enum'), nullable=False),
     sa.Column('partner_uid', sa.String(length=35), nullable=False),
     sa.Column('agency_uid', sa.String(length=35), nullable=False),
     sa.Column('insured_uid', sa.String(length=35), nullable=False),

@@ -1,7 +1,8 @@
 from sqlalchemy.orm import Query
 
 class SoftDeleteQuery(Query):
-    
+    _include_deleted = False
+
     def __init__(self, entities, *args, **kwargs):
         super().__init__(entities, *args, **kwargs)
         # Apply the global filter to use "deleted_at" by default for all queries

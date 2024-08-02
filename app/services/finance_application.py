@@ -102,7 +102,8 @@ class FinanceApplicationService:
         # POLICIES DATA
         # ==============================================================================
         policies_data = self.db.query(Policy).filter(
-                            Policy.application_uid == self.application_uid
+                            Policy.application_uid == self.application_uid,
+                            Policy.deleted_at == None
                         ).all()
         
         policies = []
@@ -127,7 +128,8 @@ class FinanceApplicationService:
 
             intermediary_1 =    self.db.query(PolicyIntermediary).filter(
                                     PolicyIntermediary.policy_uid == policy.policy_uid,
-                                    PolicyIntermediary.placement == 1
+                                    PolicyIntermediary.placement == 1,
+                                    PolicyIntermediary.deleted_at == None
                                 ).first()
             intermediary_data = self.db.query(Intermediary).filter(
                                     Intermediary.intermediary_uid == intermediary_1.intermediary_uid
@@ -160,7 +162,6 @@ class FinanceApplicationService:
                             PolicyFee.policy_uid == policy.policy_uid
                         ).all()
             
-            print(f"FEES DATA: {fees_data}")
             for fee_data in fees_data:
                 if fee_data.fee_type_id == Constants.FEETYPE_POLICY:
                     policy_fee = FeeDTO(

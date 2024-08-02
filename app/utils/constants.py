@@ -12,6 +12,7 @@ class Constants:
     PROVIDER_STETSON = "prov_2NhNBJHqi9JVYBQirwpTFc0iTNw"
     PROVIDER_AGILE = "prov_2NhNBJJPlcstqE1K0KCcd0Ysixf"
     PROVIDER_CAPITAL = "prov_2NhNBJKyZoHXfagPg3wfQk1Iev3"
+    PROVIDER_INPUT1 = "prov_2iSLb4MAyRpPBOHVDaOk1aBKSPa"
     
     BLACKLIST_PROVIDERS = [
         'stetson',

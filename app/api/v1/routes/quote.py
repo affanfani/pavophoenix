@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
@@ -27,4 +27,6 @@ async def accept_quote(
 ):
     quote_service = QuoteService(db, quote_uid)
     
-    return await quote_service.accept(quote_uid)
+    await quote_service.accept(quote_uid)
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

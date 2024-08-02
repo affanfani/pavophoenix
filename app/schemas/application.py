@@ -33,11 +33,23 @@ class ApplicationRequestDTO(BaseDTO):
         return check_email(v, "insured_signature_email")
 
 
+class PatchApplicationStatusDTO(BaseDTO):
+    uid: str
+    status: str
+
+class ApplicationListRequestDTO(BaseDTO):
+    partner_uid: str
+    agency_uid: str
+
+
 # RESPONSE SCHEMAS
 # ===================================================================================================
 class ApplicationResponseDTO(ApplicationRequestDTO, BaseDTO):
     quotes: Optional[list[QuoteDTO]] = None
     agreement_status: Optional[str] = None
+
+class ApplicationListResponseDTO(BaseDTO):
+    applications: list[ApplicationResponseDTO]
 
 
 def check_email(

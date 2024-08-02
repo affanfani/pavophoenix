@@ -7,6 +7,7 @@ from .v1.routes import (
     agency,
     application,
     partner,
+    provider,
     quote
 )
 
@@ -20,10 +21,11 @@ def is_authenticated(authenticated: dict = Depends(oauth_middleware)):
 # =============================================================================
 router_v1_secured = APIRouter()
 router_v1_secured.include_router(heartbeat.router, prefix="/heartbeat", tags=["heartbeat"])
-router_v1_secured.include_router(agency.router, prefix="/agency", tags=["agency"])
-router_v1_secured.include_router(application.router, prefix="/application", tags=["application"])
-router_v1_secured.include_router(partner.router, prefix="/partner", tags=["partner"])
-router_v1_secured.include_router(quote.router, prefix="/quote", tags=["quote"])
+router_v1_secured.include_router(agency.router, prefix="/agencies", tags=["agency"])
+router_v1_secured.include_router(application.router, prefix="/applications", tags=["application"])
+router_v1_secured.include_router(partner.router, prefix="/partners", tags=["partner"])
+router_v1_secured.include_router(provider.router, prefix="/providers", tags=["provider"])
+router_v1_secured.include_router(quote.router, prefix="/quotes", tags=["quote"])
 
 # Below routes are publicly accessible witout OAuth Bearer Token authentication
 # =============================================================================

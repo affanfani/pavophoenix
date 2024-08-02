@@ -98,7 +98,7 @@ class QuoteTermsDTO(BaseDTO):
     amount_financed: decimal.Decimal
     number_of_payments: int
     payment_amount: decimal.Decimal
-    first_payment_due: str
+    first_payment_due: Optional[str] = None
     apr: Optional[decimal.Decimal] = None
     interest_rate: Optional[decimal.Decimal] = None
     finance_charge: Optional[decimal.Decimal] = None
@@ -109,6 +109,7 @@ class QuoteDTO(BaseDTO):
     provider_uid: str
     accepted: bool = False
     quote_url: Optional[str] = None
+    pfa_binary: Optional[bytes] = None
     quote_id: str
     external_identifiers: Optional[dict] = None
     quote_terms: QuoteTermsDTO

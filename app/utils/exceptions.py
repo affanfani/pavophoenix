@@ -8,6 +8,10 @@ class UnauthorizedException(HTTPException):
     def __init__(self, detail: str = None):
         super().__init__(status_code=401, detail=detail, headers={"WWW-Authenticate": "Bearer"})
 
+class NotFoundException(HTTPException):
+    def __init__(self, detail: str = None):
+        super().__init__(status_code=404, detail=detail)
+
 class ExistsException(HTTPException):
     def __init__(self, detail: str = None):
         super().__init__(status_code=409, detail=detail)

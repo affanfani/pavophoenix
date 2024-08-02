@@ -15,13 +15,12 @@ class QuoteTermsDTO(BaseDTO):
     amount_financed: decimal.Decimal
     number_of_payments: int
     payment_amount: decimal.Decimal
-    first_payment_due: str
+    first_payment_due: Optional[str] = None
     apr: Optional[decimal.Decimal] = None
 
 class QuoteDTO(BaseDTO):
     uid: str
     verified: bool = False
-    accepted: bool = False
     agreements: QuoteAgreementDTO
     provider: str
     provider_short_name: str

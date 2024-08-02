@@ -1,4 +1,5 @@
 from .application.application import Application
+from .application.application_status import ApplicationStatus
 from .application.application_fee import ApplicationFee
 from .application.policy import Policy
 from .application.policy_fee import PolicyFee

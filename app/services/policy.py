@@ -18,6 +18,11 @@ class PolicyService:
         self.policy = policy
         self.db = db
 
+    def get_policies_by_application_uid(self, application_uid: str) -> list:
+        policies = self.db.query(Policy).filter(Policy.application_uid == application_uid, Policy.deleted_at == None).all()
+        
+        return policies
+    
     def create(self, application_uid = 0) -> Policy:
         
         policy_uid = generate_uid("pol")
@@ -94,3 +99,32 @@ class PolicyService:
         self.policy.uid = policy_uid
         
         return self.policy
+    
+    def to_dto(self, policies):
+        policy_dtos = []
+        
+        for policy in policies:
+            policy_dto = PolicyDTO(
+                uid=policy.policy_uid,
+                application_uid=policy.application_uid,
+                is_endorsement=policy.is_endorsement,
+                is_cancellation=policy.is_cancellation,
+                carrier_uid=policy.carrier_uid,
+                policy_number=policy.policy_number,
+                line_of_business_uid=policy.line_of_business_uid,
+                effective_date=policy.effective_date.strftime("%Y-%m-%d") if policy.effective_date else None,
+                expiration_date=policy.expiration_date.strftime("%Y-%m-%d") if policy.expiration_date else None,
+                policy_term=policy.policy_term,
+                policy_term_unit=policy.policy_term_unit,
+                premium=policy.premium,
+                minimum_earned_percent=policy.minimum_earned_percent,
+                days_to_cancel=policy.days_to_cancel,
+                has_short_rate_terms=policy.has_short_rate_terms,
+                has_filings=policy.has_filings,
+                description=policy.description,
+                custom_guid=policy.custom_guid
+            )
+            
+            policy_dtos.append(policy_dto)
+        
+        return policy_dtos

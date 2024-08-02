@@ -10,7 +10,7 @@ class PartnerRequest(Base):
     __tablename__ = "partner_requests"
 
     request_uid = Column(String(35), primary_key=True, nullable=False)
-    partner_uid = Column(String(35), ForeignKey('partners.partner_uid', name='fk_parreq_partners_partner_uid'), nullable=False, index=True)
+    partner_uid = Column(String(35), ForeignKey('partners.partner_uid', name='fk_parreq_partners_partner_uid'), nullable=True, index=True)
     endpoint = Column(String(128), nullable=False)
     query_string = Column(Text, nullable=True)
     method = Column(String(8), nullable=False)
