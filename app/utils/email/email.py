@@ -43,6 +43,7 @@ mock_quotes: list[QuoteResponseDTO] = [
             number_of_payments=10,
             amount_financed=10000.0,
             first_payment_due="2021-10-01",
+            effective_apr=10.0,
         ),
     ),
     QuoteResponseDTO(
@@ -54,6 +55,7 @@ mock_quotes: list[QuoteResponseDTO] = [
             number_of_payments=10,
             amount_financed=20000.0,
             first_payment_due="2021-10-01",
+            effective_apr=15.0,
         ),
     ),
 ]

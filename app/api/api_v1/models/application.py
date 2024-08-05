@@ -20,7 +20,7 @@ from ..models import (
     agency as agcy,
 )
 
-from ..models.finance_agreement import FinanceAgreement
+#from ..models.finance_agreement import FinanceAgreement
 
 # NOTE originally had a BaseApplication
 # but everything changed from one subclass to the next
@@ -123,6 +123,10 @@ class PatchApplication(base.DTO):
         self.uid = uid
         return
     
+class PatchApplicationStatus(base.DTO):
+    uid: str
+    status: str
+    
 class PatchApplicationDTO(PatchApplication, base.DTO):
     policies: Optional[list[pol.NewPolicyDTO]]
     fees: Optional[list[fee.ApplicationLevelFeeRequestDTO]]
@@ -143,7 +147,7 @@ class ApplicationResponse(base.DTO):
     fees: Optional[list[fee.ApplicationLevelFeeResponseDTO]]
     broker_signature_email: Optional[str]
     insured_signature_email: Optional[str]
-    agreementStatus: Optional[str]
+    status: Optional[str]
     quotes: Optional[list[qt.QuoteResponseDTO]]
     abandoned: Optional[bool]
     custom_guid: Optional[str]
@@ -176,6 +180,7 @@ class Application(base.PavoBase):
     quotes: Optional[list[qt.Quote]]
     abandoned: Optional[bool]
     custom_guid: Optional[str]
+    status: Optional[str]
     ga_short_name: Optional[str]
     ga_intermediary_uid: Optional[str]
     _new: Optional[bool] = PrivateAttr()
@@ -233,6 +238,7 @@ class Application(base.PavoBase):
             d["policies"] = [await pol.Policy.from_dto(this) for this in obj.policies]
             if obj.fees:
                 d["fees"] = [fee.ApplicationLevelFee(this) for this in obj.fees]
+            d["status"] = "created"
             this = cls(**d)
 
             # tell all the children about their parent
@@ -276,6 +282,7 @@ class Application(base.PavoBase):
                 ]
             if obj.fees:
                 d["fees"] = [fee.ApplicationLevelFee(this) for this in obj.fees]
+            d["status"] = "created"
             this = cls(**d)
 
             # tell all the children about their parent
@@ -546,6 +553,7 @@ class Application(base.PavoBase):
             "broker_signature_email", 
             "insured_signature_email",
             "custom_guid", 
+            "status",
             "is_endorsement",
             "is_cancellation",
         ]
@@ -621,13 +629,13 @@ class Application(base.PavoBase):
         broker_email = f"%{filter.get('broker_email', '')}%"
         provider = f"%{filter.get('provider', '')}%"
         status = filter.get('status', '')
-
+        
         query = """
                 select app.application_uid
                 , car.carrier_name
                 , ins.insured_name
                 , pro.provider_name
-                , fa.status as agreement_status
+                , app.status
                 , false as "insured_signed"
                 , false as "broker_signed"
                 , false as "loan_activated"
@@ -641,9 +649,6 @@ class Application(base.PavoBase):
                 on app.insured_uid = ins.insured_uid 
             left join funnel.quote as quo
                 on app.application_uid = quo.application_uid and quo.accepted = true 
-            left join finance_agreements as fa
-                on quo.quote_uid = fa.quote_uid
-                and fa.status != 'voided'
             left join reference.provider as pro
                 on quo.provider_uid = pro.provider_uid
             left join (
@@ -658,10 +663,10 @@ class Application(base.PavoBase):
             and (app.broker_email ILIKE %s or (app.broker_email IS NULL and %s = '%%%%'))
             and ins.insured_name ILIKE %s
             and (pro.provider_name ILIKE %s or (pro.provider_name IS NULL and %s = '%%%%'))
-            and (fa.status = %s or %s = '')
+            and (app.status = %s OR %s = '')
             and (pol.is_endorsement = false or pol.is_endorsement IS NULL)
             and pol.policy_uid IS NOT NULL
-            group by app.application_uid, car.carrier_name, ins.insured_name, pro.provider_name, fa.status   
+            GROUP BY app.application_uid, car.carrier_name, ins.insured_name, pro.provider_name, app.status   
             ORDER BY app.created_at DESC
             LIMIT %s OFFSET %s
             """
@@ -703,28 +708,43 @@ class Application(base.PavoBase):
                     return await cursor.fetchone()
         except Exception as e:
             raise InternalException()
+        
+    async def update_status(application_uid, status):
+        dbUtil = await db.DatabaseUtil.create()
+        async with dbUtil.pool.connection() as connection:
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                await cursor.execute(
+                    """
+                    update funnel.application
+                    set status = %s
+                    where application_uid = %s
+                    """
+                    , (status, application_uid)
+                )
+                await connection.commit()
+        return
 
     async def delete_previous_data(self, start_time):
         # delete policies, quotes and quote_policies linked to application_uid 
         # that were created before start_time
-        agreement = await FinanceAgreement.get_agreement_by_applicationid(self.uid)
-        if (agreement):
-            await cancel_invite(agreement["document_id"])
+        #agreement = await FinanceAgreement.get_agreement_by_applicationid(self.uid)
+        #if (agreement):
+        #    await cancel_invite(agreement["document_id"])
 
         try:
             dbUtil = await db.DatabaseUtil.create()
             async with dbUtil.pool.connection() as connection:
                 async with connection.cursor(row_factory=dict_row) as cursor:
                     # add cursor to update finance_agreement for document_id that sets status to voided
-                    if (agreement):
-                        await cursor.execute(
-                            """
-                            update finance_agreements
-                            set status = 'voided'
-                            where document_id = %s
-                            """
-                            , (agreement["document_id"],)
-                        )
+                    #if (agreement):
+                    #    await cursor.execute(
+                    #        """
+                    #        update finance_agreements
+                    #        set status = 'voided'
+                    #        where document_id = %s
+                    #        """
+                    #        , (agreement["document_id"],)
+                    #    )
                     
                     await cursor.execute(
                         """

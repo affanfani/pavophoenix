@@ -2,9 +2,10 @@ import asyncio
 import time
 import os
 
-from fastapi import APIRouter, HTTPException, Depends, Query, Body
+from fastapi import APIRouter, HTTPException, Depends, Query, Body, status 
 from fastapi.params import Body
 from fastapi.security import HTTPBearer
+from fastapi.responses import Response
 from typing import Optional
 from aws_lambda_powertools import Metrics, Tracer
 
@@ -13,7 +14,7 @@ from app.api.api_v1.models.systems.fp import NotFoundError
 from .bodydata.request.application import ApplicationRequest
 
 from ..models import application as app, quote as qt, quote_parameters as qp, policy as pol, fee as fee
-from ..models.finance_agreement import FinanceAgreement
+#from ..models.finance_agreement import FinanceAgreement
 from app.utils import io, logging
 
 from ..api_router import RouterWrapper
@@ -138,26 +139,26 @@ async def patch_application(
 ) -> app.ApplicationResponse:
     start_time = time.time()
 
-    await check_patch_application(application)
+    #await check_patch_application(application)
 
     patch_application = await convert_patch_application(application)
 
     response = await help_patch_application(patch_application, start_time)
     return response
 
-async def check_patch_application(application):
+#async def check_patch_application(application: app.PatchApplicationDTO):
     # Check if application has finance agreement with signatures.
     # This means a finance agreement not in status "created".
     # If so, raise an exception.
-    agreement = await FinanceAgreement.get_agreement_by_applicationid(application.uid)
-    if agreement and agreement["status"] != "created":
-        raise HTTPException(status_code=422, detail=[
-            {
-                "loc": ["body", "uid"],
-                "msg": "Application already has finance agreement with signature(s)",
-                "type": "value_error"
-            }
-        ])
+#    agreement = await FinanceAgreement.get_agreement_by_applicationid(application.uid)
+#    if agreement and agreement["status"] != "created":
+#        raise HTTPException(status_code=422, detail=[
+#            {
+#                "loc": ["body", "uid"],
+#                "msg": "Application already has finance agreement with signature(s)",
+#                "type": "value_error"
+#            }
+#        ])
 
 async def help_patch_application(
     application: app.PatchApplicationDTO,
@@ -167,7 +168,18 @@ async def help_patch_application(
     
     patch_application = await create_application_object(application)
     logger.info("Created new application object")
-    
+    logger.info(patch_application)
+
+    db_application = await app.Application.from_uid(patch_application.uid)
+    if db_application.status != "created":
+        raise HTTPException(status_code=422, detail=[
+            {
+                "loc": ["body", "uid"],
+                "msg": "Application already has an Accepted Quote",
+                "type": "value_error"
+            }
+        ])
+
     await generate_quotes_for_application(patch_application)
     logger.info("Generated quotes for application")
     
@@ -189,6 +201,18 @@ async def help_patch_application(
     response = await convert_application_response(response)
 
     return response
+
+@router.patch("/status/")
+@router.patch("/status")
+async def patch_application(
+    status_data: app.PatchApplicationStatus = Body(...),
+):
+    start_time = time.time()
+
+    await app.Application.update_status(status_data.uid, status_data.status)
+    
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
 
 @router.get("/{uid}")
 @router.get("/{uid}/")
@@ -248,9 +272,9 @@ async def help_get_application(
 
     response = application.to_dto()
     
-    if len(response.quotes) == 1:
-        agreement = await FinanceAgreement.get_agreement_by_quoteid(accepted_quote[0].uid)
-        response.agreementStatus = agreement["status"]
+    #if len(response.quotes) == 1:
+    #    agreement = await FinanceAgreement.get_agreement_by_quoteid(accepted_quote[0].uid)
+    #    response.agreementStatus = agreement["status"]
 
     response_with_capital_first = app.order_application_dto_quotes_by_provider_capital(
         response
@@ -491,8 +515,8 @@ async def convert_application_response(response) -> app.ApplicationResponseDTO:
         "quotes": response.quotes,
     }
 
-    if hasattr(response, "agreementStatus") and response.agreementStatus is not None:
-        attributes["agreementStatus"] = response.agreementStatus
+    if hasattr(response, "status") and response.status is not None:
+        attributes["status"] = response.status
 
     if hasattr(response, "intermediaries") and response.intermediaries is not None:
         attributes["intermediaries"] = response.intermediaries
