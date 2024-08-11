@@ -1,7 +1,0 @@
-{
-    "endpoint": [
-        "insured",
-        "{001.insured.uid}"
-    ],
-    "method": "get"
-}

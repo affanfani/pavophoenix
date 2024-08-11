@@ -1,0 +1,200 @@
+from decimal import Decimal
+import os
+
+from app.models.application.application import Application
+from app.models.application.application_payment import ApplicationPayment
+from app.schemas.payment import PaymentRequestDTO
+
+from app.services.application import ApplicationService
+
+from app.utils.exceptions import GeneralException
+from app.utils.slack import Slack
+from app.utils.epay_api import EPayAPI
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+class PaymentService:
+    
+    def __init__(self, db: Session, application_uid = None):
+        self.db = db
+        self.application_uid = application_uid
+        self.application = None
+        self.headers = None
+        self.payment = None
+        self.api = EPayAPI()
+        self.impersonationKey = None
+
+    async def get_payment_information(self):
+        
+        application_service = ApplicationService(self.db)
+        self.application = await application_service.get(self.application_uid, with_id=True)
+        
+        if self.application:
+            financing_details = {
+                "down_payment": self.application["quotes"][0]["quoteTerms"]["dueAtSigning"],
+                "amount_financed": self.application["quotes"][0]["quoteTerms"]["amountFinanced"],
+                "number_of_payments": self.application["quotes"][0]["quoteTerms"]["numberOfPayments"],
+                "monthly_payment": self.application["quotes"][0]["quoteTerms"]["paymentAmount"],
+                "pfa": self.application["quotes"][0]["agreements"]["unsigned"]["url"]
+            }
+
+            fees = await self.get_transaction_fees(self.application["quotes"][0]["quoteTerms"]["dueAtSigning"])
+
+            total = {
+                "cc": Decimal(self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]) + Decimal(fees["creditCardPayerFee"]),
+                "ach": Decimal(self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]) + Decimal(fees["achPayerFee"])
+            }
+
+            payment_details = {
+                "amount": self.application["quotes"][0]["quoteTerms"]["dueAtSigning"],
+                "fees": fees,
+                "total": total
+            }
+
+            application_payment = (
+                self.db.query(ApplicationPayment)
+                .filter(ApplicationPayment.application_id == self.application["id"])
+                .first()
+            )
+            
+            return {
+                "application_uid": self.application["uid"],
+                "insured": self.application["insured"]["contact"]["name"],
+                "provider": self.application["quotes"][0]["providerShortName"],
+                "down_payment_completed": True if application_payment else False,
+                "set_payments": False,
+                "set_payments_completed": False,
+                "financing_details": financing_details,
+                "payment_details": payment_details,
+            }
+        else:
+            return None
+    
+    async def make_payment(self, payment: PaymentRequestDTO):
+        
+        self.payment = payment
+
+        application_service = ApplicationService(self.db)
+        self.application = await application_service.get(self.payment.application_uid, with_id=True)
+
+        token_response = self.create_token()
+        if token_response.status_code != 201:
+            print(f"Token Error")
+            raise GeneralException(status_code=token_response.status_code, detail=token_response.json()["message"])
+
+        token_id = token_response.headers["Location"].split("/")[-1]
+        
+        validation_response = self.validate_token(token_id)
+        if validation_response.status_code == 200:
+
+            fees = await self.get_transaction_fees(self.application["quotes"][0]["quoteTerms"]["dueAtSigning"])
+
+            if payment.payment_method == "CC":
+                fee = fees["creditCardPayerFee"]
+            elif payment.payment_method == "ACH":
+                fee = fees["achPayerFee"]
+
+            amount = Decimal(self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]) + Decimal(fee)
+            body_data = {
+                "payer": self.application["insured"]["contact"]["name"],
+                "amount": float(amount),
+                "payerFee": fee,
+                "emailAddress": self.application["insured"]["contact"]["email"],
+                "tokenId": token_id,
+                "sendReceipt": True
+            }
+
+            if payment.notes:
+                body_data["comments"] = payment.notes
+
+            headers = self.get_headers()
+            
+            response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
+            
+            if response.status_code != 201:
+                raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
+            
+            slack_util = Slack()
+            slack_message = f"Down Payment received for Quote: {self.application["quotes"][0]["uid"]} ({self.application["insured"]["contact"]["name"]})"
+            slack_util.send_message(slack_message, "#portal-accepted-quotes")
+            
+            transaction_id = response.headers["Location"].split("/")[-1]
+            
+            payment_data = {
+                "application_id": self.application["id"],
+                "quote_uid": self.application["quotes"][0]["uid"],
+                "transaction_id": transaction_id,
+                "payment_method": payment.payment_method.lower(),
+                "payment_amount": self.application["quotes"][0]["quoteTerms"]["dueAtSigning"],
+                "fees": fee
+            }
+
+            new_payment = ApplicationPayment(**payment_data)
+            self.db.add(new_payment)
+            self.db.commit()
+
+            application_service = ApplicationService(self.db)
+            await application_service.update_status(self.application["id"], "pendingApproval")
+            
+            return True
+
+        else:
+            raise GeneralException(status_code=validation_response.status_code, detail="Something went wrong with the payment validation")
+
+    def create_token(self):
+        body_data = {
+            "payer": self.application["insured"]["contact"]["name"],
+            "emailAddress": self.application["insured"]["contact"]["email"],
+            "attributeValues": {
+                "quoteNumber": self.application["quotes"][0]["quoteNumber"]
+            }
+        }
+
+        if self.payment.payment_method == "ACH":
+            body_data["bankAccountInformation"] = {
+                "accountHolder": self.payment.bank_account.account_holder,
+                "accountNumber": self.payment.bank_account.account_number,
+                "routingNumber": self.payment.bank_account.routing_number,
+                "accountType": self.payment.bank_account.account_type
+            }
+        elif self.payment.payment_method == "CC":
+            body_data["creditCardInformation"] = {
+                "accountHolder": self.payment.credit_card.account_holder,
+                "cardNumber": self.payment.credit_card.card_number,
+                "cvc": self.payment.credit_card.cvc,
+                "month": self.payment.credit_card.expiration_month,
+                "year": self.payment.credit_card.expiration_year,
+                "postalCode": self.payment.credit_card.zip_code
+            }
+        
+        headers = self.get_headers()
+        response = self.api.make_request("POST", "/tokens", body_data, headers)
+        
+        return response
+    
+    def validate_token(self, token_id):
+        headers = self.get_headers()
+        
+        response = self.api.make_request("GET", f"/tokens/{token_id}", headers=headers)
+        return response
+
+    async def get_transaction_fees(self, amount):
+        headers = self.get_headers()
+        
+        response = self.api.make_request("GET", f"/transactionFees?amount={amount}", headers=headers)
+        return response.json()
+    
+    def get_headers(self):
+        headers = None
+        
+        if self.impersonationKey is None:
+            key = "EPAY_" + self.application["quotes"][0]["providerShortName"].upper() + "_KEY"
+            self.impersonationKey = os.environ.get(key)
+            
+        if not self.impersonationKey is None:
+            headers = {
+                "impersonationAccountKey": self.impersonationKey
+            }
+        
+        return headers
