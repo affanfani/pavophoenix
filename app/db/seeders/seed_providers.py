@@ -7,21 +7,25 @@ seed_data = [
         "providerUid": "prov_2NhNBJHqi9JVYBQirwpTFc0iTNw",
         "name": "Stetson Insurance Funding",
         "shortName": "stetson",
+        "reference": "{\"OwnerSearchCode\": \"G106435\"}",
     },
     {
         "providerUid": "prov_2NhNBJJPlcstqE1K0KCcd0Ysixf",
         "name": "Agile Premium Finance",
         "shortName": "agile",
+        "reference": "{\"OwnerSearchCode\": \"PGA-0001\"}",
     },
     {
         "providerUid": "prov_2NhNBJKyZoHXfagPg3wfQk1Iev3",
         "name": "Capital Premium Financing",
         "shortName": "capital",
+        "reference": "{\"OwnerSearchCode\": \"G4509\"}",
     },
     {
         "providerUid": "prov_2iSLb4MAyRpPBOHVDaOk1aBKSPa",
         "name": "Input 1",
         "shortName": "input1",
+        "reference": "",
     },
 ]
 

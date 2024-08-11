@@ -1,8 +1,8 @@
 """initial migration
 
-Revision ID: 789aad8e7bd6
+Revision ID: 3f725516635f
 Revises: 
-Create Date: 2024-05-24 17:10:39.463226
+Create Date: 2024-08-08 14:51:08.907180
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = '789aad8e7bd6'
+revision: str = '3f725516635f'
 down_revision: Union[str, None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -84,6 +84,9 @@ def upgrade() -> None:
     sa.Column('name', sa.String(length=128), nullable=False),
     sa.Column('short_name', sa.String(length=32), nullable=False),
     sa.Column('last_agency_reference', sa.String(length=128), nullable=True),
+    sa.Column('accepts_new_quotes', sa.Boolean(), nullable=True),
+    sa.Column('active', sa.Boolean(), nullable=True),
+    sa.Column('references', sa.Text(), nullable=True),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
     sa.Column('deleted_at', sa.DateTime(), nullable=True),
@@ -125,6 +128,21 @@ def upgrade() -> None:
     # Add ON UPDATE CURRENT_TIMESTAMP to updated_at
     op.execute(
     "ALTER TABLE contacts MODIFY COLUMN updated_at DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP"
+    )
+    op.create_table('fees',
+    sa.Column('id', sa.Integer(), nullable=False),
+    sa.Column('fee_type_id', sa.Integer(), nullable=False),
+    sa.Column('amount', sa.DECIMAL(precision=10, scale=2), nullable=False),
+    sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
+    sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
+    sa.Column('deleted_at', sa.DateTime(), nullable=True),
+    sa.ForeignKeyConstraint(['fee_type_id'], ['fee_types.id'], name='fk_polfee_fee_types_id'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_fees'))
+
+)
+    # Add ON UPDATE CURRENT_TIMESTAMP to updated_at
+    op.execute(
+    "ALTER TABLE fees MODIFY COLUMN updated_at DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP"
     )
     op.create_table('partners',
     sa.Column('partner_uid', sa.String(length=35), nullable=False),
@@ -227,6 +245,8 @@ def upgrade() -> None:
     sa.Column('carrier_uid', sa.String(length=35), nullable=False),
     sa.Column('name', sa.String(length=128), nullable=False),
     sa.Column('naic_code', sa.String(length=16), nullable=True),
+    sa.Column('city', sa.String(length=64), nullable=True),
+    sa.Column('state', sa.String(length=2), nullable=True),
     sa.Column('address_uid', sa.String(length=35), nullable=True),
     sa.Column('contact_uid', sa.String(length=35), nullable=True),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
@@ -266,6 +286,8 @@ def upgrade() -> None:
     op.create_table('intermediaries',
     sa.Column('intermediary_uid', sa.String(length=35), nullable=False),
     sa.Column('name', sa.String(length=128), nullable=False),
+    sa.Column('city', sa.String(length=64), nullable=True),
+    sa.Column('state', sa.String(length=2), nullable=True),
     sa.Column('address_uid', sa.String(length=35), nullable=True),
     sa.Column('contact_uid', sa.String(length=35), nullable=True),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
@@ -285,6 +307,7 @@ def upgrade() -> None:
     sa.Column('partner_uid', sa.String(length=35), nullable=True),
     sa.Column('endpoint', sa.String(length=128), nullable=False),
     sa.Column('query_string', sa.Text(), nullable=True),
+    sa.Column('method', sa.String(length=8), nullable=False),
     sa.Column('request_data', sa.Text(), nullable=True),
     sa.Column('return_code', sa.Integer(), nullable=True),
     sa.Column('response_data', sa.Text(), nullable=True),
@@ -292,7 +315,7 @@ def upgrade() -> None:
     sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
     sa.Column('deleted_at', sa.DateTime(), nullable=True),
     sa.ForeignKeyConstraint(['partner_uid'], ['partners.partner_uid'], name='fk_parreq_partners_partner_uid'),
-    sa.PrimaryKeyConstraint('id', name=op.f('pk_partner_requests'))
+    sa.PrimaryKeyConstraint('request_uid', name=op.f('pk_partner_requests'))
 
 )
     # Add ON UPDATE CURRENT_TIMESTAMP to updated_at
@@ -301,7 +324,9 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_partner_requests_partner_uid'), 'partner_requests', ['partner_uid'], unique=False)
     op.create_table('applications',
+    sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
     sa.Column('application_uid', sa.String(length=35), nullable=False),
+    sa.Column('version_id', sa.Integer(), nullable=False),
     sa.Column('custom_guid', sa.String(length=64), nullable=True),
     sa.Column('application_type', sa.Enum('Personal', 'Commercial', name='applications_application_type_enum'), nullable=False),
     sa.Column('partner_uid', sa.String(length=35), nullable=False),
@@ -311,6 +336,7 @@ def upgrade() -> None:
     sa.Column('abandoned', sa.Boolean(), server_default='0', nullable=True),
     sa.Column('broker_signature_email', sa.String(length=128), nullable=True),
     sa.Column('insured_signature_email', sa.String(length=128), nullable=True),
+    sa.Column('broker_email', sa.String(length=128), nullable=True),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
     sa.Column('deleted_at', sa.DateTime(), nullable=True),
@@ -318,7 +344,7 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['carrier_uid'], ['carriers.carrier_uid'], name='fk_app_carriers_carrier_uid'),
     sa.ForeignKeyConstraint(['insured_uid'], ['insureds.insured_uid'], name='fk_app_insureds_insured_uid'),
     sa.ForeignKeyConstraint(['partner_uid'], ['partners.partner_uid'], name='fk_app_partners_partner_uid'),
-    sa.PrimaryKeyConstraint('application_uid', name=op.f('pk_applications'))
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_applications'))
 
 )
     # Add ON UPDATE CURRENT_TIMESTAMP to updated_at
@@ -370,7 +396,7 @@ def upgrade() -> None:
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('provider_uid', sa.String(length=35), nullable=False),
     sa.Column('carrier_uid', sa.String(length=35), nullable=False),
-    sa.Column('name', sa.String(length=128), nullable=False),
+    sa.Column('name', sa.String(length=128), nullable=True),
     sa.Column('reference', sa.Text(), nullable=False),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
@@ -390,7 +416,7 @@ def upgrade() -> None:
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('provider_uid', sa.String(length=35), nullable=False),
     sa.Column('intermediary_uid', sa.String(length=35), nullable=False),
-    sa.Column('name', sa.String(length=128), nullable=False),
+    sa.Column('name', sa.String(length=128), nullable=True),
     sa.Column('reference', sa.Text(), nullable=False),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
@@ -407,25 +433,55 @@ def upgrade() -> None:
     op.create_index(op.f('ix_provider_intermediaries_intermediary_uid'), 'provider_intermediaries', ['intermediary_uid'], unique=False)
     op.create_index(op.f('ix_provider_intermediaries_provider_uid'), 'provider_intermediaries', ['provider_uid'], unique=False)
     op.create_table('application_fees',
-    sa.Column('application_uid', sa.String(length=35), nullable=False),
-    sa.Column('fee_type_id', sa.Integer(), nullable=False),
-    sa.Column('amount', sa.DECIMAL(precision=10, scale=2), nullable=False),
+    sa.Column('application_id', sa.Integer(), nullable=False),
+    sa.Column('fee_id', sa.Integer(), nullable=False),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
     sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.ForeignKeyConstraint(['application_uid'], ['applications.application_uid'], name='fk_appfee_applications_application_uid'),
-    sa.ForeignKeyConstraint(['fee_type_id'], ['fee_types.id'], name='fk_appfee_fee_types_id'),
-    sa.PrimaryKeyConstraint('application_uid', 'fee_type_id', name=op.f('pk_application_fees'))
+    sa.ForeignKeyConstraint(['application_id'], ['applications.id'], name='fk_appfee_applications_id'),
+    sa.ForeignKeyConstraint(['fee_id'], ['fees.id'], name='fk_appfee_fees_id'),
+    sa.PrimaryKeyConstraint('application_id', 'fee_id', name=op.f('pk_application_fees'))
 
 )
     # Add ON UPDATE CURRENT_TIMESTAMP to updated_at
     op.execute(
     "ALTER TABLE application_fees MODIFY COLUMN updated_at DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP"
     )
-    op.create_index(op.f('ix_application_fees_application_uid'), 'application_fees', ['application_uid'], unique=False)
+    op.create_index(op.f('ix_application_fees_application_id'), 'application_fees', ['application_id'], unique=False)
+    op.create_table('application_statuses',
+    sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
+    sa.Column('application_id', sa.Integer(), nullable=False),
+    sa.Column('status', sa.String(length=50), nullable=False),
+    sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
+    sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
+    sa.Column('deleted_at', sa.DateTime(), nullable=True),
+    sa.ForeignKeyConstraint(['application_id'], ['applications.id'], name='fk_appstat_applications_id'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_application_statuses'))
+
+)
+    # Add ON UPDATE CURRENT_TIMESTAMP to updated_at
+    op.execute(
+    "ALTER TABLE application_statuses MODIFY COLUMN updated_at DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP"
+    )
+    op.create_table('endorsements',
+    sa.Column('endorsement_uid', sa.String(length=35), nullable=False),
+    sa.Column('application_id', sa.Integer(), nullable=False),
+    sa.Column('custom_guid', sa.String(length=64), nullable=True),
+    sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
+    sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
+    sa.Column('deleted_at', sa.DateTime(), nullable=True),
+    sa.ForeignKeyConstraint(['application_id'], ['applications.id'], name='fk_end_applications_id'),
+    sa.PrimaryKeyConstraint('endorsement_uid', name=op.f('pk_endorsements'))
+
+)
+    # Add ON UPDATE CURRENT_TIMESTAMP to updated_at
+    op.execute(
+    "ALTER TABLE endorsements MODIFY COLUMN updated_at DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP"
+    )
+    op.create_index(op.f('ix_endorsements_application_id'), 'endorsements', ['application_id'], unique=False)
     op.create_table('policies',
     sa.Column('policy_uid', sa.String(length=35), nullable=False),
-    sa.Column('application_uid', sa.String(length=35), nullable=False),
+    sa.Column('application_id', sa.Integer(), nullable=False),
     sa.Column('is_endorsement', sa.Boolean(), nullable=True),
     sa.Column('is_cancellation', sa.Boolean(), nullable=True),
     sa.Column('carrier_uid', sa.String(length=35), nullable=True),
@@ -440,12 +496,13 @@ def upgrade() -> None:
     sa.Column('days_to_cancel', sa.Integer(), nullable=True),
     sa.Column('has_short_rate_terms', sa.Boolean(), nullable=True),
     sa.Column('has_filings', sa.Boolean(), nullable=True),
+    sa.Column('auditable_policy', sa.Boolean(), nullable=True),
     sa.Column('description', sa.Text(), nullable=True),
     sa.Column('custom_guid', sa.String(length=64), nullable=True),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
     sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.ForeignKeyConstraint(['application_uid'], ['applications.application_uid'], name='fk_pol_applications_application_uid'),
+    sa.ForeignKeyConstraint(['application_id'], ['applications.id'], name='fk_pol_applications_id'),
     sa.ForeignKeyConstraint(['carrier_uid'], ['carriers.carrier_uid'], name='fk_pol_carriers_carrier_uid'),
     sa.ForeignKeyConstraint(['line_of_business_uid'], ['lines_of_business.line_of_business_uid'], name='fk_pol_lob_line_of_business_uid'),
     sa.PrimaryKeyConstraint('policy_uid', name=op.f('pk_policies'))
@@ -455,16 +512,17 @@ def upgrade() -> None:
     op.execute(
     "ALTER TABLE policies MODIFY COLUMN updated_at DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP"
     )
-    op.create_index(op.f('ix_policies_application_uid'), 'policies', ['application_uid'], unique=False)
+    op.create_index(op.f('ix_policies_application_id'), 'policies', ['application_id'], unique=False)
     op.create_index(op.f('ix_policies_carrier_uid'), 'policies', ['carrier_uid'], unique=False)
     op.create_index(op.f('ix_policies_policy_number'), 'policies', ['policy_number'], unique=False)
     op.create_table('quotes',
     sa.Column('quote_uid', sa.String(length=35), nullable=False),
-    sa.Column('application_uid', sa.String(length=35), nullable=False),
+    sa.Column('application_id', sa.Integer(), nullable=False),
     sa.Column('provider_uid', sa.String(length=35), nullable=False),
+    sa.Column('quote_id', sa.String(length=35), nullable=True),
     sa.Column('apr', sa.DECIMAL(precision=10, scale=2), nullable=True),
     sa.Column('interest_rate', sa.DECIMAL(precision=10, scale=2), nullable=True),
-    sa.Column('interest', sa.DECIMAL(precision=10, scale=2), nullable=True),
+    sa.Column('finance_charge', sa.DECIMAL(precision=10, scale=2), nullable=True),
     sa.Column('fee', sa.DECIMAL(precision=10, scale=2), nullable=True),
     sa.Column('due_at_signing', sa.DECIMAL(precision=10, scale=2), nullable=True),
     sa.Column('amount_financed', sa.DECIMAL(precision=10, scale=2), nullable=True),
@@ -472,13 +530,14 @@ def upgrade() -> None:
     sa.Column('number_of_payments', sa.Integer(), nullable=True),
     sa.Column('first_payment_due', sa.Date(), nullable=True),
     sa.Column('external_identifiers', sa.Text(), nullable=True),
-    sa.Column('status', sa.Enum('created', 'accepted', 'declined', 'error', name='quotes_status_enum'), nullable=True),
+    sa.Column('status', sa.Enum('created', 'selected', 'accepted', 'declined', 'error', name='quotes_status_enum'), nullable=True),
     sa.Column('status_details', sa.Text(), nullable=True),
+    sa.Column('quote_url', sa.Text(), nullable=True),
     sa.Column('verified', sa.Boolean(), nullable=True),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
     sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.ForeignKeyConstraint(['application_uid'], ['applications.application_uid'], name='fk_quo_applications_application_uid'),
+    sa.ForeignKeyConstraint(['application_id'], ['applications.id'], name='fk_quo_applications_id'),
     sa.ForeignKeyConstraint(['provider_uid'], ['providers.provider_uid'], name='fk_quo_providers_provider_uid'),
     sa.PrimaryKeyConstraint('quote_uid', name=op.f('pk_quotes'))
 
@@ -487,42 +546,38 @@ def upgrade() -> None:
     op.execute(
     "ALTER TABLE quotes MODIFY COLUMN updated_at DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP"
     )
-    op.create_index(op.f('ix_quotes_application_uid'), 'quotes', ['application_uid'], unique=False)
+    op.create_index(op.f('ix_quotes_application_id'), 'quotes', ['application_id'], unique=False)
     op.create_index(op.f('ix_quotes_provider_uid'), 'quotes', ['provider_uid'], unique=False)
-    op.create_table('finance_agreements',
-    sa.Column('agreement_uid', sa.String(length=35), nullable=False),
-    sa.Column('application_uid', sa.String(length=35), nullable=False),
-    sa.Column('quote_uid', sa.String(length=35), nullable=False),
-    sa.Column('agreement', sa.Text(), nullable=True),
-    sa.Column('esign_platform', sa.String(length=255), nullable=False),
-    sa.Column('esign_document_id', sa.String(length=255), nullable=False),
-    sa.Column('insured_email', sa.String(length=128), nullable=True),
-    sa.Column('broker_email', sa.String(length=128), nullable=True),
-    sa.Column('status', sa.Enum('created', 'insured_signed', 'completed', 'activated', 'voided', name='fa_status_enum'), nullable=False),
+    op.create_table('endorsement_policies',
+    sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
+    sa.Column('endorsement_uid', sa.String(length=35), nullable=False),
+    sa.Column('policy_uid', sa.String(length=35), nullable=False),
+    sa.Column('is_cancellation', sa.Boolean(), nullable=True),
+    sa.Column('effective_date', sa.DateTime(), nullable=False),
+    sa.Column('premium', sa.Integer(), nullable=False),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
     sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.ForeignKeyConstraint(['application_uid'], ['applications.application_uid'], name='fk_finagr_applications_application_uid'),
-    sa.ForeignKeyConstraint(['quote_uid'], ['quotes.quote_uid'], name='fk_finagr_quotes_quote_uid'),
-    sa.PrimaryKeyConstraint('agreement_uid', name=op.f('pk_finance_agreements'))
+    sa.ForeignKeyConstraint(['endorsement_uid'], ['endorsements.endorsement_uid'], name='fk_endpol_endorsements_endorsement_uid'),
+    sa.ForeignKeyConstraint(['policy_uid'], ['policies.policy_uid'], name='fk_endpol_policies_policy_uid'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_endorsement_policies'))
 
 )
     # Add ON UPDATE CURRENT_TIMESTAMP to updated_at
     op.execute(
-    "ALTER TABLE finance_agreements MODIFY COLUMN updated_at DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP"
+    "ALTER TABLE endorsement_policies MODIFY COLUMN updated_at DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP"
     )
-    op.create_index(op.f('ix_finance_agreements_application_uid'), 'finance_agreements', ['application_uid'], unique=False)
-    op.create_index(op.f('ix_finance_agreements_quote_uid'), 'finance_agreements', ['quote_uid'], unique=False)
+    op.create_index(op.f('ix_endorsement_policies_endorsement_uid'), 'endorsement_policies', ['endorsement_uid'], unique=False)
+    op.create_index(op.f('ix_endorsement_policies_policy_uid'), 'endorsement_policies', ['policy_uid'], unique=False)
     op.create_table('policy_fees',
     sa.Column('policy_uid', sa.String(length=35), nullable=False),
-    sa.Column('fee_type_id', sa.Integer(), nullable=False),
-    sa.Column('amount', sa.DECIMAL(precision=10, scale=2), nullable=False),
+    sa.Column('fee_id', sa.Integer(), nullable=False),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
     sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.ForeignKeyConstraint(['fee_type_id'], ['fee_types.id'], name='fk_polfee_fee_types_id'),
+    sa.ForeignKeyConstraint(['fee_id'], ['fees.id'], name='fk_polfee_fees_id'),
     sa.ForeignKeyConstraint(['policy_uid'], ['policies.policy_uid'], name='fk_polfee_policies_policy_uid'),
-    sa.PrimaryKeyConstraint('policy_uid', 'fee_type_id', name=op.f('pk_policy_fees'))
+    sa.PrimaryKeyConstraint('policy_uid', 'fee_id', name=op.f('pk_policy_fees'))
 
 )
     # Add ON UPDATE CURRENT_TIMESTAMP to updated_at
@@ -547,29 +602,28 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_policy_intermediaries_intermediary_uid'), 'policy_intermediaries', ['intermediary_uid'], unique=False)
     op.create_index(op.f('ix_policy_intermediaries_policy_uid'), 'policy_intermediaries', ['policy_uid'], unique=False)
-    op.create_table('finance_agreement_esign_statuses',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('agreement_uid', sa.String(length=35), nullable=False),
-    sa.Column('email', sa.String(length=128), nullable=True),
-    sa.Column('event', sa.String(length=50), nullable=False),
+    op.create_table('endorsement_policy_fees',
+    sa.Column('endorsement_policy_id', sa.Integer(), nullable=False),
+    sa.Column('fee_id', sa.Integer(), nullable=False),
     sa.Column('created_at', sa.DateTime(), server_default=sa.text('now()'), nullable=True),
     sa.Column('updated_at', sa.DateTime(), server_onupdate=sa.text('now()'), nullable=True),
     sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.ForeignKeyConstraint(['agreement_uid'], ['finance_agreements.agreement_uid'], name='fk_finagresigstat_finance_agreements_agreement_id'),
-    sa.PrimaryKeyConstraint('id', name=op.f('pk_finance_agreement_esign_statuses'))
+    sa.ForeignKeyConstraint(['endorsement_policy_id'], ['endorsement_policies.id'], name='fk_endpolfee_endorsement_policies_id'),
+    sa.ForeignKeyConstraint(['fee_id'], ['fees.id'], name='fk_endpolfee_fees_id'),
+    sa.PrimaryKeyConstraint('endorsement_policy_id', 'fee_id', name=op.f('pk_endorsement_policy_fees'))
 
 )
     # Add ON UPDATE CURRENT_TIMESTAMP to updated_at
     op.execute(
-    "ALTER TABLE finance_agreement_esign_statuses MODIFY COLUMN updated_at DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP"
+    "ALTER TABLE endorsement_policy_fees MODIFY COLUMN updated_at DATETIME DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP"
     )
-    op.create_index(op.f('ix_finance_agreement_esign_statuses_agreement_uid'), 'finance_agreement_esign_statuses', ['agreement_uid'], unique=False)
     # ### end Alembic commands ###
 
 
 def downgrade() -> None:
     
     op.drop_constraint('fk_con_contact_types_id', 'contacts', type_='foreignkey')
+    op.drop_constraint('fk_polfee_fee_types_id', 'fees', type_='foreignkey')
     op.drop_constraint('fk_par_scope_levels_id', 'partners', type_='foreignkey')
     op.drop_constraint('fk_prolob_lob_line_of_business_uid', 'provider_lines_of_business', type_='foreignkey')
     op.drop_constraint('fk_prolob_providers_provider_uid', 'provider_lines_of_business', type_='foreignkey')
@@ -599,38 +653,43 @@ def downgrade() -> None:
     op.drop_constraint('fk_procar_providers_provider_uid', 'provider_carriers', type_='foreignkey')
     op.drop_constraint('fk_proint_intermediaries_intermediary_uid', 'provider_intermediaries', type_='foreignkey')
     op.drop_constraint('fk_proint_providers_provider_uid', 'provider_intermediaries', type_='foreignkey')
-    op.drop_constraint('fk_appfee_applications_application_uid', 'application_fees', type_='foreignkey')
-    op.drop_constraint('fk_appfee_fee_types_id', 'application_fees', type_='foreignkey')
-    op.drop_constraint('fk_pol_applications_application_uid', 'policies', type_='foreignkey')
+    op.drop_constraint('fk_appfee_applications_id', 'application_fees', type_='foreignkey')
+    op.drop_constraint('fk_appfee_fees_id', 'application_fees', type_='foreignkey')
+    op.drop_constraint('fk_appstat_applications_id', 'application_statuses', type_='foreignkey')
+    op.drop_constraint('fk_end_applications_id', 'endorsements', type_='foreignkey')
+    op.drop_constraint('fk_pol_applications_id', 'policies', type_='foreignkey')
     op.drop_constraint('fk_pol_carriers_carrier_uid', 'policies', type_='foreignkey')
     op.drop_constraint('fk_pol_lob_line_of_business_uid', 'policies', type_='foreignkey')
-    op.drop_constraint('fk_quo_applications_application_uid', 'quotes', type_='foreignkey')
+    op.drop_constraint('fk_quo_applications_id', 'quotes', type_='foreignkey')
     op.drop_constraint('fk_quo_providers_provider_uid', 'quotes', type_='foreignkey')
-    op.drop_constraint('fk_finagr_applications_application_uid', 'finance_agreements', type_='foreignkey')
-    op.drop_constraint('fk_finagr_quotes_quote_uid', 'finance_agreements', type_='foreignkey')
-    op.drop_constraint('fk_polfee_fee_types_id', 'policy_fees', type_='foreignkey')
+    op.drop_constraint('fk_endpol_endorsements_endorsement_uid', 'endorsement_policies', type_='foreignkey')
+    op.drop_constraint('fk_endpol_policies_policy_uid', 'endorsement_policies', type_='foreignkey')
+    op.drop_constraint('fk_polfee_fees_id', 'policy_fees', type_='foreignkey')
     op.drop_constraint('fk_polfee_policies_policy_uid', 'policy_fees', type_='foreignkey')
     op.drop_constraint('fk_polint_intermediaries_intermediaries_uid', 'policy_intermediaries', type_='foreignkey')
     op.drop_constraint('fk_polint_policies_policy_uid', 'policy_intermediaries', type_='foreignkey')
-    op.drop_constraint('fk_finagresigstat_finance_agreements_agreement_id', 'finance_agreement_esign_statuses', type_='foreignkey')
+    op.drop_constraint('fk_endpolfee_endorsement_policies_id', 'endorsement_policy_fees', type_='foreignkey')
+    op.drop_constraint('fk_endpolfee_fees_id', 'endorsement_policy_fees', type_='foreignkey')
 # ### commands auto generated by Alembic - please adjust! ###
-    op.drop_index(op.f('ix_finance_agreement_esign_statuses_agreement_uid'), table_name='finance_agreement_esign_statuses')
-    op.drop_table('finance_agreement_esign_statuses')
+    op.drop_table('endorsement_policy_fees')
     op.drop_index(op.f('ix_policy_intermediaries_policy_uid'), table_name='policy_intermediaries')
     op.drop_index(op.f('ix_policy_intermediaries_intermediary_uid'), table_name='policy_intermediaries')
     op.drop_table('policy_intermediaries')
     op.drop_table('policy_fees')
-    op.drop_index(op.f('ix_finance_agreements_quote_uid'), table_name='finance_agreements')
-    op.drop_index(op.f('ix_finance_agreements_application_uid'), table_name='finance_agreements')
-    op.drop_table('finance_agreements')
+    op.drop_index(op.f('ix_endorsement_policies_policy_uid'), table_name='endorsement_policies')
+    op.drop_index(op.f('ix_endorsement_policies_endorsement_uid'), table_name='endorsement_policies')
+    op.drop_table('endorsement_policies')
     op.drop_index(op.f('ix_quotes_provider_uid'), table_name='quotes')
-    op.drop_index(op.f('ix_quotes_application_uid'), table_name='quotes')
+    op.drop_index(op.f('ix_quotes_application_id'), table_name='quotes')
     op.drop_table('quotes')
     op.drop_index(op.f('ix_policies_policy_number'), table_name='policies')
     op.drop_index(op.f('ix_policies_carrier_uid'), table_name='policies')
-    op.drop_index(op.f('ix_policies_application_uid'), table_name='policies')
+    op.drop_index(op.f('ix_policies_application_id'), table_name='policies')
     op.drop_table('policies')
-    op.drop_index(op.f('ix_application_fees_application_uid'), table_name='application_fees')
+    op.drop_index(op.f('ix_endorsements_application_id'), table_name='endorsements')
+    op.drop_table('endorsements')
+    op.drop_table('application_statuses')
+    op.drop_index(op.f('ix_application_fees_application_id'), table_name='application_fees')
     op.drop_table('application_fees')
     op.drop_index(op.f('ix_provider_intermediaries_provider_uid'), table_name='provider_intermediaries')
     op.drop_index(op.f('ix_provider_intermediaries_intermediary_uid'), table_name='provider_intermediaries')
@@ -664,6 +723,7 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_provider_lines_of_business_line_of_business_uid'), table_name='provider_lines_of_business')
     op.drop_table('provider_lines_of_business')
     op.drop_table('partners')
+    op.drop_table('fees')
     op.drop_table('contacts')
     op.drop_table('scope_levels')
     op.drop_table('providers')

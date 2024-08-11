@@ -1,13 +1,17 @@
+import ast
 import asyncio
 import time
 import os
 import boto3
+import random
 
 from sqlalchemy.orm import aliased, contains_eager
-from sqlalchemy import func, or_, and_
+from sqlalchemy import func, or_, and_, update
 
 from sqlalchemy.orm import Session
 
+from app.models.application.application import Application
+from app.models.application.application_status import ApplicationStatus
 from app.models.application.quote import Quote
 from app.models.provider.provider import Provider
 from app.schemas.finance_application import FinanceApplicationDTO
@@ -26,8 +30,22 @@ class QuoteService:
         self.db = db
         self.finance_application = finance_application
 
-    def get_quotes_by_application_uid(self, application_uid: str) -> list:
-        quotes = self.db.query(Quote).filter(Quote.application_uid == application_uid, Quote.deleted_at.is_(None)).all()
+    def get_quotes_by_application_id(self, application_id: str) -> list:
+        application_status = (
+            self.db.query(ApplicationStatus)
+            .filter(
+                Application.id == application_id
+            )
+            .order_by(ApplicationStatus.created_at.desc())
+            .first()
+        )
+
+        if application_status.status == "quoteAccepted":
+            quote_status = "accepted"
+        else:
+            quote_status = "selected"        
+        
+        quotes = self.db.query(Quote).filter(Quote.application_id == application_id, Quote.status == quote_status, Quote.deleted_at.is_(None)).all()
         
         return quotes
     
@@ -48,13 +66,28 @@ class QuoteService:
         quotes = []
         
         try:
+            application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
+            application_uid = application.application_uid
+            application_alias = aliased(Application)
             if self.finance_application.replace_existing_quotes:
                 # Remove existing quotes by setting deleted_at to current datetime
-                self.db.query(Quote).filter(Quote.application_uid == self.finance_application.application_uid).update({"deleted_at": func.now()})
+                self.db.execute(
+                    update(Quote)
+                    .where(Quote.application_id == application_alias.id)
+                    .where(application_alias.application_uid == application_uid)
+                    .values(deleted_at=func.now())
+                    .execution_options(synchronize_session="fetch")
+                )
                 self.db.commit()
             else:
                 # Pull latest information from existing quotes
-                existing_quotes = self.db.query(Quote).filter(Quote.application_uid == self.finance_application.application_uid).all()
+                existing_quotes = (
+                    self.db.query(Quote)
+                    .join(application_alias, Quote.application_id == application_alias.id)
+                    .filter(application_alias.application_uid == application_uid)
+                    .filter(Quote.deleted_at.is_(None))
+                    .all()
+                )
                 if existing_quotes:
                     tasks = [self.refresh_quote(existing_quote) for existing_quote in existing_quotes]
                     refreshed_quotes = await asyncio.gather(*tasks)
@@ -66,7 +99,8 @@ class QuoteService:
             tasks = [self.create_quote(provider) for provider in providers]
             new_quotes = await asyncio.gather(*tasks)
             quotes.extend(new_quotes)
-            return quotes
+            
+            return self.reduce_nbr_of_quotes(quotes, 3)
 
         except Exception as e:
             slack_message = f"Create Quotes: Error creating quotes for {self.finance_application} - {e}"
@@ -86,10 +120,10 @@ class QuoteService:
                 quote_uid = generate_uid("qt")
                 quote_data = {
                     "quote_uid": quote_uid,
-                    "application_uid": self.finance_application.application_uid,
+                    "application_id": self.finance_application.application_id,
                     "provider_uid": provider.provider_uid,
                     "quote_id": quote_dto.quote_id,
-                    "apr": quote_dto.quote_terms.apr,
+                    "apr": quote_dto.quote_terms.effective_apr,
                     "interest_rate": quote_dto.quote_terms.interest_rate,
                     "finance_charge": quote_dto.quote_terms.finance_charge,
                     "fee": quote_dto.quote_terms.fee,
@@ -126,26 +160,27 @@ class QuoteService:
 
                 quote_dto = QuoteDTO(
                     uid=quote_uid,
-                    verified=False,
+                    verified=True,
                     accepted=False,
                     agreements=QuoteAgreementDTO(
                         unsigned=QuoteAgreementUrlDTO(url=quote_url)
                     ),
                     provider=provider.provider_uid,
                     provider_short_name=provider.short_name,
+                    quote_number=quote_dto.external_identifiers.get("quote_number"),
                     quote_terms=QuoteTermsDTO(
                         due_at_signing=quote_dto.quote_terms.due_at_signing,
                         amount_financed=quote_dto.quote_terms.amount_financed,
                         number_of_payments=quote_dto.quote_terms.number_of_payments,
                         payment_amount=quote_dto.quote_terms.payment_amount,
                         first_payment_due=quote_dto.quote_terms.first_payment_due,
-                        apr=quote_dto.quote_terms.apr
+                        effective_apr=quote_dto.quote_terms.effective_apr
                     )
                 )
-            
+
                 return quote_dto
             except Exception as e:
-                slack_message = f"Create Quote: Error creating {provider.short_name} quote for {self.finance_application.application_uid} - {e}"
+                slack_message = f"Create Quote: Error creating {provider.short_name} quote for {self.finance_application.application_id} - {e}"
                 self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                 return False
         else:
@@ -172,7 +207,7 @@ class QuoteService:
 
             # Update quote information
             quote.quote_id = quote_dto.quote_id
-            quote.apr = quote_dto.quote_terms.apr
+            quote.apr = quote_dto.quote_terms.effective_apr
             quote.interest_rate = quote_dto.quote_terms.interest_rate
             quote.finance_charge = quote_dto.quote_terms.finance_charge
             quote.fee = quote_dto.quote_terms.fee
@@ -198,7 +233,7 @@ class QuoteService:
 
         # check if application already has an accepted quote
         accepted_quote = self.db.query(Quote).filter(
-            Quote.application_uid == quote.application_uid, 
+            Quote.application_id == quote.application_id, 
             Quote.status == "Accepted",
             Quote.deleted_at.is_(None)
         ).first()
@@ -212,12 +247,27 @@ class QuoteService:
         # Update Application Status to quoteAccepted
         from app.services.application import ApplicationService # Circular import
         application_service = ApplicationService(self.db)
-        await application_service.update_status(quote.application_uid, "quoteAccepted")
+        await application_service.update_status(quote.application_id, "quoteAccepted")
 
+    def reduce_nbr_of_quotes(self, quotes, max_quotes):
+        if len(quotes) > max_quotes:
+            # Sort ramdomly
+            random.shuffle(quotes)
+
+            quotes = quotes[:max_quotes]
+        
+        for quote in quotes:
+            print(f"Quote: {quote}")
+            self.db.query(Quote).filter(Quote.quote_uid == quote.uid).update({"status": "selected"})
+            self.db.commit()
+
+        return quotes
+    
     def to_dto(self, quotes):
         quote_dtos = []
 
         for quote in quotes:
+            external_identifiers = ast.literal_eval(quote.external_identifiers)
             if not quote.quote_url is None:
                 quote_dto = QuoteDTO(
                     uid=quote.quote_uid,
@@ -227,13 +277,14 @@ class QuoteService:
                     ),
                     provider=quote.provider_uid,
                     provider_short_name=quote.provider.short_name,
+                    quote_number=external_identifiers.get("quote_number"),
                     quote_terms=QuoteTermsDTO(
                         due_at_signing=quote.due_at_signing,
                         amount_financed=quote.amount_financed,
                         number_of_payments=quote.number_of_payments,
                         payment_amount=quote.payment_amount,
                         first_payment_due=quote.first_payment_due.strftime("%Y-%m-%d") if quote.first_payment_due else None,
-                        apr=quote.apr
+                        effective_apr=quote.apr
                     )
                 )
                 quote_dtos.append(quote_dto)

@@ -1,7 +1,7 @@
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import or_, and_, asc
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.application.application import Application
 from app.models.application.policy import Policy
@@ -33,16 +33,16 @@ from app.utils.constants import Constants
 
 class FinanceApplicationService:
     
-    def __init__(self, db: Session, application_uid: str = None):
+    def __init__(self, db: Session, application_id: str = None):
         self.db = db
-        self.application_uid = application_uid
+        self.application_id = application_id
 
     def create(self) -> FinanceApplicationDTO:
         
         # APPLICATION DATA
         # ==============================================================================
         application_data =  self.db.query(Application).filter(
-                                Application.application_uid == self.application_uid
+                                Application.id == self.application_id
                             ).first()
         
         # AGENCY DATA
@@ -102,7 +102,7 @@ class FinanceApplicationService:
         # POLICIES DATA
         # ==============================================================================
         policies_data = self.db.query(Policy).filter(
-                            Policy.application_uid == self.application_uid,
+                            Policy.application_id == self.application_id,
                             Policy.deleted_at == None
                         ).all()
         
@@ -158,22 +158,27 @@ class FinanceApplicationService:
                 name=line_of_business_data.name if line_of_business_data.name else None
             )
 
-            fees_data = self.db.query(PolicyFee).filter(
-                            PolicyFee.policy_uid == policy.policy_uid
-                        ).all()
+            fees_data = (
+                self.db.query(PolicyFee)
+                    .filter(PolicyFee.policy_uid == policy.policy_uid)
+                    .options(
+                        joinedload(PolicyFee.fee)
+                    )
+                    .all()
+            )
             
             for fee_data in fees_data:
-                if fee_data.fee_type_id == Constants.FEETYPE_POLICY:
+                if fee_data.fee.fee_type_id == Constants.FEETYPE_POLICY:
                     policy_fee = FeeDTO(
-                        amount=fee_data.amount,
+                        amount=fee_data.fee.amount,
                     )
-                elif fee_data.fee_type_id == Constants.FEETYPE_BROKER:
+                elif fee_data.fee.fee_type_id == Constants.FEETYPE_BROKER:
                     broker_fee = FeeDTO(
-                        amount=fee_data.amount,
+                        amount=fee_data.fee.amount,
                     )
-                elif fee_data.fee_type_id == Constants.FEETYPE_TAXSTAMP:
+                elif fee_data.fee.fee_type_id == Constants.FEETYPE_TAXSTAMP:
                     tax_stamp_fee = FeeDTO(
-                        amount=fee_data.amount,
+                        amount=fee_data.fee.amount,
                     )
             
             fees = FeesDTO(
@@ -204,7 +209,7 @@ class FinanceApplicationService:
 
         
         return FinanceApplicationDTO(
-            application_uid=self.application_uid,
+            application_id=self.application_id,
             agency=agency,
             insured=insured,
             policies=policies

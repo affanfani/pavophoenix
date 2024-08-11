@@ -1,7 +1,7 @@
 import pytz
 from datetime import datetime
 
-from sqlalchemy import Column, String, Enum, DateTime, Boolean, ForeignKey, func
+from sqlalchemy import Column, Integer, String, Enum, DateTime, Boolean, ForeignKey, func
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
@@ -9,7 +9,9 @@ from app.db.base import Base
 class Application(Base):
     __tablename__ = "applications"
 
-    application_uid = Column(String(35), primary_key=True, nullable=False)
+    id = Column(Integer, primary_key=True, nullable=False, autoincrement=True)
+    application_uid = Column(String(35), nullable=False)
+    version_id = Column(Integer, nullable=False)
     custom_guid = Column(String(64), nullable=True)
     application_type = Column(Enum('Personal', 'Commercial', name='applications_application_type_enum', create_type=False), nullable=False)
     partner_uid = Column(String(35), ForeignKey('partners.partner_uid', name='fk_app_partners_partner_uid'), nullable=False, index=True)
@@ -19,6 +21,7 @@ class Application(Base):
     abandoned = Column(Boolean, server_default='0')
     broker_signature_email = Column(String(128), nullable=True)
     insured_signature_email = Column(String(128), nullable=True)
+    broker_email = Column(String(128), nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)
@@ -32,6 +35,7 @@ class Application(Base):
     # return relationships from other models
     application_fees = relationship("ApplicationFee", back_populates="application")
     application_statuses = relationship("ApplicationStatus", back_populates="application")
+    application_payments = relationship("ApplicationPayment", back_populates="application")
     policies = relationship("Policy", back_populates="application")
     quotes = relationship("Quote", back_populates="application")
-    finance_agreements = relationship("FinanceAgreement", back_populates="application")
+    endorsements = relationship("Endorsement", back_populates="application")

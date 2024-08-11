@@ -7,6 +7,7 @@ from .v1.routes import (
     agency,
     application,
     partner,
+    payment,
     provider,
     quote
 )
@@ -24,6 +25,7 @@ router_v1_secured.include_router(heartbeat.router, prefix="/heartbeat", tags=["h
 router_v1_secured.include_router(agency.router, prefix="/agencies", tags=["agency"])
 router_v1_secured.include_router(application.router, prefix="/applications", tags=["application"])
 router_v1_secured.include_router(partner.router, prefix="/partners", tags=["partner"])
+router_v1_secured.include_router(payment.router, prefix="/payments", tags=["payments"])
 router_v1_secured.include_router(provider.router, prefix="/providers", tags=["provider"])
 router_v1_secured.include_router(quote.router, prefix="/quotes", tags=["quote"])
 

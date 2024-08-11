@@ -1,3 +1,4 @@
+import json
 import os
 import asyncio
 import aiohttp
@@ -129,7 +130,7 @@ class FinanceProService(ProviderContract):
             'number_of_payments': quote.xpath('ns:NumberOfPayments/text()', namespaces=self.namespaces)[0],
             'payment_amount': quote.xpath('ns:PaymentAmount/text()', namespaces=self.namespaces)[0],
             'first_payment_due': quote.xpath('ns:FirstPaymentDue/text()', namespaces=self.namespaces)[0],
-            'apr': quote.xpath('ns:EffectiveAPR/text()', namespaces=self.namespaces)[0],
+            'effective_apr': quote.xpath('ns:EffectiveAPR/text()', namespaces=self.namespaces)[0],
             'interest_rate': quote.xpath('ns:InterestRate/text()', namespaces=self.namespaces)[0],
             'finance_charge': quote.xpath('ns:FinanceCharge/text()', namespaces=self.namespaces)[0],
         }
@@ -202,6 +203,7 @@ class FinanceProService(ProviderContract):
         )
 
     async def generate_quote_data(self):
+        provider_reference = json.loads(self.provider.references)
         agency = {
             'Name': self.finance_application.agency.name,
             'ContactName': self.finance_application.agency.contact.name,
@@ -212,11 +214,12 @@ class FinanceProService(ProviderContract):
             'Zip': self.finance_application.agency.address.zip,
             'Phone': self.finance_application.agency.contact.phone,
             'Email': self.finance_application.agency.contact.email,
+            'OwnerSearchCode':provider_reference.get("OwnerSearchCode"),
         }
 
         insured = {
             'Name': self.finance_application.insured.name,
-            'Name': self.finance_application.insured.contact.name,
+            'ContactName': self.finance_application.insured.contact.name,
             'Address1': self.finance_application.insured.business_address.address1,
             'Address2': self.finance_application.insured.business_address.address2,
             'City': self.finance_application.insured.business_address.city,
@@ -224,6 +227,12 @@ class FinanceProService(ProviderContract):
             'Zip': self.finance_application.insured.business_address.zip,
             'Phone': self.finance_application.insured.contact.phone,
             'Email': self.finance_application.insured.contact.email,
+            'UseRiskAddress': True,
+            'RiskAddress1': self.finance_application.insured.business_address.address1,
+            'RiskAddress2': self.finance_application.insured.business_address.address2,
+            'RiskCity': self.finance_application.insured.business_address.city,
+            'RiskState': self.finance_application.insured.business_address.state,
+            'RiskZip': self.finance_application.insured.business_address.zip,
         }
 
         policies = []
@@ -268,8 +277,9 @@ class FinanceProService(ProviderContract):
                 'PolicyTerm': policy.policy_term,
                 'TaxStampFee': policy.fees.tax_stamp_fee.amount,
                 'BrokerFee': policy.fees.broker_fee.amount,
-                'ShortRate': policy.has_short_rate_terms,
-                'PUCFilings': policy.has_filings,
+                'ShortRate': False if policy.has_short_rate_terms is None else policy.has_short_rate_terms,
+                'PUCFilings': False if policy.has_filings is None else policy.has_filings,
+                'Auditable': False if policy.auditable_policy is None else policy.auditable_policy,
                 'InsuranceCompany': insurance_company,
             }
 

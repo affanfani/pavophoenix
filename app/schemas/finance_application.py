@@ -85,7 +85,7 @@ class PolicyDTO(BaseDTO):
 # ===================================================================================================
 
 class FinanceApplicationDTO(BaseDTO):
-    application_uid: str
+    application_id: int
     replace_existing_quotes: bool = True
     agency: AgencyDTO
     insured: InsuredDTO
@@ -99,7 +99,7 @@ class QuoteTermsDTO(BaseDTO):
     number_of_payments: int
     payment_amount: decimal.Decimal
     first_payment_due: Optional[str] = None
-    apr: Optional[decimal.Decimal] = None
+    effective_apr: Optional[decimal.Decimal] = None
     interest_rate: Optional[decimal.Decimal] = None
     finance_charge: Optional[decimal.Decimal] = None
     fee: Optional[decimal.Decimal] = None

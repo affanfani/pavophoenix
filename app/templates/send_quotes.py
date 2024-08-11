@@ -2,7 +2,7 @@ finance_option_card = """
 <div style="background-color: white; padding: 1rem; border-radius: 6px; box-shadow: 0px 1px 2px 0px rgba(27, 36, 44, 0.12); margin-bottom: 24px;">
     <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 1rem;">
     <tr>
-    <td><img src="{provider_image}" alt="{provider_name} style="width: 134px;" /></td>
+    <td><img src="{provider_image}" alt="{provider_name}" style="width: 134px;" /></td>
     <td align="right">Down Payment: {due_at_signing}</td>
     </tr>
     </table>

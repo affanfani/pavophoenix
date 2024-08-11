@@ -21,14 +21,17 @@ from app.models.oauth import (
 from app.models.application import (
     application,
     application_status,
-    application_fee,
+    application_payment,
     fee_type,
-    finance_agreement,
-    fincance_agreement_esign_status,
+    fee,
+    application_fee,
     policy,
     policy_fee,
     policy_intermediary,
     quote,
+    endorsement,
+    endorsement_policy,
+    endorsement_policy_fee,
 )
 
 from app.models.logging import (

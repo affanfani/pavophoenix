@@ -72,7 +72,7 @@ class InsuredDTO(XMLBase):
     RiskAddress2: Optional[str] = None
     RiskCity: Optional[str] = None
     RiskState: Optional[str] = None
-    RiskCountry: Optional[str] = None
+    RiskCountry: Optional[str] = "US"
     RiskZip: Optional[str] = None
 
 class PolicyDTO(XMLBase):
@@ -99,14 +99,14 @@ class PolicyDTO(XMLBase):
     DownPayment: Optional[decimal.Decimal] = None
     AmountFinanced: Optional[decimal.Decimal] = None
     DateEntered: Optional[date] = None
-    PolicyType: Optional[Literal["Unspecified", "Normal", "Endorsement", "Additional"]] = None
+    PolicyType: Optional[Literal["Unspecified", "Normal", "Endorsement", "Additional"]] = "Normal"
     EnteredByUserID: Optional[int] = None
     EnteredByUserName: Optional[str] = None
     FLDocStampFee: Optional[decimal.Decimal] = None
-    ShortRate: Optional[bool] = None
-    Auditable: Optional[bool] = None
+    ShortRate: Optional[bool] = False
+    Auditable: Optional[bool] = False
     CancelTerms: Optional[int] = None
-    PUCFilings: Optional[bool] = None
+    PUCFilings: Optional[bool] = False
     AccountPolicyID: Optional[int] = None
     LastModifiedByUserID: Optional[int] = None
     LastModifiedDate: Optional[date] = None
@@ -142,13 +142,13 @@ class QuoteDTO(XMLBase):
         Literal["Unspecified", "Coupons", "ACH", "CreditCard", "Statements"]
     ] = "Unspecified"
     SetupFee: Optional[decimal.Decimal] = None
-    OverrideCalc: Optional[bool] = None
+    OverrideCalc: Optional[bool] = False
     EqualPayments: Optional[bool] = False
     Renewal: Optional[bool] = None
     NumberOfPayments: Optional[int] = None
     NumPaymentsTowardsDown: Optional[int] = None
     AmountFinanced: Optional[decimal.Decimal] = None
-    EqualPayments: Optional[bool] = None
+    EqualPayments: Optional[bool] = False
     DownPayment: Optional[decimal.Decimal] = None
     PaymentAmount: Optional[decimal.Decimal] = None
     InterestRate: Optional[decimal.Decimal] = None  # double in the docs
@@ -157,14 +157,14 @@ class QuoteDTO(XMLBase):
     DocStampFee: Optional[decimal.Decimal] = None
     BaseInterestRate: Optional[decimal.Decimal] = None  # double in the docs
     ExternalQuoteGuid: Optional[str] = None  # guid in the docs
-    Locked: Optional[bool] = None
+    Locked: Optional[bool] = False
     AltFinanceAgreementURL: Optional[str] = None
     ReturnActivatedAccountURL: Optional[str] = None
     CalculateQuote: Optional[bool] = True
     OriginationState: Optional[str] = None
     StateForLaws: Optional[
         Literal["Unspecified", "Agent", "Insured", "InsuredRisk", "Other"]
-    ] = None
+    ] = "InsuredRisk"
     TotalGrossPremium: Optional[decimal.Decimal] = None
     RateTableName: Optional[str] = None
     EffectiveDate: Optional[date] = None

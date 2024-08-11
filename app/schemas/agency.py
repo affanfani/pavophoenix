@@ -17,7 +17,7 @@ class AgencyDTO(BaseDTO):
 # ===================================================================================================
 
 class AgencyRequestDTO(AgencyDTO, BaseDTO):
-    referral: str
+    referral: Optional[str] = None
 
 # RESPONSE SCHEMAS
 # ===================================================================================================

@@ -6,6 +6,12 @@ from sqlalchemy.orm import relationship
 
 from app.db.base import Base
 
+FEE_TYPE_MAP = {
+    1: "policy_fee", 
+    2: "broker_fee", 
+    3: "tax_stamp_fee"
+}
+
 class FeeType(Base):
     __tablename__ = "fee_types"
 
@@ -16,5 +22,4 @@ class FeeType(Base):
     deleted_at = Column(DateTime, nullable=True)
 
     # return relationships from other models
-    application_fees = relationship("ApplicationFee", back_populates="fee_type")
-    policy_fees = relationship("PolicyFee", back_populates="fee_type")
+    fees = relationship("Fee", back_populates="fee_type")

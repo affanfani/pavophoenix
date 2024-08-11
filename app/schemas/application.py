@@ -11,6 +11,7 @@ from app.utils.validators import validate_email
 # REQUEST SCHEMAS
 # ===================================================================================================
 class ApplicationRequestDTO(BaseDTO):
+    id: Optional[int] = None
     uid: Optional[str] = None
     partner_uid: str
     agency_uid: str
@@ -23,6 +24,7 @@ class ApplicationRequestDTO(BaseDTO):
     broker_signature_email: Optional[str] = None
     insured_signature_email: Optional[str] = None
     custom_guid: Optional[str] = None
+    broker_email: Optional[str] = None
 
     @field_validator("broker_signature_email")
     def validate_broker_signature_email(cls, v):
@@ -31,6 +33,10 @@ class ApplicationRequestDTO(BaseDTO):
     @field_validator("insured_signature_email")
     def validate_insured_signature_email(cls, v):
         return check_email(v, "insured_signature_email")
+    
+    @field_validator("broker_email")
+    def validate_broker_email(cls, v):
+        return check_email(v, "broker_email")
 
 
 class PatchApplicationStatusDTO(BaseDTO):
@@ -40,15 +46,19 @@ class PatchApplicationStatusDTO(BaseDTO):
 class ApplicationListRequestDTO(BaseDTO):
     partner_uid: str
     agency_uid: str
-
+    filter: Optional[dict] = {}
+    limit: Optional[int] = 1000
+    offset: Optional[int] = 0
+    count: Optional[bool] = False
 
 # RESPONSE SCHEMAS
 # ===================================================================================================
 class ApplicationResponseDTO(ApplicationRequestDTO, BaseDTO):
     quotes: Optional[list[QuoteDTO]] = None
-    agreement_status: Optional[str] = None
+    status: Optional[str] = None
 
 class ApplicationListResponseDTO(BaseDTO):
+    count: int
     applications: list[ApplicationResponseDTO]
 
 

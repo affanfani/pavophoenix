@@ -31,16 +31,17 @@ async def post_application(
     
     return await application_service.create()
 
-@router.patch("")
-@router.patch("/")
-async def patch_application(
+@router.put("")
+@router.put("/")
+async def update_application(
     application: ApplicationRequestDTO,
     db: Session = Depends(session_scope),
-    _=Depends(require_scopes(["patch:application", "*:api"]))
+    _=Depends(require_scopes(["put:application", "*:api"]))
 ):
     application_service = ApplicationService(db, application)
     
-    return await application_service.update()
+    # Updating the application will create a new version of the application
+    return await application_service.create()
 
 @router.patch("status/")
 @router.patch("/status/")
@@ -64,7 +65,7 @@ async def list_applications(
 ):
     application_service = ApplicationService(db)
     
-    return await application_service.list(request.agency_uid)
+    return await application_service.list(request)
 
 @router.post("{application_uid}/sendquotes/")
 @router.post("/{application_uid}/sendquotes/")

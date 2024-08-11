@@ -10,7 +10,7 @@ class Quote(Base):
     __tablename__ = "quotes"
 
     quote_uid = Column(String(35), primary_key=True, nullable=False)
-    application_uid = Column(String(35), ForeignKey('applications.application_uid', name='fk_quo_applications_application_uid'), nullable=False, index=True)
+    application_id = Column(Integer, ForeignKey('applications.id', name='fk_quo_applications_id'), nullable=False, index=True)
     provider_uid = Column(String(35), ForeignKey('providers.provider_uid', name='fk_quo_providers_provider_uid'), nullable=False, index=True)
     quote_id = Column(String(35), nullable=True)
     apr = Column(DECIMAL(10,2), nullable=True)
@@ -23,10 +23,10 @@ class Quote(Base):
     number_of_payments = Column(Integer, nullable=True)
     first_payment_due = Column(Date, nullable=True)
     external_identifiers = Column(Text, nullable=True)
-    status = Column(Enum('created', 'accepted', 'declined', 'error', name='quotes_status_enum', create_type=False), default='created')
+    status = Column(Enum('created', 'selected', 'accepted', 'declined', 'error', name='quotes_status_enum', create_type=False), default='created')
     status_details = Column(Text, nullable=True)
     quote_url = Column(Text, nullable=True)
-    verified = Column(Boolean, default=False)
+    verified = Column(Boolean, default=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)
@@ -36,4 +36,4 @@ class Quote(Base):
     provider = relationship("Provider", back_populates="quotes")
 
     # return relationships from other models
-    finance_agreements = relationship("FinanceAgreement", back_populates="quote")
+    #finance_agreements = relationship("FinanceAgreement", back_populates="quote")

@@ -146,7 +146,7 @@ class PBSService(ProviderContract):
             'amount_financed': quote_information.find('AmountFinanced').text,
             'number_of_payments': quote_information.find('NumberOfInstallments').text,
             'payment_amount': quote_information.find('InstallmentAmount').text,
-            'apr': quote_information.find('APR').text,
+            'effective_apr': quote_information.find('APR').text,
             'finance_charge': quote_information.find('FinanceCharge').text,
         }
 
@@ -161,7 +161,6 @@ class PBSService(ProviderContract):
             }
         }
 
-        # TODO: add functionaliy to save the finance agreement and create the url
         # Extract the PFA field
         pfa_element = inner_root.find('.//PFA')
         pfa_base64 = pfa_element.text if pfa_element is not None else None

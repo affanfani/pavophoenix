@@ -34,172 +34,143 @@ class ApplicationService:
         self.db = db
         self.application = application
 
-    async def get(self, application_uid: str) -> ApplicationResponseDTO:
-        application = self.db.query(Application).filter(Application.application_uid == application_uid).first()
+    async def get(self, application_uid: str, with_id=False) -> ApplicationResponseDTO:
+        application = (
+            self.db.query(Application)
+            .filter(Application.application_uid == application_uid, Application.deleted_at.is_(None))
+            .options(
+                joinedload(Application.application_statuses),
+            )
+            .order_by(Application.version_id.desc())
+            .first()
+        )
         if application is None:
             raise NotFoundException("Application not found")
 
-        return self.convert_to_dto(application).dict()
+        return self.convert_to_dto(application, with_id).dict()
     
     async def create(self) -> ApplicationResponseDTO:
-        # Create Insured
-        insured_service = InsuredService(self.db, self.application.insured)
-        insured = insured_service.create()
-        insured_uid = insured.insured_uid
         
-        # Create Application
-        application_uid = generate_uid("app")
+        new_application = await self.add_application(self.application)
         
-        application_attributes = {
-            "application_uid": application_uid,
-            "application_type": self.application.type,
-            "partner_uid": self.application.partner_uid,
-            "agency_uid": self.application.agency_uid,
-            "insured_uid": insured_uid,
-            "abandoned": False,
-            "broker_signature_email": self.application.broker_signature_email,
-        }
-        
-
-        if self.application.insured_signature_email is None:
-            application_attributes["insured_signature_email"] = self.application.insured.contact.email
-        else:
-            application_attributes["insured_signature_email"] = self.application.insured_signature_email
-
-        application = Application(**application_attributes)
-        self.db.add(application)
-
         # Create Application Status
         application_status = ApplicationStatus(
-            application_uid=application_uid,
+            application_id=new_application["id"],
             status="created"
         )
         self.db.add(application_status)
         self.db.commit()
 
-        new_policies = []
-        # Create Policies
-        for policy in self.application.policies:
-            policy_service = PolicyService(self.db, policy)
-            new_policy = policy_service.create(application_uid)
-            new_policies.append(new_policy.dict())
-
-        self.db.commit()
-
-        # Create Finance Application Object
-        fa_service = FinanceApplicationService(self.db, application_uid)
-        finance_application = fa_service.create()
-        
-        # Create Quotes
-        quote_service = QuoteService(self.db, finance_application)
-        quotes = await quote_service.create_quotes()
-
         return ApplicationResponseDTO(
-            uid=application_uid,
+            uid=new_application["uid"],
             type=self.application.type,
             partner_uid=self.application.partner_uid,
             agency_uid=self.application.agency_uid,
             insured=self.application.insured,
-            policies=new_policies,
-            quotes=quotes,
-            broker_signature_email=self.application.broker_signature_email,
-            insured_signature_email=self.application.insured_signature_email
-        ).dict()
-
-    async def update(self) -> ApplicationResponseDTO:
-        start_time = time.time()
-        start_time_with_ms = datetime.fromtimestamp(start_time, pytz.utc)
-        start_time_without_ms = start_time_with_ms.replace(microsecond=0)
-        
-        application = self.db.query(Application).filter(Application.application_uid == self.application.uid).first()
-        
-        # Update Insured
-        insured_service = InsuredService(self.db, self.application.insured)
-        insured = insured_service.update(application.insured_uid)
-        insured_uid = insured.insured_uid
-
-        # Update the attributes of the existing application object
-        application.application_type = self.application.type
-        application.partner_uid = self.application.partner_uid
-        application.agency_uid = self.application.agency_uid
-        application.insured_uid = insured_uid
-        application.broker_signature_email = self.application.broker_signature_email
-        application.updated_at = datetime.now(pytz.utc)
-
-        if self.application.insured_signature_email is None:
-            application.insured_signature_email = self.application.insured.contact.email
-        else:
-            application.insured_signature_email = self.application.insured_signature_email
-
-        # Create Application Status
-        application_status = ApplicationStatus(
-            application_uid=self.application.uid,
-            status="updated"
-        )
-        self.db.add(application_status)
-        self.db.commit()
-
-        new_policies = []
-        # Create Policies
-        for policy in self.application.policies:
-            policy_service = PolicyService(self.db, policy)
-            new_policy = policy_service.create(self.application.uid)
-            new_policies.append(new_policy.dict())
-
-        # set deleted_at to current datetime for policies with created_at < start_time
-        self.db.query(Policy).filter(
-            Policy.application_uid == self.application.uid,
-            Policy.created_at < start_time_without_ms
-        ).update({"deleted_at": datetime.now(pytz.utc)})
-
-        self.db.commit()
-
-        # Create Finance Application Object
-        fa_service = FinanceApplicationService(self.db, self.application.uid)
-        finance_application = fa_service.create()
-        
-        # Create Quotes
-        quote_service = QuoteService(self.db, finance_application)
-        quotes = await quote_service.create_quotes()
-
-        # set deleted_at to current datetime for quotes with created_at < start_time
-        self.db.query(Quote).filter(
-            Quote.application_uid == self.application.uid,
-            Quote.created_at < start_time_without_ms
-        ).update({"deleted_at": datetime.now(pytz.utc)})
-
-        return ApplicationResponseDTO(
-            uid=self.application.uid,
-            type=self.application.type,
-            partner_uid=self.application.partner_uid,
-            agency_uid=self.application.agency_uid,
-            insured=self.application.insured,
-            policies=new_policies,
-            quotes=quotes,
+            policies=new_application["policies"],
+            quotes=new_application["quotes"],
             broker_signature_email=self.application.broker_signature_email,
             insured_signature_email=self.application.insured_signature_email
         ).dict()
     
-    async def update_status(self, application_uid: str, status: str):
+    async def update_status(self, application_id: str, status: str):
         application_status = ApplicationStatus(
-            application_uid=application_uid,
+            application_id=application_id,
             status=status
         )
         self.db.add(application_status)
         self.db.commit()
     
-    async def list(self, agency_uid) -> ApplicationListResponseDTO:
+    async def list(self, request) -> ApplicationListResponseDTO:
+        
+        limit = request.limit if request.limit is not None else 1000
+        offset = request.offset if request.offset is not None else 0
+        count = request.count if request.count is not None else False
+
+        filter = request.filter if request.filter is not None else {}
+        filter_search = f"%{filter.get('search', '')}%"
+        filter_broker_email = f"%{filter.get('broker_email', '')}%"
+        filter_provider = f"%{filter.get('provider', '')}%"
+        filter_status = filter.get('status', '')
+        
+        # Apply search filter
+        if filter.get('search'):
+            query = query.filter(
+                or_(
+                    Application.some_field.ilike(filter_search),
+                    Application.some_other_field.ilike(filter_search)
+                )
+            )
+        
+        # Apply broker email filter
+        if filter.get('broker_email'):
+            query = query.filter(Application.broker_email.ilike(filter_broker_email))
+
+        # Apply provider filter
+        if filter.get('provider'):
+            query = query.join(Quote).filter(Quote.provider.ilike(filter_provider))
+
+        # Apply status filter
+        if filter_status:
+            latest_status_subquery = (
+                self.db.query(
+                    ApplicationStatus.application_id,
+                    func.max(ApplicationStatus.created_at).label("latest_created_at")
+                )
+                .group_by(ApplicationStatus.application_id)
+                .subquery()
+            )
+
+            latest_statuses = (
+                self.db.query(ApplicationStatus)
+                .join(
+                    latest_status_subquery,
+                    and_(
+                        ApplicationStatus.application_id == latest_status_subquery.c.application_id,
+                        ApplicationStatus.created_at == latest_status_subquery.c.latest_created_at
+                    )
+                )
+            )
+            
+            if filter_status == 'pendingApproval':
+                status_array = ['insured_signed', 'completed']
+                query = query.filter(Application.status.in_(status_array))
+            else:
+                query = query.filter(Application.status == filter_status)
+        
+        
+        InsuredAlias = aliased(Insured)
+        PolicyAlias = aliased(Policy)
+        QuoteAlias = aliased(Quote)
         
         applications = (
             self.db.query(Application)
-            .filter(Application.agency_uid == agency_uid)
-            .options(
-                joinedload(Application.insured),
-                subqueryload(Application.policies),
-                subqueryload(Application.quotes)
+            .join(InsuredAlias, and_(Application.insured_uid == InsuredAlias.insured_uid, InsuredAlias.deleted_at == None))
+            .outerjoin(PolicyAlias, and_(Application.id == PolicyAlias.application_id, PolicyAlias.deleted_at == None))
+            .outerjoin(QuoteAlias, and_(Application.id == QuoteAlias.application_id, QuoteAlias.deleted_at == None))
+            .filter(
+                Application.agency_uid == request.agency_uid,
+                Application.deleted_at.is_(None)
             )
+            .options(
+                contains_eager(Application.insured, alias=InsuredAlias),
+                contains_eager(Application.policies, alias=PolicyAlias),
+                contains_eager(Application.quotes, alias=QuoteAlias)
+            )
+            .offset(offset)
+            .limit(limit)
             .all()
         )
+
+        latest_statuses_dict = self.get_latest_statuses_dict()
+
+        for app in applications:
+            if app.id in latest_statuses_dict:
+                status = latest_statuses_dict.get(app.id)
+                app.status = "created" if status.status == "updated" else status.status
+            else:
+                app.status = "created"
+        
 
         applications_list = []
         for application in applications:
@@ -217,6 +188,7 @@ class ApplicationService:
                 type=application.application_type,
                 partner_uid=application.partner_uid,
                 agency_uid=application.agency_uid,
+                status=application.status,
                 insured=insured_dto,
                 policies=policies_dto,
                 quotes=quotes_dto,
@@ -226,11 +198,33 @@ class ApplicationService:
             
             applications_list.append(application_dto)
 
-        return applications_list
+        return ApplicationListResponseDTO(
+            count=len(applications_list),
+            applications=applications_list
+        )
     
     async def send_quotes(self, application_uid: str):
+        application = (
+            self.db.query(Application)
+            .join(Insured, Application.insured_uid == Insured.insured_uid)
+            .join(Contact, Insured.contact_uid == Contact.contact_uid)
+            .filter(
+                Application.application_uid == application_uid,
+                Application.deleted_at.is_(None)
+            )
+            .options(
+                joinedload(Application.insured).joinedload(Insured.contact)
+            )
+            .order_by(Application.version_id.desc())
+            .first()
+        )
+        
         quotes = (self.db.query(Quote)
-            .filter(Quote.application_uid == application_uid)
+            .filter(
+                Quote.application_id == application.id,
+                Quote.deleted_at.is_(None),
+                Quote.status == "selected"
+            )
             .options(
                 joinedload(Quote.provider)
             )
@@ -257,22 +251,85 @@ class ApplicationService:
             )
             finance_options_content += card_data
 
-        application = (self.db.query(Application)
-            .join(Insured, Application.insured_uid == Insured.insured_uid)
-            .join(Contact, Insured.contact_uid == Contact.contact_uid)
-            .filter(Application.application_uid == application_uid)
-            .options(
-                joinedload(Application.insured).joinedload(Insured.contact)
-            )
-            .first()               
-        )
-
         email_content = body_data.format(email_content=finance_options_content)
         email_queue = EmailQueue()
         email_queue.send_message(application.insured.contact.email, "Your premium finance options", email_content)
     
-    
-    def convert_to_dto(self, application: Application) -> ApplicationResponseDTO:
+    async def add_application(self, application: ApplicationRequestDTO):
+        # Create Insured
+        insured_service = InsuredService(self.db, self.application.insured)
+        insured = insured_service.create()
+        insured_uid = insured.insured_uid
+        
+        # Create Application
+        if application.uid is None:
+            application_uid = generate_uid("app")
+            version_id = 1
+        else:
+            application_uid = application.uid
+            version_id = (
+                self.db.query(Application.version_id)
+                .filter(
+                    Application.application_uid == application.uid,
+                    Application.deleted_at.is_(None)
+                )
+                .order_by(Application.version_id.desc())
+                .first()
+            )
+            version_id = version_id[0] + 1
+        
+        application_attributes = {
+            "application_uid": application_uid,
+            "version_id": version_id,
+            "application_type": self.application.type,
+            "partner_uid": self.application.partner_uid,
+            "agency_uid": self.application.agency_uid,
+            "insured_uid": insured_uid,
+            "abandoned": False,
+            "broker_signature_email": self.application.broker_signature_email,
+        }
+        
+
+        if self.application.insured_signature_email is None:
+            application_attributes["insured_signature_email"] = self.application.insured.contact.email
+        else:
+            application_attributes["insured_signature_email"] = self.application.insured_signature_email
+
+        application = Application(**application_attributes)
+        self.db.add(application)
+        self.db.flush()
+        application_id = application.id
+
+        new_policies = []
+        # Create Policies
+        for policy in self.application.policies:
+            policy_service = PolicyService(self.db, policy)
+            new_policy = policy_service.create(application_id)
+            new_policies.append(new_policy.dict())
+
+        self.db.commit()
+
+        # Create Finance Application Object
+        fa_service = FinanceApplicationService(self.db, application_id)
+        finance_application = fa_service.create()
+        
+        # Create Quotes
+        quote_service = QuoteService(self.db, finance_application)
+        quotes = await quote_service.create_quotes()
+
+        if not quotes:
+            print(f"Quotes could not be created for application {application_id}")
+            quotes = []
+
+        return {
+            "id": application_id,
+            "uid": application_uid,
+            "policies": new_policies,
+            "quotes": quotes,
+        }
+
+
+    def convert_to_dto(self, application: Application, with_id=False) -> ApplicationResponseDTO:
         insured_service = InsuredService(self.db)
         insured = insured_service.get(application.insured_uid)
         if insured is None:
@@ -280,25 +337,63 @@ class ApplicationService:
         insuredDTO = insured_service.to_dto(insured)
 
         policy_service = PolicyService(self.db)
-        policies = policy_service.get_policies_by_application_uid(application.application_uid)
+        policies = policy_service.get_policies_by_application_id(application.id)
         if policies is None:
             raise NotFoundException("Application not found")
         policiesDTO = policy_service.to_dto(policies)
 
         quote_service = QuoteService(self.db)
-        quotes = quote_service.get_quotes_by_application_uid(application.application_uid)
+        quotes = quote_service.get_quotes_by_application_id(application.id)
         if quotes is None:
             raise NotFoundException("Application not found")
         quotesDTO = quote_service.to_dto(quotes)
+
+        latest_statuses_dict = self.get_latest_statuses_dict()
+
+        if application.id in latest_statuses_dict:
+            status = latest_statuses_dict.get(application.id)
+            application_status = "created" if status.status == "updated" else status.status
+        else:
+            application_status = "created"
         
-        return ApplicationResponseDTO(
-            uid=application.application_uid,
-            type=application.application_type,
-            partner_uid=application.partner_uid,
-            agency_uid=application.agency_uid,
-            insured=insuredDTO,
-            policies=policiesDTO,
-            quotes=quotesDTO,
-            broker_signature_email=application.broker_signature_email,
-            insured_signature_email=application.insured_signature_email
+        application_response_data = {
+            "uid": application.application_uid,
+            "type": application.application_type,
+            "partner_uid": application.partner_uid,
+            "agency_uid": application.agency_uid,
+            "insured": insuredDTO,
+            "policies": policiesDTO,
+            "quotes": quotesDTO,
+            "broker_signature_email": application.broker_signature_email,
+            "insured_signature_email": application.insured_signature_email,
+            "status": application_status
+        }
+
+        if with_id:
+            application_response_data["id"] = application.id
+
+        return ApplicationResponseDTO(**application_response_data)
+    
+    def get_latest_statuses_dict(self):
+        latest_status_subquery = (
+            self.db.query(
+                ApplicationStatus.application_id,
+                func.max(ApplicationStatus.created_at).label("latest_created_at")
+            )
+            .group_by(ApplicationStatus.application_id)
+            .subquery()
         )
+        
+        latest_statuses = (
+            self.db.query(ApplicationStatus)
+            .join(
+                latest_status_subquery,
+                and_(
+                    ApplicationStatus.application_id == latest_status_subquery.c.application_id,
+                    ApplicationStatus.created_at == latest_status_subquery.c.latest_created_at
+                )
+            )
+            .all()
+        )
+
+        return {status.application_id: status for status in latest_statuses}

@@ -1,3 +1,4 @@
+from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 from typing import Any
 from lxml import etree
@@ -10,19 +11,23 @@ def to_camel(string: str) -> str:
     return ''.join(word if i == 0 else word.capitalize() for i, word in enumerate(string.split('_')))
 
 class BaseDTO(BaseModel):
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        exclude_none=True
-    )
-
+    class Config:
+        alias_generator = to_camel
+        populate_by_name = True
+        use_enum_values = True
+        anystr_strip_whitespace = True
+        allow_population_by_field_name = True
+        json_encoders = {
+            datetime: lambda v: v.strftime('%Y-%m-%dT%H:%M:%S.%fZ')
+        }
+    
     def dict(self, **kwargs: Any) -> dict:
         # Extend the dict method to always exclude None values
-        return super().model_dump(**kwargs, exclude_none=True)
+        return super().model_dump(**kwargs, exclude_none=True, by_alias=True)
 
     def json(self, **kwargs: Any) -> str:
         # Extend the json method to use the customized dict method
-        return super().model_dump_json(**kwargs, exclude_none=True)
+        return super().model_dump_json(**kwargs, exclude_none=True, by_alias=True)
     
 class XMLBase(BaseDTO):
     def to_xml(self) -> str:
