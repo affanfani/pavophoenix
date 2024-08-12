@@ -33,10 +33,10 @@ source .env
 
 Start the app through:  
 ```bash
-uvicorn main:app --reload
+uvicorn main:app --reload --port 8001
 ```  
 
-Your app will be accessible through `http://127.0.0.1:8000/`
+Your app will be accessible through `http://127.0.0.1:8001/`
 
 ### Address already in use
 

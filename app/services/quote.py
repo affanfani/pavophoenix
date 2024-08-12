@@ -34,7 +34,7 @@ class QuoteService:
         application_status = (
             self.db.query(ApplicationStatus)
             .filter(
-                Application.id == application_id
+                ApplicationStatus.application_id == application_id
             )
             .order_by(ApplicationStatus.created_at.desc())
             .first()
