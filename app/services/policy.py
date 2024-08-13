@@ -2,13 +2,15 @@ from app.db.database import session_scope
 
 from sqlalchemy.orm import Session, joinedload
 
+from app.models.application.endorsement_policy import EndorsementPolicy
+from app.models.application.endorsement_policy_fee import EndorsementPolicyFee
 from app.models.application.policy import Policy
 from app.models.application.policy_fee import PolicyFee
 from app.models.application.fee_type import FEE_TYPE_MAP
 from app.models.application.fee import Fee
 from app.models.application.policy_intermediary import PolicyIntermediary
 from app.schemas.fee import PolicyFeesDTO, Fee as FeeDTO
-from app.schemas.policy import PolicyDTO
+from app.schemas.policy import PolicyDTO, PolicyEndorsementDTO
 
 from app.utils.constants import Constants
 from app.utils.strings import generate_uid, generate_client_secret, hash_string
@@ -16,9 +18,9 @@ from app.utils.exceptions import InternalException, ExistsException
 
 class PolicyService:
     
-    def __init__(self, db: Session, policy: PolicyDTO = None):
+    def __init__(self, db: Session, policy: PolicyDTO = None, endorsement_policy: PolicyEndorsementDTO = None):
         # Initialize the service with database session
-        self.policy = policy
+        self.policy = policy if policy else endorsement_policy
         self.db = db
 
     def get_policies_by_application_id(self, application_id: str) -> list:
@@ -77,13 +79,25 @@ class PolicyService:
 
         if self.policy.fees is not None:
             if self.policy.fees.policy_fee is not None:
-                self.add_policy_fee(policy_uid, Constants.FEETYPE_POLICY, self.policy.fees.policy_fee.amount)
+                self.add_policy_fee(
+                    policy_uid=policy_uid, 
+                    fee_type_id=Constants.FEETYPE_POLICY, 
+                    amount=self.policy.fees.policy_fee.amount
+                )
             
             if self.policy.fees.broker_fee is not None:
-                self.add_policy_fee(policy_uid, Constants.FEETYPE_BROKER, self.policy.fees.broker_fee.amount)
+                self.add_policy_fee(
+                    policy_uid=policy_uid, 
+                    fee_type_id=Constants.FEETYPE_BROKER, 
+                    amount=self.policy.fees.broker_fee.amount
+                )
             
             if self.policy.fees.tax_stamp_fee is not None:
-                self.add_policy_fee(policy_uid, Constants.FEETYPE_TAXSTAMP, self.policy.fees.tax_stamp_fee.amount)
+                self.add_policy_fee(
+                    policy_uid=policy_uid, 
+                    fee_type_id=Constants.FEETYPE_TAXSTAMP, 
+                    amount=self.policy.fees.tax_stamp_fee.amount
+                )
         
         self.db.commit()
                     
@@ -91,24 +105,90 @@ class PolicyService:
         
         return self.policy
     
-    def add_policy_fee(self, policy_uid: str, fee_type_id: int, amount: float):
+    def create_endorsement(self, application_id: int, endorsement_uid: str) -> PolicyEndorsementDTO:
+        policy = (
+            self.db.query(Policy)
+            .filter(
+                Policy.line_of_business_uid == self.policy.lob_uid,
+                Policy.application_id == application_id,
+                Policy.deleted_at.is_(None)
+            )
+            .first()
+        )
+
+        if policy is None:
+            raise InternalException("Policy not found")
+        
+        end_pol_data = {
+            "endorsement_uid": endorsement_uid,
+            "policy_uid": policy.policy_uid,
+            "effective_date": self.policy.effective_date,
+            "premium": self.policy.premium,
+        }
+
+        if self.policy.description:
+            end_pol_data["description"] = self.policy.description
+
+        endorsement_policy = EndorsementPolicy(**end_pol_data)
+        self.db.add(endorsement_policy)
+        self.db.flush()
+        endorsement_policy_id = endorsement_policy.id
+        self.db.commit()
+
+        if self.policy.fees is not None:
+            if self.policy.fees.policy_fee is not None:
+                self.add_policy_fee(
+                    policy_id=endorsement_policy_id, 
+                    fee_type_id=Constants.FEETYPE_POLICY, 
+                    amount=self.policy.fees.policy_fee.amount, 
+                    is_endorsement=True)
+            
+            if self.policy.fees.broker_fee is not None:
+                self.add_policy_fee(
+                    policy_id=endorsement_policy_id, 
+                    fee_type_id=Constants.FEETYPE_BROKER, 
+                    amount=self.policy.fees.broker_fee.amount, 
+                    is_endorsement=True)
+            
+            if self.policy.fees.tax_stamp_fee is not None:
+                self.add_policy_fee(
+                    policy_id=endorsement_policy_id, 
+                    fee_type_id=Constants.FEETYPE_TAXSTAMP, 
+                    amount=self.policy.fees.tax_stamp_fee.amount, 
+                    is_endorsement=True)
+        
+        self.db.commit()
+
+        return self.policy
+    
+    def add_policy_fee(self, policy_uid: str = "", policy_id: int = 0, fee_type_id: int = 0, amount: float = 0.0, is_endorsement: bool = False):
         fee_parameters = {
             "fee_type_id": fee_type_id,
             "amount": amount
         }
+        
         fee = Fee(**fee_parameters)
         self.db.add(fee)
         self.db.flush()
         fee_id = fee.id
         self.db.commit()
         
-        policy_fee_parameters = {
-            "policy_uid": policy_uid,
-            "fee_id": fee_id,
-        }
+        if is_endorsement:
+            end_pol_fee_parameters = {
+                "endorsement_policy_id": policy_id,
+                "fee_id": fee_id,
+            }
+            end_pol_fee = EndorsementPolicyFee(**end_pol_fee_parameters)
+            self.db.add(end_pol_fee)
+        else:
+            policy_fee_parameters = {
+                "policy_uid": policy_uid,
+                "fee_id": fee_id,
+            }
+            
+            policy_fee = PolicyFee(**policy_fee_parameters)
+            self.db.add(policy_fee)
         
-        policy_fee = PolicyFee(**policy_fee_parameters)
-        self.db.add(policy_fee)
         self.db.commit()
     
     def to_dto(self, policies):
