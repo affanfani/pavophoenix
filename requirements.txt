@@ -60,5 +60,3 @@ urllib3==2.2.1
 uvicorn==0.27.1
 yarl==1.9.4
 zeep==4.2.1
-mangum==0.17.0
-aws-lambda-powertools==2.14.1
