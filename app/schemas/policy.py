@@ -51,3 +51,10 @@ class PolicyDTO(BaseDTO):
                 "you have to specify a carrier for the policy."
             )
         return
+    
+class PolicyEndorsementDTO(BaseDTO):
+    lob_uid: str
+    effective_date: str
+    premium: Optional[float] = None
+    description: Optional[str] = None
+    fees: Optional[PolicyFeesDTO] = None

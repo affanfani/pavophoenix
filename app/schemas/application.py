@@ -3,10 +3,14 @@ from typing import Optional, Literal
 from pydantic import field_validator
 
 from .insured import InsuredDTO
-from .policy import PolicyDTO
+from .policy import PolicyDTO, PolicyEndorsementDTO
 from .quote import QuoteDTO
 
 from app.utils.validators import validate_email
+
+class EndorsementDTO(BaseDTO):
+    is_cancellation: Optional[bool] = False
+    policies: list[PolicyEndorsementDTO]
 
 # REQUEST SCHEMAS
 # ===================================================================================================
@@ -51,11 +55,18 @@ class ApplicationListRequestDTO(BaseDTO):
     offset: Optional[int] = 0
     count: Optional[bool] = False
 
+class EndorsementRequestDTO(EndorsementDTO, BaseDTO):
+    agency_uid: str
+
 # RESPONSE SCHEMAS
 # ===================================================================================================
 class ApplicationResponseDTO(ApplicationRequestDTO, BaseDTO):
     quotes: Optional[list[QuoteDTO]] = None
+    endorsements: Optional[list[EndorsementDTO]] = []
     status: Optional[str] = None
+
+class EndorsementResponseDTO(EndorsementRequestDTO, BaseDTO):
+    uid: str
 
 class ApplicationListResponseDTO(BaseDTO):
     count: int

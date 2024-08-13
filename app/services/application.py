@@ -1,26 +1,25 @@
-import time
-import pytz
 import locale
 
-from datetime import datetime
-from sqlalchemy.orm import aliased, contains_eager, joinedload, subqueryload
+from sqlalchemy.orm import aliased, contains_eager, joinedload
 from sqlalchemy import func, or_, and_
 
 from sqlalchemy.orm import Session
 
 from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
+from app.models.application.endorsement import Endorsement
 from app.models.application.policy import Policy
 from app.models.application.quote import Quote
 from app.models.contact import Contact
 from app.models.insured import Insured
 
+from app.services.endorsement import EndorsementService
 from app.services.insured import InsuredService
 from app.services.policy import PolicyService
 from app.services.quote import QuoteService
 from app.services.finance_application import FinanceApplicationService
 
-from app.schemas.application import ApplicationRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO
 
 from app.templates.send_quotes import body_data, finance_option_card
 
@@ -46,7 +45,7 @@ class ApplicationService:
         )
         if application is None:
             raise NotFoundException("Application not found")
-
+        
         return self.convert_to_dto(application, with_id).dict()
     
     async def create(self) -> ApplicationResponseDTO:
@@ -303,7 +302,7 @@ class ApplicationService:
         new_policies = []
         # Create Policies
         for policy in self.application.policies:
-            policy_service = PolicyService(self.db, policy)
+            policy_service = PolicyService(self.db, policy=policy)
             new_policy = policy_service.create(application_id)
             new_policies.append(new_policy.dict())
 
@@ -328,25 +327,27 @@ class ApplicationService:
             "quotes": quotes,
         }
 
-
     def convert_to_dto(self, application: Application, with_id=False) -> ApplicationResponseDTO:
         insured_service = InsuredService(self.db)
         insured = insured_service.get(application.insured_uid)
         if insured is None:
-            raise NotFoundException("Application not found")
+            raise NotFoundException(f"No insured found not found for application ID {application.id}")
         insuredDTO = insured_service.to_dto(insured)
 
         policy_service = PolicyService(self.db)
         policies = policy_service.get_policies_by_application_id(application.id)
         if policies is None:
-            raise NotFoundException("Application not found")
+            raise NotFoundException(f"No policies not found for application ID {application.id}")
         policiesDTO = policy_service.to_dto(policies)
 
         quote_service = QuoteService(self.db)
         quotes = quote_service.get_quotes_by_application_id(application.id)
         if quotes is None:
-            raise NotFoundException("Application not found")
+            raise NotFoundException(f"No Quotes found for application ID {application.id}")
         quotesDTO = quote_service.to_dto(quotes)
+
+        endorsement_service = EndorsementService(self.db)
+        endorsements = endorsement_service.get_endorsements(application.id)
 
         latest_statuses_dict = self.get_latest_statuses_dict()
 
@@ -364,6 +365,7 @@ class ApplicationService:
             "insured": insuredDTO,
             "policies": policiesDTO,
             "quotes": quotesDTO,
+            "endorsements": endorsements,
             "broker_signature_email": application.broker_signature_email,
             "insured_signature_email": application.insured_signature_email,
             "status": application_status

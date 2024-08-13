@@ -11,6 +11,7 @@ class Endorsement(Base):
 
     endorsement_uid = Column(String(35), primary_key=True, nullable=False)
     application_id = Column(Integer, ForeignKey('applications.id', name='fk_end_applications_id'), nullable=False, index=True)
+    is_cancellation = Column(Boolean, default=False)
     custom_guid = Column(String(64), nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)

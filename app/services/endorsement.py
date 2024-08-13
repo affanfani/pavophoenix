@@ -1,0 +1,161 @@
+import time
+import pytz
+import locale
+
+from datetime import datetime
+from sqlalchemy.orm import aliased, contains_eager, joinedload, subqueryload
+from sqlalchemy import func, or_, and_
+
+from sqlalchemy.orm import Session
+
+from app.models.application.application import Application
+from app.models.application.application_status import ApplicationStatus
+from app.models.application.endorsement import Endorsement
+from app.models.application.endorsement_policy import EndorsementPolicy
+from app.models.application.endorsement_policy_fee import EndorsementPolicyFee
+from app.models.application.fee_type import FEE_TYPE_MAP
+from app.models.application.policy import Policy
+from app.models.application.quote import Quote
+from app.models.contact import Contact
+from app.models.insured import Insured
+
+from app.schemas.fee import PolicyFeesDTO
+from app.schemas.finance_application import FeeDTO
+from app.services.insured import InsuredService
+from app.services.policy import PolicyService
+from app.services.quote import QuoteService
+from app.services.finance_application import FinanceApplicationService
+
+from app.schemas.application import ApplicationRequestDTO, EndorsementDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, EndorsementResponseDTO
+from app.schemas.policy import PolicyDTO, PolicyEndorsementDTO
+from app.schemas.fee import Fee as FeeDTO
+
+from app.templates.send_quotes import body_data, finance_option_card
+
+from app.utils.strings import generate_uid
+from app.utils.exceptions import InternalException, NotFoundException
+from app.utils.email import EmailQueue
+
+class EndorsementService:
+    
+    def __init__(self, db: Session, endorsement: EndorsementRequestDTO = None):
+        self.db = db
+        self.endorsement = endorsement
+
+    def get_endorsements(self, application_id: str):
+        endorsements = (
+            self.db.query(Endorsement)
+            .filter(Endorsement.application_id == application_id)
+            .options(
+                joinedload(Endorsement.endorsement_policies).joinedload(EndorsementPolicy.policy),  # Load Policy for each EndorsementPolicy
+                joinedload(Endorsement.endorsement_policies).joinedload(EndorsementPolicy.endorsement_policy_fees).joinedload(EndorsementPolicyFee.fee)  # Load Fees through EndorsementPolicyFees
+            )
+            .all()
+        )
+
+        if endorsements is None:
+            return None
+        
+        endorsements_list = []
+
+        for endorsement in endorsements:
+            endorsement_dto = self.convert_to_dto(endorsement.endorsement_policies).dict()
+            endorsement_dto["is_cancellation"] = endorsement.is_cancellation
+            endorsements_list.append(endorsement_dto)
+
+        return endorsements_list
+    
+    async def create(self, application_uid: str) -> ApplicationResponseDTO:
+        
+        application = (
+            self.db.query(Application)
+            .filter(Application.application_uid == application_uid, Application.deleted_at.is_(None))
+            .order_by(Application.version_id.desc())
+            .first()    
+        )
+
+        if application is None:
+            raise NotFoundException("Application not found")
+        
+        application_status = (
+            self.db.query(ApplicationStatus)
+            .filter(
+                ApplicationStatus.application_id == application.id,
+            )
+            .order_by(ApplicationStatus.created_at.desc())
+            .first()
+        )
+
+        if application_status.status not in ["activated", "latePayemnt", "intentToCancel"]:
+            raise InternalException("Endorsement cannot be created for this application")
+
+        #TODO: Add validation for endorsement
+        # lobs in endorsement has to be the same as the lobs in the application
+        
+        new_endorsement = await self.add_endorsement(application.id)
+
+        return EndorsementResponseDTO(
+            uid=new_endorsement["uid"],
+            agency_uid=self.endorsement.agency_uid,
+            is_cancellation=self.endorsement.is_cancellation,
+            policies=self.endorsement.policies,
+        ).dict()
+    
+    async def add_endorsement(self, application_id):
+        # Create Endorsement
+        endorsement_uid = generate_uid("end")
+        
+        endorsement_attributes = {
+            "endorsement_uid": endorsement_uid,
+            "application_id": application_id,
+            "is_cancellation": self.endorsement.is_cancellation,
+        }
+
+        endorsement = Endorsement(**endorsement_attributes)
+        self.db.add(endorsement)
+        self.db.flush()
+
+        end_policies = []
+        # Create Policies
+        for policy in self.endorsement.policies:
+            policy_service = PolicyService(self.db, endorsement_policy=policy)
+            new_endorsement_policy = policy_service.create_endorsement(application_id, endorsement_uid)
+            end_policies.append(new_endorsement_policy.dict())
+
+        self.db.commit()
+
+        return {
+            "uid": endorsement_uid,
+            "policies": end_policies,
+        }
+
+
+    def convert_to_dto(self, endorsemen_policies) -> EndorsementDTO:
+        endorsement_policies_dto = []
+
+        for end_policy in endorsemen_policies:
+            fees_dict = {"tax_stamp_fee": 0.00, "policy_fee": 0.00, "broker_fee": 0.00}
+            for policy_fee in end_policy.endorsement_policy_fees:
+                fee = policy_fee.fee
+                fee_type_key = FEE_TYPE_MAP.get(fee.fee_type_id)
+                if fee_type_key:
+                    fees_dict[fee_type_key] = fee.amount
+            
+            policy_endorsement = {
+                "lob_uid": end_policy.policy.line_of_business_uid,
+                "effective_date": end_policy.effective_date.strftime("%Y-%m-%d") if end_policy.effective_date else None,
+                "premium": end_policy.premium,
+                "description": end_policy.description,
+                "fees": PolicyFeesDTO(
+                    tax_stamp_fee=FeeDTO(amount=fees_dict["tax_stamp_fee"]),
+                    policy_fee=FeeDTO(amount=fees_dict["policy_fee"]),
+                    broker_fee=FeeDTO(amount=fees_dict["broker_fee"])
+                ),
+            }
+            
+            policy_endorsement_policy = PolicyEndorsementDTO(**policy_endorsement)
+            endorsement_policies_dto.append(policy_endorsement_policy)
+
+        return EndorsementDTO(
+            policies=endorsement_policies_dto
+        )
