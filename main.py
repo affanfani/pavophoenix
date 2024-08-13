@@ -18,8 +18,6 @@ load_dotenv()
 logger = Logger(level=os.environ.get("LOG_LEVEL", "INFO"))
 metrics = Metrics()
 
-logger.info("Logger initialized")
-
 app = FastAPI()
 logger.info("FastAPI app initialized")
 
