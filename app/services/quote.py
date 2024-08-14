@@ -50,6 +50,19 @@ class QuoteService:
         return quotes
     
     async def create_quotes(self):
+        print(f"PROVIDERS_STETSON_KEY: {os.environ.get('PROVIDERS_STETSON_KEY')}")
+        print(f"PROVIDERS_STETSON_LOGIN_NAME: {os.environ.get('PROVIDERS_STETSON_LOGIN_NAME')}")
+        print(f"PROVIDERS_STETSON_LOGIN_PASSWORD: {os.environ.get('PROVIDERS_STETSON_LOGIN_PASSWORD')}")
+        print(f"PROVIDERS_CAPITAL_KEY: {os.environ.get('PROVIDERS_CAPITAL_KEY')}")
+        print(f"PROVIDERS_CAPITAL_LOGIN_NAME: {os.environ.get('PROVIDERS_CAPITAL_LOGIN_NAME')}")
+        print(f"PROVIDERS_CAPITAL_LOGIN_PASSWORD: {os.environ.get('PROVIDERS_CAPITAL_LOGIN_PASSWORD')}")
+        print(f"PROVIDERS_AGILE_KEY: {os.environ.get('PROVIDERS_AGILE_KEY')}")
+        print(f"PROVIDERS_AGILE_LOGIN_NAME: {os.environ.get('PROVIDERS_AGILE_LOGIN_NAME')}")
+        print(f"PROVIDERS_AGILE_LOGIN_PASSWORD: {os.environ.get('PROVIDERS_AGILE_LOGIN_PASSWORD')}")
+        print(f"PROVIDERS_INPUT1_USERNAME: {os.environ.get('PROVIDERS_INPUT1_USERNAME')}")
+        print(f"PROVIDERS_INPUT1_PASSWORD: {os.environ.get('PROVIDERS_INPUT1_PASSWORD')}")
+        print(f"PROVIDERS_INPUT1_PORTFOLIO_CODE: {os.environ.get('PROVIDERS_INPUT1_PORTFOLIO_CODE')}")
+        
         if self.finance_application is None:
             slack_message = f"Create Quotes: No finance application object found"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
