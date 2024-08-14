@@ -195,7 +195,7 @@ class QuoteService:
             except Exception as e:
                 slack_message = f"Create Quote: Error creating {provider.short_name} quote for {self.finance_application.application_id} - {e}"
                 self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-                return False
+                return None
         else:
             return None
 
@@ -263,6 +263,9 @@ class QuoteService:
         await application_service.update_status(quote.application_id, "quoteAccepted")
 
     def reduce_nbr_of_quotes(self, quotes, max_quotes):
+        print(f"Number of Quotes: {len(quotes)}")
+        print(f"Max Quotes: {max_quotes}")
+        
         if len(quotes) > max_quotes:
             # Sort ramdomly
             random.shuffle(quotes)
@@ -274,6 +277,7 @@ class QuoteService:
             if quote:
                 self.db.query(Quote).filter(Quote.quote_uid == quote.uid).update({"status": "selected"})
                 self.db.commit()
+
 
         return quotes
     
