@@ -153,15 +153,21 @@ class QuoteService:
                 if quote_dto.quote_url:
                     quote_url = quote_dto.quote_url
                 elif quote_dto.pfa_binary:
+                    print(f"{time.time()} Quote PFA Binary save")
                     s3 = boto3.client('s3')
                     bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
                     object_key = f'pfa_{quote_uid}.pdf'
+                    print(f"{time.time()} Bucket Name: {bucket_name}")
+                    print(f"{time.time()} Object Key: {object_key}")
 
                     # Upload the document to S3
-                    s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote_dto.pfa_binary)
+                    response = s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote_dto.pfa_binary)
+                    print(f"{time.time()} Response File Upload: {response}")
                     
                     quote_url = f'{os.environ.get('FINANCE_AGREEMENTS_URL')}/{object_key}'
+                    print(f"{time.time()} Quote URL: {quote_url}")
                 else:
+                    print(f"{time.time()} No Quote URL or PFA Binary found")
                     quote_url = None
 
                 quote_data["quote_url"] = quote_url
