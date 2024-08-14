@@ -271,8 +271,9 @@ class QuoteService:
         
         for quote in quotes:
             print(f"Quote: {quote}")
-            self.db.query(Quote).filter(Quote.quote_uid == quote.uid).update({"status": "selected"})
-            self.db.commit()
+            if quote:
+                self.db.query(Quote).filter(Quote.quote_uid == quote.uid).update({"status": "selected"})
+                self.db.commit()
 
         return quotes
     
