@@ -64,6 +64,7 @@ class PBSService(ProviderContract):
             async with session.post(self.url, data=request_body_data, headers=headers) as response:
                 if response.status == 200:
                     response_text = await response.text()
+                    print(f"SUCCESS: Response Text: {response_text}")
                     quote_data = await self.process_quote_response(response_text, session)           
                     return FAQuoteDTO(**quote_data)
                 else:
