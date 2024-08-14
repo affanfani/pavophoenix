@@ -8,8 +8,9 @@ class Slack:
     def __init__(self):
         self.client = WebClient(token=os.environ.get("SLACK_TOKEN"))
     
-    def send_message(self, message: str, channel: str = "#partner-signins"):
-        if os.environ.get("ENV") == "LOCAL":
+    def send_message(self, message: str, channel: str = "#phoenix-prod-errors"):
+        # check if ENV is set to LOCAL or DEV
+        if os.environ.get("ENV") in ["LOCAL", "DEV"]:
             print(f"Message would be sent: {message}")
         else:
             try:
