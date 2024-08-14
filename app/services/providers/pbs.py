@@ -116,6 +116,8 @@ class PBSService(ProviderContract):
         if xml_content_match:
             import_quote_result = xml_content_match.group(1)
         else:
+            slack_message = f"PBS - Could not find the ImportQuoteResult content in the response."
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             raise ValueError("Could not find the ImportQuoteResult content in the response.")
         
         # Decode the inner XML entities
@@ -162,6 +164,8 @@ class PBSService(ProviderContract):
             }
         }
 
+        print(f"PBS - Quote Data: {quote_data}")
+
         # Extract the PFA field
         pfa_element = inner_root.find('.//PFA')
         pfa_base64 = pfa_element.text if pfa_element is not None else None
@@ -170,10 +174,12 @@ class PBSService(ProviderContract):
         if pfa_base64:
             pfa_binary = base64.b64decode(pfa_base64)
         else:
+            slack_message = f"PBS - PFA content is missing."
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             raise ValueError("PFA content is missing.")
         
         quote_data['pfa_binary'] = pfa_binary
-        
+
         return quote_data
     
     async def generate_body_data(self, method: str = 'QuoteInfo'):
