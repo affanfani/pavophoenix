@@ -1,4 +1,5 @@
 import os
+import time
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 
@@ -17,7 +18,7 @@ class Slack:
             env = "local"
         
         if env in ["local", "dev"]:
-            print(f"Message would be sent: {message}")
+            print(f"{time.time()} Message would be sent: {message}")
         else:
             try:
                 response = self.client.chat_postMessage(

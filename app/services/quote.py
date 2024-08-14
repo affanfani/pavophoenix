@@ -112,6 +112,9 @@ class QuoteService:
             tasks = [self.create_quote(provider) for provider in providers]
             new_quotes = await asyncio.gather(*tasks)
             quotes.extend(new_quotes)
+
+            for quote in quotes:
+                print(f"{time.time()} Quote: {quote}")
             
             return self.reduce_nbr_of_quotes(quotes, 3)
 
@@ -263,8 +266,8 @@ class QuoteService:
         await application_service.update_status(quote.application_id, "quoteAccepted")
 
     def reduce_nbr_of_quotes(self, quotes, max_quotes):
-        print(f"Number of Quotes: {len(quotes)}")
-        print(f"Max Quotes: {max_quotes}")
+        print(f"{time.time()} Number of Quotes: {len(quotes)}")
+        print(f"{time.time()} Max Quotes: {max_quotes}")
         
         if len(quotes) > max_quotes:
             # Sort ramdomly
@@ -273,7 +276,7 @@ class QuoteService:
             quotes = quotes[:max_quotes]
         
         for quote in quotes:
-            print(f"Quote: {quote}")
+            print(f"{time.time()} Quote in reduce: {quote}")
             if quote:
                 self.db.query(Quote).filter(Quote.quote_uid == quote.uid).update({"status": "selected"})
                 self.db.commit()
