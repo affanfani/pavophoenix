@@ -10,7 +10,12 @@ class Slack:
     
     def send_message(self, message: str, channel: str = "#phoenix-prod-errors"):
         # check if ENV is set to LOCAL or DEV
-        if os.environ.get("ENV") in ["LOCAL", "DEV"]:
+        env = os.environ.get("ENV")
+        if env is None:
+            print("Warning: ENV variable not set. Assuming default value LOCAL.")
+            env = "LOCAL"
+        
+        if env in ["LOCAL", "DEV"]:
             print(f"Message would be sent: {message}")
         else:
             try:
