@@ -14,9 +14,9 @@ class Slack:
         print(f"ENV: {env}")
         if env is None:
             print("Warning: ENV variable not set. Assuming default value LOCAL.")
-            env = "LOCAL"
+            env = "local"
         
-        if env in ["LOCAL", "DEV"]:
+        if env in ["local", "dev"]:
             print(f"Message would be sent: {message}")
         else:
             try:
