@@ -667,6 +667,7 @@ class Application(base.PavoBase):
                 or (
                     %s = 'hello@pavoinsure.com'
                 )
+            )
             and (app.broker_email ILIKE %s or (app.broker_email IS NULL and %s = '%%%%'))
             and ins.insured_name ILIKE %s
             and (pro.provider_name ILIKE %s or (pro.provider_name IS NULL and %s = '%%%%'))
