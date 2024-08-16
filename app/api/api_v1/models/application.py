@@ -659,7 +659,14 @@ class Application(base.PavoBase):
                 left join reference.carrier as c
                     on c.carrier_uid = p.carrier_uid
             ) as pol on app.application_uid = pol.application_uid
-            where app.agency_uid = %s
+            where 1 = 1
+            and (
+                    (app.agency_uid = %s
+                     and (app.broker_email ILIKE %s or (app.broker_email IS NULL and %s = '%%%%'))
+                    )
+                or (
+                    %s = 'hello@pavoinsure.com'
+                )
             and (app.broker_email ILIKE %s or (app.broker_email IS NULL and %s = '%%%%'))
             and ins.insured_name ILIKE %s
             and (pro.provider_name ILIKE %s or (pro.provider_name IS NULL and %s = '%%%%'))
