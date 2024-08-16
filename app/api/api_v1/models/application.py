@@ -626,7 +626,10 @@ class Application(base.PavoBase):
     
     async def get_applications_by_agency(agency_uid, filter, offset, limit, count):
         search = f"%{filter.get('search', '')}%"
-        broker_email = f"%{filter.get('broker_email', '')}%"
+        if not filter.get('broker_email') == "hello@pavoinsure.com":
+            broker_email = f"%{filter.get('broker_email', '')}%"
+        else:
+            broker_email = filter.get('broker_email', '')
         provider = f"%{filter.get('provider', '')}%"
         status = filter.get('status', '')
         
