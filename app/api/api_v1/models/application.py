@@ -662,13 +662,12 @@ class Application(base.PavoBase):
             where 1 = 1
             and (
                     (app.agency_uid = %s
-                     and (app.broker_email ILIKE %s or (app.broker_email IS NULL and %s = '%%%%'))
-                    )
-                or (
+                     and (app.broker_email ILIKE %s or (app.broker_email IS NULL and %s = '%%%%')
+                     )
+                ) or (
                     %s = 'hello@pavoinsure.com'
                 )
             )
-            and (app.broker_email ILIKE %s or (app.broker_email IS NULL and %s = '%%%%'))
             and ins.insured_name ILIKE %s
             and (pro.provider_name ILIKE %s or (pro.provider_name IS NULL and %s = '%%%%'))
             and (app.status = %s OR %s = '')
@@ -687,7 +686,7 @@ class Application(base.PavoBase):
             dbUtil = await db.DatabaseUtil.create()
             async with dbUtil.pool.connection() as connection:
                 async with connection.cursor(row_factory=dict_row) as cursor:
-                    await cursor.execute(query, (agency_uid, broker_email, broker_email, search, provider, provider, status, status, limit, offset))
+                    await cursor.execute(query, (agency_uid, broker_email, broker_email, broker_email, search, provider, provider, status, status, limit, offset))
                     if count:
                         response = await cursor.fetchone()
                     else:
