@@ -47,6 +47,21 @@ class ApplicationService:
             raise NotFoundException("Application not found")
         
         return self.convert_to_dto(application, with_id).dict()
+      
+    async def get_with_partner(self, application_uid: str, partner_uid: str, with_id=False) -> ApplicationResponseDTO:
+        application = (
+            self.db.query(Application)
+            .filter(Application.application_uid == application_uid, Application.partner_uid == partner_uid, Application.deleted_at.is_(None))
+            .options(
+                joinedload(Application.application_statuses),
+            )
+            .order_by(Application.version_id.desc())
+            .first()
+        )
+        if application is None:
+            raise NotFoundException("Application not found")
+        
+        return self.convert_to_dto(application, with_id).dict()
     
     async def create(self) -> ApplicationResponseDTO:
         

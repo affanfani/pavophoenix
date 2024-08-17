@@ -88,7 +88,8 @@ class TokenService:
             return {
                 "allowed_scopes": data.allowed_scopes,
                 "refresh_token": data.refresh_token,
-                "expires_at": data.expires_at
+                "expires_at": data.expires_at,
+                "partner_uid": data.partner_uid
             }
     
     async def expire_tokens(self, partner_uid: str, requested_scopes: str):

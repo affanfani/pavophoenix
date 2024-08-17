@@ -1,4 +1,4 @@
-from app.db.database import session_scope
+from app.db.database import session_scope_context
 
 from app.models.partner import Partner
 from app.models.oauth.scope_level import ScopeLevel
@@ -15,14 +15,14 @@ class PartnerService:
 
     def create(self) -> PartnerResponseDTO:
         
-        with session_scope() as db_session:
+        with session_scope_context() as db_session:
         # Check if partner with the same name already exists
             partner_exists = db_session.query(Partner).filter(Partner.name == self.partner.name).first()
 
         if partner_exists:
             raise ExistsException("Partner already exists")
             
-        with session_scope() as db_session:
+        with session_scope_context() as db_session:
             # Create new partner_uid
             partner_uid = generate_uid("part")
 

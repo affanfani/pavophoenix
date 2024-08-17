@@ -13,6 +13,7 @@ from .v1.routes import (
 )
 
 from .v1.routes.oauth import token
+from .v1.routes.embed import application as embed_application
 
 oauth_middleware = OAuthMiddleware()
 def is_authenticated(authenticated: dict = Depends(oauth_middleware)):
@@ -28,6 +29,9 @@ router_v1_secured.include_router(partner.router, prefix="/partners", tags=["part
 router_v1_secured.include_router(payment.router, prefix="/payments", tags=["payments"])
 router_v1_secured.include_router(provider.router, prefix="/providers", tags=["provider"])
 router_v1_secured.include_router(quote.router, prefix="/quotes", tags=["quote"])
+
+# Embed endpoints
+router_v1_secured.include_router(embed_application.router, prefix="/embed/applications", tags=["application", "embed"])
 
 # Below routes are publicly accessible witout OAuth Bearer Token authentication
 # =============================================================================
