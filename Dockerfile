@@ -5,7 +5,8 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_DEFAULT_TIMEOUT=100\
-    PYTHONPATH=/app
+    PYTHONPATH=/app \
+    PYTHONWARNINGS="ignore"
 
 # Install system dependencies for python packages
 RUN apt-get update && \
@@ -32,4 +33,4 @@ COPY . .
 EXPOSE 80
 
 CMD echo "[INFO] Starting the uvicorn server..." \
-    && uvicorn main:app --host 0.0.0.0 --port 80
+    && uvicorn main:app --host 0.0.0.0 --port 80 --log-level info --access-log
