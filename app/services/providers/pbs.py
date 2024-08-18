@@ -160,7 +160,7 @@ class PBSService(ProviderContract):
             'quote_id': quote_information.find('QuoteNumber').text,
             'quote_terms': quote_terms,
             'external_identifiers': {
-                'quoteNumber': quote_information.find('QuoteNumber').text,
+                'QuoteNumber': quote_information.find('QuoteNumber').text,
             }
         }
 

@@ -147,7 +147,7 @@ class PaymentService:
             "payer": self.application["insured"]["contact"]["name"],
             "emailAddress": self.application["insured"]["contact"]["email"],
             "attributeValues": {
-                "quoteNumber": self.application["quotes"][0]["quoteNumber"]
+                "QuoteNumber": self.application["quotes"][0]["quoteNumber"]
             }
         }
 
