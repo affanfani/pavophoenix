@@ -142,8 +142,8 @@ class FinanceProService(ProviderContract):
             'quote_id': self.quote_id,
             'quote_terms': quote_terms,
             'external_identifiers': {
-                'import_id': root.xpath('//ns:ImportID/text()', namespaces=self.namespaces)[0],
-                'quote_number': quote.xpath('ns:QuoteNumber/text()', namespaces=self.namespaces)[0],
+                'importId': root.xpath('//ns:ImportID/text()', namespaces=self.namespaces)[0],
+                'quoteNumber': quote.xpath('ns:QuoteNumber/text()', namespaces=self.namespaces)[0],
             }
         }
 
