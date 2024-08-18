@@ -189,7 +189,7 @@ class QuoteService:
                     ),
                     provider=provider.provider_uid,
                     provider_short_name=provider.short_name,
-                    quote_number=quote_dto.external_identifiers.get("quoteNumber"),
+                    quote_number=quote_dto.external_identifiers.get("QuoteNumber"),
                     quote_terms=QuoteTermsDTO(
                         due_at_signing=quote_dto.quote_terms.due_at_signing,
                         amount_financed=quote_dto.quote_terms.amount_financed,
@@ -304,7 +304,7 @@ class QuoteService:
                     ),
                     provider=quote.provider_uid,
                     provider_short_name=quote.provider.short_name,
-                    quote_number=external_identifiers.get("quoteNumber"),
+                    quote_number=external_identifiers.get("QuoteNumber"),
                     quote_terms=QuoteTermsDTO(
                         due_at_signing=quote.due_at_signing,
                         amount_financed=quote.amount_financed,
