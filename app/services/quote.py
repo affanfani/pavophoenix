@@ -78,50 +78,50 @@ class QuoteService:
         
         quotes = []
         
-        try:
-            application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
-            application_uid = application.application_uid
-            application_alias = aliased(Application)
-            if self.finance_application.replace_existing_quotes:
-                # Remove existing quotes by setting deleted_at to current datetime
-                self.db.execute(
-                    update(Quote)
-                    .where(Quote.application_id == application_alias.id)
-                    .where(application_alias.application_uid == application_uid)
-                    .values(deleted_at=func.now())
-                    .execution_options(synchronize_session="fetch")
-                )
-                self.db.commit()
-            else:
-                # Pull latest information from existing quotes
-                existing_quotes = (
-                    self.db.query(Quote)
-                    .join(application_alias, Quote.application_id == application_alias.id)
-                    .filter(application_alias.application_uid == application_uid)
-                    .filter(Quote.deleted_at.is_(None))
-                    .all()
-                )
-                if existing_quotes:
-                    tasks = [self.refresh_quote(existing_quote) for existing_quote in existing_quotes]
-                    refreshed_quotes = await asyncio.gather(*tasks)
-                    quotes.extend(refreshed_quotes)
-                    
-                # remove provider from providers
-                providers = [provider for provider in self.providers if provider.uid not in [quote['provider_uid'] for quote in quotes]]
+        #try:
+        application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
+        application_uid = application.application_uid
+        application_alias = aliased(Application)
+        if self.finance_application.replace_existing_quotes:
+            # Remove existing quotes by setting deleted_at to current datetime
+            self.db.execute(
+                update(Quote)
+                .where(Quote.application_id == application_alias.id)
+                .where(application_alias.application_uid == application_uid)
+                .values(deleted_at=func.now())
+                .execution_options(synchronize_session="fetch")
+            )
+            self.db.commit()
+        else:
+            # Pull latest information from existing quotes
+            existing_quotes = (
+                self.db.query(Quote)
+                .join(application_alias, Quote.application_id == application_alias.id)
+                .filter(application_alias.application_uid == application_uid)
+                .filter(Quote.deleted_at.is_(None))
+                .all()
+            )
+            if existing_quotes:
+                tasks = [self.refresh_quote(existing_quote) for existing_quote in existing_quotes]
+                refreshed_quotes = await asyncio.gather(*tasks)
+                quotes.extend(refreshed_quotes)
+                
+            # remove provider from providers
+            providers = [provider for provider in self.providers if provider.uid not in [quote['provider_uid'] for quote in quotes]]
 
-            tasks = [self.create_quote(provider) for provider in providers]
-            new_quotes = await asyncio.gather(*tasks)
-            quotes.extend(new_quotes)
+        tasks = [self.create_quote(provider) for provider in providers]
+        new_quotes = await asyncio.gather(*tasks)
+        quotes.extend(new_quotes)
 
-            for quote in quotes:
-                print(f"{time.time()} Quote: {quote}")
-            
-            return self.reduce_nbr_of_quotes(quotes, 3)
+        for quote in quotes:
+            print(f"{time.time()} Quote: {quote}")
+        
+        return self.reduce_nbr_of_quotes(quotes, 3)
 
-        except Exception as e:
-            slack_message = f"Create Quotes: Error creating quotes for {self.finance_application} - {e}"
-            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            return False
+        #except Exception as e:
+        #    slack_message = f"Create Quotes: Error creating quotes for {self.finance_application} - {e}"
+        #    self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+        #    return False
 
     async def create_quote(self, provider: Provider):
         # create provider service
@@ -133,79 +133,79 @@ class QuoteService:
         if hasattr(quote_dto, "quote_id"):
             print(f"Quote Create: {quote_dto}")
             # New quote information
-            try:
-                quote_uid = generate_uid("qt")
-                quote_data = {
-                    "quote_uid": quote_uid,
-                    "application_id": self.finance_application.application_id,
-                    "provider_uid": provider.provider_uid,
-                    "quote_id": quote_dto.quote_id,
-                    "apr": quote_dto.quote_terms.effective_apr,
-                    "interest_rate": quote_dto.quote_terms.interest_rate,
-                    "finance_charge": quote_dto.quote_terms.finance_charge,
-                    "fee": quote_dto.quote_terms.fee,
-                    "due_at_signing": quote_dto.quote_terms.due_at_signing,
-                    "amount_financed": quote_dto.quote_terms.amount_financed,
-                    "number_of_payments": quote_dto.quote_terms.number_of_payments,
-                    "payment_amount": quote_dto.quote_terms.payment_amount,
-                    "external_identifiers": quote_dto.external_identifiers,
-                    "status": "created",
-                }
-                if quote_dto.quote_url:
-                    quote_url = quote_dto.quote_url
-                elif quote_dto.pfa_binary:
-                    print(f"{time.time()} Quote PFA Binary save")
-                    s3 = boto3.client('s3')
-                    bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
-                    object_key = f'pfa_{quote_uid}.pdf'
-                    print(f"{time.time()} Bucket Name: {bucket_name}")
-                    print(f"{time.time()} Object Key: {object_key}")
+            #try:
+            quote_uid = generate_uid("qt")
+            quote_data = {
+                "quote_uid": quote_uid,
+                "application_id": self.finance_application.application_id,
+                "provider_uid": provider.provider_uid,
+                "quote_id": quote_dto.quote_id,
+                "apr": quote_dto.quote_terms.effective_apr,
+                "interest_rate": quote_dto.quote_terms.interest_rate,
+                "finance_charge": quote_dto.quote_terms.finance_charge,
+                "fee": quote_dto.quote_terms.fee,
+                "due_at_signing": quote_dto.quote_terms.due_at_signing,
+                "amount_financed": quote_dto.quote_terms.amount_financed,
+                "number_of_payments": quote_dto.quote_terms.number_of_payments,
+                "payment_amount": quote_dto.quote_terms.payment_amount,
+                "external_identifiers": quote_dto.external_identifiers,
+                "status": "created",
+            }
+            if quote_dto.quote_url:
+                quote_url = quote_dto.quote_url
+            elif quote_dto.pfa_binary:
+                print(f"{time.time()} Quote PFA Binary save")
+                s3 = boto3.client('s3')
+                bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
+                object_key = f'pfa_{quote_uid}.pdf'
+                print(f"{time.time()} Bucket Name: {bucket_name}")
+                print(f"{time.time()} Object Key: {object_key}")
 
-                    # Upload the document to S3
-                    response = s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote_dto.pfa_binary)
-                    print(f"{time.time()} Response File Upload: {response}")
-                    
-                    quote_url = f'{os.environ.get('FINANCE_AGREEMENTS_URL')}/{object_key}'
-                    print(f"{time.time()} Quote URL: {quote_url}")
-                else:
-                    print(f"{time.time()} No Quote URL or PFA Binary found")
-                    quote_url = None
+                # Upload the document to S3
+                response = s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote_dto.pfa_binary)
+                print(f"{time.time()} Response File Upload: {response}")
+                
+                quote_url = f'{os.environ.get('FINANCE_AGREEMENTS_URL')}/{object_key}'
+                print(f"{time.time()} Quote URL: {quote_url}")
+            else:
+                print(f"{time.time()} No Quote URL or PFA Binary found")
+                quote_url = None
 
-                quote_data["quote_url"] = quote_url
+            quote_data["quote_url"] = quote_url
 
-                if quote_dto.quote_terms.first_payment_due:
-                    quote_data["first_payment_due"] = quote_dto.quote_terms.first_payment_due
-                else:
-                    quote_data["first_payment_due"] = None
+            if quote_dto.quote_terms.first_payment_due:
+                quote_data["first_payment_due"] = quote_dto.quote_terms.first_payment_due
+            else:
+                quote_data["first_payment_due"] = None
 
-                self.db.add(Quote(**quote_data))
-                self.db.commit()
+            self.db.add(Quote(**quote_data))
+            self.db.commit()
 
-                quote_dto = QuoteDTO(
-                    uid=quote_uid,
-                    verified=True,
-                    accepted=False,
-                    agreements=QuoteAgreementDTO(
-                        unsigned=QuoteAgreementUrlDTO(url=quote_url)
-                    ),
-                    provider=provider.provider_uid,
-                    provider_short_name=provider.short_name,
-                    quote_number=quote_dto.external_identifiers.get("QuoteNumber"),
-                    quote_terms=QuoteTermsDTO(
-                        due_at_signing=quote_dto.quote_terms.due_at_signing,
-                        amount_financed=quote_dto.quote_terms.amount_financed,
-                        number_of_payments=quote_dto.quote_terms.number_of_payments,
-                        payment_amount=quote_dto.quote_terms.payment_amount,
-                        first_payment_due=quote_dto.quote_terms.first_payment_due,
-                        effective_apr=quote_dto.quote_terms.effective_apr
-                    )
+            quote_dto = QuoteDTO(
+                uid=quote_uid,
+                verified=True,
+                accepted=False,
+                agreements=QuoteAgreementDTO(
+                    unsigned=QuoteAgreementUrlDTO(url=quote_url)
+                ),
+                provider=provider.provider_uid,
+                provider_short_name=provider.short_name,
+                quote_number=quote_dto.external_identifiers.get("QuoteNumber"),
+                quote_terms=QuoteTermsDTO(
+                    due_at_signing=quote_dto.quote_terms.due_at_signing,
+                    amount_financed=quote_dto.quote_terms.amount_financed,
+                    number_of_payments=quote_dto.quote_terms.number_of_payments,
+                    payment_amount=quote_dto.quote_terms.payment_amount,
+                    first_payment_due=quote_dto.quote_terms.first_payment_due,
+                    effective_apr=quote_dto.quote_terms.effective_apr
                 )
+            )
 
-                return quote_dto
-            except Exception as e:
-                slack_message = f"Create Quote: Error creating {provider.short_name} quote for {self.finance_application.application_id} - {e}"
-                self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-                return None
+            return quote_dto
+            #except Exception as e:
+            #    slack_message = f"Create Quote: Error creating {provider.short_name} quote for {self.finance_application.application_id} - {e}"
+            #    self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            #    return None
         else:
             return None
 

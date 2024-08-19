@@ -217,6 +217,7 @@ class FinanceProService(ProviderContract):
         return credential
 
     async def generate_quote_data(self):
+        print(f"Generate Quote Data for {self.provider.short_name}")
         provider_reference = json.loads(self.provider.references)
         agency = {
             'Name': self.finance_application.agency.name,
@@ -230,6 +231,7 @@ class FinanceProService(ProviderContract):
             'Email': self.finance_application.agency.contact.email,
             'OwnerSearchCode':provider_reference.get("OwnerSearchCode"),
         }
+        print(f"Agency for {self.provider.short_name}: {agency}")
 
         insured = {
             'Name': self.finance_application.insured.name,
@@ -248,6 +250,8 @@ class FinanceProService(ProviderContract):
             'RiskState': self.finance_application.insured.business_address.state,
             'RiskZip': self.finance_application.insured.business_address.zip,
         }
+
+        print(f"Insured for {self.provider.short_name}: {insured}")
 
         policies = []
         for policy in self.finance_application.policies:
