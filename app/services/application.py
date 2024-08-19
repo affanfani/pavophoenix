@@ -136,7 +136,16 @@ class ApplicationService:
                 query = query.filter(Application.status.in_(status_array))
             else:
                 query = query.filter(Application.status == filter_status)
-        
+
+        # Create a subquery to get the maximum version_id for each application_uid
+        max_version_subquery = (
+            self.db.query(
+                Application.application_uid,
+                func.max(Application.version_id).label('max_version_id')
+            )
+            .group_by(Application.application_uid)
+            .subquery()
+        )
         
         InsuredAlias = aliased(Insured)
         PolicyAlias = aliased(Policy)
@@ -144,6 +153,10 @@ class ApplicationService:
         
         applications = (
             self.db.query(Application)
+            .join(max_version_subquery, and_(
+                Application.application_uid == max_version_subquery.c.application_uid,
+                Application.version_id == max_version_subquery.c.max_version_id
+            ))
             .join(InsuredAlias, and_(Application.insured_uid == InsuredAlias.insured_uid, InsuredAlias.deleted_at == None))
             .outerjoin(PolicyAlias, and_(Application.id == PolicyAlias.application_id, PolicyAlias.deleted_at == None))
             .outerjoin(QuoteAlias, and_(Application.id == QuoteAlias.application_id, QuoteAlias.deleted_at == None))
@@ -156,6 +169,7 @@ class ApplicationService:
                 contains_eager(Application.policies, alias=PolicyAlias),
                 contains_eager(Application.quotes, alias=QuoteAlias)
             )
+            .order_by(Application.created_at.desc())
             .offset(offset)
             .limit(limit)
             .all()
