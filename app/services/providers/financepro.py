@@ -169,8 +169,10 @@ class FinanceProService(ProviderContract):
         return quote_data
     
     async def generate_body_data(self, method: str = 'SubmitQuote'):
+        print(f"Generate Body Data for {self.provider.short_name}")
         auth_header = await self.get_auth_header()
 
+        print(f"Generate Quote Data for {self.provider.short_name}")
         if method == 'SubmitQuote':
             quote = await self.generate_quote_data()
 
@@ -184,6 +186,7 @@ class FinanceProService(ProviderContract):
 
             xml_body_data = self.create_xml(auth_header, get_quote, "GetQuoteByID")
 
+        print(f"XML Body Data for {self.provider.short_name}: {xml_body_data}")
         return xml_body_data
 
     async def get_auth_header(self):
@@ -203,9 +206,15 @@ class FinanceProService(ProviderContract):
         return AuthHeaderDTO (**auth_header_data)
 
     def get_credential(self, credential_name: str):
-        return os.environ.get(
+        print(f"Get Credential for {self.provider.short_name}: {credential_name}")
+        
+        credential = os.environ.get(
             f"PROVIDERS_{self.provider.short_name}_{credential_name}".upper()
         )
+
+        print(f"Credential for {self.provider.short_name}: {credential_name} - {credential}")
+        
+        return credential
 
     async def generate_quote_data(self):
         provider_reference = json.loads(self.provider.references)
