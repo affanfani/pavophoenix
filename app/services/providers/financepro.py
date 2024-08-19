@@ -69,7 +69,8 @@ class FinanceProService(ProviderContract):
                 async with session.post(self.url, data=quote_request_body_data, headers=headers) as response:
                     if response.status == 200:
                         response_text = await response.text()
-                        quote_data = await self.process_quote_response(response_text, session)           
+                        quote_data = await self.process_quote_response(response_text, session)   
+                        print(f"Quote Data for {self.provider.short_name}: {quote_data}")        
                         return FAQuoteDTO(**quote_data)
                     else:
                         response_text = await response.text()
