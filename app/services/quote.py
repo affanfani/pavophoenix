@@ -131,6 +131,7 @@ class QuoteService:
         quote_dto = await provider_service.create_quote(self.finance_application)
 
         if hasattr(quote_dto, "quote_id"):
+            print(f"Quote Create: {quote_dto}")
             # New quote information
             try:
                 quote_uid = generate_uid("qt")
