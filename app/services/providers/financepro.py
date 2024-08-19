@@ -57,8 +57,11 @@ class FinanceProService(ProviderContract):
         print("FinanceProService Initialized")
 
     async def create_quote(self, finance_application: FinanceApplicationDTO) -> FAQuoteDTO:
+        print(f"Create quote for {self.provider.short_name} - In FP Service")
         self.finance_application = finance_application
         quote_request_body_data = await self.generate_body_data()
+
+        print(f"Quote Request Body Data for {self.provider.short_name}: {quote_request_body_data}")
         
         headers = {
             "Content-Type": "text/xml; charset=utf-8",
@@ -67,6 +70,7 @@ class FinanceProService(ProviderContract):
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.post(self.url, data=quote_request_body_data, headers=headers) as response:
+                    print(f"Response status provider {self.provider.short_name}: {response.status}")
                     if response.status == 200:
                         response_text = await response.text()
                         quote_data = await self.process_quote_response(response_text, session)   
