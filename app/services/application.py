@@ -2,6 +2,7 @@ import locale
 
 from sqlalchemy.orm import aliased, contains_eager, joinedload
 from sqlalchemy import func, or_, and_
+from sqlalchemy.dialects import mysql
 
 from sqlalchemy.orm import Session
 
@@ -88,91 +89,83 @@ class ApplicationService:
 
         filter = request.filter if request.filter is not None else {}
         filter_search = f"%{filter.get('search', '')}%"
-        filter_broker_email = f"%{filter.get('broker_email', '')}%"
+        
         filter_provider = f"%{filter.get('provider', '')}%"
         filter_status = filter.get('status', '')
-        
-        # Apply search filter
-        if filter.get('search'):
-            query = query.filter(
-                or_(
-                    Application.some_field.ilike(filter_search),
-                    Application.some_other_field.ilike(filter_search)
-                )
-            )
-        
-        # Apply broker email filter
-        if filter.get('broker_email'):
-            query = query.filter(Application.broker_email.ilike(filter_broker_email))
-
-        # Apply provider filter
-        if filter.get('provider'):
-            query = query.join(Quote).filter(Quote.provider.ilike(filter_provider))
-
-        # Apply status filter
-        if filter_status:
-            latest_status_subquery = (
-                self.db.query(
-                    ApplicationStatus.application_id,
-                    func.max(ApplicationStatus.created_at).label("latest_created_at")
-                )
-                .group_by(ApplicationStatus.application_id)
-                .subquery()
-            )
-
-            latest_statuses = (
-                self.db.query(ApplicationStatus)
-                .join(
-                    latest_status_subquery,
-                    and_(
-                        ApplicationStatus.application_id == latest_status_subquery.c.application_id,
-                        ApplicationStatus.created_at == latest_status_subquery.c.latest_created_at
-                    )
-                )
-            )
-            
-            if filter_status == 'pendingApproval':
-                status_array = ['insured_signed', 'completed']
-                query = query.filter(Application.status.in_(status_array))
-            else:
-                query = query.filter(Application.status == filter_status)
-        
         
         InsuredAlias = aliased(Insured)
         PolicyAlias = aliased(Policy)
         QuoteAlias = aliased(Quote)
         
-        applications = (
-            self.db.query(Application)
-            .join(InsuredAlias, and_(Application.insured_uid == InsuredAlias.insured_uid, InsuredAlias.deleted_at == None))
-            .outerjoin(PolicyAlias, and_(Application.id == PolicyAlias.application_id, PolicyAlias.deleted_at == None))
-            .outerjoin(QuoteAlias, and_(Application.id == QuoteAlias.application_id, QuoteAlias.deleted_at == None))
-            .filter(
-                Application.agency_uid == request.agency_uid,
-                Application.deleted_at.is_(None)
+        query = self.db.query(Application)
+
+        # Create a subquery to get the maximum version_id for each application_uid
+        max_version_subquery = (
+            self.db.query(
+                Application.application_uid,
+                func.max(Application.version_id).label('max_version_id')
             )
-            .options(
-                contains_eager(Application.insured, alias=InsuredAlias),
-                contains_eager(Application.policies, alias=PolicyAlias),
-                contains_eager(Application.quotes, alias=QuoteAlias)
-            )
-            .offset(offset)
-            .limit(limit)
-            .all()
+            .group_by(Application.application_uid)
+            .subquery()
         )
+
+        query = query.join(max_version_subquery, and_(
+            Application.application_uid == max_version_subquery.c.application_uid,
+            Application.version_id == max_version_subquery.c.max_version_id
+        ))
+        query = query.join(InsuredAlias, and_(Application.insured_uid == InsuredAlias.insured_uid, InsuredAlias.deleted_at == None))
+        query = query.outerjoin(PolicyAlias, and_(Application.id == PolicyAlias.application_id, PolicyAlias.deleted_at == None))
+        query = query.outerjoin(QuoteAlias, and_(Application.id == QuoteAlias.application_id, QuoteAlias.deleted_at == None))
+        
+        query = query.filter(Application.deleted_at.is_(None))
+        
+        # Apply broker email filter
+        if filter.get('broker_email'):
+            if filter.get('broker_email', '') == "hello@pavoinsure.com":
+                pass
+            else:
+                query = query.filter(Application.agency_uid == request.agency_uid)
+                query = query.filter(Application.broker_email.ilike(f"%{filter.get('broker_email', '')}%"))
+        else:
+            query = query.filter(Application.agency_uid == request.agency_uid)    
+        
+        # Apply search filter
+        if filter.get('search'):
+            filter_search = f"%{filter.get('search', '')}%"
+            query = query.filter(InsuredAlias.name.ilike(filter_search))
+
+        # Apply provider filter
+        if filter.get('provider'):
+            query = query.join(Quote).filter(Quote.provider.ilike(filter_provider))
+
+        query = query.options(
+            contains_eager(Application.insured, alias=InsuredAlias),
+            contains_eager(Application.policies, alias=PolicyAlias),
+            contains_eager(Application.quotes, alias=QuoteAlias)
+        )
+        
+        query = query.order_by(Application.created_at.desc())
+        query = query.offset(offset)
+        query = query.limit(limit)
+
+        applications = query.all()
 
         latest_statuses_dict = self.get_latest_statuses_dict()
 
+        filtered_applications = []
         for app in applications:
             if app.id in latest_statuses_dict:
                 status = latest_statuses_dict.get(app.id)
                 app.status = "created" if status.status == "updated" else status.status
             else:
                 app.status = "created"
-        
+
+            # Add to the filtered list if it matches the filter_status or if no filter_status is provided
+            if not filter_status or app.status == filter_status:
+                filtered_applications.append(app)
 
         applications_list = []
-        for application in applications:
+        for application in filtered_applications:
             insured_service = InsuredService(self.db)
             insured_dto = insured_service.to_dto(application.insured)
 

@@ -57,8 +57,11 @@ class FinanceProService(ProviderContract):
         print("FinanceProService Initialized")
 
     async def create_quote(self, finance_application: FinanceApplicationDTO) -> FAQuoteDTO:
+        print(f"Create quote for {self.provider.short_name} - In FP Service")
         self.finance_application = finance_application
         quote_request_body_data = await self.generate_body_data()
+
+        print(f"Quote Request Body Data for {self.provider.short_name}: {quote_request_body_data}")
         
         headers = {
             "Content-Type": "text/xml; charset=utf-8",
@@ -67,9 +70,11 @@ class FinanceProService(ProviderContract):
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.post(self.url, data=quote_request_body_data, headers=headers) as response:
+                    print(f"Response status provider {self.provider.short_name}: {response.status}")
                     if response.status == 200:
                         response_text = await response.text()
-                        quote_data = await self.process_quote_response(response_text, session)           
+                        quote_data = await self.process_quote_response(response_text, session)   
+                        print(f"Quote Data for {self.provider.short_name}: {quote_data}")        
                         return FAQuoteDTO(**quote_data)
                     else:
                         response_text = await response.text()
@@ -164,8 +169,10 @@ class FinanceProService(ProviderContract):
         return quote_data
     
     async def generate_body_data(self, method: str = 'SubmitQuote'):
+        print(f"Generate Body Data for {self.provider.short_name}")
         auth_header = await self.get_auth_header()
 
+        print(f"Generate Quote Data for {self.provider.short_name}")
         if method == 'SubmitQuote':
             quote = await self.generate_quote_data()
 
@@ -179,6 +186,7 @@ class FinanceProService(ProviderContract):
 
             xml_body_data = self.create_xml(auth_header, get_quote, "GetQuoteByID")
 
+        print(f"XML Body Data for {self.provider.short_name}: {xml_body_data}")
         return xml_body_data
 
     async def get_auth_header(self):
@@ -198,11 +206,18 @@ class FinanceProService(ProviderContract):
         return AuthHeaderDTO (**auth_header_data)
 
     def get_credential(self, credential_name: str):
-        return os.environ.get(
+        print(f"Get Credential for {self.provider.short_name}: {credential_name}")
+        
+        credential = os.environ.get(
             f"PROVIDERS_{self.provider.short_name}_{credential_name}".upper()
         )
 
+        print(f"Credential for {self.provider.short_name}: {credential_name} - {credential}")
+        
+        return credential
+
     async def generate_quote_data(self):
+        print(f"Generate Quote Data for {self.provider.short_name}")
         provider_reference = json.loads(self.provider.references)
         agency = {
             'Name': self.finance_application.agency.name,
@@ -216,6 +231,7 @@ class FinanceProService(ProviderContract):
             'Email': self.finance_application.agency.contact.email,
             'OwnerSearchCode':provider_reference.get("OwnerSearchCode"),
         }
+        print(f"Agency for {self.provider.short_name}: {agency}")
 
         insured = {
             'Name': self.finance_application.insured.name,
@@ -234,6 +250,8 @@ class FinanceProService(ProviderContract):
             'RiskState': self.finance_application.insured.business_address.state,
             'RiskZip': self.finance_application.insured.business_address.zip,
         }
+
+        print(f"Insured for {self.provider.short_name}: {insured}")
 
         policies = []
         for policy in self.finance_application.policies:
