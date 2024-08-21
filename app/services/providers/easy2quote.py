@@ -52,9 +52,9 @@ class Easy2QuoteService(ProviderContract):
         super().__init__(db, provider)
         self.client_service = None
         self.finance_application = None
-        self.url = "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl"
+        self.url = os.environ.get("PROVIDERS_EASY2QUOTE_URL")
         self.quote_id = None
-        print("FinanceProService Initialized")
+        print("Easy2Quote Service Initialized")
 
     async def create_quote(self, finance_application: FinanceApplicationDTO) -> FAQuoteDTO:
         print(f"Create quote for {self.provider.short_name} - In Easy2Quote Service")
@@ -176,18 +176,13 @@ class Easy2QuoteService(ProviderContract):
         if method == 'SubmitQuote':
             quote = await self.generate_quote_data()
 
-            xml_body_data = self.create_xml(auth_header, quote, "SubmitQuote")
-        elif method == 'GetQuoteAgreementURL':
-            get_quote_agreement_url = self.generate_quote_id_data()
+            body_data = {
+                "Header": auth_header.dict(),
+                "Body": quote.dict()
+            }
+            print(f"Quote Data for {self.provider.short_name}: {body_data}")
 
-            xml_body_data = self.create_xml(auth_header, get_quote_agreement_url, "GetQuoteAgreementURL")
-        elif method == 'GetQuoteByID':
-            get_quote = self.generate_quote_id_data()
-
-            xml_body_data = self.create_xml(auth_header, get_quote, "GetQuoteByID")
-
-        print(f"XML Body Data for {self.provider.short_name}: {xml_body_data}")
-        return xml_body_data
+        return body_data
 
     async def get_auth_header(self):
         
