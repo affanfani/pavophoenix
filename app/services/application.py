@@ -172,8 +172,11 @@ class ApplicationService:
             policy_service = PolicyService(self.db)
             policies_dto = policy_service.to_dto(application.policies)
 
+            only_accepted = False
+            if not application.status == "created":
+                only_accepted = True
             quote_service = QuoteService(self.db)
-            quotes_dto = quote_service.to_dto(application.quotes)
+            quotes_dto = quote_service.to_dto(application.quotes, only_accepted=only_accepted)
 
             application_dto = ApplicationResponseDTO(
                 uid=application.application_uid,

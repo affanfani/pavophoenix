@@ -291,31 +291,34 @@ class QuoteService:
 
         return quotes
     
-    def to_dto(self, quotes):
+    def to_dto(self, quotes, only_accepted=False):
         quote_dtos = []
 
         for quote in quotes:
-            external_identifiers = ast.literal_eval(quote.external_identifiers)
-            if not quote.quote_url is None:
-                quote_dto = QuoteDTO(
-                    uid=quote.quote_uid,
-                    verified=quote.verified,
-                    agreements=QuoteAgreementDTO(
-                        unsigned=QuoteAgreementUrlDTO(url=quote.quote_url)
-                    ),
-                    provider=quote.provider_uid,
-                    provider_short_name=quote.provider.short_name,
-                    quote_number=external_identifiers.get("QuoteNumber"),
-                    quote_terms=QuoteTermsDTO(
-                        due_at_signing=quote.due_at_signing,
-                        amount_financed=quote.amount_financed,
-                        number_of_payments=quote.number_of_payments,
-                        payment_amount=quote.payment_amount,
-                        first_payment_due=quote.first_payment_due.strftime("%Y-%m-%d") if quote.first_payment_due else None,
-                        effective_apr=quote.apr
+            if only_accepted and quote.status != "accepted":
+                continue
+            else:
+                external_identifiers = ast.literal_eval(quote.external_identifiers)
+                if not quote.quote_url is None:
+                    quote_dto = QuoteDTO(
+                        uid=quote.quote_uid,
+                        verified=quote.verified,
+                        agreements=QuoteAgreementDTO(
+                            unsigned=QuoteAgreementUrlDTO(url=quote.quote_url)
+                        ),
+                        provider=quote.provider_uid,
+                        provider_short_name=quote.provider.short_name,
+                        quote_number=external_identifiers.get("QuoteNumber"),
+                        quote_terms=QuoteTermsDTO(
+                            due_at_signing=quote.due_at_signing,
+                            amount_financed=quote.amount_financed,
+                            number_of_payments=quote.number_of_payments,
+                            payment_amount=quote.payment_amount,
+                            first_payment_due=quote.first_payment_due.strftime("%Y-%m-%d") if quote.first_payment_due else None,
+                            effective_apr=quote.apr
+                        )
                     )
-                )
-                quote_dtos.append(quote_dto)
+                    quote_dtos.append(quote_dto)
         
         return quote_dtos
 
