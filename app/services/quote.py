@@ -40,10 +40,10 @@ class QuoteService:
             .first()
         )
 
-        if application_status.status == "quoteAccepted":
-            quote_status = "accepted"
+        if application_status.status == "created":
+            quote_status = "selected"
         else:
-            quote_status = "selected"        
+            quote_status = "accepted"        
         
         quotes = self.db.query(Quote).filter(Quote.application_id == application_id, Quote.status == quote_status, Quote.deleted_at.is_(None)).all()
         
@@ -295,6 +295,7 @@ class QuoteService:
         quote_dtos = []
 
         for quote in quotes:
+            print(f"Quote status: {quote.status}")
             if only_accepted and quote.status != "accepted":
                 continue
             else:
