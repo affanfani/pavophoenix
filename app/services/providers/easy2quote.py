@@ -1,40 +1,31 @@
 import json
 import os
-import asyncio
 import aiohttp
 import requests
 import time
 
-from concurrent.futures import ThreadPoolExecutor
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
-from typing import Any, Optional
-from zeep import Client, xsd
-from zeep.exceptions import ValidationError
-from lxml import etree
-from lxml.etree import QName
 
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
 from app.schemas.finance_application import FinanceApplicationDTO
-from app.schemas.provider.financepro import (
+from app.schemas.provider.easy2quote import (
     AuthHeaderDTO, 
     LoginDTO,
     QuoteDTO,
     PolicyDTO,
-    ArrayOfPolicyDTO,
     QuoteIDDTO
 )
 
 from app.models.provider.provider import Provider
 from app.models.provider.provider_line_of_business import ProviderLineOfBusiness
 from app.models.provider.provider_carrier import ProviderCarrier
-from app.models.application.quote import Quote
 
 from app.services.providers.provider_contract import ProviderContract
 
 from app.utils.constants import Constants
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
+from app.utils.json import custom_serializer
 
 class Easy2QuoteService(ProviderContract):
 
@@ -177,9 +168,18 @@ class Easy2QuoteService(ProviderContract):
             quote = await self.generate_quote_data()
 
             body_data = {
-                "Header": auth_header.dict(),
-                "Body": quote.dict()
+                "Header": {
+                    "AuthHeader": auth_header.dict()
+                },
+                "Body": {
+                    "SubmitQuote": {
+                        "q": quote.dict(),
+                        "ReplaceExisting": False
+                    }
+                }
             }
+            print(f"Body Data before JSON: {body_data}")
+            body_data = json.dumps(body_data, default=custom_serializer)
             print(f"Quote Data for {self.provider.short_name}: {body_data}")
 
         return body_data
@@ -195,7 +195,8 @@ class Easy2QuoteService(ProviderContract):
         auth_header_data = {
             'Key': self.get_credential('key'),
             'Login': login,
-            'LogImport': True
+            'SiteID': self.get_credential('site_id'),
+            'LogImport': True,
         }
         
         return AuthHeaderDTO (**auth_header_data)
@@ -303,12 +304,10 @@ class Easy2QuoteService(ProviderContract):
 
             policies.append(PolicyDTO(**policy_data))
 
-        array_of_policies = ArrayOfPolicyDTO(Policy=policies)
-
         quote_data = {
             'Agency': agency,
             'Insured': insured,
-            'Policies': array_of_policies, 
+            'Policies': policies, 
         }
         
         return QuoteDTO(**quote_data)
@@ -319,94 +318,3 @@ class Easy2QuoteService(ProviderContract):
         }
         
         return QuoteIDDTO(**quote_id_data)
-    
-    
-    # Methods to create the XML data
-    # ========================================
-    
-    def create_auth_header_xml(self, auth_header, envelope_nsmap, ns0_nsmap):
-        header = self.create_xml_element('soap-env:Header', nsmap=envelope_nsmap)
-        auth_header_element = self.create_xml_element('ns0:AuthHeader', nsmap=ns0_nsmap)
-        auth_header_element.append(self.create_xml_element('ns0:Key', auth_header.Key, nsmap=ns0_nsmap))
-
-        login = self.create_xml_element('ns0:Login', nsmap=ns0_nsmap)
-        login.append(self.create_xml_element('ns0:LoginName', auth_header.Login.LoginName, nsmap=ns0_nsmap))
-        if hasattr(auth_header.Login, 'LoginPassword'):
-            login.append(self.create_xml_element('ns0:LoginPassword', auth_header.Login.LoginPassword, nsmap=ns0_nsmap))
-        auth_header_element.append(login)
-
-        auth_header_element.append(self.create_xml_element('ns0:LogImport', 'true', nsmap=ns0_nsmap))
-        header.append(auth_header_element)
-
-        return header
-    
-    def create_xml(self, auth_header, data, method="SubmitQuote"):
-        envelope_nsmap = {'soap-env': 'http://www.w3.org/2003/05/soap-envelope'}
-        ns0_nsmap = {'ns0': 'http://www.financepro.com/financepro/WebServices/'}
-
-        envelope = self.create_xml_element('soap-env:Envelope', nsmap=envelope_nsmap)
-
-        header = self.create_auth_header_xml(auth_header, envelope_nsmap, ns0_nsmap)
-        envelope.append(header)
-
-        body = self.create_xml_element('soap-env:Body', nsmap=envelope_nsmap)
-
-        xml_string = None
-        data_element = None
-
-        if method == "SubmitQuote":
-            data_element = self.create_xml_element('ns0:SubmitQuote', nsmap=ns0_nsmap)
-            q = self.create_xml_element('ns0:q', nsmap=ns0_nsmap)
-            self.model_to_xml(q, data, namespace_prefix='ns0')
-            data_element.append(q)
-        elif method == "GetQuoteByID":
-            data_element = self.create_xml_element('ns0:GetQuoteByID', nsmap=ns0_nsmap)
-            self.model_to_xml(data_element, data, namespace_prefix='ns0')
-        elif method == "GetQuoteAgreementURL":
-            data_element = self.create_xml_element('ns0:GetQuoteAgreementURL', nsmap=ns0_nsmap)
-            self.model_to_xml(data_element, data, namespace_prefix='ns0')
-
-        body.append(data_element)
-        envelope.append(body)
-
-        xml_string = etree.tostring(envelope, pretty_print=True).decode('utf-8')
-
-        return xml_string
-    
-    def create_xml_element(self, tag: str, text: Optional[str] = None, attrib: dict = None, nsmap: dict = None) -> etree.Element:
-        if ":" in tag:
-            prefix, local = tag.split(":")
-            namespace = nsmap.get(prefix) if nsmap else None
-            if not namespace:
-                raise ValueError(f"Prefix {prefix} not found in nsmap")
-            element = etree.Element(QName(namespace, local), nsmap=nsmap)
-        else:
-            element = etree.Element(tag, nsmap=nsmap)
-            
-        if text:
-            element.text = text
-        if attrib:
-            updated_attrib = {QName(nsmap.get(k.split(":")[0]) if ":" in k else None, k): v for k, v in attrib.items()}
-            element.attrib.update(updated_attrib)
-        return element
-
-    def model_to_xml(self, element: etree.Element, model: BaseModel, namespace_prefix: str = None) -> None:
-        nsmap = element.nsmap if namespace_prefix else None
-        for field_name, field_value in model:
-            tag = f"{namespace_prefix}:{field_name}" if namespace_prefix else field_name
-            if field_value is None:
-                continue
-            if isinstance(field_value, BaseModel):
-                child_element = self.create_xml_element(tag, nsmap=nsmap)
-                self.model_to_xml(child_element, field_value, namespace_prefix)
-                element.append(child_element)
-            elif isinstance(field_value, list):
-                for item in field_value:
-                    child_element = self.create_xml_element(tag, nsmap=nsmap)
-                    self.model_to_xml(child_element, item, namespace_prefix)
-                    element.append(child_element)
-            else:
-                if isinstance(field_value, bool):
-                    field_value = str(field_value).lower()  # Convert boolean to lowercase string
-                child_element = self.create_xml_element(tag, str(field_value), nsmap=nsmap)
-                element.append(child_element)
