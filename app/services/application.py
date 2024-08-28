@@ -13,6 +13,7 @@ from app.models.application.policy import Policy
 from app.models.application.quote import Quote
 from app.models.contact import Contact
 from app.models.insured import Insured
+from app.models.provider.provider_agency_credentials import ProviderAgencyCredentials
 
 from app.services.endorsement import EndorsementService
 from app.services.insured import InsuredService
@@ -309,12 +310,22 @@ class ApplicationService:
         finance_application = fa_service.create()
         
         # Create Quotes
-        quote_service = QuoteService(self.db, finance_application)
-        quotes = await quote_service.create_quotes()
+        quotes = []
+        # check if the agency credentials exist
+        username = (
+            self.db.query(ProviderAgencyCredentials.username)
+            .filter(
+                ProviderAgencyCredentials.agency_uid == self.application.agency_uid,
+                ProviderAgencyCredentials.provider_uid == self.application.partner_uid
+                )
+
+            )
+        if username:
+            quote_service = QuoteService(self.db, finance_application)
+            quotes = await quote_service.create_quotes()
 
         if not quotes:
             print(f"Quotes could not be created for application {application_id}")
-            quotes = []
 
         return {
             "id": application_id,
