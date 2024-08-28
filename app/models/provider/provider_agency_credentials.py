@@ -1,8 +1,4 @@
-import pytz
-from datetime import datetime
-
-from sqlalchemy import Column, String, DateTime, Integer, ForeignKey, Text, func
-from sqlalchemy.orm import relationship
+from sqlalchemy import Column, DateTime, ForeignKey, String, func
 
 from app.db.base import Base
 
