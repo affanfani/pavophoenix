@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.models.agency import Agency
 from app.models.address import Address
 
+from app.models.provider.provider_blacklist import ProviderBlacklist
 from app.services.contact import ContactService
 from app.services.address import AddressService
 
@@ -72,6 +73,7 @@ class AgencyService:
         
         # Create new agency
         agency_uid = generate_uid("agcy")
+        self.agency_uid = agency_uid
         
         new_agency = Agency(
             agency_uid=agency_uid,
@@ -95,5 +97,11 @@ class AgencyService:
         ).dict()
     
     def add_to_blacklist(self) -> bool:
-        # TODO: Add agency to blacklist of Providers
+        blacklist_agency = ProviderBlacklist(
+            provider_uid="prov_2NhNBJHqi9JVYBQirwpTFc0iTNw",
+            agency_uid=self.agency_uid
+        )
+
+        self.db.add(blacklist_agency)
+
         return True
