@@ -9,8 +9,8 @@ from app.schemas.intermediary import IntermediaryRequestDTO
 router = APIRouter()
 
 
-@router.post("/list")
-@router.post("/list/")
+@router.get("/list")
+@router.get("/list/")
 async def list_intermediaries(
     request: IntermediaryRequestDTO,
     db: Session = Depends(session_scope),
