@@ -37,6 +37,7 @@ from app.services.providers.provider_contract import ProviderContract
 from app.utils.constants import Constants
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
+from app.models.provider.provider_agency_credentials import ProviderAgencyCredentials
 
 class PBSService(ProviderContract):
 
@@ -51,6 +52,16 @@ class PBSService(ProviderContract):
         
     async def create_quote(self, finance_application: FinanceApplicationDTO) -> FAQuoteDTO:
         self.finance_application = finance_application
+
+        # Fetch the credentials for the agency
+        credentials = self.get_auth_header()
+
+        # If no credentials are found, return None
+        if not credentials:
+            slack_message = f"Create Quote failed: No credentials found for agency {self.finance_application.agency.name} and provider {self.provider.provider_uid}."
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return None
+        
         quote_request_body_data = await self.generate_body_data()
 
         request_body_data = self.add_base64_encoding(quote_request_body_data)
@@ -191,21 +202,32 @@ class PBSService(ProviderContract):
         return xml_body_data
 
     async def get_auth_header(self):
-
-        auth_header_data = {
-            'UserName': self.get_credential('username'),
-            'Password': self.get_credential('password'),
-            'PortfolioCode': self.get_credential('portfolio_code'),
-            'UserType': 'Entity'
-        }
+        # check if the agency credentials exist
+        agency_cred = self.get_credential()
+        if agency_cred:
+            auth_header_data = {
+                'UserName': agency_cred.username,
+                'Password': agency_cred.password,
+                'PortfolioCode': os.environ.get(
+                                    f"PROVIDERS_{self.provider.short_name}_porfolio_code".upper()
+                                ),
+                'UserType': 'Entity'
+            }
+            
+            return AuthenticationDTO (**auth_header_data)
         
-        return AuthenticationDTO (**auth_header_data)
+        return None
 
-    def get_credential(self, credential_name: str):
-        return os.environ.get(
-            f"PROVIDERS_{self.provider.short_name}_{credential_name}".upper()
-        )
-
+    def get_credential(self):
+        credentials = (
+            self.db.query(ProviderAgencyCredentials)
+            .filter(
+                ProviderAgencyCredentials.agency_uid == self.finance_application.agency,
+                ProviderAgencyCredentials.provider_uid == self.provider.provider_uid
+                ).first()
+            )
+        return credentials
+    
     async def generate_quote_data(self):
         customer_info = {
             'Quoting_For': self.finance_application.insured.name,
