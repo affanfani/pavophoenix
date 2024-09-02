@@ -13,7 +13,6 @@ from app.models.application.policy import Policy
 from app.models.application.quote import Quote
 from app.models.contact import Contact
 from app.models.insured import Insured
-from app.models.provider.provider_agency_credentials import ProviderAgencyCredentials
 
 from app.services.endorsement import EndorsementService
 from app.services.insured import InsuredService

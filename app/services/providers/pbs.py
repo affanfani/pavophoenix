@@ -222,7 +222,7 @@ class PBSService(ProviderContract):
         credentials = (
             self.db.query(ProviderAgencyCredentials)
             .filter(
-                ProviderAgencyCredentials.agency_uid == self.finance_application.agency,
+                ProviderAgencyCredentials.agency_uid == self.finance_application.agency.uid,
                 ProviderAgencyCredentials.provider_uid == self.provider.provider_uid
                 ).first()
             )
