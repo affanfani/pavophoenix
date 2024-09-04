@@ -75,7 +75,7 @@ class PolicyService:
                 address_service = AddressService(self.db, intermediary.address)
                 intermediary_address = address_service.create()
                 intermediary_address_uid = intermediary_address.address_uid
-                new_intermediary_id = generate_uid("inter")
+                new_intermediary_id = generate_uid("int")
 
                 # New Intermediary parameters
                 intermediary_parameters = {
@@ -88,6 +88,7 @@ class PolicyService:
                 new_intermediary = Intermediary(**intermediary_parameters)
                 self.db.add(new_intermediary)
                 self.db.commit()
+                intermediary.uid = new_intermediary.intermediary_uid
 
             intermediary_policy_parameters = {
                 "policy_uid": policy_uid,

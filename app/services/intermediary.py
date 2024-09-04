@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.inspection import inspect
 from sqlalchemy.future import select
 from typing import List
-from sqlalchemy import func
+from sqlalchemy import func, case
 
 
 class IntermediaryService:
@@ -23,6 +23,14 @@ class IntermediaryService:
 
         # Start building the query
         query = select(Intermediary)  # Async select
+        query = query.order_by(
+            case(
+                (Intermediary.name == "None", 0), 
+                (Intermediary.name == "Not Found", 1),
+                else_=2
+            ),
+            Intermediary.name 
+        )
 
         # Filtering by name if a name is provided
         if name:
