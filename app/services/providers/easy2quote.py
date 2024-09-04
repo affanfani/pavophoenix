@@ -217,6 +217,7 @@ class Easy2QuoteService(ProviderContract):
         provider_reference = json.loads(self.provider.references)
         agency = {
             'Name': self.finance_application.agency.name,
+            'SearchCode': self.finance_application.agency.uid,
             'ContactName': self.finance_application.agency.contact.name,
             'Address1': self.finance_application.agency.address.address1,
             'Address2': self.finance_application.agency.address.address2,
