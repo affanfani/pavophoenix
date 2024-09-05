@@ -25,4 +25,5 @@ class QuoteDTO(BaseDTO):
     provider: str
     provider_short_name: str
     quote_number: str
+    account_number: Optional[str]
     quote_terms: QuoteTermsDTO

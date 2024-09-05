@@ -70,7 +70,7 @@ class PaymentService:
 
             return {
                 "application_uid": self.application["uid"],
-                "app_status": application_status.status,
+                "status": application_status.status,
                 "insured": self.application["insured"]["contact"]["name"],
                 "provider": self.application["quotes"][0]["providerShortName"],
                 "down_payment_completed": True if application_payment else False,
@@ -121,21 +121,21 @@ class PaymentService:
 
             headers = self.get_headers()
             schedule_id = None
+            transaction_id = None
             payment_type = self.payment.payment_type.replace("_", " ").title()
 
             # Checking payment type and according to that sending payments to epay            
             if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
                 response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
+                transaction_id = response.headers["Location"].split("/")[-1]
             
             if self.payment.payment_type == "recurring_scheduled":
                 body_data["interval"] = "Month"
-                body_data["intervalCount"] = 1
+                body_data["intervalCount"] = self.application["quotes"][0]["quoteTerms"]["numberOfPayments"]
                 response = self.api.make_request("POST", "/paymentSchedules", body_data, headers=headers)
 
                 # Getting the schedule_id 
                 schedule_id = response.headers.get("Location").split('/')[-1]
-            
-            response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
             
             if response.status_code != 201:
                 raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
@@ -144,7 +144,6 @@ class PaymentService:
             slack_message = f"{payment_type} received for Quote: {self.application["quotes"][0]["uid"]} ({self.application["insured"]["contact"]["name"]})"
             slack_util.send_message(slack_message, "#portal-accepted-quotes")
             
-            transaction_id = response.headers["Location"].split("/")[-1]
             
             payment_data = {
                 "application_id": self.application["id"],
@@ -173,10 +172,14 @@ class PaymentService:
         body_data = {
             "payer": self.application["insured"]["contact"]["name"],
             "emailAddress": self.application["insured"]["contact"]["email"],
-            "attributeValues": {
-                "QuoteNumber": self.application["quotes"][0]["quoteNumber"]
-            }
+            "attributeValues": {}
         }
+
+        # According to payment type send body data attributeValues
+        if self.payment.payment_type == "down_payment":
+            body_data["attributeValues"]["QuoteNumber"] = self.application["quotes"][0]["quoteNumber"]
+        else:
+            body_data["attributeValues"]["AccountNumber"] = self.application["quotes"][0]["accountNumber"]
 
         if self.payment.payment_method == "ACH":
             body_data["bankAccountInformation"] = {
