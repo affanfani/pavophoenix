@@ -68,14 +68,9 @@ class PaymentService:
                 .first()
             )
 
-            app_status = False
-            
-            if application_status.status in ["activated", "latePayemnt", "intentToCancel"]:
-                app_status = True
-            
             return {
                 "application_uid": self.application["uid"],
-                "app_status": app_status,
+                "app_status": application_status.status,
                 "insured": self.application["insured"]["contact"]["name"],
                 "provider": self.application["quotes"][0]["providerShortName"],
                 "down_payment_completed": True if application_payment else False,
@@ -125,11 +120,22 @@ class PaymentService:
                 body_data["comments"] = payment.notes
 
             headers = self.get_headers()
+            schedule_id = None
             payment_type = self.payment.payment_type.replace("_", " ").title()
 
             # Checking payment type and according to that sending payments to epay            
-            if self.payment.payment_type == "down_payment" or self.payment.payment_type == "one_time_payment":
+            if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
                 response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
+            
+            if self.payment.payment_type == "recurring_scheduled":
+                body_data["interval"] = "Month"
+                body_data["intervalCount"] = 1
+                response = self.api.make_request("POST", "/paymentSchedules", body_data, headers=headers)
+
+                # Getting the schedule_id 
+                schedule_id = response.headers.get("Location").split('/')[-1]
+            
+            response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
             
             if response.status_code != 201:
                 raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
@@ -143,6 +149,8 @@ class PaymentService:
             payment_data = {
                 "application_id": self.application["id"],
                 "quote_uid": self.application["quotes"][0]["uid"],
+                "payment_type": self.payment.payment_type,
+                "schedule_id": schedule_id,
                 "transaction_id": transaction_id,
                 "payment_method": payment.payment_method.lower(),
                 "payment_amount": self.application["quotes"][0]["quoteTerms"]["dueAtSigning"],

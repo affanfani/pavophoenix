@@ -14,6 +14,12 @@ class ApplicationPayment(Base):
     quote_uid = Column(String(35), ForeignKey('quotes.quote_uid', name='fk_apppay_quotes_quote_uid'), nullable=False)
     transaction_id = Column(Integer, nullable=False)
     payment_method = Column(Enum('cc', 'ach', 'check', 'wire', 'other', name='apppay_payment_method_enum', create_type=False), nullable=False)
+    payment_type = Column(
+        Enum('down_payment', 'recurring_scheduled', 'monthly_payment', name='apppay_payment_type_method_enum', create_type=False),
+        nullable=False,
+        server_default='down_payment'
+    )
+    schedule_id = Column(String(255), nullable=True)
     payment_amount = Column(DECIMAL(10,2), nullable=False)
     fees = Column(DECIMAL(10,2), nullable=False)
     created_at = Column(DateTime, server_default=func.now())
