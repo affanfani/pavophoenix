@@ -3,6 +3,7 @@ import os
 
 from app.models.application.application import Application
 from app.models.application.application_payment import ApplicationPayment
+from app.models.application.application_status import ApplicationStatus
 from app.schemas.payment import PaymentRequestDTO
 
 from app.services.application import ApplicationService
@@ -58,8 +59,23 @@ class PaymentService:
                 .first()
             )
             
+            application_status = (
+                self.db.query(ApplicationStatus)
+                .filter(
+                    ApplicationStatus.application_id == self.application["id"],
+                )
+                .order_by(ApplicationStatus.created_at.desc())
+                .first()
+            )
+
+            app_status = False
+            
+            if application_status.status in ["activated", "latePayemnt", "intentToCancel"]:
+                app_status = True
+            
             return {
                 "application_uid": self.application["uid"],
+                "app_status": app_status,
                 "insured": self.application["insured"]["contact"]["name"],
                 "provider": self.application["quotes"][0]["providerShortName"],
                 "down_payment_completed": True if application_payment else False,
@@ -109,14 +125,17 @@ class PaymentService:
                 body_data["comments"] = payment.notes
 
             headers = self.get_headers()
-            
-            response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
+            payment_type = self.payment.payment_type.replace("_", " ").title()
+
+            # Checking payment type and according to that sending payments to epay            
+            if self.payment.payment_type == "down_payment" or self.payment.payment_type == "one_time_payment":
+                response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
             
             if response.status_code != 201:
                 raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
             
             slack_util = Slack()
-            slack_message = f"Down Payment received for Quote: {self.application["quotes"][0]["uid"]} ({self.application["insured"]["contact"]["name"]})"
+            slack_message = f"{payment_type} received for Quote: {self.application["quotes"][0]["uid"]} ({self.application["insured"]["contact"]["name"]})"
             slack_util.send_message(slack_message, "#portal-accepted-quotes")
             
             transaction_id = response.headers["Location"].split("/")[-1]
