@@ -13,6 +13,8 @@ from app.db.seeders.seed_provider_carriers import seed_provider_carriers
 from app.db.seeders.seed_provider_intermediaries import seed_provider_intermediaries
 from app.db.seeders.seed_provider_lines_of_business import seed_provider_lines_of_business
 
+from app.db.seeders.update_addresses import update_addresses
+
 app = typer.Typer()
 
 @app.command()
@@ -74,6 +76,11 @@ def seedproviderintermediaries():
 def seedproviderlinesofbusiness():
     """Seed provider lines of business."""
     seed_provider_lines_of_business()
+
+@app.command()
+def updateaddresses():
+    """Update Addresses."""
+    update_addresses()
 
 if __name__ == "__main__":
     app()
