@@ -32,6 +32,15 @@ class PaymentService:
         self.application = await application_service.get(self.application_uid, with_id=True)
         
         if self.application:
+            application_status = (
+                self.db.query(ApplicationStatus)
+                .filter(
+                    ApplicationStatus.application_id == self.application["id"],
+                )
+                .order_by(ApplicationStatus.created_at.desc())
+                .first()
+            )
+
             financing_details = {
                 "down_payment": self.application["quotes"][0]["quoteTerms"]["dueAtSigning"],
                 "amount_financed": self.application["quotes"][0]["quoteTerms"]["amountFinanced"],
@@ -40,15 +49,20 @@ class PaymentService:
                 "pfa": self.application["quotes"][0]["agreements"]["unsigned"]["url"]
             }
 
-            fees = await self.get_transaction_fees(self.application["quotes"][0]["quoteTerms"]["dueAtSigning"])
+            if application_status.status == "quoteAccepted":
+                amount = self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]
+            elif application_status.status in ["activated", "latePayment", "intentToCancel"]:
+                amount = self.application["quotes"][0]["quoteTerms"]["paymentAmount"]
+
+            fees = await self.get_transaction_fees(amount)
 
             total = {
-                "cc": Decimal(self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]) + Decimal(fees["creditCardPayerFee"]),
-                "ach": Decimal(self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]) + Decimal(fees["achPayerFee"])
+                "cc": Decimal(amount) + Decimal(fees["creditCardPayerFee"]),
+                "ach": Decimal(amount) + Decimal(fees["achPayerFee"])
             }
 
             payment_details = {
-                "amount": self.application["quotes"][0]["quoteTerms"]["dueAtSigning"],
+                "amount": amount,
                 "fees": fees,
                 "total": total
             }
@@ -59,14 +73,7 @@ class PaymentService:
                 .first()
             )
             
-            application_status = (
-                self.db.query(ApplicationStatus)
-                .filter(
-                    ApplicationStatus.application_id == self.application["id"],
-                )
-                .order_by(ApplicationStatus.created_at.desc())
-                .first()
-            )
+            
 
             return {
                 "application_uid": self.application["uid"],
@@ -84,6 +91,8 @@ class PaymentService:
     
     async def make_payment(self, payment: PaymentRequestDTO):
         
+        print(payment.dict())
+        
         self.payment = payment
 
         application_service = ApplicationService(self.db)
@@ -99,44 +108,55 @@ class PaymentService:
         validation_response = self.validate_token(token_id)
         if validation_response.status_code == 200:
 
-            fees = await self.get_transaction_fees(self.application["quotes"][0]["quoteTerms"]["dueAtSigning"])
+            if self.payment.payment_type == "down_payment":
+                amount = self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]
+            else:
+                amount = self.application["quotes"][0]["quoteTerms"]["paymentAmount"] 
+            
+            fees = await self.get_transaction_fees(amount)
 
             if payment.payment_method == "CC":
                 fee = fees["creditCardPayerFee"]
             elif payment.payment_method == "ACH":
                 fee = fees["achPayerFee"]
 
-            amount = Decimal(self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]) + Decimal(fee)
-            body_data = {
-                "payer": self.application["insured"]["contact"]["name"],
-                "amount": float(amount),
-                "payerFee": fee,
-                "emailAddress": self.application["insured"]["contact"]["email"],
-                "tokenId": token_id,
-                "sendReceipt": True
-            }
-
-            if payment.notes:
-                body_data["comments"] = payment.notes
-
             headers = self.get_headers()
             schedule_id = None
             transaction_id = None
-            payment_type = self.payment.payment_type.replace("_", " ").title()
-
+            
             # Checking payment type and according to that sending payments to epay            
             if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
+                amount += Decimal(fee)
+            
+                body_data = {
+                    "payer": self.application["insured"]["contact"]["name"],
+                    "amount": float(amount),
+                    "payerFee": fee,
+                    "emailAddress": self.application["insured"]["contact"]["email"],
+                    "tokenId": token_id,
+                    "sendReceipt": True
+                }
+
+                if payment.notes:
+                    body_data["comments"] = payment.notes
+
                 response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
                 transaction_id = response.headers["Location"].split("/")[-1]
-            
-            if self.payment.payment_type == "recurring_scheduled":
-                body_data["interval"] = "Month"
-                body_data["intervalCount"] = self.application["quotes"][0]["quoteTerms"]["numberOfPayments"]
-                response = self.api.make_request("POST", "/paymentSchedules", body_data, headers=headers)
 
+            elif self.payment.payment_type == "recurring_scheduled":
+                body_data = {
+                    "emailAddress": self.application["insured"]["contact"]["email"],
+                    "tokenId": token_id,
+                }
+                response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
+                print(response.status_code)
+                print(response.json())
+                print(response.headers)
                 # Getting the schedule_id 
                 schedule_id = response.headers.get("Location").split('/')[-1]
             
+            payment_type = self.payment.payment_type.replace("_", " ").title()
+
             if response.status_code != 201:
                 raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
             
@@ -160,8 +180,9 @@ class PaymentService:
             self.db.add(new_payment)
             self.db.commit()
 
-            application_service = ApplicationService(self.db)
-            await application_service.update_status(self.application["id"], "pendingApproval")
+            if self.payment.payment_type == "down_payment":
+                application_service = ApplicationService(self.db)
+                await application_service.update_status(self.application["id"], "pendingApproval")
             
             return True
 
