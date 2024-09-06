@@ -126,15 +126,18 @@ class PaymentService:
             
             # Checking payment type and according to that sending payments to epay            
             if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
-                amount += Decimal(fee)
+                total_amount = amount + Decimal(fee)
             
                 body_data = {
                     "payer": self.application["insured"]["contact"]["name"],
-                    "amount": float(amount),
+                    "amount": float(total_amount),
                     "payerFee": fee,
                     "emailAddress": self.application["insured"]["contact"]["email"],
                     "tokenId": token_id,
-                    "sendReceipt": True
+                    "sendReceipt": True,
+                    "attributeValues": {
+                        "QuoteNumber": self.application["quotes"][0]["quoteNumber"]
+                    }
                 }
 
                 if payment.notes:
@@ -146,12 +149,12 @@ class PaymentService:
             elif self.payment.payment_type == "recurring_scheduled":
                 body_data = {
                     "emailAddress": self.application["insured"]["contact"]["email"],
-                    "tokenId": token_id,
+                    "publicTokenId": token_id,
+                    "attributeValues": {
+                        "AccountNumber": self.application["quotes"][0]["accountNumber"]
+                    }
                 }
                 response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
-                print(response.status_code)
-                print(response.json())
-                print(response.headers)
                 # Getting the schedule_id 
                 schedule_id = response.headers.get("Location").split('/')[-1]
             
@@ -172,7 +175,7 @@ class PaymentService:
                 "schedule_id": schedule_id,
                 "transaction_id": transaction_id,
                 "payment_method": payment.payment_method.lower(),
-                "payment_amount": self.application["quotes"][0]["quoteTerms"]["dueAtSigning"],
+                "payment_amount": amount,
                 "fees": fee
             }
 
