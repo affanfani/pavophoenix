@@ -91,8 +91,6 @@ class PaymentService:
     
     async def make_payment(self, payment: PaymentRequestDTO):
         
-        print(payment.dict())
-        
         self.payment = payment
 
         application_service = ApplicationService(self.db)
