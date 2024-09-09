@@ -37,7 +37,7 @@ from app.services.providers.provider_contract import ProviderContract
 from app.utils.constants import Constants
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
-from app.models.provider.provider_agency_credentials import ProviderAgencyCredentials
+from app.models.provider.provider_agency import ProviderAgency
 
 class PBSService(ProviderContract):
 
@@ -54,10 +54,10 @@ class PBSService(ProviderContract):
         self.finance_application = finance_application
 
         # Fetch the credentials for the agency
-        credentials = self.get_auth_header()
-
+        credentials = await self.get_auth_header()
+        
         # If no credentials are found, return None
-        if not credentials:
+        if credentials is None:
             slack_message = f"Create Quote failed: No credentials found for agency {self.finance_application.agency.name} and provider {self.provider.provider_uid}."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return None
@@ -204,8 +204,11 @@ class PBSService(ProviderContract):
     async def get_auth_header(self):
         # check if the agency credentials exist
         agency_cred = self.get_credential()
-        if agency_cred:
-            auth_header_data = {
+        
+        if agency_cred is None:
+            return None
+        
+        auth_header_data = {
                 'UserName': agency_cred.username,
                 'Password': agency_cred.password,
                 'PortfolioCode': os.environ.get(
@@ -214,16 +217,15 @@ class PBSService(ProviderContract):
                 'UserType': 'Entity'
             }
             
-            return AuthenticationDTO (**auth_header_data)
+        return AuthenticationDTO (**auth_header_data)
         
-        return None
 
     def get_credential(self):
         credentials = (
-            self.db.query(ProviderAgencyCredentials)
+            self.db.query(ProviderAgency)
             .filter(
-                ProviderAgencyCredentials.agency_uid == self.finance_application.agency.uid,
-                ProviderAgencyCredentials.provider_uid == self.provider.provider_uid
+                ProviderAgency.agency_uid == self.finance_application.agency.uid,
+                ProviderAgency.provider_uid == self.provider.provider_uid
                 ).first()
             )
         return credentials
