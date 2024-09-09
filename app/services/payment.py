@@ -153,7 +153,7 @@ class PaymentService:
                     "attributeValues": {
                         "paymentType": "installment",
                         "accountNumber": self.application["quotes"][0]["accountNumber"],
-                        "postalCode": self.application["insured"]["contact"]["risk_address"]["zip"],
+                        "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
                     }
                 }
                 response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
