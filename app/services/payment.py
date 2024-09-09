@@ -136,7 +136,7 @@ class PaymentService:
                     "tokenId": token_id,
                     "sendReceipt": True,
                     "attributeValues": {
-                        "QuoteNumber": self.application["quotes"][0]["quoteNumber"]
+                        "quoteNumber": self.application["quotes"][0]["quoteNumber"]
                     }
                 }
 
@@ -151,7 +151,9 @@ class PaymentService:
                     "emailAddress": self.application["insured"]["contact"]["email"],
                     "publicTokenId": token_id,
                     "attributeValues": {
-                        "AccountNumber": self.application["quotes"][0]["accountNumber"]
+                        "paymentType": "installment",
+                        "accountNumber": self.application["quotes"][0]["accountNumber"],
+                        "postalCode": self.application["insured"]["contact"]["risk_address"]["zip"],
                     }
                 }
                 response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
