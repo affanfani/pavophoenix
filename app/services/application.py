@@ -52,14 +52,6 @@ class ApplicationService:
     async def create(self) -> ApplicationResponseDTO:
         
         new_application = await self.add_application(self.application)
-        
-        # Create Application Status
-        application_status = ApplicationStatus(
-            application_id=new_application["id"],
-            status="created"
-        )
-        self.db.add(application_status)
-        self.db.commit()
 
         return ApplicationResponseDTO(
             uid=new_application["uid"],
@@ -172,8 +164,11 @@ class ApplicationService:
             policy_service = PolicyService(self.db)
             policies_dto = policy_service.to_dto(application.policies)
 
+            only_accepted = False
+            if not application.status == "created":
+                only_accepted = True
             quote_service = QuoteService(self.db)
-            quotes_dto = quote_service.to_dto(application.quotes)
+            quotes_dto = quote_service.to_dto(application.quotes, only_accepted=only_accepted)
 
             application_dto = ApplicationResponseDTO(
                 uid=application.application_uid,
@@ -292,6 +287,14 @@ class ApplicationService:
         self.db.flush()
         application_id = application.id
 
+        # Create Application Status
+        application_status = ApplicationStatus(
+            application_id=application_id,
+            status="created"
+        )
+        self.db.add(application_status)
+        self.db.commit()
+
         new_policies = []
         # Create Policies
         for policy in self.application.policies:
@@ -321,6 +324,14 @@ class ApplicationService:
         }
 
     def convert_to_dto(self, application: Application, with_id=False) -> ApplicationResponseDTO:
+        latest_statuses_dict = self.get_latest_statuses_dict()
+
+        if application.id in latest_statuses_dict:
+            status = latest_statuses_dict.get(application.id)
+            application_status = "created" if status.status == "updated" else status.status
+        else:
+            application_status = "created"
+        
         insured_service = InsuredService(self.db)
         insured = insured_service.get(application.insured_uid)
         if insured is None:
@@ -333,22 +344,20 @@ class ApplicationService:
             raise NotFoundException(f"No policies not found for application ID {application.id}")
         policiesDTO = policy_service.to_dto(policies)
 
+        only_accepted = False
+        if not application_status == "created":
+            only_accepted = True
+
+        print(f"Only accepted: {only_accepted}")
         quote_service = QuoteService(self.db)
         quotes = quote_service.get_quotes_by_application_id(application.id)
+        print(f"Quotes: {quotes}")
         if quotes is None:
             raise NotFoundException(f"No Quotes found for application ID {application.id}")
-        quotesDTO = quote_service.to_dto(quotes)
+        quotesDTO = quote_service.to_dto(quotes, only_accepted=only_accepted)
 
         endorsement_service = EndorsementService(self.db)
         endorsements = endorsement_service.get_endorsements(application.id)
-
-        latest_statuses_dict = self.get_latest_statuses_dict()
-
-        if application.id in latest_statuses_dict:
-            status = latest_statuses_dict.get(application.id)
-            application_status = "created" if status.status == "updated" else status.status
-        else:
-            application_status = "created"
         
         application_response_data = {
             "uid": application.application_uid,
