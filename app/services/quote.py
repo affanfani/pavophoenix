@@ -14,6 +14,7 @@ from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
 from app.models.application.quote import Quote
 from app.models.provider.provider import Provider
+from app.models.provider.provider_blacklist import ProviderBlacklist
 from app.schemas.finance_application import FinanceApplicationDTO
 
 from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO
@@ -76,6 +77,18 @@ class QuoteService:
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
         
+        # check if agency is on the provider's blacklist
+        # if so, remove that provider from the list of providers
+        for provider in providers:
+            provider_blacklist = self.db.query(ProviderBlacklist).filter(
+                ProviderBlacklist.provider_uid == provider.provider_uid,
+                ProviderBlacklist.agency_uid == self.finance_application.agency.uid,
+                ProviderBlacklist.deleted_at.is_(None)
+            ).first()
+
+            if provider_blacklist:
+                providers.remove(provider)
+               
         quotes = []
         
         #try:

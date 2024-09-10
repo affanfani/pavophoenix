@@ -9,12 +9,14 @@ from app.models.application.policy_fee import PolicyFee
 from app.models.application.fee_type import FEE_TYPE_MAP
 from app.models.application.fee import Fee
 from app.models.application.policy_intermediary import PolicyIntermediary
+from app.models.intermediary import Intermediary
 from app.schemas.fee import PolicyFeesDTO, Fee as FeeDTO
 from app.schemas.policy import PolicyDTO, PolicyEndorsementDTO
 
 from app.utils.constants import Constants
 from app.utils.strings import generate_uid, generate_client_secret, hash_string
 from app.utils.exceptions import InternalException, ExistsException
+from app.services.address import AddressService
 
 class PolicyService:
     
@@ -66,6 +68,28 @@ class PolicyService:
         self.db.commit()
 
         for intermediary in self.policy.intermediaries:
+
+            # Check if the agent is selected as not-listed then add the new intermediary
+            if intermediary.uid == "1":
+                # Create new intermediary address
+                address_service = AddressService(self.db, intermediary.address)
+                intermediary_address = address_service.create()
+                intermediary_address_uid = intermediary_address.address_uid
+                new_intermediary_id = generate_uid("int")
+
+                # New Intermediary parameters
+                intermediary_parameters = {
+                    "intermediary_uid": new_intermediary_id,
+                    "name": intermediary.name,
+                    "city": intermediary.city,
+                    "state": intermediary.state,
+                    "address_uid": intermediary_address_uid,
+                }
+                new_intermediary = Intermediary(**intermediary_parameters)
+                self.db.add(new_intermediary)
+                self.db.commit()
+                intermediary.uid = new_intermediary.intermediary_uid
+
             intermediary_policy_parameters = {
                 "policy_uid": policy_uid,
                 "intermediary_uid": intermediary.uid,
