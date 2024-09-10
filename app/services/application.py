@@ -52,14 +52,6 @@ class ApplicationService:
     async def create(self) -> ApplicationResponseDTO:
         
         new_application = await self.add_application(self.application)
-        
-        # Create Application Status
-        application_status = ApplicationStatus(
-            application_id=new_application["id"],
-            status="created"
-        )
-        self.db.add(application_status)
-        self.db.commit()
 
         return ApplicationResponseDTO(
             uid=new_application["uid"],
@@ -294,6 +286,14 @@ class ApplicationService:
         self.db.add(application)
         self.db.flush()
         application_id = application.id
+
+        # Create Application Status
+        application_status = ApplicationStatus(
+            application_id=application_id,
+            status="created"
+        )
+        self.db.add(application_status)
+        self.db.commit()
 
         new_policies = []
         # Create Policies

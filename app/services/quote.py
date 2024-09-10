@@ -323,6 +323,7 @@ class QuoteService:
                         provider=quote.provider_uid,
                         provider_short_name=quote.provider.short_name,
                         quote_number=external_identifiers.get("QuoteNumber"),
+                        account_number=external_identifiers.get("AccountNumber", None),
                         quote_terms=QuoteTermsDTO(
                             due_at_signing=quote.due_at_signing,
                             amount_financed=quote.amount_financed,
