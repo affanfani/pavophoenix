@@ -73,6 +73,7 @@ class FinanceProService(ProviderContract):
                     print(f"Response status provider {self.provider.short_name}: {response.status}")
                     if response.status == 200:
                         response_text = await response.text()
+                        print(f"SUCCESS: Response Text: {response_text}")
                         quote_data = await self.process_quote_response(response_text, session)   
                         print(f"Quote Data for {self.provider.short_name}: {quote_data}")        
                         return FAQuoteDTO(**quote_data)
@@ -300,6 +301,20 @@ class FinanceProService(ProviderContract):
                 'Auditable': False if policy.auditable_policy is None else policy.auditable_policy,
                 'InsuranceCompany': insurance_company,
             }
+
+            if policy.intermediary:
+                intermediary_data = policy.intermediary
+                intermediary = {
+                    'Name': intermediary_data.name,
+                    'ContactName': intermediary_data.name,
+                    'Address1': intermediary_data.address.address1,
+                    'Address2': intermediary_data.address.address2,
+                    'City': intermediary_data.address.city,
+                    'State': intermediary_data.address.state,
+                    'Zip': intermediary_data.address.zip
+                }
+
+                policy_data['GeneralAgency'] = intermediary
 
             if self.provider.provider_uid == Constants.PROVIDER_CAPITAL:
                 policy_data['CancelTerms'] = 10
