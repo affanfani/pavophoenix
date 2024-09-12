@@ -307,12 +307,14 @@ class FinanceProService(ProviderContract):
                 intermediary = {
                     'Name': intermediary_data.name,
                     'ContactName': intermediary_data.name,
-                    'Address1': intermediary_data.address.address1,
-                    'Address2': intermediary_data.address.address2,
-                    'City': intermediary_data.address.city,
-                    'State': intermediary_data.address.state,
-                    'Zip': intermediary_data.address.zip
                 }
+
+                if intermediary_data.address:
+                    intermediary['Address1'] = intermediary_data.address.address1
+                    intermediary['Address2'] = intermediary_data.address.address2
+                    intermediary['City'] = intermediary_data.address.city
+                    intermediary['State'] = intermediary_data.address.state
+                    intermediary['Zip'] = intermediary_data.address.zip
 
                 policy_data['GeneralAgency'] = intermediary
 
