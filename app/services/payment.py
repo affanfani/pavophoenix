@@ -77,8 +77,9 @@ class PaymentService:
 
             return {
                 "application_uid": self.application["uid"],
+                "policies": self.application['policies'],
                 "status": application_status.status,
-                "insured": self.application["insured"]["contact"]["name"],
+                "insured": self.application["insured"],
                 "provider": self.application["quotes"][0]["providerShortName"],
                 "down_payment_completed": True if application_payment else False,
                 "set_payments": False,
