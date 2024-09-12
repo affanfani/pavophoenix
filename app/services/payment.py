@@ -4,6 +4,7 @@ import os
 from app.models.application.application import Application
 from app.models.application.application_payment import ApplicationPayment
 from app.models.application.application_status import ApplicationStatus
+from app.models.agency import Agency
 from app.schemas.payment import PaymentRequestDTO
 
 from app.services.application import ApplicationService
@@ -40,6 +41,21 @@ class PaymentService:
                 .order_by(ApplicationStatus.created_at.desc())
                 .first()
             )
+            agency = (
+                self.db.query(Agency)
+                .filter(
+                    Agency.agency_uid == self.application["agencyUid"],
+                )
+                .first()
+            )
+            agency_details = {
+                "name": agency.contact.name,
+                "email": agency.contact.email,
+                "address1": agency.business_address.address1,
+                "city": agency.business_address.city,
+                "state": agency.business_address.state,
+                "zip": agency.business_address.zip
+            }
 
             financing_details = {
                 "down_payment": self.application["quotes"][0]["quoteTerms"]["dueAtSigning"],
@@ -86,6 +102,7 @@ class PaymentService:
                 "set_payments_completed": False,
                 "financing_details": financing_details,
                 "payment_details": payment_details,
+                "agency": agency_details
             }
         else:
             return None
