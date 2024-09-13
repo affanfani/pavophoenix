@@ -87,6 +87,7 @@ class PaymentService:
             
             if payment_history:
                 due_date = payment_history[-1].created_at + relativedelta(months=1)
+                due_date = due_date.strftime("%m/%d/%Y") 
 
             fees = await self.get_transaction_fees(amount)
 
@@ -100,8 +101,8 @@ class PaymentService:
                 "fees": fees,
                 "total": total,
                 "down_payment_overdue": down_payment_overdue,
-                "due_date": due_date.strftime("%m/%d/%Y"),
-                "autopay": True if payment_history[-1].payment_type == 'recurring_scheduled' else False
+                "due_date": due_date,
+                "autopay": True if payment_history and payment_history[-1].payment_type == 'recurring_scheduled' else False
             }
 
             return {
