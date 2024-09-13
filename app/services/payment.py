@@ -15,6 +15,9 @@ from app.utils.epay_api import EPayAPI
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from datetime import datetime
+from dateutil.relativedelta import relativedelta
+
 
 class PaymentService:
     
@@ -48,6 +51,15 @@ class PaymentService:
                 )
                 .first()
             )
+
+            payment_history = (
+                self.db.query(ApplicationPayment)
+                .filter(ApplicationPayment.application_id == self.application["id"])
+                .order_by(ApplicationPayment.created_at.asc())
+                .all()
+            )
+
+            
             agency_details = {
                 "name": agency.contact.name,
                 "email": agency.contact.email,
@@ -65,10 +77,24 @@ class PaymentService:
                 "pfa": self.application["quotes"][0]["agreements"]["unsigned"]["url"]
             }
 
-            if application_status.status == "quoteAccepted":
-                amount = self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]
+            first_payment_due = datetime.strptime(self.application["quotes"][0]["quoteTerms"]["firstPaymentDue"], "%Y-%m-%d").date()
+            today = datetime.today().date()
+            down_payment = self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]
+            monthly_payment = self.application["quotes"][0]["quoteTerms"]["paymentAmount"]
+            down_payment_overdue = False
+            due_date = None
+
+            if application_status == "quoteAccepted" and today <= first_payment_due:
+                amount = down_payment + monthly_payment
+                down_payment_overdue = True
+
+            elif application_status.status == "quoteAccepted":
+                amount = down_payment
             elif application_status.status in ["activated", "latePayment", "intentToCancel"]:
-                amount = self.application["quotes"][0]["quoteTerms"]["paymentAmount"]
+                amount = monthly_payment
+            
+            if payment_history:
+                due_date = payment_history[-1].created_at + relativedelta(months=1)
 
             fees = await self.get_transaction_fees(amount)
 
@@ -80,29 +106,24 @@ class PaymentService:
             payment_details = {
                 "amount": amount,
                 "fees": fees,
-                "total": total
+                "total": total,
+                "down_payment_overdue": down_payment_overdue,
+                "due_date": due_date.strftime("%m/%d/%Y"),
+                "autopay": True if payment_history[-1].payment_type == 'recurring_scheduled' else False
             }
-
-            application_payment = (
-                self.db.query(ApplicationPayment)
-                .filter(ApplicationPayment.application_id == self.application["id"])
-                .first()
-            )
             
-            
-
             return {
                 "application_uid": self.application["uid"],
                 "policies": self.application['policies'],
                 "status": application_status.status,
                 "insured": self.application["insured"],
                 "provider": self.application["quotes"][0]["providerShortName"],
-                "down_payment_completed": True if application_payment else False,
+                "down_payment_completed": True if payment_history else False,
                 "set_payments": False,
                 "set_payments_completed": False,
                 "financing_details": financing_details,
                 "payment_details": payment_details,
-                "agency": agency_details
+                "agency": agency_details,
             }
         else:
             return None
