@@ -115,6 +115,7 @@ class PaymentService:
                 "set_payments_completed": False,
                 "financing_details": financing_details,
                 "payment_details": payment_details,
+                "payment_histories": payment_history,
                 "agency": agency_details,
             }
         else:
