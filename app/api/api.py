@@ -9,7 +9,8 @@ from .v1.routes import (
     partner,
     payment,
     provider,
-    quote
+    quote,
+    intermediary
 )
 
 from .v1.routes.oauth import token
@@ -28,6 +29,7 @@ router_v1_secured.include_router(partner.router, prefix="/partners", tags=["part
 router_v1_secured.include_router(payment.router, prefix="/payments", tags=["payments"])
 router_v1_secured.include_router(provider.router, prefix="/providers", tags=["provider"])
 router_v1_secured.include_router(quote.router, prefix="/quotes", tags=["quote"])
+router_v1_secured.include_router(intermediary.router, prefix="/intermediary", tags=["intermediary"])
 
 # Below routes are publicly accessible witout OAuth Bearer Token authentication
 # =============================================================================
