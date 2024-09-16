@@ -20,7 +20,9 @@ class UtilService:
         map_client = googlemaps.Client(os.getenv("GOOGLE_API_KEY"))
         geolocator = Nominatim(user_agent="phoenixcarrieraddresses")
 
-        response = map_client.places(query=request.name)
+        full_query = f"{request.name}, {request.state}"
+
+        response = map_client.places(query=full_query)
         results = response.get('results')
 
         print(f"Response: {results}")
