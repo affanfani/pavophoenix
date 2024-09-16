@@ -48,10 +48,13 @@ class PaymentService:
                 self.db.query(ApplicationPayment)
                 .filter(ApplicationPayment.application_id == self.application["id"])
                 .order_by(ApplicationPayment.created_at.asc())
-                .all()
+                
             )
-
-            
+            monthly_payment_count = (
+                payment_history
+                .filter(ApplicationPayment.payment_type != "down_payment")
+                .count()
+            )
             agency_details = {
                 "name": agency.contact.name,
                 "email": agency.contact.email,
@@ -74,7 +77,8 @@ class PaymentService:
             down_payment = self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]
             monthly_payment = self.application["quotes"][0]["quoteTerms"]["paymentAmount"]
             down_payment_overdue = False
-            due_date = None
+            due_date = first_payment_due.strftime("%m/%d/%Y")
+            number_of_payments = self.application["quotes"][0]["quoteTerms"]['numberOfPayments']
 
             if self.application['status'] == "quoteAccepted" and today <= first_payment_due:
                 amount = down_payment + monthly_payment
@@ -85,9 +89,12 @@ class PaymentService:
             elif self.application['status'] in ["activated", "latePayment", "intentToCancel"]:
                 amount = monthly_payment
             
-            if payment_history:
-                due_date = payment_history[-1].created_at + relativedelta(months=1)
+            if monthly_payment_count < number_of_payments and monthly_payment_count != 0:
+                due_date = first_payment_due + relativedelta(months=monthly_payment_count)
                 due_date = due_date.strftime("%m/%d/%Y") 
+            
+            elif monthly_payment_count == number_of_payments:
+                due_date = None
 
             fees = await self.get_transaction_fees(amount)
 
@@ -102,7 +109,7 @@ class PaymentService:
                 "total": total,
                 "down_payment_overdue": down_payment_overdue,
                 "due_date": due_date,
-                "autopay": True if payment_history and payment_history[-1].payment_type == 'recurring_scheduled' else False
+                "autopay": True if payment_history.all() and payment_history.all()[-1].payment_type == 'recurring_scheduled' else False
             }
 
             return {
@@ -111,12 +118,12 @@ class PaymentService:
                 "status": self.application['status'],
                 "insured": self.application["insured"],
                 "provider": self.application["quotes"][0]["providerShortName"],
-                "down_payment_completed": True if payment_history else False,
+                "down_payment_completed": True if payment_history.all() else False,
                 "set_payments": False,
                 "set_payments_completed": False,
                 "financing_details": financing_details,
                 "payment_details": payment_details,
-                "payment_histories": payment_history,
+                "payment_histories": payment_history.all(),
                 "agency": agency_details,
             }
         else:
@@ -128,6 +135,9 @@ class PaymentService:
 
         application_service = ApplicationService(self.db)
         self.application = await application_service.get(self.payment.application_uid, with_id=True)
+        
+        first_payment_due = datetime.strptime(self.application["quotes"][0]["quoteTerms"]["firstPaymentDue"], "%Y-%m-%d").date()
+        today = datetime.today().date()
 
         token_response = self.create_token()
         if token_response.status_code != 201:
@@ -140,8 +150,6 @@ class PaymentService:
         if validation_response.status_code == 200:
 
             if self.payment.payment_type == "down_payment":
-                first_payment_due = datetime.strptime(self.application["quotes"][0]["quoteTerms"]["firstPaymentDue"], "%Y-%m-%d").date()
-                today = datetime.today().date()
                 if self.application['status'] == "quoteAccepted" and today <= first_payment_due:
                     amount = self.application["quotes"][0]["quoteTerms"]["dueAtSigning"] + self.application["quotes"][0]["quoteTerms"]["paymentAmount"]
                 else:
@@ -216,7 +224,19 @@ class PaymentService:
                 "payment_amount": amount,
                 "fees": fee
             }
-
+            
+            # In this scenario we will be taking Down Payment + 1st monthly installment
+            if self.application['status'] == "quoteAccepted" and today <= first_payment_due:
+                # Creating Payment history for down Payment 
+                payment_data["payment_amount"] = self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]
+                new_payment = ApplicationPayment(**payment_data)
+                self.db.add(new_payment)
+                self.db.commit()
+                
+                # Creating Payment history for the Monthly Installment
+                payment_data["payment_amount"] = self.application["quotes"][0]["quoteTerms"]["paymentAmount"]
+                payment_data["payment_type"] = "monthly_payment"
+            
             new_payment = ApplicationPayment(**payment_data)
             self.db.add(new_payment)
             self.db.commit()
