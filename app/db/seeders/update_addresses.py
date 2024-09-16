@@ -11,6 +11,9 @@ from app.services.address import AddressService
 with open('app/db/seeders/json/carriers_with_address.json', 'r') as file:
     seed_data_carriers = json.load(file)
 
+with open('app/db/seeders/json/carrier_states.json', 'r') as file:
+    seed_data_carrier_states = json.load(file)
+
 with open('app/db/seeders/json/intermediaries_with_address.json', 'r') as file:
     seed_data_intermediaries = json.load(file)
 
@@ -39,10 +42,9 @@ def update_addresses(seed_data_carriers=seed_data_carriers, seed_data_intermedia
                     # check if address is the same
                     if (
                         address.address1 == data["Address1"] and 
-                        address.address2 == data["Address2"] and 
                         address.city == data["City"] and 
                         address.state == data["State"] and 
-                        address.zip == data["Zip"] and 
+                        address.zip == str(data["Zip"]) and 
                         address.country == data["Country"]
                     ):
                         print(f"Carrier address already exists: {carrier.name}")
@@ -73,3 +75,20 @@ def update_addresses(seed_data_carriers=seed_data_carriers, seed_data_intermedia
 
             else:
                 print(f"ProviderCarrier not found: {data['SearchCode']}")
+
+        # Process Carrier States
+
+        for data in seed_data_carrier_states:
+            carrier = (
+                db_session.query(Carrier)
+                .filter(Carrier.carrier_uid == data["carrier_uid"])
+                .first()
+            )
+
+            if carrier:
+                # update carrier with address
+                carrier.state = data["state"]
+                db_session.commit()
+                print(f"Carrier state updated: {carrier.name}")
+
+        

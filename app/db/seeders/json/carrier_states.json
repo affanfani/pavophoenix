@@ -1,0 +1,3362 @@
+[
+  {
+    "carrier_uid": "car_2YQp5get3ygd9v1acNhqqPtW7t0",
+    "state": "DE"
+  },
+  {
+    "carrier_uid": "car_2YQp5ghkig3qrGj3ipOlG125lD9",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5ghofqtv7SLPuWyEQsD76gT",
+    "state": "ME"
+  },
+  {
+    "carrier_uid": "car_2YQp5gi49x4rA5EJnSSRmzNxLIG",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gi88epowiIv8DMNj3NbyXZ",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5giB18VIk1cgD7nYGQ9KdnH",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5giDjB4Sg4A9mFQMj7mV6YC",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5giIucgenGRCztkDFG8qKSH",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5giVty4dG0rsPEsD2vwalZb",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5giZ1fM1r27mdK5jDHzeh9z",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gibnapi0y6PToxr6NFeGVr",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gieUR9q59XeErkSt7PWw3i",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gik7rHE7UtEdbie64ZrUBU",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gitUQBNR3DdMGcd5FY3Szf",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5giwsutnhTIF48UOhrAWtbk",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gj0g9ygLOr3CAAKTIPQ4tU",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gj3Wqq24SDeX65GKwFUaYq",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gj79a4eEdqbIk2P1FAYa1A",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjGjMTQFubTpcLptMVPukP",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjJv3HXShaJMw1oI2x3y5z",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjMhXfCfE5TbpfSuaKOnbB",
+    "state": "LA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjPNRxC2aPTRrrMCLkiW7c",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjS2hjm8NJOzubtIJDQexw",
+    "state": "RI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjVeYyQ97sihhA0qpq2arA",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjYYz7hiaFrzZRGtW1IwyB",
+    "state": "MD"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjbOB3tmDHdkgWfRm5kpDr",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjgOYeGIeDPHnQoAIBuvZi",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjjBY0iVqOfVa3ONEwdzK6",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjlqTx2LTHGg3y8DluDF4N",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjol3ZyJ0Bn55ISE9K0A1v",
+    "state": "KS"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjruKh6gpflZHZA2WBPmpv",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjuXaJQvb5sUOmGHBfsDos",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gjxKOFypx6fCWeiG7QR0zL",
+    "state": "AL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gk0EfXfaOkiIbcUAzHiZ4i",
+    "state": "AK"
+  },
+  {
+    "carrier_uid": "car_2YQp5gk3Mo4mX3BUezk14MDrNtj",
+    "state": "VT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gk7vUVpvfwoT1guK4Z1SsF",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkAdJaaT8K5uSS2nLzjpn7",
+    "state": "MO"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkGQijmCosDC1uLfZXUdPG",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkKBx2gy3JwHnthE2IWqKp",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkMx2KA0HLTEysZItWoTse",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkPdLqEnH8TEoO1QO9mBhU",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkSH5ryfTHC4dm0ZXkBKWC",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkUvEqgQMTQVSepLzWKP7j",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkXzzHt7rI1pDZV0lm3iCX",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkaob4CCYCCIEHc86NqMQ3",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkdTarfWRfkip5M6wHpC5f",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkg3IsvZAKa8ebswHpQ08A",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkigv66uYkpcsBu9FZbAF6",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkt5N46a19rzBX6Dg6IaMC",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkwKSvcCPCHAn8dNbDpXzb",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gkz4fAi6KxPbQjWjqVEH9J",
+    "state": "MO"
+  },
+  {
+    "carrier_uid": "car_2YQp5gl1kxaHEygt0SbZQNn8qZ0",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gl4Y14vcrIOcMUvtfDBDKZ",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gl7E3d3aKffDSvegYSwRN9",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5glB2MYpuUOuHKDVDyr6i6z",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5glDy3Pu1XM7V0VG82CNROv",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5glGgUlm5qnaztggtI84Vcq",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5glJJU4RaCSy8IM2Ev1DVaA",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5glOEoGjhzLmCQ6EVWhgWo1",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5glRrhlkvBneha1MJZRMmsB",
+    "state": "OK"
+  },
+  {
+    "carrier_uid": "car_2YQp5glUfL4lvCzSdQrW13dGPMq",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5glXMxyHn8H3pHmpt5RkKno",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gla3o8E7lEQTbKPMCeN3E2",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5gldsZ0JfUFrp1EQnTw8PSF",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5glgS5mVrk9yyf42CsmouHF",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5glj9QxcPL9Ib1JFpD7jk3X",
+    "state": "IN"
+  },
+  {
+    "carrier_uid": "car_2YQp5glxHlGe582TlD3B2Lr4dpz",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gm14pqAGSCK6Bi81qoSnd6",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gm3v6rc6yAEJeHRm2gmzl9",
+    "state": "LA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gm7XfHnIluOMlxumIibwOu",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmCuRpF30tO5qFZyOuxO11",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmR8hIUR1XVfGhm2dRuQ1B",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmUFPexqAX1HKeQbEI3XNa",
+    "state": "MO"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmX3TwvzC2s6OTd4K2NQUj",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmZnJr8ojxT2XEfgMzhLqK",
+    "state": "MO"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmcWpFZ9c9m9ohMSbJr753",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmfpR7Zar3Z2rlhxRv3fJg",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmimmxUJh7UDVHwTHv4aLF",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmlViL2KVQht80SKrthX7N",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmoDHfIb8M5rsn60NYkUrb",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmqs0ApkEvb5sWlYlHhRpR",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmtZkok5FmBR0QL2UbguwP",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmwEG2sH1yzunV0VO3py1w",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gmz0tdbZzSnJ31aiwYRxgP",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gn1ha5dD4mCvq2BFX2EXQX",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gn98WXJy69CLmel954YOZM",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gnCOlDuIfnhUg6f0JVzPkN",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gnF7anJXqg4DT0qcEyziWq",
+    "state": "MS"
+  },
+  {
+    "carrier_uid": "car_2YQp5gnHnwjoTviQWZJ3Vu2pRps",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gnKdpZM3sGiDN6SwxqXD2m",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5gnNIiTcn16bjK3QSIBcJLb",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5gnPx4dLjBIrqa9nDKzqiCu",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gnScNz2ncttDGqYFWJLczQ",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gnc5w7Ni2qMNn6JtUlomm0",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gnfmGgsqj1sMxmu0EbTKFa",
+    "state": "RI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gnikQqnwkkwPpAgOB5jjGU",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gnlSkQhUS9sYU3N0S9755U",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gno9zw5eMf05uCLTlqLmbF",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gnxyt8loyk14WxmcaTW8O6",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5go1Dt5zd6ATWMmevCg5Huq",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5go40H7oEnmW8dEdZRVPebW",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5goBlhqmR6fxGEzITaVwluJ",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5goGVMowtxeDJPWMQ70oZPL",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5goJuWgFYSMGBOBueky0Qmu",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5goMlgLONBaFeyPiXUKfOj7",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5goPR5etI9AhNBDXVIzcfOf",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5goSAXT2FIbBCxrCt5JtRRv",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5goUoWnYbWFdeNGJCtYzLo1",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5goZIm0iCJq4LU0HSleCAzL",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5goc6Uei6L6tB0ySAt8pM1P",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5goelRzOWAqJ4xVRSWTUROV",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gohQd0HfuL6gVxVRo21AfA",
+    "state": "EC3M 3BD"
+  },
+  {
+    "carrier_uid": "car_2YQp5gouo4dle5N4GSBN78auW2A",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5goxro3fgEuBTojrsnRYzup",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gp0pOyNDKmb8X6HsWcptw8",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gp3aM7K49IXzYTPqzrOGR5",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gp6Gr6SCosvWD80He4nHMm",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gpAgHVGOns97o9SpRBXmIT",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gpVBQB2VCczTrCEp3fbRll",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gpYNleSgmmzQLabeXd2HHO",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gpbMDsBZZkQvjbNbd33Y9H",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gpe7UaXmUXrQ0opqXiDiSF",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5gphzGeT4XAVYntXK3jSClO",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gplIUaaauXSoBdaUhCmiPZ",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5gpsCVhlwzZOGds5qY5aUFp",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gpwBr7qsqkeZXQrzWCcBaH",
+    "state": "MD"
+  },
+  {
+    "carrier_uid": "car_2YQp5gpzSY1OnLcASbXQZrkc83H",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gq2tj1SVF6OXaP0Y9Xaj0r",
+    "state": "MD"
+  },
+  {
+    "carrier_uid": "car_2YQp5gq5ogIH48grrE6AGryxlBC",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gq8ZzCnpY0TVvJIwUAt524",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqBLLhWLla7sH5ENyluL02",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqE2fTxZb8dSraIBbp5zft",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqGukxuGhoQW8jKb2P54kj",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqJhu003S7YiDVBycTjQ2u",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqNUvgSzKtI09cllj747qQ",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqQUAinjYYQHp5HNp7AtUY",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqTGM1fPYUMhOVqHUBYIYY",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqVuoHU69Rnic8I5ORLH6t",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqYvvJbmOsp7ve6FpSdtjD",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqbni6E1Ys2bLFjlBQJemO",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqeWy054vrocCiXqSKPzDt",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqhDDY29cVrVdhSIA1pOPZ",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqjwZcPIRnFnAaoDbq52zq",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqmi7yyoyIFL3jpIzRNmXj",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqpQz3BXwqZ3Ux1752x1mp",
+    "state": "AL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqsHMWiqjKQM1bYIGEz1JX",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqv6aRqVu814vaVQjsCzIG",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gqxraJo6cMlXLA59CCDP9G",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gr0c636Z5SUpnmFRy7Kvwx",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gr3FnP8O9Yoe8E9po80CEr",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gr5wLvhgz73c6W4rO5iRo1",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gr8nwgE62iZ1sAC4Ccqww9",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5grBblAzspXf3FARt0nPrI0",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5grEMUWHGKovTv1ou7bxDAE",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5grHASbXPdbomdZWpYWCEML",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5grK0wb4bKJf8GiBtJiYBpk",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5grMmocKpzfTN9Pw38sxQbN",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5grPdctAaQWuKSfke2oEOE7",
+    "state": "EC3M 4AJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5grSRRtHnQUnKL1OBBPgkE7",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5grVHmf3X7xP48GZCfjnT4h",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5grXzsPgRe28QxjW6lVKkji",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5grahDWDfBO70VLr1DYD49e",
+    "state": "WV"
+  },
+  {
+    "carrier_uid": "car_2YQp5grdP7ci0seZRbYcuswa8WW",
+    "state": "OK"
+  },
+  {
+    "carrier_uid": "car_2YQp5grgJY3qLh5IwHxDVUxaVJM",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5grj0cfHEAqCEJZxU6JlYgE",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5grlh57jaSxC4LvkcyLJgOG",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5groSAHGr2JIsDY2GHXPezf",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5grrB32wa0aSEg8TGzMYIiU",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5grualLqhFDmBIp2oRh3jUE",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5grxJNRHhY4A3SCWv3kVwAX",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gs0AekKkqYoFKuyOJPIxXl",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gs2ptn8u4t4WgW7NhbrfCj",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gs5Y7ltdgYKbJWlTaU64yp",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gs8ChYVVEcvvluXVCf2ZAG",
+    "state": "SC"
+  },
+  {
+    "carrier_uid": "car_2YQp5gsAuT3zWN9DVUHvP1CSQFl",
+    "state": "SC"
+  },
+  {
+    "carrier_uid": "car_2YQp5gsM0XfOnWJBlYJP80vSe61",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gsTGbfNwIWXHiqaeWhN4iC",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gsWn9ehJPoOtu0rQfOSqvP",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gsZeX4ilFvDSeAJPHoPTt6",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gscNZxIK2J1fTJ5nwuqvOi",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gsf4giI6w7wbg3hAkX025h",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gsnm9NzJx3QNWxVtwMnUKO",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gsrNTwFQsBfSYQh76LzFVR",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gsufx2aZsISJyoLMCKB0Fk",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gsxOWIIRhljtTU9XqNwyOV",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5gt04Z3T3puzEO9zZHIfhJ9",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gt2lrSlUfX5syqdA2WZFJv",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gt5Q8IPLuK42mk80NU6Trl",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gtWXCdQVNJk4sg1vtPV0cE",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gtZshD9qmSKSc8wpn23n7h",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gtcjm83GbGmtFeea01Vq3U",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gtg49ujQz39an81ZAu9fQM",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gtj9pb0ftpiL94tzEl60rb",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gtlzhoLU1BOaKOcdXKA96T",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5gtokkBPmYIZjTO9SId2Avj",
+    "state": "MD"
+  },
+  {
+    "carrier_uid": "car_2YQp5gtrXW6Z1rHzPmhD6VqlAHP",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gtuDRzG6SKaXt5wBxscYmD",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gtxQZpABwolWl7eKGAVZvy",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gu1CI9GMHWwAoUi9aNZUDA",
+    "state": "UK"
+  },
+  {
+    "carrier_uid": "car_2YQp5gu4r7jmLMsuOpldAGZYiE9",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gu7b7ax1HdNGD9uUxe74Df",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5guAGRVibXegwp6FIcftFjD",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5guCv0R2FE4fwQVbZ5LmdJU",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5guFWgmuobXhYcULYPcRV9k",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5guIBEtgpDJfiGRY4pEsgUB",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5guKw8XacjfXV5DWwcHXLsO",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5guNbML2mH3HbWdXdQ9Nagi",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5guQFgg0smTrtXOTphd9K3l",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5guStt3dFG2gE0fSHBDNF6M",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5guVYDpS9w2BJPbr185Pct6",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5guYBVMm2zelHj4yPi2hLiy",
+    "state": "WA"
+  },
+  {
+    "carrier_uid": "car_2YQp5guauimUiYnMOVuCj7nzMQE",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gudtXl2vYJDaugXJlCGAb1",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gugUEOcs1dnmex8VFASqzD",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5guj5kQKJTvtq4oZTb1VNHK",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gulebN8lfNqhcEDuUPvhCZ",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5guojWDaZnGDubtOHSX32jQ",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gurTtUnbtvhg9NCqObMHQC",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5guuBm5bjWmiAXnPieRtXNr",
+    "state": "SD"
+  },
+  {
+    "carrier_uid": "car_2YQp5guwpk4ts6fdEWK0AbjU9xE",
+    "state": "CO"
+  },
+  {
+    "carrier_uid": "car_2YQp5guznUfpdCOxhBM7sQRWGGn",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gv2OjQjkJJP2az26f6OdyK",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gv4zReR9o6OqoFSmXOduNX",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gv7ZIIsg1Bfoh1JiPlkdyz",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvAIRoUznt5if5iNbsp0K7",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvCsyXVKSQ9L9e6CB6Etv7",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvFVBtHYPT35DzeLn75W3U",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvJaYKRVOCORBIcUvf96hT",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvN7SfWnUq7ra65kC6Ptuz",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvPrjkIpt6y6NcGpLThZk0",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvScaU36Ex0Zgg6eZzjOQK",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvVFiaA3mVQKtTAukIR2FE",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvXqOHdeG071IXms2Qe8Sx",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvbOpXtpXN08FYJPnZWpq6",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gve8AM8xA7A24PlVpDkyMu",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvgtCaB593OpPBOhGayrLo",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvjiQyWq2lfrauoM9PdNNP",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvmQzVZ0vzJqcFdFZwbGVV",
+    "state": "WA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvp6IAyOqahp8MlKKtkEdO",
+    "state": "UT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvrlT5QnE5fJIAd1Um2ntp",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvv2R74S0MtwZQj02zDxHF",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5gvxmyy5hjguXSSgN5W3Wyh",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gw0YVeZLLvNsYaKIx7G4lz",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gw3HsQqBDjGLD20rmdbFxg",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gw5v6iB9WJY3mQtxoQmZCe",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gw8b77DHfQU9NhSopAwAXo",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gwBEfC9AnTJL93ZO45sJ7W",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gwDvkWpj1kdYRhd968RYji",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gwGhnrx4lGX2yI5q4AsPcp",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gwJMo3yBHExPR0YSAZDGQg",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gwM2riKM4434AiivdvbUUx",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gwOfTSRsD1KGleYRYu0GWy",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gwRIKwAxUlWj39MSgOJkt8",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gwUFk5qREWq1I4rN80UFmJ",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gwX5V1hNBiLPgFUN1GLuC8",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gwZmuFB1CwoaopeUtM7wIp",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gwcOnvv3ICjiD0pj2Kz9Jg",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gwupReSKdflbUznvb7RT0L",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gwyjgTfVnU56aO6tbIXiK0",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gx1j5loaciVncIDcawdxMV",
+    "state": "VI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gx4TLimgacV05VXTtlgsYa",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gx7NtGuhdyMPoSZzcCwcFN",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxCghlBy6v4VGmmJHJt5yD",
+    "state": "ND"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxFb62Ku0GFhK5FCWL4wZr",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxIK9URCL7gSt2LsIKEkEP",
+    "state": "OK"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxL47s9iWYuUVhotCMAN6Z",
+    "state": "NV"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxNjIkNZIdsy9K2aAtPpQv",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxQzVI48jZMavY2KcVxZci",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxTk83Ujl94t5SOflo8la7",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxWQjuOKT46dhHzBik1fb9",
+    "state": "NV"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxZ4B1mGbPP0cmWAbolnYw",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxbjw40JD2UxpRiSwb38Cy",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxfMTxB34VbGGmRX0NhGNO",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxkANwvH4QvTnlZT6NVyO4",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxn0F259tjeYUhneOwY3Ev",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxpiUq4aETN5KSqoGiFL0f",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxsRgTFJDcHA50qyL9mFTI",
+    "state": "Bermuda"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxv7EmJ0C5XHqfKKuR2xe8",
+    "state": "UK"
+  },
+  {
+    "carrier_uid": "car_2YQp5gxxwjTN5DgUi8CJ8QVzsNH",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gy0x3PuozU9lBashdW6TL5",
+    "state": "DE"
+  },
+  {
+    "carrier_uid": "car_2YQp5gy3YoI7oJb1QWnIqCkfWLH",
+    "state": "MD"
+  },
+  {
+    "carrier_uid": "car_2YQp5gy68Bfhuys0FgBQ1XLdKiH",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gy9GX8Sch9wyA6YcULVEpM",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyBvAaELd6paJCJ6SCZfpU",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyEh69RbYQz0vaHy0xxmFD",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyHOiySDvfcNa4djYUt1q4",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyK4Poef7B2Ie2zUKYXP3A",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyMyZoVLlnjrflCY0ARYxa",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyPZD3HBG9w4yifs2asLTV",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyS9WHKhWcUFuEWwkE1o3e",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyUpswchIXHEqJAsR9hOfT",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyXOOYNWgFYhPRXMC7fbrk",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gya0RcEKyyi0axDsK1Mm8q",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyca1y2JDZuVPITULDEJ96",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyfgfS3y4kdQt1UTGiEayK",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyiLXfSAEOlqXPt3URG3xs",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyl5BJkv7bZ7yFINBaGlWZ",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gynmIfAjU7q9Ilx99W0AEL",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyqRu2DKETDNBp7jHwPfhw",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyt9CfzXHRDKz91P2TeOeS",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyvp1Eq9suG0jq6rRsaOHV",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gyyTiMRCLPtBnGXeQOsyLX",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gz3lfhob95neAZGVX45sHI",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gz6k5r49M8RRJF7kbfUlVA",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5gz9THlGbIqLayEpUzP1OIP",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzC9jxQ1jgD5js0XTBhr5r",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzEpRnY8l6p05cXyCiIHQ8",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzHz9SSQmvmNBHKgJYPuKO",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzKhiBGk9bBWdxg2NYKYPD",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzNU72AMWnPq9izaSeXaPa",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzQClJvcBUvNy1sLK3rtJ9",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzSrBg5oORWyNYaqpn8hXe",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzVZ2cxf5vYHmld6P3aNUi",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzYFDLXyStpNiVoYRuA1Sj",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzbYPjw5RTbWtO1wVBW1G8",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzeNYUjW32YC6yJNSF5fT5",
+    "state": "WA"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzh6t883lpE3F0NgccD3dD",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzjnozRK8ZQqqupRt6BIAb",
+    "state": "KS"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzmWXwkhunTymR5HQX7C0q",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzpCOAGGDFMCkqvxz8DeC3",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzrt29jc28hzk9yiGoXW0l",
+    "state": "RI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzv0AYODQ5pwvcxKbkY0lk",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5gzyCsgGA6TZGNcyCW2aonP",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h00qTonq3FHcJeR52wMxiu",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h03Tm0iGWBiQCBHBLKhs5m",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h068YhgUGBwAc5GByp8wfn",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h08nrf0oVU3pWrCPOKUtQC",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0BREG5AqGZUjeNg7Ffxpn",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0ECDT8aCwWFU51DD9AATp",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0GszqquqI58dIthlbxQ40",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0JWpAGF3gsff6Yy4j4Cgk",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0MCmnZtdgV9PbFjruuCbv",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0Oq29FmQelRxBEKyzgH27",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0Rsm1nq8ip2N6basCFjlZ",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0UZAOl3Plw8rSRd3zMCdU",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0X9vkpl29N5HZmilY7z1A",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0ZlVkVDeC1iC8ORCjETZo",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0cM1DMiVPA21vypDOdpCj",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0exEqoO1ZOIQjBGRWr1Y1",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0jspmzOrnYnc7n7E0a1Bv",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0mgDr5c1CopVMNMP7RfqI",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0rKk2q6rmmRGCvyarv6lz",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0uShLrYMyeDkchvS8WEFW",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0x8uXk60L7DIPEyetxZbi",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h0zmqkrwWaq4IKTjQM44jB",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5h12NG9EcOwN7vcIVIwXWVg",
+    "state": "NH"
+  },
+  {
+    "carrier_uid": "car_2YQp5h14yYNJzXI0B7Q4NwS7JA6",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5h1BRTyCyUmXkOhdZp48vdC",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h1H2Xfsq8RLH1gikjtxWqu",
+    "state": "LA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h1LgLRIZ8RVairc0XRAzTC",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5h1SV1hXtM07Wcj05DCv6no",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h1VRpixBp9wNRyv730cKcJ",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5h1anFnVOENxLEMVG0ScmnK",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5h1eBrL7oHJIUE8KDIpEi7V",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5h1hgtT7vPorGX660FhPChV",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5h1l0PMVoxhoqnm7Z2idAlk",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5h1nmP7nQsqNz5vKKQ0u1FU",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5h1qWIarSbEd5uMfCv7KtsN",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5h1v9EZDeHAjKipoGafyVbN",
+    "state": "UK"
+  },
+  {
+    "carrier_uid": "car_2YQp5h1yC7auUYJvalmcwnNnlsk",
+    "state": "EC3M 3AJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5h215HwcuMQwgEbHm8BjHqY",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h26p2TTaJdLqxeJwwe5n5c",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2Aageqmx63yOLtccidy4D",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2DR4CpfbGXePdLIuVgTsO",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2GAnKOAdICblXgQaYTAMG",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2Is5PIAvfHH7E0o3S7Al7",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2LkCelgchUMxQi6wQDoMl",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2ORyHBCy6TdWHEwH5XP4t",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2R5QIlB0icYJ6K5u5jODI",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2Tm94BHIToXn9CG1J4fqO",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2WQdrMcUOPkT9tUb5r9VP",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2Z5jURgIUB4deHpZZbtlP",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2bqxrHdbmJdRHZgkMJFQt",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2eaL7y6W5fQCzw8JHypF0",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2jSAaymhsPlnOT4LbGm1I",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2mJZF8oEk3DHWJR5NTBOU",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2p3F31zNS2irhnO9BimYC",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2uveQDPgm4x3hT2wF0mqt",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h2yTIf4QAaPhRVdLAUnhHW",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h31PA6tFN2p82WyfeVrGpX",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h347YxvBJ3lxSEtnDLf4ES",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h38evrinuw7KFNYWLzTKqF",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3BW4JNswPDV4EXDTvPzOK",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3EBSUDJbwggzSvmdUuAgi",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3HRRbZKX8gdFr1YHBXhpg",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3KH0pH8ulppOnrjfE50eo",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2Pq5XuZyY3mVARUVmkQLaofEWxd",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3PiBfBqQjuPTIwiXPBq9f",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3SMAs11AJpr4xMWhFWkQf",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3V1ZWxrPO0h6ntZT8ZLOJ",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3Xf1AEcqAMD3T0sYQ980G",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3aUCHBCuzPUgqLDGGrdxw",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3d8vMOfHU9Ju6pR02qjY9",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3fqrmMguwMe2oHclO28u1",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3iZ13b0qOYChA6Y2CCqYL",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3lF4pWsQe85DrTkQm2r7C",
+    "state": "CO"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3oEAcPDs6sXZ8FkbU5L9f",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3qvVOgfk0W2cNQxhp93vQ",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3tZ3XKON18kXXDPfJY8ab",
+    "state": "MT"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3wlyn3F8NgN7BGtIvk96E",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5h3zQa7wiqQj3hnwbX3mhgT",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5h428floUny3GGxrBWAMiYa",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2NhP8pD3AKhJ6ER6bP4LftRtfmB",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5h47aYWigzPSb5bYODiyo4y",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4AGdTtfKPJccz8iB3YwKz",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4CuQ8mUnM9gedqtDW4vt9",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4FYtcYBKXHSN4GmuKR69Q",
+    "state": "GER"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4J3YvR2omZXJyZsyzoI0r",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4M1ghZusrzKapbMLBNdWK",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4PIVtuphdT73XNDHUk90J",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4RxQGFb57MSFgZeaAKnSw",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2WDz1t5z7c9arDyXOlrpLOj9ABR",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4ZGlHyfnwEptSlB5QPKzk",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4c8SFMCaYjZuJEAFLeajU",
+    "state": "CO"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4f9fl59NJSwALVQ6Ex5gp",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4hyfTq6hjBfBuaWxR2KJT",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4kaoDxeNRXB3UPVn87Z7I",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4nxutor37AjTwvAKcDyac",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4qf1VvkM9xIl4TitZIeSI",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4tLr5vzmPPXP2khCUtn0D",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4vzmztbBIqO0RorexumSB",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h4ygYQImMbAC9bwPCXP98S",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h51Qpleg0LrXEi1TQWTxkO",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h55v52idorjULq3E9q1alq",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5h58nVW1Ow7pzlfacDvORJG",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5BVxlTumLoM974qtt2Ngp",
+    "state": "RI"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5EAxO2sJbxiHvZ0wJIOMa",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5GzCBTeEDD0Rr1nrjtu0m",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5JfHiiVHw5JWK42oXLYZL",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5MLQNRdYMASSSEfvhLeQi",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5P26Fs7g4ljKElzNdnqbv",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5RiBDvyMoiagILVTZmq0c",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5UN5iNvoWlG0tAi66sEAi",
+    "state": "TN"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5X99pzhysG2FwpOvyOWtH",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5ZqMkCs9ze957jIssBSP1",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5cUsE6P7Ais12GzXELARy",
+    "state": "IN"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5fCmNVoJHSevPgOGd1EPJ",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5hsZAE7JsPDfnCbm39Azm",
+    "state": "AL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5kX3qXjkR1p9bAyb2FqzP",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5nIYoBAM3i2TQXAjNgewG",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5pxgx9fcyg8T6BmKrGfDW",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5sev9kd26RcFYTxoW40QQ",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5vIcEqHCAWcVXHNBR1Oio",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h5xxN0NXl4x1QS4yV0ctlO",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5h60cs9bC61AEJFvZMWAtFL",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5h63PaH75XDvePzAext4Bk0",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6674Lyo8R4N6uhYFJjcwo",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5h68oo6Yj5QrLBUXmZZVvGW",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6BT3S7E9GN9eHg6biBYzd",
+    "state": "CO"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6EB5qCuhkPs6Cxj5Kwmzg",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6Gq6kQjeX33KZoyx7wLsN",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6Jf2B36tS43kRDjf2i6W9",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6NlPTQ3JggwBAQ2tkO7n7",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6Qmhlo0K1GQXnf0gEfA9J",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6TUjW8q4kHmkKfO1sXXQl",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6WBUOPewmbYoinH8em99t",
+    "state": "KS"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6bEO8LishydWHPC0pTIi8",
+    "state": "KY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6eVFAxwYTjPyRu7QlZlHJ",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2WDywhCGojGYqV6WgAAXSRneVAd",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6jzmceQfyAHNuScaeuN0Y",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6mdZgKNSEKSw14PDpOebQ",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6pKELuwKiZvtCxCz13PWy",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6rzlAKyL3eKdzFoVWonA2",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6ugEr8V1S7LlGRRJbAWWV",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5h6y3jitlzaX4PRJlCAMtHI",
+    "state": "3BY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h70mWoeQaNJ5y2JbUF1H4N",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h73ShQkj7lDLFJxiH7iHGp",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h768EEaJu4484Hu5HFCkmx",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h78oVkylnu9XU8zg6k7ABC",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h7BV4hna8sgV3my1ae9kpt",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2WDz5iJar7QyxtHqzrmrQvh5pd5",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h7Gyb7z7aQTkjMu9ExAXFv",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h7JesnxgR2iFUpv2MNUjDd",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h7MM99l1VveRV89eT2fvq5",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h7P0NgpN8ylEBM18IgbhMG",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5h7Rg9ZKPQXX1u7hEvjUyZQ",
+    "state": "KY"
+  },
+  {
+    "carrier_uid": "car_2YQp5h7UUezHu1vTZFBhhBp7J6a",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5h7XAzgbNTw4qXWy8jqmCvZ",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5h7ZrWWNT4a6wsADEPaXz2q",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5h7cXMp1SPuY9fkiAiCQsdC",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hAVwAoUcmP14mqPEXMrtx3",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hAbYqnqe7Q4f15zHOERsZg",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hAfYKuvOdsEVkLxAQB30QS",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hAiYyHT12fNzlL9GEuFpqM",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hB4BtaDlnNIlhnSAbpe3eq",
+    "state": "UK"
+  },
+  {
+    "carrier_uid": "car_2YQp5hB7lTj3EKTCLcjTpdzpGgx",
+    "state": "LA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBAkz7PrV93BExbkG5uGWm",
+    "state": "LA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBDc975XFeaxc3VePljdJh",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBGPvQ4V6xdSgzTddcDAkQ",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBJOzCWpCYVrWLfIRMfJ11",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBM8jMZx4zo9POiS7Jm9Nv",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBP5ixnZ1aqfCnMODpL7gK",
+    "state": "PR"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBRts27h4QaZGqErvgYIyz",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBUbZazcqxvjcpURKtgb1J",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBXJoBFUHrAwJmIGxNLldn",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBaBauoQLcBAuidPWhWfLP",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBcuSkpEErtt3k0R1hshhD",
+    "state": "UK"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBhJy5YmTTHSWo0BFT4N1G",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBk9NibFK5276Spyvue8vt",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBmrMjMt6sXVyTmDTjp4YQ",
+    "state": "MD"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBpgCbqdDWP2v9kgXvnnIt",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBsQohoZqHDfOIctEa5Vyd",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBwt1rp6i33QI1KjQL8Nkr",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hBzjyPZNOkgLpb1GMZFYHU",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hC2PkpW20R0zh2pOITgYxt",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hC5NhpDzPPPeGwKlHY6X4q",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hC84yIRkWf8EWDPhEmxR6u",
+    "state": "IN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCBeXbYelWJ4980f70OU92",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCENDetTywE8CZ6W2jS4vp",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCH3hxCVOah9V56LEhagpk",
+    "state": "ME"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCJhKD0rh53SxJeULxSLa8",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCMMW5ijGEzJgAczU1fb5k",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCP0PsXCntgSDINTILwPDk",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCX24QwQ8zcW0Q8XQXKtnS",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCaoOqoytncU0hirD12Eey",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCdd3oTHyWzZTffmCOCj5j",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCgMFNvWlWBQrq53jUKlwS",
+    "state": "OK"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCjKxer0hXxdUBsDbgG9Hs",
+    "state": "OK"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCm4XLTmlujAn7b6Edpi00",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hColDeLCEUEk6iIrT1V41t",
+    "state": "OK"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCrpzzzr96OTYYIfqvvOFv",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCupjhqpu6TiAWNpBwHs5t",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hCxOUIY90td2wExwIziiSK",
+    "state": "MO"
+  },
+  {
+    "carrier_uid": "car_2YQp5hD0Xt9cXIVZ4XOmOkmnfrH",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hD3Wy9rqSXJK8cpyU7KYuK",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hD67gRO2XeKQNqGR8M1jZ1",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hD8nGzC5tFBf6yJX1qn3I7",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDBvLokL14tkMjJU8xBy88",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDEZ0zM5An5pdQTlG8g3oi",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDHD9IpWxTCAZHzbnb6haQ",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDJqvWu8zex2jJetK8fZRg",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDMX2l8llP1089GLNijvF8",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDPIGB5Dc9QAjkB4KIPs2K",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDRvXoaiPuKqsMTfaBUUiV",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDUb414z6jU0yLjvx04cai",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDXDDjftgfqyO1pGyU7xJD",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDZrejBg7ycsnSpehxYPJA",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDcTAhDfs3uQ7igOb8JjU0",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDfCUylzm4CkEGpni9lVGF",
+    "state": "WA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDhparnRajTepgBzKZBvc8",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDkUSxk8lvcd2BrHIF1dVu",
+    "state": "IN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDn89NMPRLlLQpsV4ZQoSC",
+    "state": "OK"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDpl5xYGWIn3bHLjoPlPBM",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDsOMzliZcgwCp7bkHXWB8",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDv8A5aCZTl6kLjwvwx83x",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hDxnDHGxAf8j7WrR2nuKRT",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5hE0l4yhipzm7Jr9UkkDTdf",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5hE3vwYnO4SX4bhFHYn9Auz",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5hE6dzH3kziD1hKObgmknxP",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5hE9KfFALL8hRbaoiggGwpZ",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEC8o8Ekdhw33ZYWczFJWM",
+    "state": "SC"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEEq57l0eFD3ka1evzSUdD",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEHZoahjWbHVM7oxiYFp8S",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEKrVyNQeVIySRRbpjDOH3",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hENbxlprXvt2T9TJkLBMzg",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEQIpruKpSOVgSEoDK3ghi",
+    "state": "MO"
+  },
+  {
+    "carrier_uid": "car_2YQp5hET6rLoCDb4w4DnND5Yq4M",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEVpqppy5ChQ7pnxmzEcSx",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEYYV9noAVOfdYt2awHYVW",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEbBzJEcqCK5s1UHHMTWbr",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEdti39fw4fkNstQ9mH4gd",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEgZVxpJ2Jh2TOe6urnz4E",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEjLeNDjOw8AoVZRkiY7E9",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEm0C3N6eBm9xR37m1hvYc",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEogWuxcrmETSIDRpgLh59",
+    "state": "WA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hErLb6f89ImynJW5e4p0kk",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEu1kKaP1HWulGKp1EghrC",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hEx0N1lWLWG9g5pxk47Qst",
+    "state": "NV"
+  },
+  {
+    "carrier_uid": "car_2YQp5hF0EqaB6yf8aBfdojcgDbb",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hF2tgRvhvW94i7OiBuXl9s",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hFj3IWqkJNaPMDQCyqNiCU",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hFos98jiwWNT82IjcWzseX",
+    "state": "NM"
+  },
+  {
+    "carrier_uid": "car_2YQp5hFuR09By7yPP20CsMS7diq",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hFxWVctvBFuqG8Uj5cwtHL",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hG2Dx2apzxIrhXHBfxvAdS",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hG5DL7wdZncdE5RjxigYG8",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGBTCyiQV57zgmH74VyVlI",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGEkVemDqNXBks6u95c1gF",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGHWvDAVV8YRG2TuxITEkK",
+    "state": "NH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGKILx1X8z7sAarAhHmtD6",
+    "state": "NH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGNAX2pJbxLWcwPVoRp6N6",
+    "state": "NH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGQA9CYTlfOnG23J3SR2EG",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGSlUIDSJHwDlKDTWZ7axr",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGVMit110kGZLbxT15AV4i",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGYVJaRyYHVLvM31nFY3Pc",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGbB4qDMM2sdQNcir4MiVZ",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGdxH1UBL9gP93NYzVjK2C",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGgf5ltxhYGDOj0SC5wZyj",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGjKjYR3qsyqoU8YOThiwH",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGm1GXbVpNTjosuZb1e2Ll",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGohuADF62xmTmfIu9my7N",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGrMolttklzknZqcivWSU2",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGu5mJcQKM5arItW4jBiNC",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGwnZwO1xA0iSaPoD9WUv9",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5hGzUpE0ikZdxB3qSpZkw60",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hH28yqdS1iYKmL6cMGU9cP",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hH4moBiGm37NiiwgqElRj2",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hH7QWgdV898mKnE0nyPW7y",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHA6ZgbrE5vRIpCHcAwmRU",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHCpNciYAlGc8gR1A8CIUS",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHFVNO5DbPpDUiztLVhfWc",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHI8d4CO4zjgTPSm3lftCj",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHKoBMSeyzgIonMlCMtbwt",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHNS6NnjC48niuJUF4wB6N",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHSK4cYDV0MVjR846Q62rw",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHVSAt3uqDhoYCKPoqNjCa",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHYCgNnN98DiVwTH42ijrr",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHavpiqFPQEPDGYMK33wLb",
+    "state": "KS"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHdbn2X1J4K13SoTSf9H1v",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHgWS9PHjr8MR3I5HHvOIL",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHjE4Xs7Ep24qfiUDQW6TY",
+    "state": "MD"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHm0kdOU70ttAacwg4n8TY",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHofrrC443s9M8p2VtMENP",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHrNcdZwWboOmG04Rr8Gkp",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHu1ZwjFVBDVwHRCzLqBKk",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHwgX16vymPmr1R7MBiTOj",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hHzsG4mAStwT0STdY3B1SM",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hI2glXVJJYG5GDRZAnIxaX",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hI5VBt32cvGbHSYAy3vAk5",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hI8CR5APBD965VBgus18No",
+    "state": "LA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIAqGz6VmfZeHndjLLdave",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIDVMhm4n5arRNMNQ22073",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIG9tVAADg01jxgaz9AjMO",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIInAXe9VmeOWLlUgzRhWV",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hILY3jdADBDKm4TPyc0GBk",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIOG0foNSVXBtbWeXNTDyP",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIQwZg6NgCRX6cAgYelLPO",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hITaX7EXJFrrSPfY9zvMX4",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIWG41Iy0lGeOShsFwarDa",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIYwqQ1um3F2GFWSWOTFMN",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIblLDEtpJGEuG15vRqShq",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIeRNB5m88HAtP6J6fJ218",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIh6f3NEVovboGEvqWSDJP",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIjlemxhdfGIkIkgvigfJo",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hImSUwFHkafaZl2qSmKfDE",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIp8OZZ5cBMuyrzWhmsQYd",
+    "state": "WV"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIrseyjEIUEiQN9UOyEeSE",
+    "state": "CO"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIuZ0ehj0xzjlDP8bERtd3",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hIxVbN3Efd7ox1ctRnZ9Hf",
+    "state": "MO"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJ084HXYiuDQiOBoE8WliW",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJ3FMAuySOwJ25LS6eTI8s",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJ5zu0gMoJT805X4TW82ZR",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJ8ktMAlscV53NQzvqiT5G",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJBQNsxvksKgQ7cfmc1F1r",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJE7spTRsm5UqjTL7Z4FMy",
+    "state": "UT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJIIMalHKfd7R6IWjEbrop",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJL3zBgnwTqO2HiX1vli7h",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJNqjJUtMsJJXJu4jwWyt6",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJQWhbHUv778iytwZ6AVVJ",
+    "state": "AL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJTEpRmhN0c7oQoYteLfD3",
+    "state": "TN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJW4WLFftyzAK0lJfnyv6K",
+    "state": "AL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJYs85YOoEZ8q1ZuvS1rom",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJbXLFpgucdX2u05JamJzM",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJeL5ipwQKnV57dMnVqdte",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJh0pUD4PV7zMEeyCajNno",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJjhZGKjUXwotUGuWH4JKh",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJmNLxqsc3nRlraJI76LZm",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJtBTVpvPipYvHhys1NjpT",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hJwvTQgv2LcSdoEmLvRpil",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hK00iqZhNGkSjKstac9rff",
+    "state": "IN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hK4kaNHvbqww2NxWrjKzyq",
+    "state": "IN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hK7eKlA1aPF2RNrqEJapJH",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKALsz4qu2wAtf7XUk0EVY",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKEDnRU7apcDPPRDwptfuH",
+    "state": "PR"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKHQHYvvHDEn4pt64crH9D",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKK2QCe03Eg8wLX2xQ46rg",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKMn7Tkc99chPkn4HZGds2",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKPLo5s7X4luS1YXLdzMmb",
+    "state": "OR"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKRxNGYsHGhcETf8D2fAzM",
+    "state": "OR"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKWxNwYWrbGcohFmLe0kfu",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKZz5rfzDqC6JLr8tkep6w",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKcb68033YkT8VNWIWiH0R",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKfanSrjctOxNi8mULiFQ8",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKiffVuyNzK7jQVNP5PUPF",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKlsuLYXr7ZoG14ybtSwG7",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKoXgLa8Ij8KOvAkLgDgAI",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKrAMXhajHuh3gnSOgBQyC",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKtlZIESRqt6fyM01rxc1H",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hKwT50OxliyRceo6gvMQgH",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hL0rYaf9ZWDYEQJq7XSE5B",
+    "state": "AZ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hL3ZMyJgmOkcX9DwwvaRfq",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hL68hk80FBrjErMT18dlTO",
+    "state": "IN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hL8ho04aARSEtAgLcyfoSp",
+    "state": "MO"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLBHQeVyoXmnsKufAPU2My",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLDo1L5R7SjASNGrPoak7n",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLGTZ7IFwPLCqjK8p91LiS",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLJ5TF2HmDtMzX0yxGc2gN",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLLckiwPUQI0tAdKR4y1eE",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLP35ryre8zx6NglYV5fWT",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLRhhDiWXPnyBfpukWhaPz",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLUIY3ZmDj8OQTYbXCe7rt",
+    "state": "WA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLWw68pwGJEr7GUI0uizNV",
+    "state": "MO"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLZekhPvqFaX8730tA3XGi",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLcJU9uLh4oEfWI20afdsU",
+    "state": "MO"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLeyyMBuX9jggODuyvk9d9",
+    "state": "MO"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLiOnvOp7jScmegxrCXfFc",
+    "state": "IN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLl6IbtdsK2rYvcZCP4U2a",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLnkOXzLSi89um3ZtDxisa",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLqVutispwbYPb9s2KC88A",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLtBo5iLfWnyMTvGVI0XOi",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLvs9oMBUfzSuhxEOD4IRv",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hLyWezfoIlYxKwgez7K6Ss",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hM19mcuS2uBgO4gm2GmpqZ",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hM3mBv0FOOuLvyirBGMMqX",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hM6Tfe1y5899fOUNm7tc2n",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hM99WQdlCe7SX9A6YFRVIH",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMBoFIHkpSQsSgEazaCw6c",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMEPNhP2nTxZQR4lDpdUiF",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMHLOVasKfXD6IHYdBCK8N",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMJtyCLXy6KfG1QnpWcjWN",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMMRvoHjHEmI99KTbZ5lgr",
+    "state": "SC"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMP6KpAmw7Wky6Xj3LRuy0",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMRfXcKI9gmx2DOlqfHF50",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMUGNwSUfmnhg7xUbM5jvi",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMWpwGTxw8Suqjjft1N6Qc",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMZwQYYabuyAAwhuj4hsVU",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMcYYd3C5CLfIIE4krMunb",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMfIPvOxZ3nB2wJNVl4zCw",
+    "state": "AR"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMhzM3RuEBLIkVD6opR4uE",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMke3QgiIKB04A8dCohilX",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMoUtbHG2TuD8UfSBRjhuK",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMrHy1WYQXQW1qzbWhIJ0J",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMu2C5rzgwLpTa2AhFrpIl",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMwh8WXm22qR9QN8Rmxz8R",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hMzLmWz361Mi73H3igIM6V",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hN21OBs7Q0gtflSBq25GeV",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hN4gOsw6aYUJNTdDE7qYQS",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hN7Q7a8gUWY9BwzMitQgpN",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNA3ccFS48xpZ2Gu054Wji",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNCxNL1vxT5XAHZUNde9eR",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNFhGLYqQ5mTrjHKyGDY2e",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNILDekYtxVu9SZXjASVBs",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNKz502v0uLb3w5agc26Gu",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNNeeHQwyP2KUEbXxCezpK",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNQQWtS6kHBA7ES10t7BL9",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNT74pMYYNSTz89QGfAjkY",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNVlpX4QkZxB3YNaVxP34z",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNa10rR9pzBkEg3yzJf4UY",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNclG7upiR3RomdmxCHIXg",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNfU2TPzB8x5ZeKSSxQxrQ",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNiGw9wWiktBwcKE8bJ7ct",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNkyvbLLRClH8vA4g39tVq",
+    "state": "NH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNnc42r9gjxrU2qh8S6ROv",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNqHp1EIcezs0kO7bGIxur",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNt0Cft7wxcMyOYaj77JJy",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNveA1RPWesYkAuakq4cDQ",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hNyO0lsRcLPG88SkGuybw5",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hO15S9ZVC4UrRjmbuXaPNM",
+    "state": "KS"
+  },
+  {
+    "carrier_uid": "car_2YQp5hO3lufOtUfbwC4N7j0HKYX",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hO6SMm0gQSgurdBhuiRDj4",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hO96eUcAMrI8G2bQF1laIX",
+    "state": "DC"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOBkAT81dS8IQ9V32KpzyQ",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOESnZqhF4x5OH1aMkCNTX",
+    "state": "NE"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOHAhrPQv2ZgqyvRw3tYsq",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOJpQefXBwu9FYvx72zhxv",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOMVlJfCMYhYmKHBAsXMRB",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOP8xrC4sVyE8cd0OI0ehH",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hORmvffnFRVaiBUcYDBjea",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOUXaicQIPJhKsvydskMS7",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOXDK5InxzzIWMXzDAZ6lV",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOZs5ibbEHTWVUNYA9zlht",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOcWI60KINawLPvMb2YtnI",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOfDTytMtnKe8TnJzOFVu5",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOhtr7ktLtmBJfpBppSehC",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOkdumkxvlxePzzFKibohw",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOnKnZiI2t7SNkckxoBhNS",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOpzfKVvo54pXk94aJ0ZOn",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOsh6OR5x2KST0dK5WHjPZ",
+    "state": "CO"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOvLaIfN4y6SOHSqMljekm",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hOyKFNL2XQEhBCOcastIx3",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hP0tW2mZfw1Tff0JpLqWLQ",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hP4MShGZNPiEY5ZAAuxwaq",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hP77CiGqfyli0Fwdh9SBZA",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hP9p06RlQLqZQd7D5WQWQb",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPCVxO7bRMWPWhiV4834je",
+    "state": "VA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPFCPLtaxivXFYtHuzdTYn",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPI2RiGVAMkABl9tSbUxuc",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPKjCQEesH7Cz2ByORPNxq",
+    "state": "OK"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPOjsHIotjBvn1rODu7wAz",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPRchVSsMywq7RAzr6ulgG",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPUJoNXe2Cs6I4uB4xZesv",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPWzFsQVvrg8twPgxUXZob",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPZntTAU1awdB6ZnuJog2t",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPcW8KXKVkg7Vz9Z0054T9",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPfAMeo8wuPWYReax9Td3b",
+    "state": "VT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPhqF2xxoT9uczrXDe38dU",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPkW4i1uQ5lanMropbMPXP",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPn9jAyDuRq8TOAIvy35bc",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPpowijGkTLqErYbkHJkng",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPsbKUbvmYbroNkbA5ZDJn",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPvHJhashUyoX0RwbvJdJo",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hPxwibzXkCFOlpmYm6iCRE",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQ0dGAlipacyJbwAk6OXWJ",
+    "state": "MN"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQ3Ka2wwIG5rhVXoFBA3mH",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQ77G4rv6GwdguFbYpuTYQ",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQ9y3vNIM4wOEryFPi6SRS",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQCfuo3NlKSpuV7LwvUTg6",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQFMJqaCa44FJ8lXaDBuVf",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQHzvdoiqtwKiIwoDPmhCv",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQKhGi6qDKO9MEO4uc7ybv",
+    "state": "TX"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQNObCvshFX0PeWaOshBtv",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQQD9IEevXKcBHgdz3WBuh",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQSrpNG7W0aMsZWSsQ7iIC",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQVWUNPdvgeW7s8h6RQTC3",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQYCoDftxjl8o1gYh9dx9p",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQarcTB18icmAwRLY538tQ",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQdW32c1kea9Se5co33U1s",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQgHWLBp5UoJiQL6bRGkrg",
+    "state": "MO"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQiyqXI6zkMzlpxHd3UWLA",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQlc9do6YWVQHJ8ZheYkmS",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQoIWmiFaZneyTUqwo0wKa",
+    "state": "MD"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQqxczBo7tUjb1NJnv0Jom",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQu1N4jcMFHYcKXA7sNiQ3",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQwwP8QM9tg5ooT3djrIh6",
+    "state": "GA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hQzcPh6TUiBMIeq3ZUVk79",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hR2I6zuUThtnaIfclgg7Vw",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hR4wzYIstcyoAs4wrTalUt",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hR7cdjAHznSduADz4XrX4S",
+    "state": "IA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRAGg6wEMZKeKfbTu3r61Q",
+    "state": "NY"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRDxxSXHz3JEXFAOQVTtyG",
+    "state": "MA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRHBAPwq3th5jTleDUQP5u",
+    "state": "WI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRJvFKbEAfjtku1deQZHDH",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRMZf6SDLOfxUstUGGxLLo",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRQYAJ85fiqzMfjsWoGQY5",
+    "state": "SD"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRVw7jnG8WsA77Y1t9krEE",
+    "state": "NJ"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRYgqyd4A6LFp5WGJdsQZ4",
+    "state": "OH"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRbHqCIjQiikxWttz8VS4m",
+    "state": "MD"
+  },
+  {
+    "carrier_uid": "car_2YQp5hReUju6aYE46DxSpZ7Il1C",
+    "state": "KS"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRhBKyaAt6M1OClG8svEMW",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRjs661dohdQXLQqpWOHCo",
+    "state": "MI"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRmVNa9DAyDwdSoRnGVadI",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRpANibZOvIADf43bGTvLF",
+    "state": "NC"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRsA0nVT1ck1YzclS0wROQ",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRuoyZnoKAsgIrSgQN0EYL",
+    "state": "PA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hRxTOdEmWB8ktZ6v3WvQ5H",
+    "state": "CT"
+  },
+  {
+    "carrier_uid": "car_2YQp5hS01c6NllRYp8HSkLbvnGn",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hS2ah9IlQkuNuzbbxTlxGx",
+    "state": "CA"
+  },
+  {
+    "carrier_uid": "car_2YQp5hS5AmF16mmpP6LfOm6wiQr",
+    "state": "FL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hS8JaPgLi955X4Du4ZWU0H",
+    "state": "IL"
+  },
+  {
+    "carrier_uid": "car_2YQp5hSBSjaM3LeLIjIkaQxWT1b",
+    "state": "IL"
+  }
+]
