@@ -1,4 +1,8 @@
-FROM python:3.12-slim
+#FROM python:3.12-slim
+FROM 407400100803.dkr.ecr.us-east-1.amazonaws.com/sharedsvc-phoenix-api-base-image-ecr:latest 
+
+# BUILD_ENV: build-time argument that can be overridden during `docker build`
+ARG BUILD_ENV=prod
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -6,31 +10,21 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_DEFAULT_TIMEOUT=100\
     PYTHONPATH=/app \
-    PYTHONWARNINGS="ignore"
-
-# Install system dependencies for python packages
-RUN apt-get update && \
-    apt-get install -y gcc pkg-config libmariadb-dev-compat libmariadb-dev locales && \
-    apt-get clean
-
-# Set the locale
-RUN sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen && \
-    locale-gen
-ENV LANG en_US.UTF-8  
-ENV LANGUAGE en_US:en  
-ENV LC_ALL en_US.UTF-8
+    PYTHONWARNINGS="ignore" \
+    ENVIRONMENT=$BUILD_ENV  
+    # Default environment, can be overridden by docker build --build-arg ENVIRONMENT=dev to skip DB migrations in non-prod
 
 WORKDIR /app
-
-COPY requirements.txt .
-
-RUN echo "[INFO] Installing Python dependencies..." \
-    && pip install --no-cache-dir -r requirements.txt \
-    && echo "[INFO] Python dependencies installed."
 
 COPY . .
 
 EXPOSE 80
 
-CMD echo "[INFO] Starting the uvicorn server..." \
-    && uvicorn main:app --host 0.0.0.0 --port 80 --log-level info --access-log
+CMD if [ "$ENVIRONMENT" = "dev" ]; then \
+        echo "[INFO] Skipping DB migrations in development environment..."; \
+    else \
+        echo "[INFO] Running DB migrations..."; \
+        alembic upgrade head; \
+    fi \
+    && echo "[INFO] Starting the uvicorn server..." \
+    && uvicorn main:app --host 0.0.0.0 --port 80
