@@ -217,6 +217,7 @@ class PaymentService:
             payment_data = {
                 "application_id": self.application["id"],
                 "quote_uid": self.application["quotes"][0]["uid"],
+                "token_id": token_id,
                 "payment_type": self.payment.payment_type,
                 "schedule_id": schedule_id,
                 "transaction_id": transaction_id,
