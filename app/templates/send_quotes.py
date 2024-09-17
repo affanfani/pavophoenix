@@ -38,3 +38,24 @@ body_data = """
 </div>
 </div>
 """
+
+body_data_agent = """
+<div style="padding:20px; background-color: #f8f8f8; max-width: 500px;">
+<p>Hi,</p>
+<p>Please select the premium finance option for your insured, {insured_name}, or mail him to choose the option {insured_email} </p>
+{email_content}
+<p>All quotes subject to review<p/>
+<div style="display: flex; align-items: center;">
+  <img src="https://prod-pavo-email-assets-bucket.s3.amazonaws.com/pavo_logo_full_drop_shadow.png" alt="Pavo Logo" style="width: 80px; margin-right: 10px;" />
+  <div>
+    <p>Thank you,</p>
+    <p>Pavo Insurance Solutions</p>
+    <hr />
+    <div style="display: flex; align-items: center;">
+    <img src="https://prod-pavo-email-assets-bucket.s3.amazonaws.com/mail2x.png" alt="Email Icon"  style="width:20px; height:16px; margin-right: 10px; align-self: center;" />
+    <p style="margin: 0; align-self: center;"> hello@pavoinsure.com</p>
+    </div>
+  </div>
+</div>
+</div>
+"""

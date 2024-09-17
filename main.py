@@ -5,7 +5,8 @@ from app.api.api import router_v1_public, router_v1_secured
 from app.core.middleware.logging import DBLoggerMiddleware
 import logging
 from apscheduler.schedulers.background import BackgroundScheduler
-from app.utils.background_tasks import quotes_criteria_verification_task
+from apscheduler.triggers.cron import CronTrigger
+from app.utils.background_tasks import check_quote_accepted
 import asyncio
 
 logging.basicConfig(level=logging.INFO)
@@ -13,6 +14,9 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI()
 scheduler = BackgroundScheduler()
+
+# Define the cron trigger to run the job at 10:00 AM every day
+cron_trigger = CronTrigger(hour=10, minute=0)
 logger.info("Phoenix API App started")
 
 logger.info("Phoenix API App DB environment variables")
@@ -31,7 +35,7 @@ logger.info("Phoenix API App routers included")
 
 
 # The background scheduler setup
-scheduler.add_job(quotes_criteria_verification_task, 'interval', minutes=1)
+scheduler.add_job(check_quote_accepted, cron_trigger)
 
 @app.on_event("startup")
 async def startup_event():

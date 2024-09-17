@@ -1,9 +1,13 @@
 from functools import wraps
 from app.db.database import session_scope_context
-from app.models import Quote
-from sqlalchemy.orm import aliased
-from sqlalchemy import and_, or_, exists
+from app.models import Quote, ApplicationStatus
 from app.utils.email import EmailQueue
+from app.templates.send_quotes import body_data_agent, finance_option_card
+import locale 
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 def with_session_scope(func):
     """
@@ -25,72 +29,73 @@ def send_mail(recipient, subject, body):
     email_queue = EmailQueue()
     try:
         email_queue.send_message(recipient, subject, body)
-        print("Email successfully sent")
     except Exception as e:
-        print(f"Failed to send email: {e}")
+        logger.error("Failed to send email: %s", e)
 
 
 @with_session_scope
-def quotes_criteria_verification_task(db_session):
+def check_quote_accepted(db_session):
     """
-    Verifies quotes based on criteria and performs actions based on their status.
-    Queries for quotes with specific conditions and processes them accordingly.
+    Checks if any of the quotes are accepted by the agent or not for the specific
+    insured. If not than email is being sent to agent to accept the quote for the
+    insured.
 
     Args:
         db_session (Session): The SQLAlchemy database session.
 
     """
+    try:
+        locale.setlocale(locale.LC_ALL, 'en_US.UTF-8')
+    except locale.Error:
+        locale.setlocale(locale.LC_ALL, 'en_US')
+    
 
-    # Aliasing the Quote table for subqueries
-    QuoteAlias = aliased(Quote)
-
-    # Subquery to find all application_ids with at least one accepted quote
-    subquery_accepted = (
-        db_session.query(Quote.application_id)
-        .filter(Quote.status == 'accepted')
-        .subquery()
-    )
-
-    # Subquery to find all application_ids with at least one selected quote and no accepted quotes
-    subquery_selected_no_accepted = (
-        db_session.query(Quote.application_id)
-        .filter(Quote.status == 'selected')
-        .filter(~exists().where(and_(Quote.application_id == QuoteAlias.application_id, QuoteAlias.status == 'accepted')))
-        .subquery()
-    )
-
+    # Subquery to find application IDs with statuses other than 'created'
+    non_created_ids_subquery = (
+            db_session.query(ApplicationStatus.application_id)
+            .filter(ApplicationStatus.status != 'created')
+            .distinct()
+    ).subquery()
+    
     # Main query
-    quotes = (
-        db_session.query(Quote)
-        .filter(
-            Quote.application_id == 150,
-            or_(
-                exists().where(and_(Quote.application_id == subquery_accepted.c.application_id, Quote.status == 'accepted')),
-                and_(Quote.application_id == subquery_selected_no_accepted.c.application_id, Quote.status == 'selected')
-            )
+    applications_status = (
+        db_session.query(ApplicationStatus)
+        .filter( 
+            ApplicationStatus.application_id.notin_(non_created_ids_subquery)
         )
-    ).\
-    order_by(Quote.application_id).\
-    group_by(Quote.application_id).\
-    all()
-
-
-    for quote in quotes:
-        application = quote.application
-        print(f"Quote UID: {quote.quote_uid}")
-        print(f"Application ID: {application.id}")
-        if quote.status == "accepted":
-            insured = application.insured
-            insured_contact = insured.contact
-            print("runnning code for the accepted part")
-            print(f"Insured Contact Email: {insured_contact.email}")
-            # send_mail(insured_contact.email, "Down Payment Due", "Your Quote has successfully be selected please pay your down payment for further processing.")
-        else:
-            provider = quote.provider
-            agency = application.agency
-            agency_contact = agency.contact
-            print("Running code for selected quotes")
-            print(f"The provider nameis: {provider.name}")
-            print(f"The agency contact email is: {agency_contact.email}")
-
-         
+        .all()
+    )
+    
+    for application_status in applications_status:
+        quotes = (
+            db_session.query(Quote)
+            .filter(
+                Quote.application_id == application_status.application_id
+            )
+            .all()
+        )
+        
+        if not quotes:
+            logger.info("No quotes found for application ID %s", application_status.application_id)
+            continue
+        finance_options_content = ""
+        for quote in quotes:
+            due_at_signing = locale.currency(quote.due_at_signing, grouping=True)
+            payment_amount = locale.currency(quote.payment_amount, grouping=True)
+            card_data = finance_option_card.format(
+                provider_image="https://prod-pavo-email-assets-bucket.s3.amazonaws.com/"+quote.provider.short_name+".png",
+                provider_name=quote.provider.name,
+                due_at_signing=due_at_signing,
+                payment_amount=payment_amount,
+                number_of_payments=quote.number_of_payments,
+            )
+            finance_options_content += card_data
+        
+        # Sending emails to agents
+        email_content = body_data_agent.format(
+            email_content=finance_options_content, 
+            insured_name=application_status.application.insured.name,
+            insured_email=application_status.application.agency.contact.email
+        )
+        subject = "Select Premium Finance Options for your insured"
+        send_mail(application_status.application.agency.contact.email, subject, email_content)
