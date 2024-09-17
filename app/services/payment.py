@@ -79,8 +79,8 @@ class PaymentService:
             down_payment_overdue = False
             due_date = first_payment_due.strftime("%m/%d/%Y")
             number_of_payments = self.application["quotes"][0]["quoteTerms"]['numberOfPayments']
-
-            if self.application['status'] == "quoteAccepted" and today <= first_payment_due:
+            amount = 0
+            if self.application['status'] == "quoteAccepted" and first_payment_due <= today:
                 amount = down_payment + monthly_payment
                 down_payment_overdue = True
 
@@ -227,7 +227,7 @@ class PaymentService:
             }
             
             # In this scenario we will be taking Down Payment + 1st monthly installment
-            if self.application['status'] == "quoteAccepted" and today <= first_payment_due:
+            if self.application['status'] == "quoteAccepted" and first_payment_due <= today:
                 # Creating Payment history for down Payment 
                 payment_data["payment_amount"] = self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]
                 new_payment = ApplicationPayment(**payment_data)
