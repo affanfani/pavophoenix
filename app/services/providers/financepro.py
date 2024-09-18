@@ -5,12 +5,9 @@ import aiohttp
 import requests
 import time
 
-from concurrent.futures import ThreadPoolExecutor
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Any, Optional
-from zeep import Client, xsd
-from zeep.exceptions import ValidationError
 from lxml import etree
 from lxml.etree import QName
 
@@ -18,7 +15,6 @@ from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
 from app.schemas.finance_application import FinanceApplicationDTO
 from app.schemas.provider.financepro import (
     AuthHeaderDTO, 
-    LoginDTO,
     QuoteDTO,
     PolicyDTO,
     ArrayOfPolicyDTO,
@@ -153,21 +149,31 @@ class FinanceProService(ProviderContract):
             }
         }
 
+        quote_data['quote_url'] = await self.get_quote_agreement_url(self.quote_id)
+
+        return quote_data
+    
+    async def get_quote_agreement_url(self, quote_id: str) -> str:
+        print(f"Get Quote Agreement URL for {self.provider.short_name}")
         # get the Finance Agreement URL
         headers = {
             "Content-Type": "text/xml; charset=utf-8",
         }
+
+        if self.quote_id is None:
+            self.quote_id = quote_id
+
         agreement_url_body_data = await self.generate_body_data(method='GetQuoteAgreementURL')
-        #agreement_response = requests.post(self.url, data=agreement_url_body_data, headers=headers)
-        async with session.post(self.url, data=agreement_url_body_data, headers=headers) as agreement_response:
-            if agreement_response.status == 200:
-                agreement_response_text = await agreement_response.text()
-                xml_response_bytes = agreement_response_text.encode('utf-8')
-                agreement_root = etree.fromstring(xml_response_bytes)
+        async with aiohttp.ClientSession() as session:
+            async with session.post(self.url, data=agreement_url_body_data, headers=headers) as agreement_response:
+                if agreement_response.status == 200:
+                    agreement_response_text = await agreement_response.text()
+                    xml_response_bytes = agreement_response_text.encode('utf-8')
+                    agreement_root = etree.fromstring(xml_response_bytes)
 
-                quote_data['quote_url'] = agreement_root.xpath('//ns:GetQuoteAgreementURLResult/text()', namespaces=self.namespaces)[0]
-
-        return quote_data
+                    return agreement_root.xpath('//ns:GetQuoteAgreementURLResult/text()', namespaces=self.namespaces)[0]
+        
+        return None
     
     async def generate_body_data(self, method: str = 'SubmitQuote'):
         print(f"Generate Body Data for {self.provider.short_name}")

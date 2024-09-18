@@ -4,13 +4,14 @@ import aiohttp
 import requests
 import time
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
+from app.models.carrier import Carrier
+from app.models.address import Address
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
 from app.schemas.finance_application import FinanceApplicationDTO
 from app.schemas.provider.easy2quote import (
     AuthHeaderDTO, 
-    LoginDTO,
     QuoteDTO,
     PolicyDTO,
     QuoteIDDTO
@@ -21,6 +22,7 @@ from app.models.provider.provider_line_of_business import ProviderLineOfBusiness
 from app.models.provider.provider_carrier import ProviderCarrier
 
 from app.services.providers.provider_contract import ProviderContract
+from app.services.providers.financepro import FinanceProService
 
 from app.utils.constants import Constants
 from app.utils.exceptions import InternalException
@@ -28,13 +30,6 @@ from app.utils.slack import Slack
 from app.utils.json import custom_serializer
 
 class Easy2QuoteService(ProviderContract):
-
-    namespaces = {
-        'soap': 'http://www.w3.org/2003/05/soap-envelope',
-        'xsi': 'http://www.w3.org/2001/XMLSchema-instance',
-        'xsd': 'http://www.w3.org/2001/XMLSchema',
-        'ns': 'http://www.financepro.com/financepro/WebServices/'
-    }
 
     slack_util = Slack()
     
@@ -55,18 +50,31 @@ class Easy2QuoteService(ProviderContract):
         print(f"Quote Request Body Data for {self.provider.short_name}: {quote_request_body_data}")
         
         headers = {
-            "Content-Type": "text/xml; charset=utf-8",
+            "Content-Type": "application/json",
+            "X-API-KEY": os.environ.get("PROVIDERS_CAPITAL_X_API_KEY")
         }
+
+        print(f"URL for {self.provider.short_name}: {self.url}")
+        print(f"Headers for {self.provider.short_name}: {headers}")
+
+        url = self.url+"/quotes/submit"
+        print(f"URL for {self.provider.short_name}: {url}")
 
         try:
             async with aiohttp.ClientSession() as session:
-                async with session.post(self.url, data=quote_request_body_data, headers=headers) as response:
+                async with session.post(url=url, data=quote_request_body_data, headers=headers) as response:
                     print(f"Response status provider {self.provider.short_name}: {response.status}")
                     if response.status == 200:
                         response_text = await response.text()
-                        quote_data = await self.process_quote_response(response_text, session)   
-                        print(f"Quote Data for {self.provider.short_name}: {quote_data}")        
-                        return FAQuoteDTO(**quote_data)
+                        # check if response_text has Body as key
+                        if "Body" in response_text:
+                            response_data = json.loads(response_text)
+                            quote_data = await self.process_quote_response(response_data["Body"]["SubmitQuoteResponse"]["SubmitQuoteResult"], session)   
+                            return FAQuoteDTO(**quote_data)
+                        else:
+                            slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
+                            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                            return None
                     else:
                         response_text = await response.text()
                         slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
@@ -110,52 +118,41 @@ class Easy2QuoteService(ProviderContract):
 
     
     async def process_quote_response(self, response, session):
-        # Convert the string to bytes
-        xml_response_bytes = response.encode('utf-8')
-
-        # Parse the XML response
-        root = etree.fromstring(xml_response_bytes)
-
+        print(f"Start Extract Data")
         # Extract data
-        self.quote_id = root.xpath('//ns:QuoteID/text()', namespaces=self.namespaces)[0]
+        self.quote_id = response["QuoteID"]
                     
-        quote = root.xpath('//ns:Quote', namespaces=self.namespaces)[0]
+        quote = response["Quote"]
         quote_terms = {
-            'due_at_signing': quote.xpath('ns:DownPayment/text()', namespaces=self.namespaces)[0],
-            'amount_financed': quote.xpath('ns:AmountFinanced/text()', namespaces=self.namespaces)[0],
-            'number_of_payments': quote.xpath('ns:NumberOfPayments/text()', namespaces=self.namespaces)[0],
-            'payment_amount': quote.xpath('ns:PaymentAmount/text()', namespaces=self.namespaces)[0],
-            'first_payment_due': quote.xpath('ns:FirstPaymentDue/text()', namespaces=self.namespaces)[0],
-            'effective_apr': quote.xpath('ns:EffectiveAPR/text()', namespaces=self.namespaces)[0],
-            'interest_rate': quote.xpath('ns:InterestRate/text()', namespaces=self.namespaces)[0],
-            'finance_charge': quote.xpath('ns:FinanceCharge/text()', namespaces=self.namespaces)[0],
+            'due_at_signing': quote["DownPayment"],
+            'amount_financed': quote["AmountFinanced"],
+            'number_of_payments': quote["NumberOfPayments"],
+            'payment_amount': quote["PaymentAmount"],
+            'first_payment_due': quote["FirstPaymentDue"],
+            'effective_apr': quote["EffectiveAPR"],
+            'interest_rate': quote["InterestRate"],
+            'finance_charge': quote["FinanceCharge"],
         }
 
         quote_data = {
             'provider_uid': self.provider.provider_uid,
             'accepted': True,
-            'quote_number': quote.xpath('ns:QuoteNumber/text()', namespaces=self.namespaces)[0],
-            'quote_id': self.quote_id,
+            'quote_number': quote["QuoteNumber"],
+            'quote_id': str(self.quote_id),
             'quote_terms': quote_terms,
             'external_identifiers': {
-                'importId': root.xpath('//ns:ImportID/text()', namespaces=self.namespaces)[0],
-                'QuoteNumber': quote.xpath('ns:QuoteNumber/text()', namespaces=self.namespaces)[0],
+                'importId': response["ImportID"],
+                'QuoteNumber': quote["QuoteNumber"],
             }
         }
 
-        # get the Finance Agreement URL
-        headers = {
-            "Content-Type": "text/xml; charset=utf-8",
-        }
-        agreement_url_body_data = await self.generate_body_data(method='GetQuoteAgreementURL')
-        #agreement_response = requests.post(self.url, data=agreement_url_body_data, headers=headers)
-        async with session.post(self.url, data=agreement_url_body_data, headers=headers) as agreement_response:
-            if agreement_response.status == 200:
-                agreement_response_text = await agreement_response.text()
-                xml_response_bytes = agreement_response_text.encode('utf-8')
-                agreement_root = etree.fromstring(xml_response_bytes)
+        print(f"Start pulling Finance Agreement")
 
-                quote_data['quote_url'] = agreement_root.xpath('//ns:GetQuoteAgreementURLResult/text()', namespaces=self.namespaces)[0]
+        # get the Finance Agreement URL
+        finance_pro_service = FinanceProService(self.db, self.provider)
+        quote_data['quote_url'] = await finance_pro_service.get_quote_agreement_url(self.quote_id)
+
+        print(f"Quote Data: {quote_data}")
 
         return quote_data
     
@@ -264,21 +261,44 @@ class Easy2QuoteService(ProviderContract):
             else:
                 coverage_name = coverage.name
 
-            carrier = self.db.query(ProviderCarrier).filter(
+            carrier = (
+                self.db.query(Carrier).filter(
+                    Carrier.carrier_uid == policy.carrier.uid
+                ).join(
+                    Address, Carrier.address_uid == Address.address_uid
+                ).options(
+                    joinedload(Carrier.address)
+                ).first()
+            )
+            
+            provider_carrier = self.db.query(ProviderCarrier).filter(
                 ProviderCarrier.carrier_uid == policy.carrier.uid,
                 ProviderCarrier.provider_uid == self.provider.provider_uid
             ).first()
 
-            if not carrier:
+            if not provider_carrier:
                 slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Carrier UID {policy.carrier.uid}"
                 self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                 insurance_company = {
                     'Name': policy.carrier.name,
                 }
+
+                if policy.carrier.address:
+                    insurance_company['Address1'] = carrier.address.address1
+                    insurance_company['City'] = carrier.address.city
+                    insurance_company['State'] = carrier.address.state
+                    insurance_company['Zip'] = carrier.address.zip
+
             else:
                 insurance_company = {
-                    'SearchCode': carrier.reference,
+                    'SearchCode': provider_carrier.reference,
+                    'Name': policy.carrier.name
                 }
+                if carrier.address:
+                    insurance_company['Address1'] = carrier.address.address1
+                    insurance_company['City'] = carrier.address.city
+                    insurance_company['State'] = carrier.address.state
+                    insurance_company['Zip'] = carrier.address.zip
             
             policy_data = {
                 'ReferenceNumber': policy.uid,
