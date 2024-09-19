@@ -252,6 +252,7 @@ class ApplicationService:
         if application.uid is None:
             application_uid = generate_uid("app")
             agency_uid = self.application.agency_uid
+            broker_email = self.application.broker_email
             version_id = 1
         else:
             application_uid = application.uid
@@ -266,6 +267,7 @@ class ApplicationService:
             )
             version_id = previous_application.version_id + 1
             agency_uid = previous_application.agency_uid
+            broker_email = previous_application.broker_email
         
         application_attributes = {
             "application_uid": application_uid,
@@ -273,6 +275,7 @@ class ApplicationService:
             "application_type": self.application.type,
             "partner_uid": self.application.partner_uid,
             "agency_uid": agency_uid,
+            "broker_email": broker_email,
             "insured_uid": insured_uid,
             "abandoned": False,
             "broker_signature_email": self.application.broker_signature_email,

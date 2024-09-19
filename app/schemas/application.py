@@ -19,6 +19,7 @@ class ApplicationRequestDTO(BaseDTO):
     uid: Optional[str] = None
     partner_uid: str
     agency_uid: str
+    broker_email: Optional[str] = None
     type: Optional[Literal["Commercial", "Personal"]] = "Commercial"
     is_endorsement: Optional[bool] = None
     is_cancellation: Optional[bool] = None
