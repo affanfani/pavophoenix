@@ -25,7 +25,7 @@ class IntermediaryService:
         query = select(Intermediary)  # Async select
         query = query.order_by(
             case(
-                (Intermediary.name == "None", 0), 
+                (Intermediary.name == "Direct Appointment - No Wholesaler/GA", 0), 
                 (Intermediary.name == "Not Found", 1),
                 else_=2
             ),
