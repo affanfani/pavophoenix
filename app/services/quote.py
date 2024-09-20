@@ -128,6 +128,8 @@ class QuoteService:
 
         for quote in quotes:
             print(f"{time.time()} Quote: {quote}")
+
+        quotes = self.remove_quotes_without_fa(quotes)
         
         return self.reduce_nbr_of_quotes(quotes, 3)
 
@@ -285,6 +287,16 @@ class QuoteService:
         application_service = ApplicationService(self.db)
         await application_service.update_status(quote.application_id, application_status)
 
+    def remove_quotes_without_fa(self, quotes):
+        # remove quotes where the url is not a valid url
+        valid_quotes = []
+        for quote in quotes:
+            # check if quote_url starts with http or https
+            if quote.agreements.unsigned and (quote.agreements.unsigned.url.startswith("http://") or quote.agreements.unsigned.url.startswith("https://")):
+                valid_quotes.append(quote)
+
+        return valid_quotes
+    
     def reduce_nbr_of_quotes(self, quotes, max_quotes):
         print(f"{time.time()} Number of Quotes: {len(quotes)}")
         print(f"{time.time()} Max Quotes: {max_quotes}")
