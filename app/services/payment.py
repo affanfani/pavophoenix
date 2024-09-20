@@ -46,13 +46,18 @@ class PaymentService:
 
             payment_history = (
                 self.db.query(ApplicationPayment)
-                .filter(ApplicationPayment.application_id == self.application["id"])
+                .filter(
+                    ApplicationPayment.application_id == self.application["id"],
+                        )
                 .order_by(ApplicationPayment.created_at.asc())
                 
             )
             monthly_payment_count = (
                 payment_history
-                .filter(ApplicationPayment.payment_type != "down_payment")
+                .filter(
+                    ApplicationPayment.payment_type != "down_payment", 
+                    ApplicationPayment.payment_type!="recurring_scheduled"
+                    )
                 .count()
             )
             agency_details = {
@@ -123,7 +128,7 @@ class PaymentService:
                 "set_payments_completed": False,
                 "financing_details": financing_details,
                 "payment_details": payment_details,
-                "payment_histories": payment_history.all(),
+                "payment_histories": payment_history.filter(ApplicationPayment.payment_type!="recurring_scheduled").all(),
                 "agency": agency_details,
             }
         else:
