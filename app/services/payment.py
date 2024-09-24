@@ -102,7 +102,6 @@ class PaymentService:
             
             if custom_amount > 0:
                 amount = custom_amount
-                print(amount)
         
             if monthly_payment_count < number_of_payments and monthly_payment_count != 0:
                 due_date = first_payment_due + relativedelta(months=monthly_payment_count)
@@ -221,49 +220,49 @@ class PaymentService:
             transaction_id = None
             
             # Checking payment type and according to that sending payments to epay            
-            if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
-                total_amount = amount + Decimal(fee)
+            # if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
+            #     total_amount = amount + Decimal(fee)
             
-                body_data = {
-                    "payer": self.application["insured"]["contact"]["name"],
-                    "amount": float(total_amount),
-                    "payerFee": fee,
-                    "emailAddress": self.application["insured"]["contact"]["email"],
-                    "tokenId": token_id,
-                    "sendReceipt": True,
-                    "attributeValues": {
-                        "quoteNumber": self.application["quotes"][0]["quoteNumber"]
-                    }
-                }
+            #     body_data = {
+            #         "payer": self.application["insured"]["contact"]["name"],
+            #         "amount": float(total_amount),
+            #         "payerFee": fee,
+            #         "emailAddress": self.application["insured"]["contact"]["email"],
+            #         "tokenId": token_id,
+            #         "sendReceipt": True,
+            #         "attributeValues": {
+            #             "quoteNumber": self.application["quotes"][0]["quoteNumber"]
+            #         }
+            #     }
 
-                if payment.notes:
-                    body_data["comments"] = payment.notes
+            #     if payment.notes:
+            #         body_data["comments"] = payment.notes
 
-                response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
-                transaction_id = response.headers["Location"].split("/")[-1]
+            #     response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
+            #     transaction_id = response.headers["Location"].split("/")[-1]
 
-            elif self.payment.payment_type == "recurring_scheduled":
-                body_data = {
-                    "emailAddress": self.application["insured"]["contact"]["email"],
-                    "publicTokenId": token_id,
-                    "attributeValues": {
-                        "paymentType": "installment",
-                        "accountNumber": self.application["quotes"][0]["accountNumber"],
-                        "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
-                    }
-                }
-                response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
-                # Getting the schedule_id 
-                schedule_id = response.headers.get("Location").split('/')[-1]
+            # elif self.payment.payment_type == "recurring_scheduled":
+            #     body_data = {
+            #         "emailAddress": self.application["insured"]["contact"]["email"],
+            #         "publicTokenId": token_id,
+            #         "attributeValues": {
+            #             "paymentType": "installment",
+            #             "accountNumber": self.application["quotes"][0]["accountNumber"],
+            #             "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
+            #         }
+            #     }
+            #     response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
+            #     # Getting the schedule_id 
+            #     schedule_id = response.headers.get("Location").split('/')[-1]
             
-            payment_type = self.payment.payment_type.replace("_", " ").title()
+            # payment_type = self.payment.payment_type.replace("_", " ").title()
 
-            if response.status_code != 201:
-                raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
+            # if response.status_code != 201:
+            #     raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
             
-            slack_util = Slack()
-            slack_message = f"{payment_type} received for Quote: {self.application["quotes"][0]["uid"]} ({self.application["insured"]["contact"]["name"]})"
-            slack_util.send_message(slack_message, "#portal-accepted-quotes")
+            # slack_util = Slack()
+            # slack_message = f"{payment_type} received for Quote: {self.application["quotes"][0]["uid"]} ({self.application["insured"]["contact"]["name"]})"
+            # slack_util.send_message(slack_message, "#portal-accepted-quotes")
             
             
             payment_data = {
