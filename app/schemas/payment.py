@@ -1,3 +1,4 @@
+import decimal
 from typing import Optional
 
 from pydantic import Field
@@ -24,6 +25,7 @@ class PaymentRequestDTO(BaseDTO):
     application_uid: str
     payment_type: str
     payment_method: str
+    payment_amount: Optional[decimal.Decimal] = None
     credit_card: Optional[CreditCardDTO] = None
     bank_account: Optional[BankAccountDTO] = None
     notes: Optional[str] = None
