@@ -61,7 +61,7 @@ class PaymentService:
                 .count()
             )
             agency_details = {
-                "name": agency.contact.name,
+                "name": agency.name,
                 "email": agency.contact.email,
                 "address1": agency.business_address.address1,
                 "city": agency.business_address.city,
