@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Response, status 
+from fastapi import APIRouter, Depends, Response, status, Query
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
@@ -26,10 +26,11 @@ async def create_payment(
 async def get_payment_information(
     application_uid: str,
     db: Session = Depends(session_scope),
+    custom_amount: float = Query(0),
     _=Depends(require_scopes(["get:paymnet", "*:api"]))
 ):
     paymentService = PaymentService(db, application_uid)
 
-    response = await paymentService.get_payment_information()
+    response = await paymentService.get_payment_information(custom_amount)
 
     return response
