@@ -312,11 +312,11 @@ class PaymentService:
             # In this scenario we will be taking Custom Payment
             down_payment = self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]
             monthly_payment = self.application["quotes"][0]["quoteTerms"]["paymentAmount"]
-            if partial_payment and custom_amount:
-                if partial_payment.payment_type == "down_payment" and down_payment > partial_payment.payment_amount:    
-                    down_payment = down_payment - partial_payment.payment_amount 
-                elif partial_payment.payment_type == "monthly_payment" and monthly_payment > partial_payment.payment_amount:
-                    monthly_payment = monthly_payment - partial_payment.payment_amount 
+            #if partial_payment and custom_amount:
+            #    if partial_payment.payment_type == "down_payment" and down_payment > partial_payment.payment_amount:    
+            #        down_payment = down_payment - partial_payment.payment_amount 
+            #    elif partial_payment.payment_type == "monthly_payment" and monthly_payment > partial_payment.payment_amount:
+            #        monthly_payment = monthly_payment - partial_payment.payment_amount 
                     
             if custom_amount:
                 if custom_amount >= down_payment_open and self.application['status'] == "quoteAccepted":
