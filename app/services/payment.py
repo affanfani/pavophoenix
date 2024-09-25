@@ -342,8 +342,19 @@ class PaymentService:
                 self.add_new_payment(payment_data)
 
             if self.payment.payment_type == "down_payment":
-                application_service = ApplicationService(self.db)
-                await application_service.update_status(self.application["id"], "pendingApproval")
+                # get the sum of all application payments where type is down_payemnt
+                total_down_payment = (
+                    self.db.query(ApplicationPayment)
+                    .filter(
+                        ApplicationPayment.application_id == self.application["id"],
+                        ApplicationPayment.payment_type == "down_payment"
+                    )
+                    .with_entities(text("SUM(payment_amount)"))
+                    .scalar()
+                )
+                if total_down_payment == self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]:
+                    application_service = ApplicationService(self.db)
+                    await application_service.update_status(self.application["id"], "pendingApproval")
             
             return True
 
