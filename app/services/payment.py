@@ -184,9 +184,11 @@ class PaymentService:
         )
         
         first_payment_due = datetime.strptime(self.application["quotes"][0]["quoteTerms"]["firstPaymentDue"], "%Y-%m-%d").date()
+        monthly_payment = self.application["quotes"][0]["quoteTerms"]["paymentAmount"]
         number_of_monthly_payments_due = self.calculate_months_payment_due(first_payment_due)
+        total_monthly_payments_due = number_of_monthly_payments_due * monthly_payment
         custom_amount = self.payment.custom_amount
-        partial_payment = payment_history.all()[-1] if payment_history.all() else None
+        #partial_payment = payment_history.all()[-1] if payment_history.all() else None
 
         token_response = self.create_token()
         if token_response.status_code != 201:
@@ -198,22 +200,45 @@ class PaymentService:
         validation_response = self.validate_token(token_id)
         if validation_response.status_code == 200:
 
+            if self.application['status'] == "quoteAccepted":
+                # sum all payments with payment type down_payment
+                total_down_payment = (
+                    payment_history
+                    .filter(
+                        ApplicationPayment.payment_type == "down_payment"
+                    )
+                    .with_entities(text("SUM(payment_amount)"))
+                    .scalar()
+                )
+                down_payment_open = down_payment - total_down_payment if total_down_payment else 0
+            elif self.application['status'] in ["activated", "latePayment", "intentToCancel"]:
+                # sum all payments with payment type monthly_payment
+                total_monthly_payment = (
+                    payment_history
+                    .filter(
+                        ApplicationPayment.payment_type == "monthly_payment"
+                    )
+                    .with_entities(text("SUM(payment_amount)"))
+                    .scalar()
+                )
+                monthly_payment_open = total_monthly_payments_due - total_monthly_payment if total_monthly_payment else 0   
+            
             if self.payment.payment_type == "down_payment":
                 if custom_amount:
                     amount = Decimal(custom_amount)
                 elif self.application['status'] == "quoteAccepted" and number_of_monthly_payments_due > 0:
-                    amount = self.application["quotes"][0]["quoteTerms"]["dueAtSigning"] + (self.application["quotes"][0]["quoteTerms"]["paymentAmount"] * number_of_monthly_payments_due)
+                    amount = down_payment_open + (monthly_payment * number_of_monthly_payments_due)
                 else:
-                    amount = self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]
+                    amount = down_payment_open
                     
             else:
                 if custom_amount:
                     amount = Decimal(custom_amount)
                 else:
-                    amount = self.application["quotes"][0]["quoteTerms"]["paymentAmount"] 
+                    amount = monthly_payment_open
             
-            if custom_amount == None and partial_payment and partial_payment.payment_amount < amount:
-                amount = amount - partial_payment.payment_amount
+            #if custom_amount == None and partial_payment and partial_payment.payment_amount < amount:
+            #    amount = amount - partial_payment.payment_amount
                 
             fees = await self.get_transaction_fees(amount)
 
@@ -294,11 +319,11 @@ class PaymentService:
                     monthly_payment = monthly_payment - partial_payment.payment_amount 
                     
             if custom_amount:
-                if custom_amount >= down_payment and self.application['status'] == "quoteAccepted":
-                    payment_data["payment_amount"] = down_payment
+                if custom_amount >= down_payment_open and self.application['status'] == "quoteAccepted":
+                    payment_data["payment_amount"] = down_payment_open
                     self.add_new_payment(payment_data)
                     
-                    custom_amount = Decimal(custom_amount) - payment_data["payment_amount"]
+                    custom_amount = Decimal(custom_amount) - down_payment_open
                     
                     # Calculating Monthly Payments paid
                     monthly_payments = custom_amount // monthly_payment   
@@ -315,16 +340,14 @@ class PaymentService:
                         payment_data["payment_amount"] = remaining_amount
                         self.add_new_payment(payment_data)
                 elif (
-                    custom_amount >= monthly_payment and  
+                    custom_amount >= monthly_payment_open and  
                     self.application['status'] in ["activated", "latePayment", "intentToCancel"]
                 ):  
-                    payment_data["payment_amount"] = monthly_payment
+                    payment_data["payment_amount"] = monthly_payment_open
                     self.add_new_payment(payment_data)
                     
-                    custom_amount = Decimal(custom_amount) - payment_data["payment_amount"]
+                    custom_amount = Decimal(custom_amount) - monthly_payment_open
                     
-                    
-                    monthly_payment = self.application["quotes"][0]["quoteTerms"]["paymentAmount"]
                     monthly_payments = custom_amount // monthly_payment   
                    
                     remaining_amount = custom_amount - (int(monthly_payments) * monthly_payment)  
@@ -349,7 +372,7 @@ class PaymentService:
             # In this scenario we will be taking Down Payment + monthly     
             elif self.application['status'] == "quoteAccepted" and number_of_monthly_payments_due > 0:
                 # Creating Payment history for down Payment 
-                payment_data["payment_amount"] = down_payment
+                payment_data["payment_amount"] = down_payment_open
                 self.add_new_payment(payment_data)
                 
                 # Creating Payment history for the Monthly Installment
