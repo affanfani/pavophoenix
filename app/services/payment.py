@@ -84,20 +84,40 @@ class PaymentService:
             number_of_payments = self.application["quotes"][0]["quoteTerms"]['numberOfPayments']
             amount = 0
             number_of_monthly_payments_due = self.calculate_months_payment_due(first_payment_due)
-            partial_payment = payment_history.all()[-1] if payment_history.all() else None
+            total_monthly_payments_due = number_of_monthly_payments_due * monthly_payment
+            #partial_payment = payment_history.all()[-1] if payment_history.all() else None
 
+            if self.application['status'] == "quoteAccepted":
+                # sum all payments with payment type down_payment
+                total_down_payment = (
+                    payment_history
+                    .filter(
+                        ApplicationPayment.payment_type == "down_payment"
+                    )
+                    .with_entities(text("SUM(payment_amount)"))
+                    .scalar()
+                )
+                down_payment_open = down_payment - total_down_payment if total_down_payment else 0
+            elif self.application['status'] in ["activated", "latePayment", "intentToCancel"]:
+                # sum all payments with payment type monthly_payment
+                total_monthly_payment = (
+                    payment_history
+                    .filter(
+                        ApplicationPayment.payment_type == "monthly_payment"
+                    )
+                    .with_entities(text("SUM(payment_amount)"))
+                    .scalar()
+                )
+                monthly_payment_open = total_monthly_payments_due - total_monthly_payment if total_monthly_payment else 0
             
             if self.application['status'] == "quoteAccepted" and number_of_monthly_payments_due > 0:
-                amount = down_payment + (monthly_payment * number_of_monthly_payments_due)
+                amount = down_payment_open + (monthly_payment * number_of_monthly_payments_due)
 
             elif self.application['status'] == "quoteAccepted":
-                amount = down_payment
+                amount = down_payment_open
             elif self.application['status'] in ["activated", "latePayment", "intentToCancel"]:
-                amount = monthly_payment
+                amount = monthly_payment_open
 
-            if partial_payment and partial_payment.payment_amount < amount:
-                amount = amount - partial_payment.payment_amount
-                 
             if custom_amount > 0:
                 amount = custom_amount
         
