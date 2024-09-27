@@ -60,9 +60,10 @@ class PolicyService:
             "has_short_rate_terms": self.policy.has_short_rate_terms,
             "has_filings": self.policy.has_filings,
             "description": self.policy.description,
-            "custom_guid": self.policy.custom_guid
+            "custom_guid": self.policy.custom_guid,
+            "direct_appointment": self.policy.direct_appointment
         }
-
+        
         policy = Policy(**policy_parameters)
         self.db.add(policy)
         self.db.commit()
