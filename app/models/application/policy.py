@@ -26,6 +26,7 @@ class Policy(Base):
     has_short_rate_terms = Column(Boolean, default=False)
     has_filings = Column(Boolean, default=False)
     auditable_policy = Column(Boolean, default=False)
+    direct_appointment = Column(Boolean, default=False)
     description = Column(Text, nullable=True)
     custom_guid = Column(String(64), nullable=True)
     created_at = Column(DateTime, server_default=func.now())
