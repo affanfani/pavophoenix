@@ -311,7 +311,9 @@ class FinanceProService(ProviderContract):
                 ).first()
 
                 if provider_intermediary:
-                    intermediary["SearchCode"] = provider_intermediary.reference
+                    intermediary = {
+                        'SearchCode': provider_intermediary.reference
+                    }
                 else:
                     intermediary_data = policy.intermediary
                     intermediary = {
