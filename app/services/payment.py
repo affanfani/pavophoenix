@@ -418,6 +418,12 @@ class PaymentService:
                 if number_of_monthly_payments_past_due > 1:
                     if not amount == number_of_monthly_payments_past_due * monthly_payment:
                         left_over_amount = amount - ((number_of_monthly_payments_past_due - 1) * monthly_payment)
+
+                        # This check will only work for autopay payments
+                        if autopay and left_over_amount <= 0:
+                           left_over_amount = monthly_payment + left_over_amount
+                           number_of_monthly_payments_past_due = number_of_monthly_payments_past_due - 1
+        
                         payment_data["payment_amount"] = left_over_amount
                         self.add_new_payment(payment_data)
                     else:
