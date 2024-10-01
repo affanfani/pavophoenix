@@ -14,6 +14,7 @@ from zeep.exceptions import ValidationError
 from lxml import etree
 from lxml.etree import QName
 
+from app.models.provider.provider_agency import ProviderAgency
 from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
 from app.schemas.finance_application import FinanceApplicationDTO
@@ -221,18 +222,30 @@ class FinanceProService(ProviderContract):
     async def generate_quote_data(self):
         print(f"Generate Quote Data for {self.provider.short_name}")
         provider_reference = json.loads(self.provider.references)
-        agency = {
-            'Name': self.finance_application.agency.name,
-            'ContactName': self.finance_application.agency.contact.name,
-            'Address1': self.finance_application.agency.address.address1,
-            'Address2': self.finance_application.agency.address.address2,
-            'City': self.finance_application.agency.address.city,
-            'State': self.finance_application.agency.address.state,
-            'Zip': self.finance_application.agency.address.zip,
-            'Phone': self.finance_application.agency.contact.phone,
-            'Email': self.finance_application.agency.contact.email,
-            'OwnerSearchCode':provider_reference.get("OwnerSearchCode"),
-        }
+        
+        # Check if we have an reference for the agency
+        agency_reference = self.db.query(ProviderAgency).filter(
+            ProviderAgency.agency_uid == self.finance_application.agency.uid,
+            ProviderAgency.provider_uid == self.provider.provider_uid
+        ).first()
+
+        if agency_reference:
+            agency = {
+                'SearchCode': agency_reference.reference,
+            }
+        else:
+            agency = {
+                'Name': self.finance_application.agency.name,
+                'ContactName': self.finance_application.agency.contact.name,
+                'Address1': self.finance_application.agency.address.address1,
+                'Address2': self.finance_application.agency.address.address2,
+                'City': self.finance_application.agency.address.city,
+                'State': self.finance_application.agency.address.state,
+                'Zip': self.finance_application.agency.address.zip,
+                'Phone': self.finance_application.agency.contact.phone,
+                'Email': self.finance_application.agency.contact.email,
+                'OwnerSearchCode':provider_reference.get("OwnerSearchCode"),
+            }
         print(f"Agency for {self.provider.short_name}: {agency}")
 
         insured = {
