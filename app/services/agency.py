@@ -1,0 +1,107 @@
+from sqlalchemy.orm import aliased, contains_eager
+from sqlalchemy import or_, and_
+
+from app.db.database import session_scope
+from sqlalchemy.orm import Session
+
+from app.models.agency import Agency
+from app.models.address import Address
+
+from app.models.provider.provider_blacklist import ProviderBlacklist
+from app.services.contact import ContactService
+from app.services.address import AddressService
+
+from app.schemas.agency import AgencyRequestDTO, AgencyResponseDTO
+
+from app.utils.constants import Constants
+from app.utils.strings import generate_uid
+from app.utils.exceptions import ExistsException
+
+class AgencyService:
+    
+    def __init__(self, db: Session, agency: AgencyRequestDTO = None):
+        self.db = db
+        self.agency = agency
+
+    def create(self) -> AgencyResponseDTO:
+        
+        #with session_scope() as db_session:
+        # Check if agency already exists
+        # Condition 1: We have the same name in the same business state and zipcode
+        # Condition 2: We have the same address1 in the same business state and zipcode
+        BusinessAddress = aliased(Address)
+        agency_exists = self.db.query(Agency).join(
+            BusinessAddress, Agency.business_address_uid == BusinessAddress.address_uid
+        ).options(
+            contains_eager(Agency.business_address, alias=BusinessAddress)
+        ).filter(
+            or_(
+                and_(
+                    Agency.name == self.agency.name,
+                    BusinessAddress.state == self.agency.addresses.business.state,
+                    BusinessAddress.zip == self.agency.addresses.business.zip
+                ),
+                and_(
+                    BusinessAddress.address1 == self.agency.addresses.business.address1,
+                    BusinessAddress.state == self.agency.addresses.business.state,
+                    BusinessAddress.zip == self.agency.addresses.business.zip
+                )
+            )
+        ).first()
+
+        if agency_exists:
+            raise ExistsException("Agency already exists")
+        
+        
+        # Create new contact
+        contact_service = ContactService(self.db, self.agency.contact)
+        new_contact = contact_service.create(Constants.CONTACTTYPE_AGENCY)
+        contact_uid = new_contact.contact_uid
+
+        # Create new business address
+        address_service = AddressService(self.db, self.agency.addresses.business)
+        business_address = address_service.create()
+        business_address_uid = business_address.address_uid
+
+        # Create new mailing address if provided, else use business address
+        if self.agency.addresses.mailing is not None:
+            address_service = AddressService(self.db, self.agency.addresses.mailing)
+            mailing_address = address_service.create()
+            mailing_address_uid = mailing_address.address_uid
+        else:
+            mailing_address_uid = business_address_uid
+        
+        # Create new agency
+        agency_uid = generate_uid("agcy")
+        self.agency_uid = agency_uid
+        
+        new_agency = Agency(
+            agency_uid=agency_uid,
+            name=self.agency.name,
+            contact_uid=contact_uid,
+            mailing_address_uid=mailing_address_uid,
+            business_address_uid=business_address_uid
+        )
+        
+        self.db.add(new_agency)
+
+        # Add new agency to blacklist of Providers
+        self.add_to_blacklist()
+        
+        return AgencyResponseDTO(
+            agency_uid=agency_uid,
+            name=self.agency.name,
+            addresses=self.agency.addresses,
+            contact=self.agency.contact,
+            referral=self.agency.referral
+        ).dict()
+    
+    def add_to_blacklist(self) -> bool:
+        blacklist_agency = ProviderBlacklist(
+            provider_uid="prov_2NhNBJHqi9JVYBQirwpTFc0iTNw",
+            agency_uid=self.agency_uid
+        )
+
+        self.db.add(blacklist_agency)
+
+        return True

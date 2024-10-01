@@ -1,0 +1,29 @@
+import decimal
+
+from .base import BaseDTO
+from typing import Optional, Literal
+
+class QuoteAgreementUrlDTO(BaseDTO):
+    url: str
+
+class QuoteAgreementDTO(BaseDTO):
+    unsigned: QuoteAgreementUrlDTO
+    signed: Optional[QuoteAgreementUrlDTO] = None
+
+class QuoteTermsDTO(BaseDTO):
+    due_at_signing: decimal.Decimal
+    amount_financed: decimal.Decimal
+    number_of_payments: int
+    payment_amount: decimal.Decimal
+    first_payment_due: Optional[str] = None
+    effective_apr: Optional[decimal.Decimal] = None
+
+class QuoteDTO(BaseDTO):
+    uid: str
+    verified: bool = True
+    agreements: QuoteAgreementDTO
+    provider: str
+    provider_short_name: str
+    quote_number: str
+    account_number: Optional[str] = None
+    quote_terms: QuoteTermsDTO
