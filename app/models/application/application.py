@@ -1,7 +1,7 @@
 import pytz
 from datetime import datetime
 
-from sqlalchemy import Column, Integer, String, Enum, DateTime, Boolean, ForeignKey, func
+from sqlalchemy import Column, Integer, String, Enum, DateTime, Boolean, ForeignKey, func, sql
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
@@ -22,6 +22,7 @@ class Application(Base):
     broker_signature_email = Column(String(128), nullable=True)
     insured_signature_email = Column(String(128), nullable=True)
     broker_email = Column(String(128), nullable=True)
+    custom_amount = Column(Boolean, nullable=False, server_default=sql.expression.false())
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)
