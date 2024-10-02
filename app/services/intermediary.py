@@ -1,0 +1,60 @@
+from app.models.intermediary import Intermediary
+from app.schemas.intermediary import IntermediaryDTO
+from sqlalchemy.orm import Session
+from sqlalchemy.inspection import inspect
+from sqlalchemy.future import select
+from typing import List
+from sqlalchemy import func, case
+
+
+class IntermediaryService:
+
+    def __init__(self, db: Session, intermediary: IntermediaryDTO = None):
+        # Initialize the service with database session
+        self.intermediary = intermediary
+        self.db = db
+
+    async def list(self, request) -> List[dict]:  # Adjust the return type as needed
+        # Extract request parameters with defaults
+        limit = request.limit if request.limit is not None else 1000
+        offset = request.offset if request.offset is not None else 0
+        count = request.count if request.count is not None else False
+        name = request.name if request.name is not None else ""
+
+        # Start building the query
+        query = select(Intermediary)  # Async select
+        query = query.order_by(
+            case(
+                (Intermediary.name == "Direct Appointment - No Wholesaler/GA", 0), 
+                (Intermediary.name == "Not Found", 1),
+                else_=2
+            ),
+            Intermediary.name 
+        )
+
+        # Filtering by name if a name is provided
+        if name:
+            query = query.where(Intermediary.name.like(f"%{name}%"))
+
+        if count:
+            # Execute the count query asynchronously
+            total_count = await self.db.scalar(
+                query.order_by(None).with_only_columns([func.count()])
+            )
+            return {"count": total_count}
+
+        # Apply pagination
+        query = query.offset(offset).limit(limit)
+
+        # Execute the query and fetch results
+        result = self.db.execute(query)
+        intermediaries = result.scalars().all()
+
+        # Convert each result to a dictionary
+        def object_to_dict(obj):
+            return {
+                c.key: getattr(obj, c.key) for c in inspect(obj).mapper.column_attrs
+            }
+
+        # Map the results to a list of dictionaries
+        return [object_to_dict(intermediary) for intermediary in intermediaries]
