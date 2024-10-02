@@ -14,6 +14,8 @@ from zeep.exceptions import ValidationError
 from lxml import etree
 from lxml.etree import QName
 
+from app.models.provider.provider_agency import ProviderAgency
+from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
 from app.schemas.finance_application import FinanceApplicationDTO
 from app.schemas.provider.financepro import (
@@ -220,18 +222,30 @@ class FinanceProService(ProviderContract):
     async def generate_quote_data(self):
         print(f"Generate Quote Data for {self.provider.short_name}")
         provider_reference = json.loads(self.provider.references)
-        agency = {
-            'Name': self.finance_application.agency.name,
-            'ContactName': self.finance_application.agency.contact.name,
-            'Address1': self.finance_application.agency.address.address1,
-            'Address2': self.finance_application.agency.address.address2,
-            'City': self.finance_application.agency.address.city,
-            'State': self.finance_application.agency.address.state,
-            'Zip': self.finance_application.agency.address.zip,
-            'Phone': self.finance_application.agency.contact.phone,
-            'Email': self.finance_application.agency.contact.email,
-            'OwnerSearchCode':provider_reference.get("OwnerSearchCode"),
-        }
+        
+        # Check if we have an reference for the agency
+        agency_reference = self.db.query(ProviderAgency).filter(
+            ProviderAgency.agency_uid == self.finance_application.agency.uid,
+            ProviderAgency.provider_uid == self.provider.provider_uid
+        ).first()
+
+        if agency_reference:
+            agency = {
+                'SearchCode': agency_reference.reference,
+            }
+        else:
+            agency = {
+                'Name': self.finance_application.agency.name,
+                'ContactName': self.finance_application.agency.contact.name,
+                'Address1': self.finance_application.agency.address.address1,
+                'Address2': self.finance_application.agency.address.address2,
+                'City': self.finance_application.agency.address.city,
+                'State': self.finance_application.agency.address.state,
+                'Zip': self.finance_application.agency.address.zip,
+                'Phone': self.finance_application.agency.contact.phone,
+                'Email': self.finance_application.agency.contact.email,
+                'OwnerSearchCode':provider_reference.get("OwnerSearchCode"),
+            }
         print(f"Agency for {self.provider.short_name}: {agency}")
 
         insured = {
@@ -303,18 +317,29 @@ class FinanceProService(ProviderContract):
             }
 
             if policy.intermediary:
-                intermediary_data = policy.intermediary
-                intermediary = {
-                    'Name': intermediary_data.name,
-                    'ContactName': intermediary_data.name,
-                }
+                # check if we find the intermediary in table provider_intermediary
+                provider_intermediary = self.db.query(ProviderIntermediary).filter(
+                    ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
+                    ProviderIntermediary.provider_uid == self.provider.provider_uid
+                ).first()
 
-                if intermediary_data.address:
-                    intermediary['Address1'] = intermediary_data.address.address1
-                    intermediary['Address2'] = intermediary_data.address.address2
-                    intermediary['City'] = intermediary_data.address.city
-                    intermediary['State'] = intermediary_data.address.state
-                    intermediary['Zip'] = intermediary_data.address.zip
+                if provider_intermediary:
+                    intermediary = {
+                        'SearchCode': provider_intermediary.reference
+                    }
+                else:
+                    intermediary_data = policy.intermediary
+                    intermediary = {
+                        'Name': intermediary_data.name,
+                        'ContactName': intermediary_data.name,
+                    }
+
+                    if intermediary_data.address:
+                        intermediary['Address1'] = intermediary_data.address.address1
+                        intermediary['Address2'] = intermediary_data.address.address2
+                        intermediary['City'] = intermediary_data.address.city
+                        intermediary['State'] = intermediary_data.address.state
+                        intermediary['Zip'] = intermediary_data.address.zip
 
                 policy_data['GeneralAgency'] = intermediary
 
