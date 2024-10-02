@@ -1,7 +1,0 @@
-{
-    "endpoint": [
-        "policy",
-        "{001.policies.0.uid}"
-    ],
-    "method": "get"
-}
