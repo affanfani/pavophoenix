@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.models.provider.provider import Provider
 from app.schemas.finance_application import QuoteDTO, FinanceApplicationDTO
 
+from app.services.providers.easy2quote import Easy2QuoteService
 from app.services.providers.financepro import FinanceProService
 from app.services.providers.pbs import PBSService
 
@@ -28,11 +29,16 @@ class ProviderService:
 
     def initialize_provider_service(self):
         
+        # EASY2QUOTE
+        # ================================================
+        if self.provider.provider_uid == Constants.PROVIDER_CAPITAL:
+            
+            return Easy2QuoteService(self.db, self.provider)
+        
         # FINANCE PRO
         # ================================================
         if self.provider.provider_uid == Constants.PROVIDER_STETSON \
-        or self.provider.provider_uid == Constants.PROVIDER_AGILE \
-        or self.provider.provider_uid == Constants.PROVIDER_CAPITAL:
+        or self.provider.provider_uid == Constants.PROVIDER_AGILE:
             
             return FinanceProService(self.db, self.provider)
         
