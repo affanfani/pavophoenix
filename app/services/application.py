@@ -61,7 +61,6 @@ class ApplicationService:
             insured=self.application.insured,
             policies=new_application["policies"],
             quotes=new_application["quotes"],
-            broker_signature_email=self.application.broker_signature_email,
             insured_signature_email=self.application.insured_signature_email
         ).dict()
     
@@ -278,7 +277,6 @@ class ApplicationService:
             "broker_email": broker_email,
             "insured_uid": insured_uid,
             "abandoned": False,
-            "broker_signature_email": self.application.broker_signature_email,
         }
         
 
