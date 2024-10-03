@@ -283,7 +283,10 @@ class Easy2QuoteService(ProviderContract):
                     'Name': policy.carrier.name,
                 }
 
-                if policy.carrier.address:
+                if not carrier:
+                    slack_message = f"No Address found for Carrier UID {policy.carrier.uid}"
+                    self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                else:
                     insurance_company['Address1'] = carrier.address.address1
                     insurance_company['City'] = carrier.address.city
                     insurance_company['State'] = carrier.address.state
@@ -294,7 +297,7 @@ class Easy2QuoteService(ProviderContract):
                     'SearchCode': provider_carrier.reference,
                     'Name': policy.carrier.name
                 }
-                if carrier.address:
+                if carrier:
                     insurance_company['Address1'] = carrier.address.address1
                     insurance_company['City'] = carrier.address.city
                     insurance_company['State'] = carrier.address.state
