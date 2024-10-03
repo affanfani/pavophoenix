@@ -252,6 +252,7 @@ class ApplicationService:
             application_uid = generate_uid("app")
             agency_uid = self.application.agency_uid
             broker_email = self.application.broker_email
+            custom_amount = False
             version_id = 1
         else:
             application_uid = application.uid
@@ -266,6 +267,7 @@ class ApplicationService:
             )
             version_id = previous_application.version_id + 1
             agency_uid = previous_application.agency_uid
+            custom_amount = previous_application.custom_amount
             broker_email = previous_application.broker_email
         
         application_attributes = {
@@ -277,6 +279,7 @@ class ApplicationService:
             "broker_email": broker_email,
             "insured_uid": insured_uid,
             "abandoned": False,
+            "custom_amount": custom_amount,
         }
         
 
@@ -373,7 +376,8 @@ class ApplicationService:
             "endorsements": endorsements,
             "broker_signature_email": application.broker_signature_email,
             "insured_signature_email": application.insured_signature_email,
-            "status": application_status
+            "status": application_status,
+            "custom_amount": application.custom_amount
         }
 
         if with_id:

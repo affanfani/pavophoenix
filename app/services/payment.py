@@ -2,9 +2,7 @@ from decimal import Decimal
 import math
 import os
 
-from app.models.application.application import Application
 from app.models.application.application_payment import ApplicationPayment
-from app.models.application.application_status import ApplicationStatus
 from app.models.agency import Agency
 from app.schemas.payment import PaymentRequestDTO
 
@@ -181,6 +179,7 @@ class PaymentService:
                 ApplicationPayment.payment_type!="recurring_scheduled"
                                                         ).all(),
             "agency": agency_details,
+            "custom_amount": self.application["customAmount"]
         }
         
     

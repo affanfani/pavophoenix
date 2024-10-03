@@ -59,6 +59,7 @@ class ApplicationResponseDTO(ApplicationRequestDTO, BaseDTO):
     quotes: Optional[list[QuoteDTO]] = None
     endorsements: Optional[list[EndorsementDTO]] = []
     status: Optional[str] = None
+    custom_amount: Optional[bool] = False
 
 class EndorsementResponseDTO(EndorsementRequestDTO, BaseDTO):
     uid: str
