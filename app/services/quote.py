@@ -128,6 +128,9 @@ class QuoteService:
 
         for quote in quotes:
             print(f"{time.time()} Quote: {quote}")
+            # if quote is None, remove it from the list
+            if quote is None:
+                quotes.remove(quote)
 
         quotes = self.remove_quotes_without_fa(quotes)
         
