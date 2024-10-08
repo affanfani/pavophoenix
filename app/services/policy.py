@@ -229,13 +229,13 @@ class PolicyService:
                     }
                     intermediaries.append(intermediary_dto)
             
-            fees_dict = {"tax_stamp_fee": None, "policy_fee": None, "broker_fee": None}
+            fees_dict = {"tax_stamp_fee": 0.0, "policy_fee": 0.0, "broker_fee": 0.0}
             for policy_fee in policy.policy_fees:
                 fee = policy_fee.fee
                 fee_type_key = FEE_TYPE_MAP.get(fee.fee_type_id)
                 if fee_type_key:
                     fees_dict[fee_type_key] = fee.amount
-            
+
             policy_dto = PolicyDTO(
                 uid=policy.policy_uid,
                 application_id=policy.application_id,
