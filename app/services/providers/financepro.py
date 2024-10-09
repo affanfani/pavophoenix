@@ -56,8 +56,12 @@ class FinanceProService(ProviderContract):
 
     async def create_quote(self, finance_application: FinanceApplicationDTO) -> FAQuoteDTO:
         print(f"Create quote for {self.provider.short_name} - In FP Service")
+        
         if self.provider.short_name == "capital":
-            return None
+            # check if any of the policides has an intermediary with uid == int_2mUU5e4KUy58fyUKjvqzfnCG0Fx
+            for policy in finance_application.policies:
+                if policy.intermediary and policy.intermediary.uid == "int_2mUU5e4KUy58fyUKjvqzfnCG0Fx":
+                    return None
         
         self.finance_application = finance_application
         quote_request_body_data = await self.generate_body_data()
