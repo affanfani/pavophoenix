@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.models.provider.provider import Provider
 from app.schemas.finance_application import QuoteDTO, FinanceApplicationDTO
 
+from app.services.providers.easy2quote import Easy2QuoteService
 from app.services.providers.financepro import FinanceProService
 from app.services.providers.pbs import PBSService
 
@@ -28,6 +29,12 @@ class ProviderService:
 
     def initialize_provider_service(self):
         
+        # EASY2QUOTE
+        # ================================================
+        #if self.provider.provider_uid == Constants.PROVIDER_CAPITAL:
+            
+        #    return Easy2QuoteService(self.db, self.provider)
+        
         # FINANCE PRO
         # ================================================
         if self.provider.provider_uid == Constants.PROVIDER_STETSON \
@@ -41,7 +48,7 @@ class ProviderService:
         if self.provider.provider_uid == Constants.PROVIDER_INPUT1:
             return PBSService(self.db, self.provider)
     
-    async def create_quote(self, finance_application: FinanceApplicationDTO = None) -> QuoteDTO:
+    async def create_quote(self, finance_application: FinanceApplicationDTO = None):
         
         if not finance_application:
             slack_message = f"Create Quote for provider {self.provider.short_name}: No Finance Application passed in"
@@ -52,7 +59,7 @@ class ProviderService:
         
         return response
     
-    async def refresh_quote(self, quote_id: str = None) -> QuoteDTO:
+    async def refresh_quote(self, quote_id: str = None):
         if not quote_id:
             slack_message = f"Refresh Quote: No QuoteID passed in"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))

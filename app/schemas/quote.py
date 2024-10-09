@@ -27,3 +27,6 @@ class QuoteDTO(BaseDTO):
     quote_number: str
     account_number: Optional[str] = None
     quote_terms: QuoteTermsDTO
+
+class AcceptQuoteDTO(BaseDTO):
+    application_status: str

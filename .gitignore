@@ -4,3 +4,4 @@
 venv/
 .github/
 .vscode/
+.DS_Store

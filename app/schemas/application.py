@@ -19,20 +19,15 @@ class ApplicationRequestDTO(BaseDTO):
     uid: Optional[str] = None
     partner_uid: str
     agency_uid: str
+    broker_email: Optional[str] = None
     type: Optional[Literal["Commercial", "Personal"]] = "Commercial"
     is_endorsement: Optional[bool] = None
     is_cancellation: Optional[bool] = None
     insured: InsuredDTO
     carrier_uid: Optional[str] = None
     policies: list[PolicyDTO]
-    broker_signature_email: Optional[str] = None
     insured_signature_email: Optional[str] = None
     custom_guid: Optional[str] = None
-    broker_email: Optional[str] = None
-
-    @field_validator("broker_signature_email")
-    def validate_broker_signature_email(cls, v):
-        return check_email(v, "broker_signature_email")
     
     @field_validator("insured_signature_email")
     def validate_insured_signature_email(cls, v):
@@ -64,6 +59,7 @@ class ApplicationResponseDTO(ApplicationRequestDTO, BaseDTO):
     quotes: Optional[list[QuoteDTO]] = None
     endorsements: Optional[list[EndorsementDTO]] = []
     status: Optional[str] = None
+    custom_amount: Optional[bool] = False
 
 class EndorsementResponseDTO(EndorsementRequestDTO, BaseDTO):
     uid: str

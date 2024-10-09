@@ -128,6 +128,11 @@ class QuoteService:
 
         for quote in quotes:
             print(f"{time.time()} Quote: {quote}")
+            # if quote is None, remove it from the list
+            if quote is None:
+                quotes.remove(quote)
+
+        quotes = self.remove_quotes_without_fa(quotes)
         
         return self.reduce_nbr_of_quotes(quotes, 3)
 
@@ -263,7 +268,7 @@ class QuoteService:
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
     
-    async def accept(self, quote_uid: str):
+    async def accept(self, quote_uid: str, application_status: str):
         # Retrieve Quote
         quote = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
 
@@ -283,8 +288,18 @@ class QuoteService:
         # Update Application Status to quoteAccepted
         from app.services.application import ApplicationService # Circular import
         application_service = ApplicationService(self.db)
-        await application_service.update_status(quote.application_id, "quoteAccepted")
+        await application_service.update_status(quote.application_id, application_status)
 
+    def remove_quotes_without_fa(self, quotes):
+        # remove quotes where the url is not a valid url
+        valid_quotes = []
+        for quote in quotes:
+            # check if quote_url starts with http or https
+            if quote.agreements.unsigned and (quote.agreements.unsigned.url.startswith("http://") or quote.agreements.unsigned.url.startswith("https://")):
+                valid_quotes.append(quote)
+
+        return valid_quotes
+    
     def reduce_nbr_of_quotes(self, quotes, max_quotes):
         print(f"{time.time()} Number of Quotes: {len(quotes)}")
         print(f"{time.time()} Max Quotes: {max_quotes}")

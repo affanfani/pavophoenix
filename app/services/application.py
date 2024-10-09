@@ -61,7 +61,6 @@ class ApplicationService:
             insured=self.application.insured,
             policies=new_application["policies"],
             quotes=new_application["quotes"],
-            broker_signature_email=self.application.broker_signature_email,
             insured_signature_email=self.application.insured_signature_email
         ).dict()
     
@@ -251,11 +250,14 @@ class ApplicationService:
         # Create Application
         if application.uid is None:
             application_uid = generate_uid("app")
+            agency_uid = self.application.agency_uid
+            broker_email = self.application.broker_email
+            custom_amount = False
             version_id = 1
         else:
             application_uid = application.uid
-            version_id = (
-                self.db.query(Application.version_id)
+            previous_application = (
+                self.db.query(Application)
                 .filter(
                     Application.application_uid == application.uid,
                     Application.deleted_at.is_(None)
@@ -263,17 +265,21 @@ class ApplicationService:
                 .order_by(Application.version_id.desc())
                 .first()
             )
-            version_id = version_id[0] + 1
+            version_id = previous_application.version_id + 1
+            agency_uid = previous_application.agency_uid
+            custom_amount = previous_application.custom_amount
+            broker_email = previous_application.broker_email
         
         application_attributes = {
             "application_uid": application_uid,
             "version_id": version_id,
             "application_type": self.application.type,
             "partner_uid": self.application.partner_uid,
-            "agency_uid": self.application.agency_uid,
+            "agency_uid": agency_uid,
+            "broker_email": broker_email,
             "insured_uid": insured_uid,
             "abandoned": False,
-            "broker_signature_email": self.application.broker_signature_email,
+            "custom_amount": custom_amount,
         }
         
 
@@ -370,7 +376,8 @@ class ApplicationService:
             "endorsements": endorsements,
             "broker_signature_email": application.broker_signature_email,
             "insured_signature_email": application.insured_signature_email,
-            "status": application_status
+            "status": application_status,
+            "custom_amount": application.custom_amount
         }
 
         if with_id:
