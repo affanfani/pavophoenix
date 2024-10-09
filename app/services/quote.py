@@ -288,7 +288,7 @@ class QuoteService:
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
 
-    async def accept(self, quote_uid: str):
+    async def accept(self, quote_uid: str, application_status: str):
         # Retrieve Quote
         quote = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
 
@@ -308,7 +308,7 @@ class QuoteService:
         # Update Application Status to quoteAccepted
         from app.services.application import ApplicationService # Circular import
         application_service = ApplicationService(self.db)
-        await application_service.update_status(quote.application_id, "quoteAccepted")
+        await application_service.update_status(quote.application_id, application_status)
 
     def remove_quotes_without_fa(self, quotes):
         # remove quotes where the url is not a valid url
