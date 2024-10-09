@@ -59,6 +59,7 @@ class ProviderService:
         return response
     
     async def refresh_quote(self, quote_id: str = None):
+        
         if not quote_id:
             slack_message = f"Refresh Quote: No QuoteID passed in"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))

@@ -274,6 +274,9 @@ class QuoteService:
                 quote.status = "created"
                 quote.quote_url = quote_dto.quote_url
 
+                if quote.status not in ["selected", "accepted"]:
+                    quote.status = "selected"
+
                 self.db.commit()
                 print(f"Quote {quote_uid} updated successfully.")
             else:

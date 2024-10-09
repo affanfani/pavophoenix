@@ -44,6 +44,7 @@ class ApplicationService:
             .order_by(Application.version_id.desc())
             .first()
         )
+        
         if application is None:
             raise NotFoundException("Application not found")
         
@@ -333,6 +334,7 @@ class ApplicationService:
         }
 
     async def convert_to_dto(self, application: Application, with_id=False) -> ApplicationResponseDTO:
+        
         latest_statuses_dict = self.get_latest_statuses_dict()
 
         if application.id in latest_statuses_dict:
