@@ -86,35 +86,9 @@ class Easy2QuoteService(ProviderContract):
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
         
     async def refresh_quote(self, quote_id: str = None) -> FAQuoteDTO:
-        if not quote_id:
-            raise InternalException("No Quote UID found")
-        
-        self.quote_id = int(quote_id)
-        
-        # Pull the latest Quote data from FinancePro
-        headers = {
-            "Content-Type": "text/xml; charset=utf-8",
-        }
-        quote_body_data = await self.generate_body_data(method='GetQuoteByID')
-        response = requests.post(self.url, data=quote_body_data, headers=headers)
+        finance_pro_service = FinanceProService(self.db, self.provider)
 
-        try:
-            async with aiohttp.ClientSession() as session:
-                async with session.post(self.url, data=quote_body_data, headers=headers) as response:
-                    if response.status == 200:
-                        response_text = await response.text()
-                        quote_data = await self.process_quote_response(response_text, session) 
-                        quote_data.pop('external_identifiers')       
-
-                        return FAQuoteDTO(**quote_data)
-                    else:
-                        response_text = await response.text()
-                        slack_message = f"Refresh Quote for quoteID: {quote_id} failed with status code {response.status}: {response_text}"
-                        self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-                        return None
-        except Exception as e:
-            slack_message = f"Refresh Quote for quoteID: {quote_id} failed with exception: {e}"
-            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+        return await finance_pro_service.refresh_quote(quote_id)
 
     
     async def process_quote_response(self, response, session):
