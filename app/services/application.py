@@ -44,10 +44,14 @@ class ApplicationService:
             .order_by(Application.version_id.desc())
             .first()
         )
+        
         if application is None:
             raise NotFoundException("Application not found")
         
-        return self.convert_to_dto(application, with_id).dict()
+        application_dto = await self.convert_to_dto(application, with_id)
+
+        return application_dto.dict()
+        # return self.convert_to_dto(application, with_id).dict()
     
     async def create(self) -> ApplicationResponseDTO:
         
@@ -329,7 +333,8 @@ class ApplicationService:
             "quotes": quotes,
         }
 
-    def convert_to_dto(self, application: Application, with_id=False) -> ApplicationResponseDTO:
+    async def convert_to_dto(self, application: Application, with_id=False) -> ApplicationResponseDTO:
+        
         latest_statuses_dict = self.get_latest_statuses_dict()
 
         if application.id in latest_statuses_dict:
@@ -358,6 +363,12 @@ class ApplicationService:
         quote_service = QuoteService(self.db)
         quotes = quote_service.get_quotes_by_application_id(application.id)
         print(f"Quotes: {quotes}")
+    
+        for quote in quotes:
+            quote_uid = quote.quote_uid
+
+            await quote_service.refresh(quote_uid)
+
         if quotes is None:
             raise NotFoundException(f"No Quotes found for application ID {application.id}")
         quotesDTO = quote_service.to_dto(quotes, only_accepted=only_accepted)

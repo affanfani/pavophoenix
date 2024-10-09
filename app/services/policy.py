@@ -235,7 +235,7 @@ class PolicyService:
                 fee_type_key = FEE_TYPE_MAP.get(fee.fee_type_id)
                 if fee_type_key:
                     fees_dict[fee_type_key] = fee.amount
-            
+
             policy_dto = PolicyDTO(
                 uid=policy.policy_uid,
                 application_id=policy.application_id,

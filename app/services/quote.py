@@ -40,7 +40,6 @@ class QuoteService:
             .order_by(ApplicationStatus.created_at.desc())
             .first()
         )
-
         if application_status.status == "created":
             quote_status = "selected"
         else:
@@ -229,7 +228,6 @@ class QuoteService:
 
 
     async def refresh(self, quote_uid: str = None):
-        
         try:
             QuoteProvider = aliased(Provider)
             quote = self.db.query(Quote).join(
@@ -239,35 +237,60 @@ class QuoteService:
             ).filter(
                 Quote.quote_uid == quote_uid
             ).first()
-            
+
+            if not quote:
+                raise Exception(f"Quote with UID {quote_uid} not found.")
+
+            # Only refresh if the status is "created" or "selected"
+            if quote.status not in ["created", "selected"]:
+                print(f"Skipping refresh for quote {quote_uid} with status {quote.status}")
+                return quote
+
             # create provider service
             provider_service = ProviderService(self.db, quote.provider)
 
             # pull latest quote information from provider
             quote_dto = await provider_service.refresh_quote(quote.quote_id)
 
-            # Update quote information
-            quote.quote_id = quote_dto.quote_id
-            quote.apr = quote_dto.quote_terms.effective_apr
-            quote.interest_rate = quote_dto.quote_terms.interest_rate
-            quote.finance_charge = quote_dto.quote_terms.finance_charge
-            quote.fee = quote_dto.quote_terms.fee
-            quote.due_at_signing = quote_dto.quote_terms.due_at_signing
-            quote.amount_financed = quote_dto.quote_terms.amount_financed
-            quote.number_of_payments = quote_dto.quote_terms.number_of_payments
-            quote.payment_amount = quote_dto.quote_terms.payment_amount
-            quote.first_payment_due = quote_dto.quote_terms.first_payment_due
-            quote.status = "created"
-            quote.quote_url = quote_dto.quote_url
-            
-            self.db.commit()
+            # Compare existing quote values with those from quote_dto
+            has_changes = (
+                quote.quote_id != quote_dto.quote_id or
+                quote.apr != quote_dto.quote_terms.effective_apr or
+                quote.interest_rate != quote_dto.quote_terms.interest_rate or
+                quote.finance_charge != quote_dto.quote_terms.finance_charge or
+                quote.fee != quote_dto.quote_terms.fee or
+                quote.due_at_signing != quote_dto.quote_terms.due_at_signing or
+                quote.amount_financed != quote_dto.quote_terms.amount_financed or
+                quote.number_of_payments != quote_dto.quote_terms.number_of_payments or
+                quote.payment_amount != quote_dto.quote_terms.payment_amount or
+                quote.first_payment_due != quote_dto.quote_terms.first_payment_due or
+                quote.quote_url != quote_dto.quote_url
+            )
+
+            if has_changes:
+                quote.quote_id = quote_dto.quote_id
+                quote.apr = quote_dto.quote_terms.effective_apr
+                quote.interest_rate = quote_dto.quote_terms.interest_rate
+                quote.finance_charge = quote_dto.quote_terms.finance_charge
+                quote.fee = quote_dto.quote_terms.fee
+                quote.due_at_signing = quote_dto.quote_terms.due_at_signing
+                quote.amount_financed = quote_dto.quote_terms.amount_financed
+                quote.number_of_payments = quote_dto.quote_terms.number_of_payments
+                quote.payment_amount = quote_dto.quote_terms.payment_amount
+                quote.first_payment_due = quote_dto.quote_terms.first_payment_due
+                quote.quote_url = quote_dto.quote_url
+
+                self.db.commit()
+                print(f"Quote {quote_uid} updated successfully.")
+            else:
+                print(f"No changes detected for quote {quote_uid}. No update performed.")
 
             return quote
         except Exception as e:
             slack_message = f"Refresh Quote: Error refreshing {quote_uid} - {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
-    
+
     async def accept(self, quote_uid: str, application_status: str):
         # Retrieve Quote
         quote = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
