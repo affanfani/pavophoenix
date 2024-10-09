@@ -240,7 +240,12 @@ class QuoteService:
 
             if not quote:
                 raise Exception(f"Quote with UID {quote_uid} not found.")
-            
+
+            # Only refresh if the status is "created" or "selected"
+            if quote.status not in ["created", "selected"]:
+                print(f"Skipping refresh for quote {quote_uid} with status {quote.status}")
+                return quote
+
             # create provider service
             provider_service = ProviderService(self.db, quote.provider)
 
@@ -259,7 +264,6 @@ class QuoteService:
                 quote.number_of_payments != quote_dto.quote_terms.number_of_payments or
                 quote.payment_amount != quote_dto.quote_terms.payment_amount or
                 quote.first_payment_due != quote_dto.quote_terms.first_payment_due or
-                quote.status != "created" or
                 quote.quote_url != quote_dto.quote_url
             )
 
@@ -274,14 +278,13 @@ class QuoteService:
                 quote.number_of_payments = quote_dto.quote_terms.number_of_payments
                 quote.payment_amount = quote_dto.quote_terms.payment_amount
                 quote.first_payment_due = quote_dto.quote_terms.first_payment_due
-                quote.status = "created"
                 quote.quote_url = quote_dto.quote_url
 
                 self.db.commit()
                 print(f"Quote {quote_uid} updated successfully.")
             else:
                 print(f"No changes detected for quote {quote_uid}. No update performed.")
-            
+
             return quote
         except Exception as e:
             slack_message = f"Refresh Quote: Error refreshing {quote_uid} - {e}"
