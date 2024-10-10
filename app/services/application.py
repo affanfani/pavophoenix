@@ -182,7 +182,7 @@ class ApplicationService:
                 insured=insured_dto,
                 policies=policies_dto,
                 quotes=quotes_dto,
-                broker_signature_email=application.broker_signature_email,
+                broker_email=application.broker_email,
                 insured_signature_email=application.insured_signature_email
             )
             
@@ -385,7 +385,7 @@ class ApplicationService:
             "policies": policiesDTO,
             "quotes": quotesDTO,
             "endorsements": endorsements,
-            "broker_signature_email": application.broker_signature_email,
+            "broker_email": application.broker_email,
             "insured_signature_email": application.insured_signature_email,
             "status": application_status,
             "custom_amount": application.custom_amount
