@@ -93,8 +93,8 @@ async def post_application(
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-@router.post("/{application_id}/refresh-quote")
-@router.post("/{application_id}/refresh-quote/")
+@router.post("/{application_id}/renew-quote")
+@router.post("/{application_id}/renew-quote/")
 async def refresh_quote_for_provider(
     application_id: str,
     request: RefreshQuoteRequest,

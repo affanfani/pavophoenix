@@ -81,4 +81,4 @@ def check_email(
 
 class RefreshQuoteRequest(BaseDTO):
     provider_short_name: str
-    partnerUid: str
+    partner_uid: str
