@@ -51,7 +51,6 @@ class ApplicationService:
         application_dto = await self.convert_to_dto(application, with_id)
 
         return application_dto.dict()
-        # return self.convert_to_dto(application, with_id).dict()
     
     async def create(self) -> ApplicationResponseDTO:
         

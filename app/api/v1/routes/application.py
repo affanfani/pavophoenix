@@ -6,6 +6,7 @@ from app.db.database import session_scope
 from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
+from app.services.quote import QuoteService
 
 
 router = APIRouter()
@@ -92,3 +93,19 @@ async def post_application(
     await application_service.send_quotes(application_uid)
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+@router.post("/{application_id}/refresh-quote/{provider_short_name}")
+@router.post("/{application_id}/refresh-quote/{provider_short_name}/")
+async def refresh_quote_for_provider(
+    application_id: str,
+    provider_short_name: str,
+    db: Session = Depends(session_scope)
+):
+    quote_service = QuoteService(db)
+    
+    new_quote = await quote_service.refresh_provider_quote(application_id, provider_short_name)
+    
+    if not new_quote:
+        return {"message": "No details found for this provider in the application."}
+    
+    return {"message": "Quote refreshed successfully", "quote": new_quote}
