@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from typing import Any, Optional
 from lxml import etree
 from lxml.etree import QName
+from decimal import Decimal
 
 from app.models.provider.provider_agency import ProviderAgency
 from app.models.provider.provider_intermediary import ProviderIntermediary
@@ -242,7 +243,7 @@ class FinanceProService(ProviderContract):
             ProviderAgency.provider_uid == self.provider.provider_uid
         ).first()
 
-        if agency_reference:
+        if agency_reference and agency_reference.reference != '':
             agency = {
                 'SearchCode': agency_reference.reference,
             }
@@ -259,6 +260,7 @@ class FinanceProService(ProviderContract):
                 'Email': self.finance_application.agency.contact.email,
                 'OwnerSearchCode':provider_reference.get("OwnerSearchCode"),
             }
+        
         print(f"Agency for {self.provider.short_name}: {agency}")
 
         insured = {
@@ -280,8 +282,9 @@ class FinanceProService(ProviderContract):
         }
 
         print(f"Insured for {self.provider.short_name}: {insured}")
-
         policies = []
+        new_policy_total_premium = Decimal('0.0')
+        
         for policy in self.finance_application.policies:
             coverage = self.db.query(ProviderLineOfBusiness).filter(
                 ProviderLineOfBusiness.line_of_business_uid == policy.line_of_business.uid,
@@ -328,7 +331,11 @@ class FinanceProService(ProviderContract):
                 'Auditable': False if policy.auditable_policy is None else policy.auditable_policy,
                 'InsuranceCompany': insurance_company,
             }
-
+            
+            if agency_reference and agency_reference.finance_broker_fee_approval:
+                new_policy_total_premium += policy_data['BrokerFee']
+                policy_data['BrokerFee'] = Decimal('0.0')  
+                    
             if policy.intermediary:
                 # check if we find the intermediary in table provider_intermediary
                 provider_intermediary = self.db.query(ProviderIntermediary).filter(
@@ -362,7 +369,30 @@ class FinanceProService(ProviderContract):
                 policy_data['CancelTerms'] = policy.days_to_cancel
 
             policies.append(PolicyDTO(**policy_data))
-
+        
+        if agency_reference and agency_reference.finance_broker_fee_approval:
+            if agency_reference.provider.short_name == 'agile':
+                coverage = self.db.query(ProviderLineOfBusiness).filter(
+                    ProviderLineOfBusiness.provider_uid == self.provider.provider_uid,
+                    ProviderLineOfBusiness.name == 'Financed Broker Fee'
+                ).first()
+                insurance_company = {
+                    'SearchCode': 'FBF',
+                }
+            policy_data = {
+                'CoverageType': coverage.name,
+                'GrossPremium': new_policy_total_premium,
+                'MinEarnedPremium': 0,
+                'PolicyFee': 0,
+                'TaxStampFee': 0,
+                'BrokerFee': 0,
+                'ShortRate': False,
+                'PUCFilings': False,
+                'Auditable': False,
+                'InsuranceCompany': insurance_company,
+            }
+            policies.append(PolicyDTO(**policy_data))
+            
         array_of_policies = ArrayOfPolicyDTO(Policy=policies)
 
         quote_data = {
