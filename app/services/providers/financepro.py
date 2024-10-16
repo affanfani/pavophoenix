@@ -238,14 +238,14 @@ class FinanceProService(ProviderContract):
         provider_reference = json.loads(self.provider.references)
         
         # Check if we have an reference for the agency
-        agency_reference = self.db.query(ProviderAgency).filter(
+        provider_agency = self.db.query(ProviderAgency).filter(
             ProviderAgency.agency_uid == self.finance_application.agency.uid,
             ProviderAgency.provider_uid == self.provider.provider_uid
         ).first()
 
-        if agency_reference and agency_reference.reference != '':
+        if provider_agency and provider_agency.reference != '':
             agency = {
-                'SearchCode': agency_reference.reference,
+                'SearchCode': provider_agency.reference,
             }
         else:
             agency = {
@@ -284,6 +284,8 @@ class FinanceProService(ProviderContract):
         print(f"Insured for {self.provider.short_name}: {insured}")
         policies = []
         new_policy_total_premium = Decimal('0.0')
+        new_effective_date = None
+        new_expiration_date = None
         
         for policy in self.finance_application.policies:
             coverage = self.db.query(ProviderLineOfBusiness).filter(
@@ -332,9 +334,11 @@ class FinanceProService(ProviderContract):
                 'InsuranceCompany': insurance_company,
             }
             
-            if agency_reference and agency_reference.finance_broker_fee_approval:
+            if provider_agency and provider_agency.finance_broker_fee_approval:
                 new_policy_total_premium += policy_data['BrokerFee']
                 policy_data['BrokerFee'] = Decimal('0.0')  
+                new_effective_date = policy.effective_date
+                new_expiration_date = policy.expiration_date
                     
             if policy.intermediary:
                 # check if we find the intermediary in table provider_intermediary
@@ -370,19 +374,19 @@ class FinanceProService(ProviderContract):
 
             policies.append(PolicyDTO(**policy_data))
         
-        if agency_reference and agency_reference.finance_broker_fee_approval:
-            if agency_reference.provider.short_name == 'agile':
-                coverage = self.db.query(ProviderLineOfBusiness).filter(
-                    ProviderLineOfBusiness.provider_uid == self.provider.provider_uid,
-                    ProviderLineOfBusiness.name == 'Financed Broker Fee'
-                ).first()
+        if provider_agency and provider_agency.finance_broker_fee_approval:
+            if provider_agency.provider.short_name == 'agile':
+                coverage_name = 'Financed Broker Fee'
                 insurance_company = {
                     'SearchCode': 'FBF',
                 }
+            
             policy_data = {
-                'CoverageType': coverage.name,
+                'CoverageType': coverage_name,
                 'GrossPremium': new_policy_total_premium,
                 'MinEarnedPremium': 0,
+                'InceptionDate': new_effective_date,
+                'ExpirationDate': new_expiration_date,
                 'PolicyFee': 0,
                 'TaxStampFee': 0,
                 'BrokerFee': 0,
