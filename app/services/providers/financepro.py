@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from typing import Any, Optional
 from lxml import etree
 from lxml.etree import QName
+from decimal import Decimal
 
 from app.models.provider.provider_agency import ProviderAgency
 from app.models.provider.provider_intermediary import ProviderIntermediary
@@ -237,14 +238,14 @@ class FinanceProService(ProviderContract):
         provider_reference = json.loads(self.provider.references)
         
         # Check if we have an reference for the agency
-        agency_reference = self.db.query(ProviderAgency).filter(
+        provider_agency = self.db.query(ProviderAgency).filter(
             ProviderAgency.agency_uid == self.finance_application.agency.uid,
             ProviderAgency.provider_uid == self.provider.provider_uid
         ).first()
 
-        if agency_reference:
+        if provider_agency and provider_agency.reference != '':
             agency = {
-                'SearchCode': agency_reference.reference,
+                'SearchCode': provider_agency.reference,
             }
         else:
             agency = {
@@ -259,6 +260,7 @@ class FinanceProService(ProviderContract):
                 'Email': self.finance_application.agency.contact.email,
                 'OwnerSearchCode':provider_reference.get("OwnerSearchCode"),
             }
+        
         print(f"Agency for {self.provider.short_name}: {agency}")
 
         insured = {
@@ -280,8 +282,11 @@ class FinanceProService(ProviderContract):
         }
 
         print(f"Insured for {self.provider.short_name}: {insured}")
-
         policies = []
+        new_policy_total_premium = Decimal('0.0')
+        new_effective_date = None
+        new_expiration_date = None
+        
         for policy in self.finance_application.policies:
             coverage = self.db.query(ProviderLineOfBusiness).filter(
                 ProviderLineOfBusiness.line_of_business_uid == policy.line_of_business.uid,
@@ -328,7 +333,13 @@ class FinanceProService(ProviderContract):
                 'Auditable': False if policy.auditable_policy is None else policy.auditable_policy,
                 'InsuranceCompany': insurance_company,
             }
-
+            
+            if provider_agency and provider_agency.finance_broker_fee_approval:
+                new_policy_total_premium += policy_data['BrokerFee']
+                policy_data['BrokerFee'] = Decimal('0.0')  
+                new_effective_date = policy.effective_date
+                new_expiration_date = policy.expiration_date
+                    
             if policy.intermediary:
                 # check if we find the intermediary in table provider_intermediary
                 provider_intermediary = self.db.query(ProviderIntermediary).filter(
@@ -362,7 +373,30 @@ class FinanceProService(ProviderContract):
                 policy_data['CancelTerms'] = policy.days_to_cancel
 
             policies.append(PolicyDTO(**policy_data))
-
+        
+        if provider_agency and provider_agency.finance_broker_fee_approval:
+            if provider_agency.provider.short_name == 'agile':
+                coverage_name = 'Financed Broker Fee'
+                insurance_company = {
+                    'SearchCode': 'FBF',
+                }
+            
+            policy_data = {
+                'CoverageType': coverage_name,
+                'GrossPremium': new_policy_total_premium,
+                'MinEarnedPremium': 0,
+                'InceptionDate': new_effective_date,
+                'ExpirationDate': new_expiration_date,
+                'PolicyFee': 0,
+                'TaxStampFee': 0,
+                'BrokerFee': 0,
+                'ShortRate': False,
+                'PUCFilings': False,
+                'Auditable': False,
+                'InsuranceCompany': insurance_company,
+            }
+            policies.append(PolicyDTO(**policy_data))
+            
         array_of_policies = ArrayOfPolicyDTO(Policy=policies)
 
         quote_data = {
