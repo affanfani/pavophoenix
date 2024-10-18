@@ -18,7 +18,7 @@ from datetime import datetime
 from dateutil.relativedelta import relativedelta
 
 
-class PaymentService:
+class OneIncService:
     
     def __init__(self, db: Session, application_uid = None):
         self.db = db

@@ -4,7 +4,7 @@ from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
 from app.schemas.payment import PaymentRequestDTO
-from app.services.payment import PaymentService
+from app.services.payments.payment import PaymentService
 
 router = APIRouter()
 
@@ -15,7 +15,7 @@ async def create_payment(
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["post:payment", "*:api"]))
 ):
-    paymentService = PaymentService(db, payment.application_uid)
+    paymentService = await PaymentService.create(db, payment.application_uid)
 
     response = await paymentService.make_payment(payment)
 
@@ -29,8 +29,10 @@ async def get_payment_information(
     custom_amount: float = Query(0),
     _=Depends(require_scopes(["get:paymnet", "*:api"]))
 ):
-    paymentService = PaymentService(db, application_uid)
+    paymentService = await PaymentService.create(db, application_uid)
 
+    print(f"Custom amount route: {custom_amount}")
+    
     response = await paymentService.get_payment_information(custom_amount)
 
     return response
