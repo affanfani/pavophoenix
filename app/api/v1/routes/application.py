@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RefreshQuoteRequest
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
 from app.services.quote import QuoteService
@@ -97,7 +97,7 @@ async def post_application(
 @router.post("/{application_id}/renew-quote/")
 async def refresh_quote_for_provider(
     application_id: str,
-    request: RefreshQuoteRequest,
+    request: RenewQuoteRequest,
     db: Session = Depends(session_scope)
 ):
     quote_service = QuoteService(db)
@@ -107,4 +107,4 @@ async def refresh_quote_for_provider(
     if not new_quote:
         return {"message": "No details found for this provider in the application."}
     
-    return {"message": "Quote refreshed successfully", "quote": new_quote}
+    return {"message": "Quote renewed successfully", "quote": new_quote}
