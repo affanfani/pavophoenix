@@ -308,7 +308,10 @@ class PaymentService:
                 body_data["comments"] = payment.notes
 
             response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
-            transaction_id = response.headers["Location"].split("/")[-1]
+            if response.status_code == 201:
+                transaction_id = response.headers["Location"].split("/")[-1]
+            else:
+                raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
 
         elif self.payment.payment_type == "recurring_scheduled":
             body_data = {
@@ -321,8 +324,11 @@ class PaymentService:
                 }
             }
             response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
-            # Getting the schedule_id 
-            schedule_id = response.headers.get("Location").split('/')[-1]
+            if response.status_code == 201:
+                # Getting the schedule_id 
+                schedule_id = response.headers.get("Location").split('/')[-1]
+            else:
+                raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
         
         payment_type = self.payment.payment_type.replace("_", " ").title()
 
