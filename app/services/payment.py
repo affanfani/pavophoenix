@@ -311,6 +311,8 @@ class PaymentService:
             if response.status_code == 201:
                 transaction_id = response.headers["Location"].split("/")[-1]
             else:
+                print(f"Transaction Error")
+                print(response.json())
                 raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
 
         elif self.payment.payment_type == "recurring_scheduled":
@@ -328,6 +330,8 @@ class PaymentService:
                 # Getting the schedule_id 
                 schedule_id = response.headers.get("Location").split('/')[-1]
             else:
+                print(f"Transaction Error")
+                print(response.json())
                 raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
         
         payment_type = self.payment.payment_type.replace("_", " ").title()
