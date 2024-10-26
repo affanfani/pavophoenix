@@ -13,6 +13,10 @@ async def get_ledger(
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["get:ledger", "*:api"]))
 ):
+    print("agency_id: ", agency_id)
+    
     ledger_service = LedgerService(db)
+
+    print("Ledger service initialized")
     
     return await ledger_service.get_ledger_for_agency(agency_id, application_uid)
