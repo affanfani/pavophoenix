@@ -22,6 +22,8 @@ class LedgerService:
         self.application_service = ApplicationService(db)
 
     async def get_ledger_for_agency(self, agency_id: str,application_uid: str = None):
+        print("get_ledger_for_agency")
+        
         # Create aliases for Address
         addr_insured = aliased(Address)
         addr_agency = aliased(Address)
@@ -95,9 +97,16 @@ class LedgerService:
         if application_uid != "None":
             query = query.filter(Application.application_uid == application_uid)
 
+        print("Query built")
+
         # Execute the query and fetch results
         results = self.db.execute(query)
+
+        print("Query executed")
         records=results.fetchall()
+
+        print("Records fetched")
+        print(records)
     
         keys = results.keys()  # Get column names
         records = [dict(zip(keys, record)) for record in records]
