@@ -6,7 +6,7 @@ from app.services.ledger import LedgerService
 
 router = APIRouter()
 
-@router.get("/")
+@router.get("")
 async def get_ledger(
     agency_id: str,
     application_uid: str,
