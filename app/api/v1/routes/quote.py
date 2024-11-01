@@ -18,6 +18,20 @@ async def get_quote(
     
     return await quote_service.refresh(quote_uid)
 
+@router.get("/{quote_uid}/provider")
+@router.get("/{quote_uid}/provider/")
+async def get_quote_provider(
+    quote_uid: str,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:quote", "*:api"]))
+):
+    quote_service = QuoteService(db, quote_uid)
+    
+    return  quote_service.get_quote_provider(quote_uid)
+
+
+
+
 @router.post("/{quote_uid}/accept")
 @router.post("/{quote_uid}/accept/")
 async def accept_quote(

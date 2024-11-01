@@ -466,8 +466,14 @@ class PaymentService:
             if total_down_payment == self.application["quotes"][0]["quoteTerms"]["dueAtSigning"]:
                 application_service = ApplicationService(self.db)
                 await application_service.update_status(self.application["id"], "pendingApproval")
+                return {
+                    "pfa_signed": True,
+                    "quote_uid" : payment_data["quote_uid"]
+                }
         
-        return True
+        return {
+            "pfa_signed": False
+        }
 
 
     def create_token(self):
@@ -546,7 +552,7 @@ class PaymentService:
     def calculate_months_payment_past_due(self, total_payments_due, monthly_payment, total_payments_made):
         total_amount_due = total_payments_due * monthly_payment
         total_amount_left = total_amount_due - (total_payments_made if total_payments_made else 0)
-        total_number_of_payments_left = total_amount_left / monthly_payment
+        total_number_of_payments_left = (total_amount_left / monthly_payment) if monthly_payment != 0 else 0
         
         return math.ceil(total_number_of_payments_left)
         

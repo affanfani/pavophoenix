@@ -21,14 +21,13 @@ class BankAccountDTO(BaseDTO):
 # ===================================================================================================
 
 class PaymentRequestDTO(BaseDTO):
-    application_uid: str
-    payment_type: str
-    payment_method: str
+    application_uid: Optional[str] = None
+    payment_type: Optional[str] = None
+    payment_method: Optional[str] = None
     credit_card: Optional[CreditCardDTO] = None
     bank_account: Optional[BankAccountDTO] = None
     notes: Optional[str] = None
     custom_amount: Optional[float] = None
-    autopay: bool = False
-    
+    autopay: Optional[bool] = False
 # RESPONSE SCHEMAS
 # ===================================================================================================
