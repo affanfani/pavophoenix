@@ -6,7 +6,6 @@ import boto3
 import random
 from fastapi import HTTPException
 
-
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import func, or_, and_, update
 
@@ -297,8 +296,6 @@ class QuoteService:
         # Retrieve Quote
         quote = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
 
-
-
         # check if application already has an accepted quote
         accepted_quote = self.db.query(Quote).filter(
             Quote.application_id == quote.application_id, 
@@ -379,7 +376,6 @@ class QuoteService:
         
         return quote_dtos
 
-
     def get_quote_provider(self, quote_uid):
         provider_name = self.db.query(Provider.short_name).\
         join(Quote, Quote.provider_uid == Provider.provider_uid, isouter=True).\
@@ -392,5 +388,3 @@ class QuoteService:
             }
         else:
             raise HTTPException(status_code=404, detail="Provider not found")
-
-

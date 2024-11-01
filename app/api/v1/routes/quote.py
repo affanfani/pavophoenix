@@ -29,9 +29,6 @@ async def get_quote_provider(
     
     return  quote_service.get_quote_provider(quote_uid)
 
-
-
-
 @router.post("/{quote_uid}/accept")
 @router.post("/{quote_uid}/accept/")
 async def accept_quote(
