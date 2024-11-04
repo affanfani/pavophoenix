@@ -31,14 +31,15 @@ class ProviderService:
         
         # EASY2QUOTE
         # ================================================
-        if self.provider.provider_uid == Constants.PROVIDER_CAPITAL:
+        #if self.provider.provider_uid == Constants.PROVIDER_CAPITAL:
             
-            return Easy2QuoteService(self.db, self.provider)
+        #    return Easy2QuoteService(self.db, self.provider)
         
         # FINANCE PRO
         # ================================================
         if self.provider.provider_uid == Constants.PROVIDER_STETSON \
-        or self.provider.provider_uid == Constants.PROVIDER_AGILE:
+        or self.provider.provider_uid == Constants.PROVIDER_AGILE \
+        or self.provider.provider_uid == Constants.PROVIDER_CAPITAL:
             
             return FinanceProService(self.db, self.provider)
         
