@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.carrier import Carrier
 from app.models.address import Address
+from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
 from app.schemas.finance_application import FinanceApplicationDTO
 from app.schemas.provider.easy2quote import (
@@ -299,6 +300,33 @@ class Easy2QuoteService(ProviderContract):
                 'Auditable': False if policy.auditable_policy is None else policy.auditable_policy,
                 'InsuranceCompany': insurance_company,
             }
+
+            if policy.intermediary:
+                # check if we find the intermediary in table provider_intermediary
+                provider_intermediary = self.db.query(ProviderIntermediary).filter(
+                    ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
+                    ProviderIntermediary.provider_uid == self.provider.provider_uid
+                ).first()
+
+                if provider_intermediary:
+                    intermediary = {
+                        'SearchCode': provider_intermediary.reference
+                    }
+                else:
+                    intermediary_data = policy.intermediary
+                    intermediary = {
+                        'Name': intermediary_data.name,
+                        'ContactName': intermediary_data.name,
+                    }
+
+                    if intermediary_data.address:
+                        intermediary['Address1'] = intermediary_data.address.address1
+                        intermediary['Address2'] = intermediary_data.address.address2
+                        intermediary['City'] = intermediary_data.address.city
+                        intermediary['State'] = intermediary_data.address.state
+                        intermediary['Zip'] = intermediary_data.address.zip
+
+                policy_data['GeneralAgency'] = intermediary
 
             if self.provider.provider_uid == Constants.PROVIDER_CAPITAL:
                 policy_data['CancelTerms'] = 10
