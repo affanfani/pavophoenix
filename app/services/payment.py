@@ -297,12 +297,12 @@ class PaymentService:
         # Checking payment type and according to that sending payments to epay            
         if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
             if self.payment.payment_type == "down_payment":
-                attribute_values["paymentType"] = "down"
-                attribute_values["accountNumber"] = self.application["quotes"][0]["quoteId"]
+                attribute_values["paymentType"] = "Down"
+                attribute_values["accountNumber"] = self.application["quotes"][0]["quoteNumber"]
 
             if self.payment.payment_type == "monthly_payment":
-                attribute_values["paymentType"] = "installment"
-                attribute_values["accountNumber"] = self.application["quotes"][0]["accountNumber"] if self.application["quotes"][0]["accountNumber"] else self.application["quotes"][0]["quoteId"]
+                attribute_values["paymentType"] = "Installment"
+                attribute_values["accountNumber"] = self.application["quotes"][0]["accountNumber"] if self.application["quotes"][0]["accountNumber"] else self.application["quotes"][0]["quoteNumber"]
             
             total_amount = amount + Decimal(fee)
         
@@ -328,7 +328,7 @@ class PaymentService:
                 raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
 
         elif self.payment.payment_type == "recurring_scheduled":
-            attribute_values["paymentType"] = "installment"
+            attribute_values["paymentType"] = "Installment"
             attribute_values["accountNumber"] = self.application["quotes"][0]["accountNumber"]
             
             body_data = {
