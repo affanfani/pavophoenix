@@ -288,8 +288,22 @@ class PaymentService:
         schedule_id = None
         transaction_id = None
         
+        attribute_values = {
+            "paymentType": "installment",
+            "accountNumber": self.application["quotes"][0]["accountNumber"],
+            "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
+        }
+        
         # Checking payment type and according to that sending payments to epay            
         if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
+            if self.payment.payment_type == "down_payment":
+                attribute_values["paymentType"] = "Down"
+                attribute_values["accountNumber"] = self.application["quotes"][0]["quoteNumber"]
+
+            if self.payment.payment_type == "monthly_payment":
+                attribute_values["paymentType"] = "Installment"
+                attribute_values["accountNumber"] = self.application["quotes"][0]["accountNumber"] if self.application["quotes"][0]["accountNumber"] else self.application["quotes"][0]["quoteNumber"]
+            
             total_amount = amount + Decimal(fee)
         
             body_data = {
@@ -299,9 +313,7 @@ class PaymentService:
                 "emailAddress": self.application["insured"]["contact"]["email"],
                 "tokenId": token_id,
                 "sendReceipt": True,
-                "attributeValues": {
-                    "quoteNumber": self.application["quotes"][0]["quoteNumber"]
-                }
+                "attributeValues": attribute_values
             }
 
             if payment.notes:
@@ -316,14 +328,13 @@ class PaymentService:
                 raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
 
         elif self.payment.payment_type == "recurring_scheduled":
+            attribute_values["paymentType"] = "Installment"
+            attribute_values["accountNumber"] = self.application["quotes"][0]["accountNumber"]
+            
             body_data = {
                 "emailAddress": self.application["insured"]["contact"]["email"],
                 "publicTokenId": token_id,
-                "attributeValues": {
-                    "paymentType": "installment",
-                    "accountNumber": self.application["quotes"][0]["accountNumber"],
-                    "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
-                }
+                "attributeValues": attribute_values
             }
             response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
             if response.status_code == 201:
