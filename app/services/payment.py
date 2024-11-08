@@ -290,7 +290,7 @@ class PaymentService:
         
         attribute_values = {
             "paymentType": "installment",
-            "accountNumber": self.application["quotes"][0]["accountNumber"],
+            "accountNumber": self.application["quotes"][0]["quoteNumber"],
             "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
         }
         
