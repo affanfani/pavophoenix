@@ -368,8 +368,6 @@ class PaymentService:
         if payment.notes:
             body_data["paidInvoices"][0]["comment"] = payment.notes
 
-        print(f"Push Invoice Receipt: {body_data}")
-
         response = self.api.make_request("POST", "/invoices/payments", body_data, headers=headers)
         if response.status_code != 200:
             slack_util = Slack()
