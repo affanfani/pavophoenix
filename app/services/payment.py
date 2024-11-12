@@ -515,9 +515,9 @@ class PaymentService:
 
         # According to payment type send body data attributeValues
         if self.payment.payment_type == "down_payment":
-            body_data["attributeValues"]["QuoteNumber"] = self.application["quotes"][0]["quoteNumber"]
+            body_data["attributeValues"]["AccountNumber"] = self.application["quotes"][0]["quoteNumber"]
         elif self.payment.payment_type == "monthly_payment" and self.application['status'] == "pendingApproval":
-            body_data["attributeValues"]["QuoteNumber"] = self.application["quotes"][0]["quoteNumber"]
+            body_data["attributeValues"]["AccountNumber"] = self.application["quotes"][0]["quoteNumber"]
         else:
             body_data["attributeValues"]["AccountNumber"] = self.application["quotes"][0]["accountNumber"]
 
