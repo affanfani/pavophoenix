@@ -386,7 +386,7 @@ class FinanceProService(ProviderContract):
                 insurance_company = {
                     'Name': 'FEE',
                     'SearchCode': 'FEE',
-                    'Zip': 84020
+                    'Zip': '84020'
                 }
             
             policy_data = {
