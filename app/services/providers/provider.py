@@ -1,4 +1,5 @@
 import os
+import decimal
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import or_, and_
 
@@ -11,7 +12,6 @@ from app.services.providers.easy2quote import Easy2QuoteService
 from app.services.providers.financepro import FinanceProService
 from app.services.providers.firstlink import FirstLinkService
 from app.services.providers.pbs import PBSService
-
 from app.utils.constants import Constants
 from app.utils.slack import Slack
 
