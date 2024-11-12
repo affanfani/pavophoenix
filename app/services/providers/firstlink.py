@@ -3,10 +3,12 @@ import os
 import asyncio
 import aiohttp
 import requests
+import decimal
 import time
 import html
 import re
 import base64
+import json
 import xml.etree.ElementTree as ET
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
@@ -108,6 +110,34 @@ class FirstLinkService(ProviderContract):
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
 
     
+    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0, collected_amount: decimal.Decimal = 0):
+
+        if not quote_id:
+            raise InternalException("No Quote UID found")
+        
+        self.quote_id = int(quote_id)
+        # Pull the latest Quote data from FIRST Link
+        headers = {
+            "Content-Type": "text/plain",
+        }
+        
+        process_quote_body_data = await self.process_quote_request_body(dp_amount, collected_amount)
+
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.post(self.url, json=process_quote_body_data, headers=headers) as response:
+                    if response.status == 200:
+                        response_text = await response.text()
+                        return json.loads(response_text)
+                    else:
+                        response_text = await response.text()
+                        slack_message = f"Process Quote for quoteID: {quote_id} failed with status code {response.status}: {response_text}"
+                        self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                        return None
+        except Exception as e:
+            slack_message = f"Process Quote for quoteID: {quote_id} failed with exception: {e}"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+
     async def process_quote_response(self, response, session):
         # Decode HTML entities
         decoded_response = html.unescape(response)
@@ -357,6 +387,21 @@ class FirstLinkService(ProviderContract):
         }
         
         return QuoteIDDTO(**quote_data)
+
+    async def process_quote_request_body(self, dp_amount: decimal.Decimal = 0, collected_amount: decimal.Decimal = 0):        
+        auth = await self.get_auth_header()
+
+        return {
+            "Request": {
+                "Authentication": auth.dict(),
+                "Action": "ProcessQuote",
+                "Data": {
+                    "QuoteNumber": self.quote_id,
+                    "AgentDPCollectedAmount": str(dp_amount),
+                    "AgentAdditionalPymtsCollectedAmount": str(collected_amount)
+                }
+            }
+        }
     
     # Methods to create the XML data
     # ========================================

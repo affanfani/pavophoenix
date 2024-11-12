@@ -4,11 +4,13 @@ import time
 import os
 import boto3
 import random
+import json
 
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import func, or_, and_, update
 
 from sqlalchemy.orm import Session
+from datetime import datetime
 
 from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
@@ -471,6 +473,42 @@ class QuoteService:
         new_quote = await self.create_new_quote_for_provider(application_id, provider_short_name)
 
         return new_quote
+    
+    async def process(self, quote_uid: str):
+        QuoteProvider = aliased(Provider)
+        quote = self.db.query(Quote).join(
+            QuoteProvider, Quote.provider_uid == QuoteProvider.provider_uid
+        ).options(
+            contains_eager(Quote.provider, alias=QuoteProvider)
+        ).filter(
+            Quote.quote_uid == quote_uid
+        ).first()
+
+        if not quote:
+            raise Exception(f"Quote with UID {quote_uid} not found.")
+
+        provider_service = ProviderService(self.db, quote.provider)
+        down_payment_sum = sum(payment.payment_amount for payment in quote.application.application_payments if payment.payment_type == 'down_payment')
+        monthly_payment = sum(payment.payment_amount for payment in quote.application.application_payments if payment.payment_type == 'monthly_payment')
+        
+        process_quote = await provider_service.process_quote(quote.quote_id, down_payment_sum, monthly_payment)
+        if process_quote['IsSuccessful'] == True:
+            processed_time = datetime.now().strftime("%d/%m/%Y %H:%M")
+
+            if quote.status_details is None:
+                quote.status_details = json.dumps({"processed_time": processed_time})
+            else:
+                status_details = json.loads(quote.status_details)
+                status_details["processed_time"] = processed_time
+                quote.status_details = json.dumps(status_details)
+            
+            quote.status = 'submitted'
+            self.db.commit()
+
+        return process_quote
+
+        
+
 
 
 

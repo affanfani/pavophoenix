@@ -31,3 +31,14 @@ async def accept_quote(
     await quote_service.accept(quote_uid, data.application_status)
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+@router.post("/{quote_uid}/process")
+@router.post("/{quote_uid}/process/")
+async def process_quote(
+    quote_uid: str,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["process:quote", "*:api"]))
+):
+    quote_service = QuoteService(db, quote_uid)
+
+    return await quote_service.process(quote_uid)
