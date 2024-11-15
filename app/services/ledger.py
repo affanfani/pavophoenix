@@ -61,7 +61,7 @@ class LedgerService:
                 ).label('down_payment'),
                 Quote.number_of_payments.label('number_of_payments'),
                 Quote.payment_amount,
-                ApplicationPayment.payment_amount.label('payment_amount'),
+                ApplicationPayment.payment_amount.label('paid_amount'),
                 ApplicationPayment.payment_type,
                 ApplicationPayment.created_at.label('payment_date'),
                 case(
