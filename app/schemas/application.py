@@ -79,3 +79,7 @@ def check_email(
         if not validate_email(v):
             raise ValueError("Invalid email address for field {field_name}")
         return v
+
+class RenewQuoteRequest(BaseDTO):
+    provider_short_name: str
+    partner_uid: str
