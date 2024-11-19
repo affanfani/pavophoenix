@@ -128,6 +128,9 @@ class QuoteService:
 
         for quote in quotes:
             print(f"{time.time()} Quote: {quote}")
+            # if quote is None, remove it from the list
+            if quote is None:
+                quotes.remove(quote)
 
         quotes = self.remove_quotes_without_fa(quotes)
         
@@ -289,7 +292,7 @@ class QuoteService:
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
 
-    async def accept(self, quote_uid: str):
+    async def accept(self, quote_uid: str, application_status: str):
         # Retrieve Quote
         quote = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
 
@@ -309,7 +312,7 @@ class QuoteService:
         # Update Application Status to quoteAccepted
         from app.services.application import ApplicationService # Circular import
         application_service = ApplicationService(self.db)
-        await application_service.update_status(quote.application_id, "quoteAccepted")
+        await application_service.update_status(quote.application_id, application_status)
 
     def remove_quotes_without_fa(self, quotes):
         # remove quotes where the url is not a valid url
@@ -358,6 +361,7 @@ class QuoteService:
                         ),
                         provider=quote.provider_uid,
                         provider_short_name=quote.provider.short_name,
+                        quote_id=quote.quote_id,
                         quote_number=external_identifiers.get("QuoteNumber"),
                         account_number=external_identifiers.get("AccountNumber", None),
                         quote_terms=QuoteTermsDTO(

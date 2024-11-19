@@ -60,6 +60,7 @@ class ApplicationResponseDTO(ApplicationRequestDTO, BaseDTO):
     endorsements: Optional[list[EndorsementDTO]] = []
     status: Optional[str] = None
     custom_amount: Optional[bool] = False
+    broker_email: Optional[str] = None
 
 class EndorsementResponseDTO(EndorsementRequestDTO, BaseDTO):
     uid: str

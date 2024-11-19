@@ -288,8 +288,22 @@ class PaymentService:
         schedule_id = None
         transaction_id = None
         
+        attribute_values = {
+            "paymentType": "installment",
+            "accountNumber": self.application["quotes"][0]["quoteNumber"],
+            "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
+        }
+        
         # Checking payment type and according to that sending payments to epay            
         if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
+            if self.payment.payment_type == "down_payment":
+                attribute_values["paymentType"] = "Down"
+                attribute_values["accountNumber"] = self.application["quotes"][0]["quoteNumber"]
+
+            if self.payment.payment_type == "monthly_payment":
+                attribute_values["paymentType"] = "Installment"
+                attribute_values["accountNumber"] = self.application["quotes"][0]["accountNumber"] if self.application["quotes"][0]["accountNumber"] else self.application["quotes"][0]["quoteNumber"]
+            
             total_amount = amount + Decimal(fee)
         
             body_data = {
@@ -299,36 +313,68 @@ class PaymentService:
                 "emailAddress": self.application["insured"]["contact"]["email"],
                 "tokenId": token_id,
                 "sendReceipt": True,
-                "attributeValues": {
-                    "quoteNumber": self.application["quotes"][0]["quoteNumber"]
-                }
+                "attributeValues": attribute_values
             }
 
             if payment.notes:
                 body_data["comments"] = payment.notes
 
             response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
-            transaction_id = response.headers["Location"].split("/")[-1]
+            if response.status_code == 201:
+                transaction_id = response.headers["Location"].split("/")[-1]
+            else:
+                print(f"Transaction Error")
+                print(response.json())
+                raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
 
         elif self.payment.payment_type == "recurring_scheduled":
+            attribute_values["paymentType"] = "Installment"
+            attribute_values["accountNumber"] = self.application["quotes"][0]["accountNumber"]
+            
             body_data = {
                 "emailAddress": self.application["insured"]["contact"]["email"],
                 "publicTokenId": token_id,
-                "attributeValues": {
-                    "paymentType": "installment",
-                    "accountNumber": self.application["quotes"][0]["accountNumber"],
-                    "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
-                }
+                "attributeValues": attribute_values
             }
             response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
-            # Getting the schedule_id 
-            schedule_id = response.headers.get("Location").split('/')[-1]
+            if response.status_code == 201:
+                # Getting the schedule_id 
+                schedule_id = response.headers.get("Location").split('/')[-1]
+            else:
+                print(f"Transaction Error")
+                print(response.json())
+                raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
         
         payment_type = self.payment.payment_type.replace("_", " ").title()
 
         if response.status_code != 201:
             raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
         
+        # Push Invoice Receipt
+        body_data = {
+            "id": int(self.application["quotes"][0]["quoteNumber"]),
+            "payer": self.application["insured"]["contact"]["name"],
+            "emailAddress": self.application["insured"]["contact"]["email"],
+            "paidInvoices": [
+                {
+                    "id": self.application["quotes"][0]["quoteId"],
+                    "paidAmount": float(total_amount),
+                    "attributeValues": attribute_values
+                }
+            ],
+            "attributeValues": attribute_values
+        }
+
+        if payment.notes:
+            body_data["paidInvoices"][0]["comment"] = payment.notes
+
+        response = self.api.make_request("POST", "/invoices/payments", body_data, headers=headers)
+        if response.status_code != 200:
+            slack_util = Slack()
+            slack_message = f"Push Invoice Receipt for transaction_id {transaction_id} Error: {response.json()}"
+            slack_util.send_message(slack_message, "#phoenix-prod-errors")
+        
+        # Send Slack Message for received payment
         slack_util = Slack()
         slack_message = f"{payment_type} received for Quote: {self.application["quotes"][0]["uid"]} ({self.application["insured"]["contact"]["name"]})"
         slack_util.send_message(slack_message, "#portal-accepted-quotes")
@@ -469,9 +515,9 @@ class PaymentService:
 
         # According to payment type send body data attributeValues
         if self.payment.payment_type == "down_payment":
-            body_data["attributeValues"]["QuoteNumber"] = self.application["quotes"][0]["quoteNumber"]
+            body_data["attributeValues"]["AccountNumber"] = self.application["quotes"][0]["quoteNumber"]
         elif self.payment.payment_type == "monthly_payment" and self.application['status'] == "pendingApproval":
-            body_data["attributeValues"]["QuoteNumber"] = self.application["quotes"][0]["quoteNumber"]
+            body_data["attributeValues"]["AccountNumber"] = self.application["quotes"][0]["quoteNumber"]
         else:
             body_data["attributeValues"]["AccountNumber"] = self.application["quotes"][0]["accountNumber"]
 
