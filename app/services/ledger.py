@@ -101,8 +101,7 @@ class LedgerService:
             .join(LineOfBusiness, LineOfBusiness.line_of_business_uid == Policy.line_of_business_uid)
             .join(Quote, Quote.application_id == Application.id)
             .join(Provider, Provider.provider_uid == Quote.provider_uid)
-            .filter(
-                Application.agency_uid == agency_id, 
+            .filter( 
                 ApplicationPayment.payment_type.in_(['down_payment', 'monthly_payment']),
                 Quote.quote_uid == ApplicationPayment.quote_uid
             )
@@ -111,6 +110,10 @@ class LedgerService:
 
         if application_uid != "None":
             query = query.filter(Application.application_uid == application_uid)
+
+        # if agency is not the hello@ agency.
+        if agency_id != "agcy_2d60j06BwV9YpCEiEJ4f6WSP2aV":
+            query = query.filter(Agency.agency_uid == agency_id)
 
         # Execute the query and fetch results
         results = self.db.execute(query)
