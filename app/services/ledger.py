@@ -68,10 +68,11 @@ class LedgerService:
                     (recurring_scheduled_exists, 'Yes'),
                     else_='No'
                 ).label('has_recurring_scheduled'),
-                case(
-                    (ApplicationPayment.payment_type == 'down_payment', ApplicationPayment.payment_amount),
-                    else_=0
-                ).label('down_payment'),
+                #case(
+                #    (ApplicationPayment.payment_type == 'down_payment', ApplicationPayment.payment_amount),
+                #    else_=0
+                #).label('down_payment'),
+                Quote.due_at_signing.label('down_payment'),
                 Quote.number_of_payments.label('number_of_payments'),
                 Quote.payment_amount,
                 ApplicationPayment.payment_amount.label('paid_amount'),
