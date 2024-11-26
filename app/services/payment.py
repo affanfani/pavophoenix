@@ -139,8 +139,8 @@ class PaymentService:
         elif monthly_payment_count == number_of_payments:
             due_date = None
 
-        fees = await self.get_transaction_fees(amount)
-        monthly_payment_fees = await self.get_transaction_fees(monthly_payment)
+        fees = await self.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount)
+        monthly_payment_fees = await self.get_transaction_fees(self.application["quotes"][0]["providerShortName"], monthly_payment)
 
         total = {
             "cc": Decimal(amount) + Decimal(fees["creditCardPayerFee"]),
@@ -277,7 +277,7 @@ class PaymentService:
             else:
                 amount = monthly_payment
                 
-        fees = await self.get_transaction_fees(amount)
+        fees = await self.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount)
 
         if payment.payment_method == "CC":
             fee = fees["creditCardPayerFee"]
@@ -549,10 +549,16 @@ class PaymentService:
         response = self.api.make_request("GET", f"/tokens/{token_id}", headers=headers)
         return response
 
-    async def get_transaction_fees(self, amount):
+    async def get_transaction_fees(self, provider_short_name, amount):
         headers = self.get_headers()
         
-        response = self.api.make_request("GET", f"/transactionFees?amount={amount}", headers=headers)
+        url = f"/transactionFees?amount={amount}"
+        if provider_short_name == "capital":
+            account_number = self.application["quotes"][0]["quoteNumber"]
+            postal_code = self.application["insured"]["addresses"]["risk"]["zip"]
+            url += f"&paymentType=down&accountNumber={account_number}&postalCode={postal_code}"
+
+        response = self.api.make_request("GET", endpoint=url, headers=headers)
         return response.json()
     
     def get_headers(self):
