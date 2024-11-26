@@ -2,7 +2,7 @@ from app.services.application import ApplicationService
 from app.services.payment import PaymentService
 
 from sqlalchemy.orm import Session, aliased
-from sqlalchemy import func, case
+from sqlalchemy import and_, exists, func, case, select
 from app.models.application.application import Application
 from app.models.application.application_payment import ApplicationPayment
 from app.models.application.policy import Policy
@@ -22,6 +22,15 @@ class LedgerService:
         self.application_service = ApplicationService(db)
 
     async def get_ledger_for_agency(self, agency_id: str,application_uid: str = None):
+        
+        # Create a subquery for checking existence of recurring scheduled payments
+        recurring_scheduled_exists = exists().where(
+            and_(
+                ApplicationPayment.application_id == Application.id,
+                ApplicationPayment.payment_type == 'recurring_scheduled'
+            )
+        ).correlate(Application)
+        
         # Create aliases for Address
         addr_insured = aliased(Address)
         addr_agency = aliased(Address)
@@ -45,20 +54,25 @@ class LedgerService:
                     else_=0
                 )).label('total_broker_fee'),
                 func.sum(case(
-                    (Fee.fee_type_id == 3, Fee.amount),
+                    (Fee.fee_type_id.in_([1, 3]), Fee.amount),
                     else_=0
                 )).label('total_tax_fee'),
                 (Policy.premium + func.sum(case(
-                    (Fee.fee_type_id.in_([2, 3]), Fee.amount),
+                    (Fee.fee_type_id.in_([1, 2, 3]), Fee.amount),
                     else_=0
                 ))).label('total'),
                 func.group_concat(LineOfBusiness.name.distinct()).label('coverage_type'),
                 ApplicationPayment.transaction_id,
                 Quote.amount_financed,
                 case(
-                    (ApplicationPayment.payment_type == 'down_payment', ApplicationPayment.payment_amount),
-                    else_=0
-                ).label('down_payment'),
+                    (recurring_scheduled_exists, 'Yes'),
+                    else_='No'
+                ).label('has_recurring_scheduled'),
+                #case(
+                #    (ApplicationPayment.payment_type == 'down_payment', ApplicationPayment.payment_amount),
+                #    else_=0
+                #).label('down_payment'),
+                Quote.due_at_signing.label('down_payment'),
                 Quote.number_of_payments.label('number_of_payments'),
                 Quote.payment_amount,
                 ApplicationPayment.payment_amount.label('paid_amount'),
@@ -88,12 +102,19 @@ class LedgerService:
             .join(LineOfBusiness, LineOfBusiness.line_of_business_uid == Policy.line_of_business_uid)
             .join(Quote, Quote.application_id == Application.id)
             .join(Provider, Provider.provider_uid == Quote.provider_uid)
-            .filter(Application.agency_uid == agency_id)
+            .filter( 
+                ApplicationPayment.payment_type.in_(['down_payment', 'monthly_payment']),
+                Quote.quote_uid == ApplicationPayment.quote_uid
+            )
             .group_by(Application.id, ApplicationPayment.id)
         )
 
         if application_uid != "None":
             query = query.filter(Application.application_uid == application_uid)
+
+        # if agency is not the hello@ agency.
+        if agency_id != "agcy_2d60j06BwV9YpCEiEJ4f6WSP2aV":
+            query = query.filter(Agency.agency_uid == agency_id)
 
         # Execute the query and fetch results
         results = self.db.execute(query)
