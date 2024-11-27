@@ -35,6 +35,7 @@ class Quote(Base):
     # relationships with other models
     application = relationship("Application", back_populates="quotes")
     provider = relationship("Provider", back_populates="quotes")
+    endorsement = relationship("Endorsement", back_populates="quotes")
 
     # return relationships from other models
     #finance_agreements = relationship("FinanceAgreement", back_populates="quote")

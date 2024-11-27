@@ -19,6 +19,7 @@ class Endorsement(Base):
 
     # relationships with other models
     application = relationship("Application", back_populates="endorsements")
+    quotes = relationship("Quote", back_populates="endorsement")
     
     # return relationships from other models
     endorsement_policies = relationship("EndorsementPolicy", back_populates="endorsement")

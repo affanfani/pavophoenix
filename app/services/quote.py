@@ -19,7 +19,7 @@ from app.schemas.finance_application import FinanceApplicationDTO
 
 from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO
 from app.services.providers.provider import ProviderService
-from app.utils.exceptions import BadRequestException, InternalException
+from app.utils.exceptions import BadRequestException, InternalException, NotFoundException
 from app.utils.strings import generate_uid
 from app.utils.slack import Slack
 from app.services.finance_application import FinanceApplicationService
@@ -297,11 +297,19 @@ class QuoteService:
         quote = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
 
         # check if application already has an accepted quote
-        accepted_quote = self.db.query(Quote).filter(
-            Quote.application_id == quote.application_id, 
-            Quote.status == "Accepted",
-            Quote.deleted_at.is_(None)
-        ).first()
+        query = (
+            self.db.query(Quote)
+            .filter(
+                Quote.application_id == quote.application_id,
+                Quote.status == "Accepted",
+                Quote.deleted_at.is_(None)
+            )
+        )
+
+        if quote.endorsement_uid:
+            query = query.filter(Quote.endorsement_uid == quote.endorsement_uid)
+        
+        accepted_quote = query.first()
         if accepted_quote:
             raise BadRequestException(detail="Application already has an accepted quote")
 
