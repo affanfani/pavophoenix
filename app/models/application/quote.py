@@ -13,6 +13,7 @@ class Quote(Base):
     application_id = Column(Integer, ForeignKey('applications.id', name='fk_quo_applications_id'), nullable=False, index=True)
     provider_uid = Column(String(35), ForeignKey('providers.provider_uid', name='fk_quo_providers_provider_uid'), nullable=False, index=True)
     quote_id = Column(String(35), nullable=True)
+    endorsement_uid = Column(String(35), ForeignKey('endorsements.endorsement_uid', name='fk_quo_endorsement_uid'), nullable=True)
     apr = Column(DECIMAL(10,2), nullable=True)
     interest_rate = Column(DECIMAL(10,2), nullable=True)
     finance_charge = Column(DECIMAL(10,2), nullable=True)
