@@ -69,6 +69,7 @@ class EndorsementService:
             for quote in quote_service.to_dto(endorsement.quotes):
                 quote_dict = quote.dict()
                 quote_dict["pfa"] = quote_dict["agreements"]["unsigned"]["url"]
+                quote_dict["status"] = quote_dict["status"]
                 quotes_list.append(quote_dict)
             
             endorsement_dto["quotes"] = quotes_list

@@ -314,13 +314,17 @@ class QuoteService:
             raise BadRequestException(detail="Application already has an accepted quote")
 
         # Mark Quote as accepted
-        quote.status = "Accepted"
+        if application_status == "quoteAccepted":
+            quote.status = "Accepted"
+        elif application_status == "pendingApproval":
+            quote.status = "PendingApproval"
         self.db.commit()
 
         # Update Application Status to quoteAccepted
-        from app.services.application import ApplicationService # Circular import
-        application_service = ApplicationService(self.db)
-        await application_service.update_status(quote.application_id, application_status)
+        if not quote.endorsement_uid:
+            from app.services.application import ApplicationService # Circular import
+            application_service = ApplicationService(self.db)
+            await application_service.update_status(quote.application_id, application_status)
 
     def remove_quotes_without_fa(self, quotes):
         # remove quotes where the url is not a valid url
@@ -363,6 +367,8 @@ class QuoteService:
                 if not quote.quote_url is None:
                     quote_dto = QuoteDTO(
                         uid=quote.quote_uid,
+                        endorsement_uid=quote.endorsement_uid,
+                        status=quote.status,
                         verified=quote.verified,
                         agreements=QuoteAgreementDTO(
                             unsigned=QuoteAgreementUrlDTO(url=quote.quote_url)
