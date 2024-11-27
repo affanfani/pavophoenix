@@ -9,8 +9,10 @@ from .quote import QuoteDTO
 from app.utils.validators import validate_email
 
 class EndorsementDTO(BaseDTO):
+    uid: Optional[str] = None
     is_cancellation: Optional[bool] = False
     policies: list[PolicyEndorsementDTO]
+    quotes: list[dict] = []
 
 # REQUEST SCHEMAS
 # ===================================================================================================

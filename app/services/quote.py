@@ -19,7 +19,7 @@ from app.schemas.finance_application import FinanceApplicationDTO
 
 from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO
 from app.services.providers.provider import ProviderService
-from app.utils.exceptions import BadRequestException, InternalException
+from app.utils.exceptions import BadRequestException, InternalException, NotFoundException
 from app.utils.strings import generate_uid
 from app.utils.slack import Slack
 from app.services.finance_application import FinanceApplicationService
@@ -297,22 +297,34 @@ class QuoteService:
         quote = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
 
         # check if application already has an accepted quote
-        accepted_quote = self.db.query(Quote).filter(
-            Quote.application_id == quote.application_id, 
-            Quote.status == "Accepted",
-            Quote.deleted_at.is_(None)
-        ).first()
+        query = (
+            self.db.query(Quote)
+            .filter(
+                Quote.application_id == quote.application_id,
+                Quote.status == "Accepted",
+                Quote.deleted_at.is_(None)
+            )
+        )
+
+        if quote.endorsement_uid:
+            query = query.filter(Quote.endorsement_uid == quote.endorsement_uid)
+        
+        accepted_quote = query.first()
         if accepted_quote:
             raise BadRequestException(detail="Application already has an accepted quote")
 
         # Mark Quote as accepted
-        quote.status = "Accepted"
+        if application_status == "quoteAccepted":
+            quote.status = "Accepted"
+        elif application_status == "pendingApproval":
+            quote.status = "PendingApproval"
         self.db.commit()
 
         # Update Application Status to quoteAccepted
-        from app.services.application import ApplicationService # Circular import
-        application_service = ApplicationService(self.db)
-        await application_service.update_status(quote.application_id, application_status)
+        if not quote.endorsement_uid:
+            from app.services.application import ApplicationService # Circular import
+            application_service = ApplicationService(self.db)
+            await application_service.update_status(quote.application_id, application_status)
 
     def remove_quotes_without_fa(self, quotes):
         # remove quotes where the url is not a valid url
@@ -355,6 +367,8 @@ class QuoteService:
                 if not quote.quote_url is None:
                     quote_dto = QuoteDTO(
                         uid=quote.quote_uid,
+                        endorsement_uid=quote.endorsement_uid,
+                        status=quote.status,
                         verified=quote.verified,
                         agreements=QuoteAgreementDTO(
                             unsigned=QuoteAgreementUrlDTO(url=quote.quote_url)
