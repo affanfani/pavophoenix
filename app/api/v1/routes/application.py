@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
 from app.services.quote import QuoteService
@@ -108,3 +108,39 @@ async def refresh_quote_for_provider(
         return {"message": "No details found for this provider in the application."}
     
     return {"message": "Quote renewed successfully", "quote": new_quote}
+
+@router.get("/{application_uid}/files")
+async def get_application_files(
+    application_uid: str,
+    db: Session = Depends(session_scope)
+):
+    application_service = ApplicationService(db)
+
+    return application_service.get_files(application_uid=application_uid)
+
+@router.post("/files")
+async def save_application_files(
+    file: ApplicationFileRequestDTO,
+    db: Session = Depends(session_scope)
+):
+    application_service = ApplicationService(db)
+
+    return application_service.save_file(file_data=file)
+    
+@router.delete("/files/{file_id}")
+async def delete_application_file(
+    file_id: int,
+    db: Session = Depends(session_scope)
+):
+    application_service = ApplicationService(db)
+
+    return application_service.delete_file(file_id)
+
+@router.patch("/files/{file_id}")
+async def update_file_status(
+    file_id: int,
+    request: ApplicationFileUpdateRequestDTO,
+    db: Session = Depends(session_scope)
+):
+    application_service = ApplicationService(db)
+    return application_service.update_application_file_type(file_id, request.file_type)

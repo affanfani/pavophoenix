@@ -11,6 +11,7 @@ from app.models.application.application_status import ApplicationStatus
 from app.models.application.endorsement import Endorsement
 from app.models.application.policy import Policy
 from app.models.application.quote import Quote
+from app.models.application.application_file import ApplicationFile
 from app.models.contact import Contact
 from app.models.insured import Insured
 
@@ -20,7 +21,7 @@ from app.services.policy import PolicyService
 from app.services.quote import QuoteService
 from app.services.finance_application import FinanceApplicationService
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, ApplicationFilesListResponseDTO, ApplicationFileRequestDTO, ApplicationFileResponseDTO
 
 from app.templates.send_quotes import body_data, finance_option_card
 
@@ -418,3 +419,77 @@ class ApplicationService:
         )
 
         return {status.application_id: status for status in latest_statuses}
+    
+    def get_files(self, application_uid: str):
+        
+        application = (
+            self.db.query(Application).filter(Application.application_uid == application_uid).options(
+            joinedload(Application.application_files)
+        ).first()
+        )
+
+        if application:
+            files = application.application_files
+            print(files)
+            return {
+                "count": len(files),
+                "files": files
+            }
+            # return ApplicationFilesListResponseDTO(
+            #     count=len(files),
+            #     files=files
+            # )
+        else:
+            return None
+        
+    def save_file(self, file_data: ApplicationFileRequestDTO):
+
+        application = self.db.query(Application).filter(Application.application_uid == file_data.application_uid).first()
+
+        if not application:
+            raise NotFoundException(f"No application found for application uid {file_data.application_uid}")
+        
+        data = {
+            "application_id": application.id,
+            "name": file_data.name,
+            "type": file_data.type,
+            "url": file_data.url
+        }
+        file = ApplicationFile(**data)
+        self.db.add(file)
+        self.db.commit()
+
+        file_response = {
+            "id": file.id,
+            "application_uid": file_data.application_uid,
+            "name": file.name,
+            "type": file.type,
+            "url": file.url,
+            "created": file.created_at
+        }
+
+        print(file_response)
+        return file_response
+        # return ApplicationFileResponseDTO(**file_response)
+
+    def delete_file(self, file_id: int):
+
+        file = self.db.query(ApplicationFile).get(file_id) 
+        self.db.delete(file)
+        self.db.commit()
+        return "File Deleted Successfully"
+    
+    def update_application_file_type(self, file_id: int, new_type: str):
+
+        file = self.db.query(ApplicationFile).get(file_id)
+
+        if not file:
+            raise NotFoundException("File not found")
+
+        # Update the field
+        file.type = new_type
+
+        # Commit the changes
+        self.db.commit()
+
+        return "File Updated Successfully"
