@@ -80,9 +80,15 @@ class ApplicationListResponseDTO(BaseDTO):
     count: int
     applications: list[ApplicationResponseDTO]
 
-class ApplicationFileResponseDTO(ApplicationFileRequestDTO, BaseDTO):
+class ApplicationFileResponseDTO(BaseDTO):
     id: int
-    created: str
+    application_id: int
+    name: str
+    type: str
+    url: str
+    created_at: str
+
+
 class ApplicationFilesListResponseDTO(BaseDTO):
     count: int
     files: list[ApplicationFileResponseDTO]

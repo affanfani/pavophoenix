@@ -424,23 +424,25 @@ class ApplicationService:
         
         application = (
             self.db.query(Application).filter(Application.application_uid == application_uid).options(
-            joinedload(Application.application_files)
-        ).first()
+                joinedload(Application.application_files)
+            ).first()
         )
-
+        files_response = []
         if application:
             files = application.application_files
-            print(files)
-            return {
-                "count": len(files),
-                "files": files
-            }
-            # return ApplicationFilesListResponseDTO(
-            #     count=len(files),
-            #     files=files
-            # )
-        else:
-            return None
+            for file in files:
+                files_response.append({
+                    "id": file.id,
+                    "application_id": file.application_id,
+                    "name": file.name,
+                    "type": file.type,
+                    "url": file.url,
+                    "created_at": file.created_at.isoformat()
+                })
+        return ApplicationFilesListResponseDTO(
+            count=len(files_response),
+            files=files_response
+        )
         
     def save_file(self, file_data: ApplicationFileRequestDTO):
 
@@ -461,16 +463,14 @@ class ApplicationService:
 
         file_response = {
             "id": file.id,
-            "application_uid": file_data.application_uid,
+            "application_id": file.application_id,
             "name": file.name,
             "type": file.type,
             "url": file.url,
-            "created": file.created_at
+            "created_at": file.created_at.isoformat()
         }
 
-        print(file_response)
-        return file_response
-        # return ApplicationFileResponseDTO(**file_response)
+        return ApplicationFileResponseDTO(**file_response)
 
     def delete_file(self, file_id: int):
 
