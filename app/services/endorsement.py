@@ -48,7 +48,8 @@ class EndorsementService:
             .filter(Endorsement.application_id == application_id)
             .options(
                 joinedload(Endorsement.endorsement_policies).joinedload(EndorsementPolicy.policy),  # Load Policy for each EndorsementPolicy
-                joinedload(Endorsement.endorsement_policies).joinedload(EndorsementPolicy.endorsement_policy_fees).joinedload(EndorsementPolicyFee.fee)  # Load Fees through EndorsementPolicyFees
+                joinedload(Endorsement.endorsement_policies).joinedload(EndorsementPolicy.endorsement_policy_fees).joinedload(EndorsementPolicyFee.fee),  # Load Fees through EndorsementPolicyFees
+                joinedload(Endorsement.quotes)
             )
             .all()
         )
@@ -58,9 +59,20 @@ class EndorsementService:
         
         endorsements_list = []
 
+        quote_service = QuoteService(self.db)
+
         for endorsement in endorsements:
             endorsement_dto = self.convert_to_dto(endorsement.endorsement_policies).dict()
+            endorsement_dto["uid"] = endorsement.endorsement_uid
             endorsement_dto["is_cancellation"] = endorsement.is_cancellation
+            quotes_list = []
+            for quote in quote_service.to_dto(endorsement.quotes):
+                quote_dict = quote.dict()
+                quote_dict["pfa"] = quote_dict["agreements"]["unsigned"]["url"]
+                quote_dict["status"] = quote_dict["status"]
+                quotes_list.append(quote_dict)
+            
+            endorsement_dto["quotes"] = quotes_list
             endorsements_list.append(endorsement_dto)
 
         return endorsements_list
@@ -130,10 +142,10 @@ class EndorsementService:
         }
 
 
-    def convert_to_dto(self, endorsemen_policies) -> EndorsementDTO:
+    def convert_to_dto(self, endorsement_policies) -> EndorsementDTO:
         endorsement_policies_dto = []
 
-        for end_policy in endorsemen_policies:
+        for end_policy in endorsement_policies:
             fees_dict = {"tax_stamp_fee": 0.00, "policy_fee": 0.00, "broker_fee": 0.00}
             for policy_fee in end_policy.endorsement_policy_fees:
                 fee = policy_fee.fee

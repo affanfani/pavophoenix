@@ -20,6 +20,8 @@ class QuoteTermsDTO(BaseDTO):
 
 class QuoteDTO(BaseDTO):
     uid: str
+    endorsement_uid: Optional[str] = None
+    status: Optional[str] = None
     verified: bool = True
     agreements: QuoteAgreementDTO
     provider: str
