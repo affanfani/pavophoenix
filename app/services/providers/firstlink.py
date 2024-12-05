@@ -155,12 +155,44 @@ class FirstLinkService(ProviderContract):
         inner_xml = html.unescape(import_quote_result)
 
         wrapped_inner_xml = f'<Root>{inner_xml}</Root>'
+        wrapped_inner_xml = wrapped_inner_xml.strip()
+        wrapped_inner_xml = wrapped_inner_xml.encode('utf-8').decode('utf-8-sig')
+
+        print(f"Wrapped Inner XML Length: {len(wrapped_inner_xml)}")
+        print(f"Wrapped Inner XML Content: {wrapped_inner_xml}")
+        print(f"Number of <Root> tags: {wrapped_inner_xml.count('<Root>')}")
 
         # Parse the inner XML
-        inner_root = ET.fromstring(wrapped_inner_xml)
+        try:
+            parser = etree.XMLParser(remove_blank_text=True, recover=False)
+            inner_root = etree.fromstring(wrapped_inner_xml.encode('utf-8'))
+
+        except etree.XMLSyntaxError as e:
+            print(f"XML Syntax Error: {e}")
+            # Optionally, log the problematic XML for further analysis
+            print(f"Problematic XML: {wrapped_inner_xml}")
+            return None
+        except Exception as e:
+            print(f"Unexpected Error: {e}")
+            return None
         
         # Extract desired fields
         quote_information = inner_root.find('.//QuoteInformation')
+        if quote_information is None:
+            print("QuoteInformation element not found.")
+            return None
+        print(f"First Link - Response Inner Root: {inner_root}")
+        other_info_element = quote_information.find('OtherInfo')
+        if other_info_element is not None:
+            # Serialize child elements to string
+            quote_other_info = ''.join([etree.tostring(child, encoding='unicode') for child in other_info_element])
+            print(f"First Link - Quote Other Info: {quote_other_info}")
+        else:
+            print("OtherInfo element not found.")
+            quote_other_info = None
+        print(f"First Link - Quote Other Info: {quote_other_info}")
+        print(f"First Link - QuoteNumber: {quote_information.find('QuoteNumber').text}")
+
         quote_details = {
             'QuoteNumber': quote_information.find('QuoteNumber').text,
             'TotalPaymentAmount': quote_information.find('TotalPaymentAmount').text,
@@ -176,15 +208,34 @@ class FirstLinkService(ProviderContract):
             'AgentReferralFeeAmount': quote_information.find('AgentReferralFeeAmount').text,
             'QuotingForReferralFeeAmount': quote_information.find('QuotingForReferralFeeAmount').text,
         }
+        print(f"First Link - Quote Details: {quote_details}")
 
+        first_installment_due_str = self.extract_xml_field_lxml(quote_other_info, "FirstInstallmentDueDate")
+        if first_installment_due_str:
+            try:
+                parsed_date = datetime.strptime(first_installment_due_str, "%m/%d/%Y")
+                first_installment_due_formatted = parsed_date.strftime("%Y-%m-%d")
+                print(f"FirstInstallmentDueDate (Formatted): {first_installment_due_formatted}")
+            except ValueError as ve:
+                print(f"Date Parsing Error: {ve}")
+                first_installment_due_formatted = None
+        else:
+            print("FirstInstallmentDueDate element is empty or missing.")
+            first_installment_due_formatted = None
+
+        print(f"First Link - First Payment Due: {first_installment_due_formatted}")
+        
         quote_terms = {
             'due_at_signing': quote_information.find('DownPayment').text,
             'amount_financed': quote_information.find('AmountFinanced').text,
             'number_of_payments': quote_information.find('NumberOfInstallments').text,
             'payment_amount': quote_information.find('InstallmentAmount').text,
+            'first_payment_due': first_installment_due_formatted,
             'effective_apr': quote_information.find('APR').text,
             'finance_charge': quote_information.find('FinanceCharge').text,
         }
+
+        print(f"First Link - Quote Terms: {quote_terms}")
 
         quote_data = {
             'provider_uid': self.provider.provider_uid,
@@ -207,10 +258,11 @@ class FirstLinkService(ProviderContract):
         if pfa_base64:
             pfa_binary = base64.b64decode(pfa_base64)
         else:
-            slack_message = f"PBS - PFA content is missing."
+            slack_message = f"FirstLink - PFA content is missing."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             raise ValueError("PFA content is missing.")
         
+        print(f"First Link - PFA Binary Length: {len(pfa_binary)}")
         quote_data['pfa_binary'] = pfa_binary
 
         return quote_data
@@ -477,3 +529,48 @@ class FirstLinkService(ProviderContract):
                 else:
                     root.set(tag, "")
         return root
+    
+    def extract_xml_field_lxml(self, other_info_xml: str, field_name: str) -> Optional[str]:
+        """
+        Dynamically extracts the value of a specified field from the OtherInfo XML string.
+
+        :param other_info_xml: XML string containing OtherInfo data.
+        :param field_name: The XML tag name to extract the value from.
+        :return: The text content of the specified field, or None if not found.
+        """
+        print("==========================================================================")
+        print(f"Extracting '{field_name}' from OtherInfo XML")
+        print("==========================================================================")
+
+        try:
+            if not other_info_xml:
+                print("Warning: Empty OtherInfo XML string provided.")
+                return None
+
+            wrapped_other_info_xml = f'<OtherInfoInner>{other_info_xml}</OtherInfoInner>'
+            # Parse the OtherInfo XML string
+            root = etree.fromstring(wrapped_other_info_xml.encode('utf-8'))
+            
+            print(f"Root: {root}")
+
+            # Use XPath to find the specified field element
+            xpath_expression = f'//{field_name}'
+            elements = root.xpath(xpath_expression)
+
+            print(f"XPath Expression: {xpath_expression}")
+            print(f"Elements: {elements}")
+
+            if elements and elements[0].text:
+                extracted_value = elements[0].text.strip()
+                print(f"Extracted '{field_name}': {extracted_value}")
+                return extracted_value
+            else:
+                print(f"Info: Field '{field_name}' not found in OtherInfo XML.")
+                return None
+
+        except etree.XMLSyntaxError as e:
+            print(f"Error: XML Parsing Failed - {e}")
+            return None
+        except Exception as e:
+            print(f"Error: An unexpected error occurred - {e}")
+            return None

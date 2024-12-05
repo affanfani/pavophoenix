@@ -49,6 +49,7 @@ class QuoteService:
             quote_status = "accepted"        
         
         quotes = self.db.query(Quote).filter(Quote.application_id == application_id, Quote.status == quote_status, Quote.deleted_at.is_(None)).all()
+        print(f"{time.time()} Quotes: {quotes}")
         
         return quotes
     
@@ -65,6 +66,10 @@ class QuoteService:
         print(f"PROVIDERS_INPUT1_USERNAME: {os.environ.get('PROVIDERS_INPUT1_USERNAME')}")
         print(f"PROVIDERS_INPUT1_PASSWORD: {os.environ.get('PROVIDERS_INPUT1_PASSWORD')}")
         print(f"PROVIDERS_INPUT1_PORTFOLIO_CODE: {os.environ.get('PROVIDERS_INPUT1_PORTFOLIO_CODE')}")
+        print(f"PROVIDERS_FIRSTLINK_LOGIN_NAME: {os.environ.get('PROVIDERS_FIRSTLINK_LOGIN_NAME')}")
+        print(f"PROVIDERS_FIRSTLINK_LOGIN_PASSWORD: {os.environ.get('PROVIDERS_FIRSTLINK_LOGIN_PASSWORD')}")
+        print(f"PROVIDERS_FIRSTLINK_PORTFOLIO_CODE: {os.environ.get('PROVIDERS_FIRSTLINK_PORTFOLIO_CODE')}")
+        print(f"DIESEL_INT_UID: {os.environ.get('DIESEL_INT_UID')}")
         
         if self.finance_application is None:
             slack_message = f"Create Quotes: No finance application object found"
@@ -90,6 +95,12 @@ class QuoteService:
 
             if provider_blacklist:
                 providers.remove(provider)
+
+        # check if intermediary on one of the policies is Diesel
+        # if not, remove provider Firstlink from list
+        for policy in self.finance_application.policies:
+            if policy.intermediary.uid != os.environ.get('DIESEL_INT_UID'):
+                providers = [provider for provider in providers if provider.short_name != "FIRSTLink"]
                
         quotes = []
         
@@ -366,6 +377,7 @@ class QuoteService:
                 continue
             else:
                 external_identifiers = ast.literal_eval(quote.external_identifiers)
+                print(f"quote_url: {quote.quote_url}")
                 if not quote.quote_url is None:
                     quote_dto = QuoteDTO(
                         uid=quote.quote_uid,
