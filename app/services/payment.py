@@ -64,6 +64,8 @@ class PaymentService:
             "amount": calculated_data["amount"],
             "fees": calculated_data["fees"],
             "total": calculated_data["total"],
+            "quotes_info": calculated_data["quotes_info"],
+            "amounts_due": calculated_data["amounts_due"],
             "monthly_amount": calculated_data["monthly_amount"],
             "monthly_payment_fees": calculated_data["monthly_payment_fees"], 
             "total_monthly_payment": calculated_data["total_monthly_payment"],
@@ -126,6 +128,7 @@ class PaymentService:
         if validation_response.status_code != 200:
             raise GeneralException(status_code=validation_response.status_code, detail="Something went wrong with the payment validation")
         
+        number_of_monthly_payments_past_due = calculated_data["number_of_monthly_payments_past_due"]
 
         #monthly_payment_open = total_monthly_payments_due - (total_monthly_payment if total_monthly_payment else 0)
         
@@ -198,13 +201,13 @@ class PaymentService:
                 body_data["comments"] = payment.notes
 
             print("Making Payment: ", body_data)
-            #response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
-            #if response.status_code == 201:
-            #    transaction_id = response.headers["Location"].split("/")[-1]
-            #else:
-            #    print(f"Transaction Error")
-            #    print(response.json())
-            #    raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
+            response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
+            if response.status_code == 201:
+                transaction_id = response.headers["Location"].split("/")[-1]
+            else:
+                print(f"Transaction Error")
+                print(response.json())
+                raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
 
         elif self.payment.payment_type == "recurring_scheduled":
             attribute_values["paymentType"] = "Installment"
@@ -288,13 +291,13 @@ class PaymentService:
                 custom_amount = Decimal(custom_amount) - calculated_data["down_payment_open"]
                 
                 # Calculating Monthly Payments paid
-                monthly_payments = custom_amount // calculated_data["monthly_payment"]   
+                monthly_payments = custom_amount // calculated_data["monthly_amount"]   
             
-                remaining_amount = custom_amount - (int(monthly_payments) * calculated_data["monthly_payment"])
+                remaining_amount = custom_amount - (int(monthly_payments) * calculated_data["monthly_amount"])
                 
                 for _ in range(int(monthly_payments)):
                     payment_data["payment_type"] = "monthly_payment"
-                    payment_data["payment_amount"] = calculated_data["monthly_payment"]
+                    payment_data["payment_amount"] = calculated_data["monthly_amount"]
                     self.add_new_payment(payment_data)
                 
                 if remaining_amount > 0:
@@ -311,13 +314,13 @@ class PaymentService:
                 
                 custom_amount = Decimal(custom_amount) - calculated_data["monthly_payment_open"]
                 
-                monthly_payments = custom_amount // calculated_data["monthly_payment"]   
+                monthly_payments = custom_amount // calculated_data["monthly_amount"]   
                 
-                remaining_amount = custom_amount - (int(monthly_payments) * calculated_data["monthly_payment"]) 
+                remaining_amount = custom_amount - (int(monthly_payments) * calculated_data["monthly_amount"]) 
 
                 for _ in range(int(monthly_payments)):
                     payment_data["payment_type"] = "monthly_payment"
-                    payment_data["payment_amount"] = calculated_data["monthly_payment"] 
+                    payment_data["payment_amount"] = calculated_data["monthly_amount"] 
                     self.add_new_payment(payment_data)
                     
                 if remaining_amount > 0:
@@ -343,7 +346,7 @@ class PaymentService:
             self.add_new_payment(payment_data)
             
             # Creating Payment history for the Monthly Installment
-            payment_data["payment_amount"] = calculated_data["monthly_payment"]
+            payment_data["payment_amount"] = calculated_data["monthly_amount"]
             payment_data["payment_type"] = "monthly_payment"
             
             for _ in range(number_of_monthly_payments_past_due):
@@ -357,26 +360,26 @@ class PaymentService:
             elif self.payment.payment_type == "monthly_payment" and number_of_monthly_payments_past_due > 0:
                 # Check if first Monthly installment should be for the full amount
                 if number_of_monthly_payments_past_due > 1:
-                    if not calculated_data["amount"] == number_of_monthly_payments_past_due * calculated_data["monthly_payment"]:
-                        left_over_amount = calculated_data["amount"] - ((number_of_monthly_payments_past_due - 1) * calculated_data["monthly_payment"])
+                    if not calculated_data["amount"] == number_of_monthly_payments_past_due * calculated_data["monthly_amount"]:
+                        left_over_amount = calculated_data["amount"] - ((number_of_monthly_payments_past_due - 1) * calculated_data["monthly_amount"])
 
                         # This check will only work for autopay payments
                         if calculated_data["autopay"] and left_over_amount <= 0:
-                           left_over_amount = calculated_data["monthly_payment"] + left_over_amount
+                           left_over_amount = calculated_data["monthly_amount"] + left_over_amount
                            number_of_monthly_payments_past_due = number_of_monthly_payments_past_due - 1
         
                         payment_data["payment_amount"] = left_over_amount
                         self.add_new_payment(payment_data)
                     else:
-                        payment_data["payment_amount"] = calculated_data["monthly_payment"]
+                        payment_data["payment_amount"] = calculated_data["monthly_amount"]
                         self.add_new_payment(payment_data)
                 else:
-                    if not calculated_data["amount"] == calculated_data["monthly_payment"]:
+                    if not calculated_data["amount"] == calculated_data["monthly_amount"]:
                         payment_data["payment_amount"] = calculated_data["amount"]
                         self.add_new_payment(payment_data)
                 
                 # Creating Payment history for the Monthly Installment
-                payment_data["payment_amount"] = calculated_data["monthly_payment"]
+                payment_data["payment_amount"] = calculated_data["monthly_amount"]
                 payment_data["payment_type"] = "monthly_payment"
                 
                 for _ in range(number_of_monthly_payments_past_due - 1):
@@ -579,6 +582,7 @@ class PaymentService:
         )
 
         first_payment_due = None
+        amounts_due = []
         total_down_payments = total_down_payment if total_down_payment else 0
         total_monthly_payments = total_monthly_payment if total_monthly_payment else 0
         
@@ -586,8 +590,8 @@ class PaymentService:
         for quote in self.application["quotes"]:
             print("QUOTE: ", quote)
             
-            if not hasattr(quote, "endorsementUid"):
-                first_payment_due = datetime.strptime(quote["quoteTerms"]["firstPaymentDue"], "%Y-%m-%d").date()
+            #if not hasattr(quote, "endorsementUid"):
+            first_payment_due = datetime.strptime(quote["quoteTerms"]["firstPaymentDue"], "%Y-%m-%d").date()
 
             print("Quote: ", quote["uid"])
             quote_dp_payments = payment_history.filter(
@@ -597,6 +601,19 @@ class PaymentService:
 
             quote_dp_payments = quote_dp_payments if quote_dp_payments else 0
 
+            total_amount_dp_due = quote["quoteTerms"]["dueAtSigning"] - quote_dp_payments
+
+            if total_amount_dp_due > 0:
+                if not any(d["due_date"] == "past_due" for d in amounts_due):
+                    amounts_due.append({
+                        "due_date": "past_due",
+                        "amount": total_amount_dp_due
+                    })
+                else:
+                    for item in amounts_due:
+                        if item["due_date"] == "past_due":
+                            item["amount"] += total_amount_dp_due
+
             quote_monthly_payments = payment_history.filter(
                 ApplicationPayment.payment_type == "monthly_payment",
                 ApplicationPayment.quote_uid == quote["uid"]
@@ -604,21 +621,53 @@ class PaymentService:
 
             quote_monthly_payments = quote_monthly_payments if quote_monthly_payments else 0
 
+            if quote_monthly_payments == 0 or quote_monthly_payments is None:
+                monthly_payment_count = 0
+                monthly_payment_remainder = 0
+            else:
+                # Calculate the number of monthly payments made
+                monthly_payment_count = quote_monthly_payments // quote["quoteTerms"]["paymentAmount"]
+                # Save the remainder of the division
+                monthly_payment_remainder = quote_monthly_payments % quote["quoteTerms"]["paymentAmount"]
+
+            if monthly_payment_count < quote["quoteTerms"]["numberOfPayments"] and monthly_payment_count != 0:
+                next_due_date = first_payment_due + relativedelta(months=monthly_payment_count)
+                next_due_date = next_due_date.strftime("%m/%d/%Y") 
+            elif monthly_payment_count == quote["quoteTerms"]["numberOfPayments"]:
+                next_due_date = None
+            else:
+                next_due_date = first_payment_due.strftime("%m/%d/%Y")
+
+            print("Next Due Date: ", next_due_date)
+
             number_of_monthly_payments_due = self.calculate_months_payment_due(first_payment_due)
             number_of_monthly_payments_past_due = self.calculate_months_payment_past_due(number_of_monthly_payments_due, quote["quoteTerms"]["paymentAmount"], quote_monthly_payments)
-            total_monthly_payments_due = number_of_monthly_payments_due * monthly_payment
-            total_monthly_payments_past_due = number_of_monthly_payments_past_due * quote["quoteTerms"]["paymentAmount"]
-            monthly_payment_past_due = total_monthly_payments_due - (quote_monthly_payments if quote_monthly_payments else 0)
+            
+            total_amount_monthly_payments_past_due = number_of_monthly_payments_past_due * quote["quoteTerms"]["paymentAmount"]
+            total_amount_monthly_payments_due = (number_of_monthly_payments_due - number_of_monthly_payments_past_due) * quote["quoteTerms"]["paymentAmount"]
+            
+            if total_amount_monthly_payments_past_due > 0:
+                if not any(d["due_date"] == "past_due" for d in amounts_due):
+                    amounts_due.append({
+                        "due_date": "past_due",
+                        "amount": total_amount_monthly_payments_past_due
+                    })
+                else:
+                    for item in amounts_due:
+                        if item["due_date"] == "past_due":
+                            item["amount"] += total_amount_monthly_payments_past_due
+
+            
             
             quote_info = {
                 "quoteUid": quote["uid"],
                 "quoteNumber": quote["quoteNumber"],
-                "downPayment": quote["quoteTerms"]["dueAtSigning"],
-                "downPaymentPaid": False if quote_dp_payments < quote["quoteTerms"]["dueAtSigning"] else True,
-                "monthlyPayment": quote["quoteTerms"]["paymentAmount"],
-                "monthlyPaymentPaid": False if monthly_payment_past_due > 0 else True,
                 "accountNumber": quote["accountNumber"] if hasattr(quote, "accountNumber") else None,
                 "providerShortName": quote["providerShortName"],
+                "downPayment": quote["quoteTerms"]["dueAtSigning"],
+                "downPaymentAmountDue": total_amount_dp_due,
+                "monthlyPayment": quote["quoteTerms"]["paymentAmount"],
+                "monthlyPaymentAmountPastDue": total_amount_monthly_payments_past_due,
                 "agreements": quote["agreements"]
             }
 
@@ -691,6 +740,8 @@ class PaymentService:
             "amount": amount,
             "fees": fees,
             "total": total,
+            "quotes_info": quotes_info,
+            "amounts_due": amounts_due,
             "down_payment_open": down_payment_open,
             "monthly_amount":monthly_payment,
             "monthly_payment_fees": monthly_payment_fees, 

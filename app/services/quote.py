@@ -46,7 +46,9 @@ class QuoteService:
         else:
             quote_status = "accepted"        
         
-        quotes = self.db.query(Quote).filter(Quote.application_id == application_id, Quote.status == quote_status, Quote.deleted_at.is_(None)).all()
+        # get quotes where first quote should be the one where endorsement_uid is None
+        
+        quotes = self.db.query(Quote).filter(Quote.application_id == application_id, Quote.status == quote_status, Quote.deleted_at.is_(None)).order_by(Quote.created_at.asc()).all()
         
         return quotes
     
