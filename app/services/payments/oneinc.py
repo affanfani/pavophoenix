@@ -40,7 +40,8 @@ class OneIncService:
             body_data = {
                 "Save": False,
                 "Amount": total_amount,
-                "Token": token
+                "Token": token,
+                "ClientReferenceData": {}
             }
 
             if self.payment.notes:
@@ -69,7 +70,9 @@ class OneIncService:
         return response
 
     def create_token(self):
-        body_data = {}
+        body_data = {
+            "ClientReferenceData": {}
+        }
         if self.payment.payment_method == "ACH":
             body_data["EftDetails"] = {
                 "RoutingNumber": self.payment.bank_account.routing_number,
