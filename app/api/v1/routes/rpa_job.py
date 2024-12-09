@@ -1,0 +1,33 @@
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+from app.core.middleware.oauth import require_scopes
+from app.db.database import session_scope
+from app.schemas.quote import rpa_job_quote
+from app.schemas.application import rpa_job_application
+
+from app.services.rpa_job import RPAJOBS
+
+
+
+router = APIRouter()
+
+@router.patch("")
+@router.patch("/quote")
+async def rpa_quote_status_verify(
+    quote_data: rpa_job_quote,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["patch:external_identifier", "*:api"]))
+):
+    rpa_quote_status_verify = RPAJOBS(db)
+
+    return await rpa_quote_status_verify.rpa_quote_status_verify(quote_data.quote_number, quote_data.account_number)
+
+
+@router.patch("/application")
+async def rpa_application_status_verify(
+    application_data: rpa_job_application,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["patch:application_status", "*:api"]))
+):
+    rpa_quote_status_verify = RPAJOBS(db)
+    return await rpa_quote_status_verify.rpa_application_status_verify(application_data.quote_number , application_data.account_status)
