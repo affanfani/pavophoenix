@@ -80,7 +80,7 @@ class PaymentService:
         pfa = None
         
         for quote in self.application["quotes"]:
-            if hasattr(quote, "endorsementUid"):
+            if "endorsementUid" in quote:
                 if endorsement_down_payment:
                     down_payment += quote["quoteTerms"]["dueAtSigning"]
                     amount_financed += quote["quoteTerms"]["amountFinanced"]
@@ -258,14 +258,14 @@ class PaymentService:
         application_account_number = None
         
         for quote in self.application["quotes"]:
-            if hasattr(quote, "endorsementUid"):
+            if "endorsementUid" in quote:
                 if endorsement_down_payment:
                     down_payment += quote["quoteTerms"]["dueAtSigning"]
                     amount_financed += quote["quoteTerms"]["amountFinanced"]
                     monthly_payment += quote["quoteTerms"]["paymentAmount"]
             else:
                 application_quote_number = quote["quoteNumber"]
-                if hasattr(quote, "accountNumber"):
+                if "accountNumber" in quote:
                     application_account_number = quote["accountNumber"]
                 down_payment += quote["quoteTerms"]["dueAtSigning"]
                 amount_financed += quote["quoteTerms"]["amountFinanced"]
