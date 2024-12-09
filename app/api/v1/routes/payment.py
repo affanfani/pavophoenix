@@ -16,7 +16,6 @@ async def create_payment(
     _=Depends(require_scopes(["post:payment", "*:api"]))
 ):
     paymentService = await PaymentService.create(db, payment.application_uid)
-
     response = await paymentService.make_payment(payment)
 
     return response

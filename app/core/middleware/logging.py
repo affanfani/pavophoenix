@@ -73,14 +73,32 @@ class DBLoggerMiddleware(BaseHTTPMiddleware):
         return Response(content=response_body, status_code=response.status_code, headers=dict(response.headers))
 
 def save_request_to_database(request_data):
+
+    MAX_TEXT_SIZE = 65535  # MySQL TEXT column size limit
+
+    def truncate_text(text):
+        if text is None:
+            return None
+        # Convert text to bytes and truncate if it exceeds the size limit
+        text_bytes = text.encode("utf-8")
+        if len(text_bytes) > MAX_TEXT_SIZE:
+            truncated_text = text_bytes[:MAX_TEXT_SIZE].decode("utf-8", errors="ignore")
+            return truncated_text
+        return text
+    
+
     request_json = json.dumps(request_data)
+    request_json = truncate_text(request_json)
+
 
     request_uid = generate_uid("req")
     endpoint = request_data.get("endpoint")
     query_string = request_data.get("query_string")
     method = request_data.get("method")
     return_code = request_data.get("return_code")
+    # Convert response_data to JSON and truncate if necessary
     response_data = json.dumps(request_data.get("response_data"))
+    response_data = truncate_text(response_data)
 
     # Get the partner_uid linked to the bearer token in the request headers
     auth_headers = request_data.get("headers", {}).get("authorization")
