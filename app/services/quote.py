@@ -44,11 +44,20 @@ class QuoteService:
         if application_status.status == "created":
             quote_status = "selected"
         else:
-            quote_status = "accepted"        
+            quote_status = ["accepted", "activated"]        
         
         # get quotes where first quote should be the one where endorsement_uid is None
+        quotes_query = self.db.query(Quote).filter(
+            Quote.application_id == application_id,
+            Quote.deleted_at.is_(None)
+        )
+
+        if isinstance(quote_status, list):
+            quotes_query = quotes_query.filter(Quote.status.in_(quote_status))
+        else:
+            quotes_query = quotes_query.filter(Quote.status == quote_status)
         
-        quotes = self.db.query(Quote).filter(Quote.application_id == application_id, Quote.status == quote_status, Quote.deleted_at.is_(None)).order_by(Quote.created_at.asc()).all()
+        quotes = quotes_query.order_by(Quote.created_at.asc()).all()
         
         return quotes
     
@@ -362,7 +371,7 @@ class QuoteService:
 
         for quote in quotes:
             print(f"Quote status: {quote.status}")
-            if only_accepted and quote.status != "accepted":
+            if only_accepted and (quote.status != "accepted" and quote.status != "activated"):
                 continue
             else:
                 external_identifiers = ast.literal_eval(quote.external_identifiers)
