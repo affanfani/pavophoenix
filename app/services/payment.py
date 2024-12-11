@@ -127,9 +127,83 @@ class PaymentService:
             "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
         }
         
+        payment_data = {
+            "application_id": self.application["id"],
+            "quote_uid": self.application["quotes"][0]["uid"],
+            "token_id": token_id,
+            "payment_type": self.payment.payment_type,
+            "schedule_id": schedule_id,
+            "transaction_id": transaction_id,
+            "payment_method": payment.payment_method.lower(),
+            "payment_amount": amount,
+            "fees": fee
+        }
+        
         # Checking payment type and according to that sending payments to epay            
+        print("Payment Type: ", self.payment.payment_type)
         if self.payment.payment_type != "recurring_scheduled":
-            if self.application['status'] == "quoteAccepted":
+            body_data = {
+                "payer": self.application["insured"]["contact"]["name"],
+                "amount": float(total_amount),
+                "payerFee": fee,
+                "emailAddress": self.application["insured"]["contact"]["email"],
+                "tokenId": token_id,
+                "sendReceipt": True,
+                "attributeValues": attribute_values
+            }
+            if payment.notes:
+                body_data["comments"] = payment.notes
+            
+            if self.payment.payment_type == "down_payment":
+                print("Down Payment: ", amount)
+                attribute_values["paymentType"] = "down"
+
+                paid_amount = amount
+                break_loop = False
+                for quote_info in calculated_data["quotes_info"]:
+                    print("Quote ID: ", quote_info["quoteUid"])
+                    print("Down Payment Open: ", quote_info["downPaymentOpen"])
+                    if quote_info["downPaymentOpen"] > 0:
+                        print("Paid Amount: ", paid_amount)
+                        if quote_info["downPaymentOpen"] >= paid_amount:
+                            attribute_values["accountNumber"] = quote_info["quoteUid"]
+                            payment_data["quote_uid"] = quote_info["quoteUid"]
+                            break_loop = True
+                        else:
+                            fees = await self.get_transaction_fees(self.application["quotes"][0]["providerShortName"], quote_info["downPaymentOpen"])
+                            new_total_amount = quote_info["downPaymentOpen"] + fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"]
+                            body_data["amount"] = float(new_total_amount)
+                            body_data["payerFee"] = fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"]
+                            paid_amount -= quote_info["downPaymentOpen"]
+                        
+                        body_data["attributeValues"] = attribute_values
+                        print("push payment: ", body_data)
+                        self.push_payment(body_data, headers)
+                        
+                        payment_data["payment_type"] = "down_payment"
+                        print("Add payment: ", payment_data)
+                        self.add_new_payment(payment_data)
+
+                    if break_loop:
+                        break
+            
+            elif self.payment.payment_type == "monthly_payment":
+                print("Monthly Payment: ", amount)
+                attribute_values["paymentType"] = "installment"
+                attribute_values["accountNumber"] = calculated_data["application_account_number"]
+
+                body_data["attributeValues"] = attribute_values
+                self.push_payment(body_data, headers)
+
+                payment_data["payment_type"] = "monthly_payment"
+                self.add_new_payment(payment_data)
+                    
+
+
+            
+            
+            
+            """ if self.application['status'] == "quoteAccepted":
                 if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_down_payment":
                     attribute_values["paymentType"] = "down"
                 attribute_values["accountNumber"] = calculated_data["application_quote_number"]
@@ -151,16 +225,9 @@ class PaymentService:
             }
 
             if payment.notes:
-                body_data["comments"] = payment.notes
+                body_data["comments"] = payment.notes """
 
-            print("Making Payment: ", body_data)
-            #response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
-            #if response.status_code == 201:
-            #    transaction_id = response.headers["Location"].split("/")[-1]
-            #else:
-            #    print(f"Transaction Error")
-            #    print(response.json())
-            #    raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
+            
             
             # Push Invoice Receipt
             """ body_data = {
@@ -235,7 +302,7 @@ class PaymentService:
         # In this scenario we will be taking Custom Payment
         custom_amount = self.payment.custom_amount
 
-        if self.payment.payment_type == "down_payment":
+        """ if self.payment.payment_type == "down_payment":
             payment_data["payment_type"] = "down_payment"
             self.add_new_payment(payment_data)
 
@@ -280,7 +347,7 @@ class PaymentService:
                 payment_data["payment_type"] = "monthly_payment"
                 payment_data["payment_amount"] = self.calculate_amounts("late_payment", payment.payment_method)["amount"]
                 payment_data["fees"] = self.calculate_amounts("late_payment", payment.payment_method)["fee"]
-                self.add_new_payment(payment_data)
+                self.add_new_payment(payment_data) """
 
         if self.payment.payment_type == "custom_payment":
             if custom_amount >= calculated_data["down_payment_open"] and self.application['status'] == "quoteAccepted":
@@ -595,7 +662,7 @@ class PaymentService:
                 "providerShortName": quote["providerShortName"],
                 "downPayment": quote["quoteTerms"]["dueAtSigning"],
                 "downPaymentOpen": down_payment_open,
-                "monthlyPayment": quote["quoteTerms"]["paymentAmount"],
+                "monthlyPayment": quote["quoteTerms"]["paymentAmount"] if (("endorsementUid" in quote) and quote["status"] == "activated") or ("endorsementUid" not in quote) else 0,
                 "monthlyPaymentPastDue": total_amount_monthly_payments_past_due,
                 "agreements": quote["agreements"]
             }
@@ -694,7 +761,38 @@ class PaymentService:
             amount = down_payment["amount"] + monthly_payment["amount"] + late_payment["amount"]
             fee = down_payment["fee"] + monthly_payment["fee"] + late_payment["fee"]
         
+        
+        
         return {
             "amount": amount,
             "fee": fee
         }
+    
+    def get_quote_uid_for_payment(self, amount, payment_type):
+        quote_uid = None
+        
+        for quote_info in self.calculated_data["quotes_info"]:
+            if payment_type == "down_payment":
+                if quote_info["downPaymentOpen"] == amount:
+                    quote_uid = quote_info["quoteUid"]
+                    break
+            if payment_type == "monthly_payment":
+                if quote_info["monthlyPayment"] > 0:
+                    quote_uid = quote_info["quoteUid"]
+                    break
+            
+        
+        return quote_uid
+    
+    def push_payment(self, body_data, headers):
+        print("Pushing Payment: ", body_data)
+        transaction_id = 0
+        """ response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
+        if response.status_code == 201:
+            transaction_id = response.headers["Location"].split("/")[-1]
+        else:
+            print(f"Transaction Error")
+            print(response.json())
+            raise GeneralException(status_code=response.status_code, detail=response.json()["message"]) """
+        
+        return transaction_id
