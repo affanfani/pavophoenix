@@ -52,9 +52,6 @@ class EPayService:
             response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
             schedule_id = response.headers.get("Location").split('/')[-1]
 
-        if response.status_code != 201:
-            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
-
         return transaction_id, schedule_id
 
     def create_token(self):
@@ -92,15 +89,9 @@ class EPayService:
         headers = self.get_headers()
         response = self.api.make_request("POST", "/tokens", body_data, headers)
 
-        if response.status_code != 201:
-            print(f"Token Error")
-            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
-
         token_id = response.headers["Location"].split("/")[-1]
 
-        validation_response = self.validate_token(token_id)
-        if validation_response.status_code != 200:
-            raise GeneralException(status_code=validation_response.status_code, detail="Something went wrong with the payment validation")
+        self.validate_token(token_id)
         
         return token_id
     
