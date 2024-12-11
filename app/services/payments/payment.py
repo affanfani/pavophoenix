@@ -21,7 +21,6 @@ from app.utils.constants import Constants
 from app.utils.slack import Slack
 
 from app.models.application.application_payment import ApplicationPayment
-from app.utils.exceptions import GeneralException
 
 class PaymentService:
     
@@ -67,12 +66,12 @@ class PaymentService:
         # Initialize payment service if a provider UID exists
         payment_service = None
         if accepted_quote and accepted_quote.provider_uid:
-            payment_service_instance = cls(db, application, accepted_quote)
-            payment_service = payment_service_instance.initialize_payment_service(accepted_quote.provider_uid, application)
+            payment_service = cls.initialize_payment_service(accepted_quote.provider_uid, application)
 
         return cls(db, application, accepted_quote, payment_service)
     
-    def initialize_payment_service(self, provider_uid, application):
+    @classmethod
+    def initialize_payment_service(cls, provider_uid, application):
         
         # EPAY
         # ================================================
@@ -80,13 +79,13 @@ class PaymentService:
         or provider_uid == Constants.PROVIDER_AGILE \
         or provider_uid == Constants.PROVIDER_CAPITAL:
             
-            print(f"Application: {self.application}")
+            print(f"Application: {application}")
             return EPayService(application)
         
         # ONE Inc.
         # ================================================
         if provider_uid == Constants.PROVIDER_SIUPREM:
-            return OneIncService(self.db, self.application["uid"])
+            return OneIncService(application)
     
     async def make_payment(self, payment: PaymentRequestDTO):
         self.payment = payment
@@ -172,35 +171,22 @@ class PaymentService:
                 
         self.amount = amount
         # this fee logic will also be moved to child function
-        fee = await self.payment_service.get_transaction_fees(amount)
+        fees = await self.payment_service.get_transaction_fees(amount)
 
-        if self.payment_service.__class__.__name__ == "EPayService":
-            if self.payment.payment_method == "CC":
-                fee = fee["creditCardPayerFee"]
-            elif self.payment.payment_method == "ACH":
-                fee = fee["achPayerFee"]
+        if self.payment.payment_method == "CC":
+            fee = fees["creditCardPayerFee"]
+        elif self.payment.payment_method == "ACH":
+            fee = fees["achPayerFee"]
 
         #  headers logicc will also move to the child functions
         headers = self.payment_service.get_headers() 
         schedule_id = None
         transaction_id = None
 
-        response = self.payment_service.make_payment(amount, fee, token_id, headers)
-        
-        # Checking payment type and according to that sending payments to epay            
-        if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
-            transaction_id = response.headers["Location"].split("/")[-1]
-
-        elif self.payment.payment_type == "recurring_scheduled":
-            # Getting the schedule_id 
-            schedule_id = response.headers.get("Location").split('/')[-1]
+        transaction_id, schedule_id = self.payment_service.make_payment(amount, fee, token_id, headers)
         
         payment_type = self.payment.payment_type.replace("_", " ").title()
 
-        if response.status_code != 201:
-            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
-        
-        
         slack_util = Slack()
         slack_message = f"{payment_type} received for Quote: {self.application["quotes"][0]["uid"]} ({self.application["insured"]["contact"]["name"]})"
         slack_util.send_message(slack_message, "#portal-accepted-quotes")
@@ -440,22 +426,13 @@ class PaymentService:
         fees = await self.payment_service.get_transaction_fees(amount)
         monthly_payment_fees = await self.payment_service.get_transaction_fees(monthly_payment)
 
-        if self.payment_service.__class__.__name__ == "EPayService":
-            fees_cc = fees["creditCardPayerFee"]
-            fees_ach = fees["achPayerFee"]
-            monthly_payment_fees_cc = monthly_payment_fees["creditCardPayerFee"]
-            monthly_payment_fees_ach = monthly_payment_fees["achPayerFee"]
-        elif self.payment_service.__class__.__name__ == "OneIncService":
-            fees_cc = fees_ach = fees
-            monthly_payment_fees_cc = monthly_payment_fees_ach = monthly_payment_fees
-
         total = {
-            "cc": Decimal(amount) + Decimal(fees_cc),
-            "ach": Decimal(amount) + Decimal(fees_ach)
+            "cc": Decimal(amount) + Decimal(fees["creditCardPayerFee"]),
+            "ach": Decimal(amount) + Decimal(fees["achPayerFee"])
         }
         total_monthly_payment = {
-            "cc": Decimal(monthly_payment) + Decimal(monthly_payment_fees_cc),
-            "ach": Decimal(monthly_payment) + Decimal(monthly_payment_fees_ach)
+            "cc": Decimal(monthly_payment) + Decimal(monthly_payment_fees["creditCardPayerFee"]),
+            "ach": Decimal(monthly_payment) + Decimal(monthly_payment_fees["achPayerFee"])
         }
 
         payment_details = {
@@ -489,17 +466,6 @@ class PaymentService:
             "custom_amount": self.application["customAmount"]
         }
 
-    
-    async def start_make_payment(self, payment: PaymentRequestDTO):
-        
-        if not payment:
-            slack_message = f"Make Payment for provider {self.accepted_quote.provider_uid}: No payment DTO passed in"
-            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            return False
-        
-        response = await self.make_payment(payment)
-        return response
-    
     def calculate_months_payment_due(self, first_payment_due):
         today = datetime.today().date()
         effective_date = first_payment_due - relativedelta(months=1)

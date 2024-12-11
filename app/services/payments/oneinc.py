@@ -19,7 +19,7 @@ class OneIncService:
             body_data["AuthenticationKey"] = os.environ.get("ONEINC_PROCESSONE_AUTHENTICATION_KEY")
         
         if method == "POST":
-            response = requests.post(url, headers=headers, json=body_data)
+            response = requests.post(url, json=body_data, headers=headers)
         elif method == "GET":
             response = requests.get(url, headers=headers)
         elif method == "GETB":
@@ -31,12 +31,18 @@ class OneIncService:
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
+        if response.status_code != 200:
+            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])    
+
         return response
         
     def make_payment(self, amount, fee, token, headers):
+
+        transaction_id = None
+        schedule_id = None
         
         if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
-            total_amount = amount + Decimal(fee)
+            total_amount = float(amount + Decimal(fee))
             body_data = {
                 "Save": False,
                 "Amount": total_amount,
@@ -48,11 +54,12 @@ class OneIncService:
                 body_data["ClientReferenceData"]["ClientReferenceData4"] = self.payment.notes
 
             if self.payment.payment_method == "CC":
-                endpoint = "Eft/Debit"
-            elif self.payment.payment_method == "ACH":
                 endpoint = "CreditCard/Charge"
+            elif self.payment.payment_method == "ACH":
+                endpoint = "Eft/Debit"
                 
             response = self.make_api_request("POST", endpoint, body_data, headers=headers)
+            transaction_id = response.json()["transactionId"]
 
         ## need to test this separately
         elif self.payment.payment_type == "recurring_scheduled":
@@ -66,8 +73,9 @@ class OneIncService:
                 }
             }
             response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
-
-        return response
+            schedule_id = response.json()["scheduleId"]
+            
+        return transaction_id, schedule_id
 
     def create_token(self):
         body_data = {
@@ -79,7 +87,7 @@ class OneIncService:
                 "AccountNumber": self.payment.bank_account.account_number,
                 "CustomerName": self.payment.bank_account.account_holder,
             }
-            type = "EFT"
+            endpoint = "EFT"
         elif self.payment.payment_method == "CC":
             body_data["CreditCard"] = {
                 "ExpirationYear": self.payment.credit_card.expiration_year,
@@ -90,7 +98,7 @@ class OneIncService:
                 "Number": self.payment.credit_card.card_number,
                 "ValidationValue": self.payment.credit_card.cvc
             }
-            type = "CreditCard"
+            endpoint = "CreditCard"
 
         # According to payment type send body data attributeValues
         if self.payment.payment_type == "down_payment":
@@ -101,12 +109,8 @@ class OneIncService:
             body_data["ClientReferenceData"]["ClientReferenceData1"] = self.application["quotes"][0]["accountNumber"]
         
         headers = self.get_headers()
-        endpoint = type + "/Save"
+        endpoint = endpoint + "/Save"
         response = self.make_api_request("POST", endpoint, body_data, headers)
-
-        if response.status_code != 201:
-            print(f"Token Error")
-            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
         
         token = response.json()["token"]
         
@@ -114,15 +118,19 @@ class OneIncService:
 
     async def get_transaction_fees(self, amount):
         headers = self.get_headers()
-        endpoint = "/CreditCard" if self.payment.payment_method == "CC" else "/EFT"
         body = {
-            "Amount": amount
+            "Amount": float(amount)
         }
-        response = self.make_api_request("POST", endpoint+"/GetConvenienceFee", body, headers)
-        return response.json()["convenienceFee"]
+        response_cc = self.make_api_request("POST", "CreditCard/GetConvenienceFee", body, headers)
+        response_ach = self.make_api_request("POST", "EFT/GetConvenienceFee", body, headers)
+
+        final_response = {
+            "creditCardPayerFee": response_cc.json()["convenienceFee"],
+            "achPayerFee": response_ach.json()["convenienceFee"]
+        }
+        return final_response
     
     def get_headers(self):
         return {
-            "accept": "application/json",
-            "content-type": "application/json"
+            'Content-Type': 'application/json'
         }

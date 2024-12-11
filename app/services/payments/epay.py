@@ -14,6 +14,10 @@ class EPayService:
         self.impersonationKey = None
         
     def make_payment(self, amount, fee, token_id, headers):
+
+        transaction_id = None
+        schedule_id = None
+
         if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
             total_amount = amount + Decimal(fee)
         
@@ -33,6 +37,7 @@ class EPayService:
                 body_data["comments"] = self.payment.notes
 
             response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
+            transaction_id = response.headers["Location"].split("/")[-1]
 
         elif self.payment.payment_type == "recurring_scheduled":
             body_data = {
@@ -45,8 +50,12 @@ class EPayService:
                 }
             }
             response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
+            schedule_id = response.headers.get("Location").split('/')[-1]
 
-        return response
+        if response.status_code != 201:
+            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
+
+        return transaction_id, schedule_id
 
     def create_token(self):
         body_data = {
