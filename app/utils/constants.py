@@ -14,6 +14,7 @@ class Constants:
     PROVIDER_CAPITAL = "prov_2NhNBJKyZoHXfagPg3wfQk1Iev3"
     PROVIDER_INPUT1 = "prov_2iSLb4MAyRpPBOHVDaOk1aBKSPa"
     PROVIDER_SIUPREM = "prov_2lFKIaaCUmEyQWfFHQmSQYi21xx"
+    PROVIDER_FIRSTLINK = "prov_2oCrYhrD7UEqKb5DfYWFwXpchqJ"
     
     BLACKLIST_PROVIDERS = [
         'stetson',

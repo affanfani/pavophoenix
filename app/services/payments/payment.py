@@ -288,6 +288,10 @@ class PaymentService:
                 payment_data["payment_amount"] = custom_amount
                 self.add_new_payment(payment_data)
     
+        #elif self.application["uid"] == "app_2olDlICmuc4zL0nrMOnCpTGFRmu":
+        #    payment_data["payment_amount"] = 5580.09
+        #    payment_data["payment_type"] = "down_payment"
+        #    self.add_new_payment(payment_data)
         # In this scenario we will be taking Down Payment + monthly     
         elif self.application['status'] == "quoteAccepted" and number_of_monthly_payments_past_due > 0:
             # Creating Payment history for down Payment 

@@ -20,11 +20,14 @@ class QuoteTermsDTO(BaseDTO):
 
 class QuoteDTO(BaseDTO):
     uid: str
+    endorsement_uid: Optional[str] = None
+    status: Optional[str] = None
     verified: bool = True
     agreements: QuoteAgreementDTO
     provider: str
     provider_short_name: str
     quote_number: str
+    quote_id: Optional[str] = None
     account_number: Optional[str] = None
     quote_terms: QuoteTermsDTO
 

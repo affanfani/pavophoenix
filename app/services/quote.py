@@ -19,9 +19,10 @@ from app.schemas.finance_application import FinanceApplicationDTO
 
 from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO
 from app.services.providers.provider import ProviderService
-from app.utils.exceptions import BadRequestException, InternalException
+from app.utils.exceptions import BadRequestException, InternalException, NotFoundException
 from app.utils.strings import generate_uid
 from app.utils.slack import Slack
+from app.services.finance_application import FinanceApplicationService
 
 class QuoteService:
     
@@ -296,22 +297,34 @@ class QuoteService:
         quote = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
 
         # check if application already has an accepted quote
-        accepted_quote = self.db.query(Quote).filter(
-            Quote.application_id == quote.application_id, 
-            Quote.status == "Accepted",
-            Quote.deleted_at.is_(None)
-        ).first()
+        query = (
+            self.db.query(Quote)
+            .filter(
+                Quote.application_id == quote.application_id,
+                Quote.status == "Accepted",
+                Quote.deleted_at.is_(None)
+            )
+        )
+
+        if quote.endorsement_uid:
+            query = query.filter(Quote.endorsement_uid == quote.endorsement_uid)
+        
+        accepted_quote = query.first()
         if accepted_quote:
             raise BadRequestException(detail="Application already has an accepted quote")
 
         # Mark Quote as accepted
-        quote.status = "Accepted"
+        if application_status == "quoteAccepted":
+            quote.status = "Accepted"
+        elif application_status == "pendingApproval":
+            quote.status = "PendingApproval"
         self.db.commit()
 
         # Update Application Status to quoteAccepted
-        from app.services.application import ApplicationService # Circular import
-        application_service = ApplicationService(self.db)
-        await application_service.update_status(quote.application_id, application_status)
+        if not quote.endorsement_uid:
+            from app.services.application import ApplicationService # Circular import
+            application_service = ApplicationService(self.db)
+            await application_service.update_status(quote.application_id, application_status)
 
     def remove_quotes_without_fa(self, quotes):
         # remove quotes where the url is not a valid url
@@ -354,12 +367,15 @@ class QuoteService:
                 if not quote.quote_url is None:
                     quote_dto = QuoteDTO(
                         uid=quote.quote_uid,
+                        endorsement_uid=quote.endorsement_uid,
+                        status=quote.status,
                         verified=quote.verified,
                         agreements=QuoteAgreementDTO(
                             unsigned=QuoteAgreementUrlDTO(url=quote.quote_url)
                         ),
                         provider=quote.provider_uid,
                         provider_short_name=quote.provider.short_name,
+                        quote_id=quote.quote_id,
                         quote_number=external_identifiers.get("QuoteNumber"),
                         account_number=external_identifiers.get("AccountNumber", None),
                         quote_terms=QuoteTermsDTO(
@@ -375,4 +391,106 @@ class QuoteService:
         
         return quote_dtos
 
-        
+    def delete_existing_quote(self, application_uid: str, provider_short_name: str):
+        provider = self.db.query(Provider).filter(Provider.short_name == provider_short_name).first()
+
+        if not provider:
+            raise Exception(f"No provider found with short name {provider_short_name}")
+
+        application = self.db.query(Application).filter(
+            Application.application_uid == application_uid
+        ).first()
+
+        if not application:
+            raise Exception(f"No application found with UID {application_uid}")
+
+        quote = self.db.query(Quote).filter(
+            Quote.application_id == application.id,  
+            Quote.provider_uid == provider.provider_uid,  
+            Quote.deleted_at.is_(None)  
+        ).first()
+
+        if not quote:
+            print(f"No existing quote found for provider {provider_short_name} in application {application_uid}")
+            return
+
+        quote.deleted_at = func.now()
+        self.db.commit()
+
+        print(f"Deleted quote with UID {quote.quote_uid} for provider {provider_short_name} in application {application_uid}")
+
+
+    async def create_new_quote_for_provider(self, application_id: str, provider_short_name: str):
+        provider = self.db.query(Provider).filter(Provider.short_name == provider_short_name).first()
+
+        if not provider:
+            raise NotFoundException(f"Provider with short name {provider_short_name} not found.")
+
+        application = self.db.query(Application).filter(Application.application_uid == application_id).first()
+
+        if not application:
+            raise NotFoundException(f"Application with ID {application_id} not found.")
+
+        existing_quotes = self.db.query(Quote).filter(
+            Quote.application_id == application.id,
+            Quote.deleted_at.is_(None)
+        ).all()
+
+        current_quote = next((q for q in existing_quotes if q.provider_uid == provider.provider_uid), None)
+
+        if current_quote:
+            print(f"Existing quote found for provider {provider_short_name} with status {current_quote.status}")
+            current_quote_status = current_quote.status
+
+            finance_application_service = FinanceApplicationService(self.db, application.id)
+            finance_application = finance_application_service.create()
+
+            if not finance_application:
+                raise Exception(f"No Finance Application found for application ID: {application_id}")
+
+            quote_service = QuoteService(self.db, finance_application=finance_application)
+            new_quote = await quote_service.create_quote(provider)
+
+            if new_quote:
+                self.db.query(Quote).filter(Quote.quote_uid == new_quote.uid).update({"status": current_quote_status})
+                self.db.commit()
+                print(f"New quote created for provider {provider_short_name} with status matching existing quote")
+                return new_quote
+            else:
+                raise Exception(f"Failed to create new quote for provider {provider_short_name}")
+
+        else:
+            selected_quotes_count = sum(1 for q in existing_quotes if q.status == 'selected')
+
+            if selected_quotes_count >= 3:
+                new_quote_status = 'created'
+            else:
+                new_quote_status = 'selected'
+
+            finance_application_service = FinanceApplicationService(self.db, application.id)
+            finance_application = finance_application_service.create()
+
+            if not finance_application:
+                raise Exception(f"No Finance Application found for application ID: {application_id}")
+
+            quote_service = QuoteService(self.db, finance_application=finance_application)
+            new_quote = await quote_service.create_quote(provider)
+
+            if new_quote:
+                self.db.query(Quote).filter(Quote.quote_uid == new_quote.uid).update({"status": new_quote_status})
+                self.db.commit()
+                print(f"New quote created for provider {provider_short_name} with status {new_quote_status}")
+                return new_quote
+            else:
+                raise Exception(f"Failed to create new quote for provider {provider_short_name}")
+
+    async def refresh_provider_quote(self, application_id: str, provider_short_name: str):
+        self.delete_existing_quote(application_id, provider_short_name)
+        new_quote = await self.create_new_quote_for_provider(application_id, provider_short_name)
+
+        return new_quote
+
+
+
+
+

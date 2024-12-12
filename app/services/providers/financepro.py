@@ -380,6 +380,14 @@ class FinanceProService(ProviderContract):
                 insurance_company = {
                     'SearchCode': 'FBF',
                 }
+
+            if provider_agency.provider.short_name == 'capital':
+                coverage_name = 'FEE'
+                insurance_company = {
+                    'Name': 'FEE',
+                    'SearchCode': 'FEE',
+                    'Zip': '84020'
+                }
             
             policy_data = {
                 'CoverageType': coverage_name,

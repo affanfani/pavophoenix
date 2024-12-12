@@ -9,6 +9,7 @@ from app.schemas.finance_application import QuoteDTO, FinanceApplicationDTO
 
 from app.services.providers.easy2quote import Easy2QuoteService
 from app.services.providers.financepro import FinanceProService
+from app.services.providers.firstlink import FirstLinkService
 from app.services.providers.pbs import PBSService
 
 from app.utils.constants import Constants
@@ -47,6 +48,10 @@ class ProviderService:
         # ================================================
         if self.provider.provider_uid == Constants.PROVIDER_INPUT1:
             return PBSService(self.db, self.provider)
+        
+        if self.provider.provider_uid == Constants.PROVIDER_FIRSTLINK:
+            return FirstLinkService(self.db, self.provider)
+        
     
     async def create_quote(self, finance_application: FinanceApplicationDTO = None):
         
@@ -54,7 +59,7 @@ class ProviderService:
             slack_message = f"Create Quote for provider {self.provider.short_name}: No Finance Application passed in"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
-        
+
         response = await self.provider_service.create_quote(finance_application)
         
         return response

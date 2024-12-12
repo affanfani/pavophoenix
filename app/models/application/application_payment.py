@@ -12,6 +12,7 @@ class ApplicationPayment(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     application_id = Column(Integer, ForeignKey('applications.id', name='fk_apppay_applications_id'), nullable=False)
     quote_uid = Column(String(35), ForeignKey('quotes.quote_uid', name='fk_apppay_quotes_quote_uid'), nullable=False)
+    endorsement_uid = Column(String(35), ForeignKey('endorsements.endorsement_uid', name='fk_apppay_endorsement_uid'), nullable=True)
     token_id = Column(String(50), nullable=True)
     transaction_id = Column(Integer, nullable=True)
     payment_method = Column(Enum('cc', 'ach', 'check', 'wire', 'other', name='apppay_payment_method_enum', create_type=False), nullable=False)

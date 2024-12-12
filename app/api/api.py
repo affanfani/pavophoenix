@@ -10,7 +10,7 @@ from .v1.routes import (
     payment,
     provider,
     quote,
-    intermediary
+    intermediary,ledger
 )
 
 from .v1.routes.oauth import token
@@ -30,8 +30,10 @@ router_v1_secured.include_router(payment.router, prefix="/payments", tags=["paym
 router_v1_secured.include_router(provider.router, prefix="/providers", tags=["provider"])
 router_v1_secured.include_router(quote.router, prefix="/quotes", tags=["quote"])
 router_v1_secured.include_router(intermediary.router, prefix="/intermediary", tags=["intermediary"])
+router_v1_secured.include_router(ledger.router, prefix="/ledger", tags=["ledger"])
 
 # Below routes are publicly accessible witout OAuth Bearer Token authentication
 # =============================================================================
 router_v1_public = APIRouter()
 router_v1_public.include_router(token.router, prefix="/oauth/token", tags=["oauth2_token"])
+
