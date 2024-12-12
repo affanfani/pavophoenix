@@ -492,8 +492,8 @@ class PaymentService:
         if down_payment_open > 0:
             amount = down_payment_open
         
-        fees = await self.get_transaction_fees(amount)
-        monthly_payment_fees = await self.get_transaction_fees(monthly_payment)
+        fees = await self.payment_service.get_transaction_fees(amount)
+        monthly_payment_fees = await self.payment_service.get_transaction_fees(monthly_payment)
 
         total = {
             "cc": Decimal(amount) + Decimal(fees["creditCardPayerFee"]),

@@ -12,6 +12,10 @@ class EPayService:
         self.payment = payment
         self.api = EPayAPI()
         self.impersonationKey = None
+        self.hack_application_uid = "app_2nw8sH4EMo6Cuh52gKvCEERd7VV"
+        self.hack_endorsement_uid = "end_2p83AqPKb2Jor98zPpZ11qboVAy"
+        self.hack_quote_number = 7500209
+        self.hack_account_number = 6427822
         
     def make_payment(self, amount, fee, token_id, headers, application_account_number, application_quote_number):
 
