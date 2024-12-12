@@ -36,7 +36,7 @@ class OneIncService:
 
         return response
         
-    def make_payment(self, amount, fee, token, headers):
+    def make_payment(self, amount, fee, token, headers, application_account_number, application_quote_number):
 
         transaction_id = None
         schedule_id = None

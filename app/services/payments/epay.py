@@ -13,12 +13,30 @@ class EPayService:
         self.api = EPayAPI()
         self.impersonationKey = None
         
-    def make_payment(self, amount, fee, token_id, headers):
+    def make_payment(self, amount, fee, token_id, headers, application_account_number, application_quote_number):
 
         transaction_id = None
         schedule_id = None
 
+        attribute_values = {
+            "paymentType": "installment",
+            "accountNumber": self.application["quotes"][0]["quoteNumber"],
+            "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
+        }
+        
+        # Checking payment type and according to that sending payments to epay            
         if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
+            if self.payment.payment_type == "down_payment":
+                attribute_values["paymentType"] = "down"
+                if self.application["uid"] == self.hack_application_uid:
+                    attribute_values["accountNumber"] = self.hack_quote_number
+                else:
+                    attribute_values["accountNumber"] = self.application["quotes"][0]["quoteNumber"]
+
+            if self.payment.payment_type == "monthly_payment":
+                attribute_values["paymentType"] = "installment"
+                attribute_values["accountNumber"] = application_account_number if application_account_number else application_quote_number
+            
             total_amount = amount + Decimal(fee)
         
             body_data = {
@@ -28,9 +46,7 @@ class EPayService:
                 "emailAddress": self.application["insured"]["contact"]["email"],
                 "tokenId": token_id,
                 "sendReceipt": True,
-                "attributeValues": {
-                    "quoteNumber": self.application["quotes"][0]["quoteNumber"]
-                }
+                "attributeValues": attribute_values
             }
 
             if self.payment.notes:
@@ -40,14 +56,13 @@ class EPayService:
             transaction_id = response.headers["Location"].split("/")[-1]
 
         elif self.payment.payment_type == "recurring_scheduled":
+            attribute_values["paymentType"] = "Installment"
+            attribute_values["accountNumber"] = self.application["quotes"][0]["accountNumber"]
+            
             body_data = {
                 "emailAddress": self.application["insured"]["contact"]["email"],
                 "publicTokenId": token_id,
-                "attributeValues": {
-                    "paymentType": "installment",
-                    "accountNumber": self.application["quotes"][0]["accountNumber"],
-                    "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
-                }
+                "attributeValues": attribute_values
             }
             response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
             schedule_id = response.headers.get("Location").split('/')[-1]
@@ -102,9 +117,20 @@ class EPayService:
         return response
 
     async def get_transaction_fees(self, amount):
+
         headers = self.get_headers()
         
-        response = self.api.make_request("GET", f"/transactionFees?amount={amount}", headers=headers)
+        url = f"/transactionFees?amount={amount}"
+        if self.application["quotes"][0]["providerShortName"] == "capital":
+            if self.application["uid"] == self.hack_application_uid:
+                account_number = self.hack_quote_number
+            else:
+                account_number = self.application["quotes"][0]["quoteNumber"]
+            
+            postal_code = self.application["insured"]["addresses"]["risk"]["zip"]
+            url += f"&paymentType=down&accountNumber={account_number}&postalCode={postal_code}"
+
+        response = self.api.make_request("GET", endpoint=url, headers=headers)
         return response.json()
     
     def get_headers(self):
