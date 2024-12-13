@@ -378,9 +378,6 @@ class PaymentService:
         
         return True
 
-
-    
-    
     def create_token(self):
         body_data = {
             "payer": self.application["insured"]["contact"]["name"],
