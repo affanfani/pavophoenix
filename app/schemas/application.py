@@ -85,3 +85,9 @@ def check_email(
 class RenewQuoteRequest(BaseDTO):
     provider_short_name: str
     partner_uid: str
+
+
+# RPA-job-application sttus
+class rpa_job_application(BaseDTO):
+    quote_number: Optional[str] = None
+    account_status: Optional[str] = None
