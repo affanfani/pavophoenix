@@ -171,9 +171,10 @@ class PaymentService:
                         paid_amount -= float(amount_used)
                         
                         body_data["attributeValues"] = attribute_values
-                        self.push_payment(body_data, headers)
+                        transaction_id = self.push_payment(body_data, headers)
                         
                         payment_data["payment_type"] = "down_payment"
+                        payment_data["transaction_id"] = transaction_id
                         payment_data["payment_amount"] = amount_used
                         payment_data["fees"] = fee
                         self.add_new_payment(payment_data)
@@ -192,9 +193,10 @@ class PaymentService:
 
                     body_data["amount"] = float(paid_amount) + fee
                     body_data["payerFee"] = fee
-                    self.push_payment(body_data, headers)
+                    transaction_id = self.push_payment(body_data, headers)
 
                     payment_data["payment_type"] = "monthly_payment"
+                    payment_data["transaction_id"] = transaction_id
                     payment_data["payment_amount"] = paid_amount
                     payment_data["fees"] = fee
                     self.add_new_payment(payment_data)
@@ -225,9 +227,10 @@ class PaymentService:
                         paid_amount -= float(amount_used)
                         
                         body_data["attributeValues"] = attribute_values
-                        self.push_payment(body_data, headers)
+                        transaction_id = self.push_payment(body_data, headers)
                         
                         payment_data["payment_type"] = "down_payment"
+                        payment_data["transaction_id"] = transaction_id
                         payment_data["payment_amount"] = amount_used
                         payment_data["fees"] = fee
                         self.add_new_payment(payment_data)
@@ -240,9 +243,10 @@ class PaymentService:
                 attribute_values["accountNumber"] = calculated_data["application_account_number"]
 
                 body_data["attributeValues"] = attribute_values
-                self.push_payment(body_data, headers)
+                transaction_id = self.push_payment(body_data, headers)
 
                 payment_data["payment_type"] = "monthly_payment"
+                payment_data["transaction_id"] = transaction_id
                 self.add_new_payment(payment_data)
 
             elif self.payment.payment_type == "monthly_down_payment":
@@ -276,9 +280,10 @@ class PaymentService:
                             paid_amount -= float(quote_info["downPaymentOpen"])
                         
                         body_data["attributeValues"] = attribute_values
-                        self.push_payment(body_data, headers)
+                        transaction_id = self.push_payment(body_data, headers)
                         
                         payment_data["payment_type"] = "down_payment"
+                        payment_data["transaction_id"] = transaction_id
                         self.add_new_payment(payment_data)
 
                     if break_loop:
@@ -292,9 +297,10 @@ class PaymentService:
                 body_data["attributeValues"] = attribute_values
                 body_data["payerFee"] = fee
                 body_data["amount"] = float(monthly_payment_paid) + fee
-                self.push_payment(body_data, headers)
+                transaction_id = self.push_payment(body_data, headers)
 
                 payment_data["payment_type"] = "monthly_payment"
+                payment_data["transaction_id"] = transaction_id
                 payment_data["payment_amount"] = monthly_payment_paid
                 payment_data["fees"] = fee
                 self.add_new_payment(payment_data)
