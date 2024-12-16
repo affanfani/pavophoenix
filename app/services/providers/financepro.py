@@ -374,7 +374,7 @@ class FinanceProService(ProviderContract):
 
             policies.append(PolicyDTO(**policy_data))
         
-        if provider_agency and provider_agency.finance_broker_fee_approval:
+        if provider_agency and provider_agency.finance_broker_fee_approval and new_policy_total_premium > 0:
             if provider_agency.provider.short_name == 'agile':
                 coverage_name = 'Financed Broker Fee'
                 insurance_company = {
