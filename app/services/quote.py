@@ -28,9 +28,10 @@ class QuoteService:
     
     slack_util = Slack()
     
-    def __init__(self, db: Session, finance_application: FinanceApplicationDTO = None):
+    def __init__(self, db: Session, finance_application: FinanceApplicationDTO = None, endorsement_uid: str = None):
         self.db = db
         self.finance_application = finance_application
+        self.endorsement_uid = endorsement_uid
 
     def get_quotes_by_application_id(self, application_id: str) -> list:
         application_status = (
@@ -152,12 +153,55 @@ class QuoteService:
         #    self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
         #    return False
 
-    async def create_quote(self, provider: Provider):
+    async def create_endorsement_quotes(self):
+        
+        if self.finance_application is None:
+            slack_message = f"Create Quotes: No finance application object found"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return False
+        
+        # Retrieve list with all active providers
+        providers = self.db.query(Provider).filter(Provider.active == True).all()
+
+        if not providers:
+            slack_message = f"Create Quotes: No active providers found for {self.finance_application}"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return False
+        
+        # check if agency is on the provider's blacklist
+        # if so, remove that provider from the list of providers
+        for provider in providers:
+            provider_blacklist = self.db.query(ProviderBlacklist).filter(
+                ProviderBlacklist.provider_uid == provider.provider_uid,
+                ProviderBlacklist.agency_uid == self.finance_application.agency.uid,
+                ProviderBlacklist.deleted_at.is_(None)
+            ).first()
+
+            if provider_blacklist:
+                providers.remove(provider)
+               
+        quotes = []
+
+        tasks = [self.create_quote(provider, is_endorsement=True) for provider in providers]
+        new_quotes = await asyncio.gather(*tasks)
+        quotes.extend(new_quotes)
+
+        for quote in quotes:
+            print(f"{time.time()} Quote: {quote}")
+            # if quote is None, remove it from the list
+            if quote is None:
+                quotes.remove(quote)
+
+        quotes = self.remove_quotes_without_fa(quotes)
+        
+        return self.reduce_nbr_of_quotes(quotes, 3)
+
+    async def create_quote(self, provider: Provider, is_endorsement=False):
         # create provider service
         provider_service = ProviderService(self.db, provider=provider)
 
         # create quote
-        quote_dto = await provider_service.create_quote(self.finance_application)
+        quote_dto = await provider_service.create_quote(self.finance_application, is_endorsement)
 
         if hasattr(quote_dto, "quote_id"):
             print(f"Quote Create: {quote_dto}")

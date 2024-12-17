@@ -134,11 +134,18 @@ class EndorsementService:
             new_endorsement_policy = policy_service.create_endorsement(application_id, endorsement_uid)
             end_policies.append(new_endorsement_policy.dict())
 
+        fa_service = FinanceApplicationService(self.db, application_id)
+        finance_application = fa_service.create()
+
+        quote_service = QuoteService(self.db, finance_application=finance_application, endorsement_uid=endorsement_uid)
+        quotes = await quote_service.create_endorsement_quotes()
+
         self.db.commit()
 
         return {
             "uid": endorsement_uid,
             "policies": end_policies,
+            "quotes": quotes
         }
 
 
