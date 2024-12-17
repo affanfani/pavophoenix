@@ -36,77 +36,73 @@ class OneIncService:
 
         return response
         
-    def make_payment(self, amount, fee, token, headers, application_account_number, application_quote_number):
+    def make_payment(self, payment_values):
 
-        transaction_id = None
-        schedule_id = None
+        headers = self.get_headers()
         
-        if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
-            total_amount = float(amount + Decimal(fee))
-            body_data = {
-                "Save": False,
-                "Amount": total_amount,
-                "Token": token,
-                "ClientReferenceData": {}
-            }
+        transaction_id = None
+        body_data = {
+            "Save": False,
+            "Amount": payment_values["total_amount"],
+            "Token": payment_values["token"],
+            "ClientReferenceData": {}
+        }
 
-            if self.payment.notes:
-                body_data["ClientReferenceData"]["ClientReferenceData4"] = self.payment.notes
+        if "notes" in payment_values:
+            body_data["ClientReferenceData"]["ClientReferenceData4"] = payment_values.notes
 
-            if self.payment.payment_method == "CC":
-                endpoint = "CreditCard/Charge"
-            elif self.payment.payment_method == "ACH":
-                endpoint = "Eft/Debit"
-                
-            response = self.make_api_request("POST", endpoint, body_data, headers=headers)
-            transaction_id = response.json()["transactionId"]
-
-        ## need to test this separately
-        elif self.payment.payment_type == "recurring_scheduled":
-            body_data = {
-                "emailAddress": self.application["insured"]["contact"]["email"],
-                "publicTokenId": token,
-                "attributeValues": {
-                    "paymentType": "installment",
-                    "accountNumber": self.application["quotes"][0]["accountNumber"],
-                    "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
-                }
-            }
-            response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
-            schedule_id = response.json()["scheduleId"]
+        if payment_values.payment_method == "CC":
+            endpoint = "CreditCard/Charge"
+        elif payment_values.payment_method == "ACH":
+            endpoint = "Eft/Debit"
             
-        return transaction_id, schedule_id
+        response = self.make_api_request("POST", endpoint, body_data, headers=headers)
+        transaction_id = response.json()["transactionId"]
+            
+        return transaction_id
+    
+    def setup_autopay(self, payment_values):
+        
+        headers = self.get_headers()
+        
+        body_data = {
+            "emailAddress": self.application["insured"]["contact"]["email"],
+            "publicTokenId": payment_values["token"],
+            "attributeValues": {
+                "paymentType": "installment",
+                "accountNumber": self.application["quotes"][0]["accountNumber"],
+                "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
+            }
+        }
+        response = self.make_api_request("POST", "/autoPay", body_data, headers=headers)
+        schedule_id = response.json()["scheduleId"]
 
-    def create_token(self):
+        return schedule_id
+
+    def create_token(self, payment, body_data = None):
         body_data = {
             "ClientReferenceData": {}
         }
-        if self.payment.payment_method == "ACH":
+        if payment.payment_method == "ACH":
             body_data["EftDetails"] = {
-                "RoutingNumber": self.payment.bank_account.routing_number,
-                "AccountNumber": self.payment.bank_account.account_number,
-                "CustomerName": self.payment.bank_account.account_holder,
+                "RoutingNumber": payment.bank_account.routing_number,
+                "AccountNumber": payment.bank_account.account_number,
+                "CustomerName": payment.bank_account.account_holder,
             }
             endpoint = "EFT"
-        elif self.payment.payment_method == "CC":
+        elif payment.payment_method == "CC":
             body_data["CreditCard"] = {
-                "ExpirationYear": self.payment.credit_card.expiration_year,
-                "ExpirationMonth": self.payment.credit_card.expiration_month,
+                "ExpirationYear": payment.credit_card.expiration_year,
+                "ExpirationMonth": payment.credit_card.expiration_month,
                 "Holder": {
-                    "Name": self.payment.credit_card.account_holder
+                    "Name": payment.credit_card.account_holder
                 },
-                "Number": self.payment.credit_card.card_number,
-                "ValidationValue": self.payment.credit_card.cvc
+                "Number": payment.credit_card.card_number,
+                "ValidationValue": payment.credit_card.cvc
             }
             endpoint = "CreditCard"
 
-        # According to payment type send body data attributeValues
-        if self.payment.payment_type == "down_payment":
-            body_data["ClientReferenceData"]["ClientReferenceData1"] = self.application["quotes"][0]["quoteNumber"]
-        elif self.payment.payment_type == "monthly_payment" and self.application['status'] == "pendingApproval":
-            body_data["ClientReferenceData"]["ClientReferenceData1"] = self.application["quotes"][0]["quoteNumber"]
-        else:
-            body_data["ClientReferenceData"]["ClientReferenceData1"] = self.application["quotes"][0]["accountNumber"]
+        body_data["ClientReferenceData"]["ClientReferenceData1"] = body_data["account_number"]
         
         headers = self.get_headers()
         endpoint = endpoint + "/Save"
@@ -116,7 +112,7 @@ class OneIncService:
         
         return token
 
-    async def get_transaction_fees(self, amount):
+    async def get_transaction_fees(self, provider_short_name = None, amount = 0):
         headers = self.get_headers()
         body = {
             "Amount": float(amount)

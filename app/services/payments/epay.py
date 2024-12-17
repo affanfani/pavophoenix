@@ -1,147 +1,185 @@
+import math
 import os
-from decimal import Decimal
+import requests
+import base64
+
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+from datetime import datetime
+from dateutil.relativedelta import relativedelta
+
+from app.models.application.application_payment import ApplicationPayment
 
 from app.utils.exceptions import GeneralException
-from app.utils.epay_api import EPayAPI
-
 
 class EPayService:
     
-    def __init__(self, application=None, payment=None):
+    def __init__(self, db: Session, application = None):
+        self.db = db
+        self.application_uid = application["uid"]
         self.application = application
-        self.payment = payment
-        self.api = EPayAPI()
+        self.headers = None
+        self.payment = None
         self.impersonationKey = None
-        self.hack_application_uid = "app_2nw8sH4EMo6Cuh52gKvCEERd7VV"
-        self.hack_endorsement_uid = "end_2p83AqPKb2Jor98zPpZ11qboVAy"
-        self.hack_quote_number = 7500209
-        self.hack_account_number = 6427822
-        
-    def make_payment(self, amount, fee, token_id, headers, application_account_number, application_quote_number):
 
-        transaction_id = None
-        schedule_id = None
+    def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
+        
+        url = os.environ.get("EPAY_API_URL") + "/api/v1" + endpoint
+        
+        username = os.environ.get("EPAY_API_KEY")
+        password = os.environ.get("EPAY_API_SECRET")
+
+        credentials = f"{username}:{password}"
+        encoded_credentials = base64.b64encode(credentials.encode('utf-8')).decode('utf-8')
+
+        self.headers = {
+            'Authorization': f'Basic {encoded_credentials}',
+        }
+
+        if headers:
+            for key, value in headers.items():
+                self.headers[key] = value
+
+        if method == "POST":
+            response = requests.post(url, headers=self.headers, json=body_data)
+        elif method == "GET":
+            response = requests.get(url, headers=self.headers)
+        elif method == "GETB":
+            response = requests.get(url, headers=self.headers, json=body_data)
+        elif method == "PATCH":
+            response = requests.patch(url, headers=self.headers, json=body_data)
+        elif method == "DELETE":
+            response = requests.delete(url, headers=self.headers)
+        else:
+            raise HTTPException(status_code=400, detail="Invalid HTTP method")
+
+        if response.status_code not in [200, 201]:
+            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
+
+        return response
+    
+    async def make_payment(self, payment_values):
+        
+        headers = self.get_headers(self.application["quotes"][0]["providerShortName"])
 
         attribute_values = {
-            "paymentType": "installment",
-            "accountNumber": self.application["quotes"][0]["quoteNumber"],
-            "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
+            "paymentType": payment_values["payment_type"],
+            "accountNumber": payment_values["account_number"],
+            "postalCode": payment_values["postal_code"],
+        }
+
+        body_data = {
+            "payer": payment_values["payer"],
+            "amount": payment_values["total_amount"],
+            "payerFee": payment_values["payer_fee"],
+            "emailAddress": self.application["insured"]["contact"]["email"],
+            "tokenId": payment_values["token"],
+            "sendReceipt": True,
+            "attributeValues": attribute_values
+        }
+
+        if "notes" in payment_values:
+            body_data["comments"] = payment_values["notes"]
+        
+        print("Pushing Payment: ", body_data)
+        transaction_id = 0
+        response = self.make_api_request("POST", "/transactions", body_data, headers=headers)
+        if response.status_code == 201:
+            transaction_id = response.headers["Location"].split("/")[-1]
+        else:
+            print(f"Transaction Error")
+            print(response.json())
+            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
+        
+        return transaction_id
+    
+    async def setup_autopay(self, payment_values):
+        
+        headers = self.get_headers(self.application["quotes"][0]["providerShortName"])
+
+        attribute_values = {
+            "paymentType": payment_values["payment_type"],
+            "accountNumber": payment_values["account_number"],
+            "postalCode": payment_values["postal_code"],
         }
         
-        # Checking payment type and according to that sending payments to epay            
-        if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_payment":
-            if self.payment.payment_type == "down_payment":
-                attribute_values["paymentType"] = "down"
-                if self.application["uid"] == self.hack_application_uid:
-                    attribute_values["accountNumber"] = self.hack_quote_number
-                else:
-                    attribute_values["accountNumber"] = self.application["quotes"][0]["quoteNumber"]
+        body_data = {
+            "emailddress": self.application["insured"]["contact"]["email"],
+            "publicTokenId": payment_values["token"],
+            "attributeValues": attribute_values
+        }
 
-            if self.payment.payment_type == "monthly_payment":
-                attribute_values["paymentType"] = "installment"
-                attribute_values["accountNumber"] = application_account_number if application_account_number else application_quote_number
-            
-            total_amount = amount + Decimal(fee)
-        
-            body_data = {
-                "payer": self.application["insured"]["contact"]["name"],
-                "amount": float(total_amount),
-                "payerFee": fee,
-                "emailAddress": self.application["insured"]["contact"]["email"],
-                "tokenId": token_id,
-                "sendReceipt": True,
-                "attributeValues": attribute_values
-            }
-
-            if self.payment.notes:
-                body_data["comments"] = self.payment.notes
-
-            response = self.api.make_request("POST", "/transactions", body_data, headers=headers)
-            transaction_id = response.headers["Location"].split("/")[-1]
-
-        elif self.payment.payment_type == "recurring_scheduled":
-            attribute_values["paymentType"] = "Installment"
-            attribute_values["accountNumber"] = self.application["quotes"][0]["accountNumber"]
-            
-            body_data = {
-                "emailAddress": self.application["insured"]["contact"]["email"],
-                "publicTokenId": token_id,
-                "attributeValues": attribute_values
-            }
-            response = self.api.make_request("POST", "/autoPay", body_data, headers=headers)
+        response = self.make_api_request("POST", "/autoPay", body_data, headers=headers)
+        if response.status_code == 201:
+            # Getting the schedule_id 
             schedule_id = response.headers.get("Location").split('/')[-1]
-
-        return transaction_id, schedule_id
-
-    def create_token(self):
+        else:
+            print(f"Transaction Error")
+            print(response.json())
+            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
+        
+        return schedule_id
+        
+    def create_token(self, payment, body_data = None):
         body_data = {
             "payer": self.application["insured"]["contact"]["name"],
             "emailAddress": self.application["insured"]["contact"]["email"],
             "attributeValues": {}
         }
 
-        # According to payment type send body data attributeValues
-        if self.payment.payment_type == "down_payment":
-            body_data["attributeValues"]["QuoteNumber"] = self.application["quotes"][0]["quoteNumber"]
-        elif self.payment.payment_type == "monthly_payment" and self.application['status'] == "pendingApproval":
-            body_data["attributeValues"]["QuoteNumber"] = self.application["quotes"][0]["quoteNumber"]
-        else:
-            body_data["attributeValues"]["AccountNumber"] = self.application["quotes"][0]["accountNumber"]
-
-        if self.payment.payment_method == "ACH":
+        if payment.payment_method == "ACH":
             body_data["bankAccountInformation"] = {
-                "accountHolder": self.payment.bank_account.account_holder,
-                "accountNumber": self.payment.bank_account.account_number,
-                "routingNumber": self.payment.bank_account.routing_number,
-                "accountType": self.payment.bank_account.account_type
+                "accountHolder": payment.bank_account.account_holder,
+                "accountNumber": payment.bank_account.account_number,
+                "routingNumber": payment.bank_account.routing_number,
+                "accountType": payment.bank_account.account_type
             }
-        elif self.payment.payment_method == "CC":
+        elif payment.payment_method == "CC":
             body_data["creditCardInformation"] = {
-                "accountHolder": self.payment.credit_card.account_holder,
-                "cardNumber": self.payment.credit_card.card_number,
-                "cvc": self.payment.credit_card.cvc,
-                "month": self.payment.credit_card.expiration_month,
-                "year": self.payment.credit_card.expiration_year,
-                "postalCode": self.payment.credit_card.zip_code
+                "accountHolder": payment.credit_card.account_holder,
+                "cardNumber": payment.credit_card.card_number,
+                "cvc": payment.credit_card.cvc,
+                "month": payment.credit_card.expiration_month,
+                "year": payment.credit_card.expiration_year,
+                "postalCode": payment.credit_card.zip_code
             }
         
-        headers = self.get_headers()
-        response = self.api.make_request("POST", "/tokens", body_data, headers)
+        headers = self.get_headers(self.application["quotes"][0]["providerShortName"])
+        response = self.make_api_request("POST", "/tokens", body_data, headers)
 
-        token_id = response.headers["Location"].split("/")[-1]
-
-        self.validate_token(token_id)
+        if response.status_code != 201:
+            print(f"Token Error")
+            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
         
-        return token_id
+        return response.headers["Location"].split("/")[-1]
     
-    def validate_token(self, token_id):
-        headers = self.get_headers()
+    def validate_token(self, token):
+        headers = self.get_headers(self.application["quotes"][0]["providerShortName"])
         
-        response = self.api.make_request("GET", f"/tokens/{token_id}", headers=headers)
-        return response
+        response = self.make_api_request("GET", f"/tokens/{token}", headers=headers)
+        if response.status_code != 200:
+            raise GeneralException(status_code=response.status_code, detail="Something went wrong with the payment validation")
+        
+        return True
 
-    async def get_transaction_fees(self, amount):
-
-        headers = self.get_headers()
+    async def get_transaction_fees(self, provider_short_name, amount):
+        headers = self.get_headers(provider_short_name)
         
         url = f"/transactionFees?amount={amount}"
-        if self.application["quotes"][0]["providerShortName"] == "capital":
-            if self.application["uid"] == self.hack_application_uid:
-                account_number = self.hack_quote_number
-            else:
-                account_number = self.application["quotes"][0]["quoteNumber"]
+        if provider_short_name == "capital":
+            account_number = self.application["quotes"][0]["quoteNumber"]
             
             postal_code = self.application["insured"]["addresses"]["risk"]["zip"]
             url += f"&paymentType=down&accountNumber={account_number}&postalCode={postal_code}"
 
-        response = self.api.make_request("GET", endpoint=url, headers=headers)
+        response = self.make_api_request("GET", endpoint=url, headers=headers)
         return response.json()
     
-    def get_headers(self):
+    def get_headers(self, provider_short_name):
         headers = None
         
         if self.impersonationKey is None:
-            key = "EPAY_" + self.application["quotes"][0]["providerShortName"].upper() + "_KEY"
+            key = "EPAY_" + provider_short_name.upper() + "_KEY"
             self.impersonationKey = os.environ.get(key)
             
         if not self.impersonationKey is None:
@@ -151,4 +189,24 @@ class EPayService:
         
         return headers
     
+    def calculate_months_payment_due(self, first_payment_due):
+        today = datetime.today().date()
+        effective_date = first_payment_due - relativedelta(months=1)
+        
+        # Calculate the difference
+        delta = relativedelta(today, effective_date)
+        months_passed = delta.years * 12 + delta.months
+        
+        return months_passed
     
+    def calculate_months_payment_past_due(self, total_payments_due, monthly_payment, total_payments_made):
+        total_amount_due = total_payments_due * monthly_payment
+        total_amount_left = total_amount_due - (total_payments_made if total_payments_made else 0)
+        total_number_of_payments_left = total_amount_left / monthly_payment
+        
+        return math.ceil(total_number_of_payments_left)
+        
+    def add_new_payment(self, payment_data):
+        new_payment = ApplicationPayment(**payment_data)
+        self.db.add(new_payment)
+        self.db.commit()
