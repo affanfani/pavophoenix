@@ -238,7 +238,7 @@ class PaymentService:
                     if break_loop:
                         break
             
-            elif self.payment.payment_type == "monthly_payment" or self.payment.payment_type == "monthly_late_payment":
+            elif self.payment.payment_type == "monthly_payment" or self.payment.payment_type == "late_payment":
                 attribute_values["paymentType"] = "installment"
                 attribute_values["accountNumber"] = calculated_data["application_account_number"]
 
@@ -754,8 +754,8 @@ class PaymentService:
         elif payment_type == "monthly_down_payment":
             amount = down_payment["amount"] + monthly_payment["amount"]
             fee = down_payment["fee"] + monthly_payment["fee"]
-        elif payment_type == "monthly_late_payment":
-            amount = late_payment["amount"] + monthly_payment["amount"]
+        elif payment_type == "late_payment":
+            amount = late_payment["amount"]
             fee = late_payment["fee"] + monthly_payment["fee"]
         elif payment_type == "total_payment":
             amount = down_payment["amount"] + monthly_payment["amount"] + late_payment["amount"]
