@@ -138,7 +138,7 @@ class EndorsementService:
         finance_application = fa_service.create()
 
         quote_service = QuoteService(self.db, finance_application=finance_application, endorsement_uid=endorsement_uid)
-        quotes = await quote_service.create_endorsement_quotes()
+        quotes = await quote_service.create_quotes()
 
         self.db.commit()
 
