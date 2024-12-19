@@ -607,6 +607,7 @@ class PaymentService:
                 "monthlyPayment": quote["quoteTerms"]["paymentAmount"] if (("endorsementUid" in quote) and quote["status"] == "activated") or ("endorsementUid" not in quote) else 0,
                 "monthlyPaymentPastDue": total_amount_monthly_payments_past_due,
                 "next_due_date": next_due_date,
+                "pfa": pfa,
                 "agreements": quote["agreements"]
             }
 
