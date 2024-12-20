@@ -36,7 +36,7 @@ class OneIncService:
 
         return response
         
-    def make_payment(self, payment_values):
+    async def make_payment(self, payment_values):
 
         headers = self.get_headers()
         
@@ -49,11 +49,11 @@ class OneIncService:
         }
 
         if "notes" in payment_values:
-            body_data["ClientReferenceData"]["ClientReferenceData4"] = payment_values.notes
+            body_data["ClientReferenceData"]["ClientReferenceData4"] = payment_values["notes"]
 
-        if payment_values.payment_method == "CC":
+        if payment_values["payment_method"] == "CC":
             endpoint = "CreditCard/Charge"
-        elif payment_values.payment_method == "ACH":
+        elif payment_values["payment_method"] == "ACH":
             endpoint = "Eft/Debit"
             
         response = self.make_api_request("POST", endpoint, body_data, headers=headers)
@@ -61,7 +61,7 @@ class OneIncService:
             
         return transaction_id
     
-    def setup_autopay(self, payment_values):
+    async def setup_autopay(self, payment_values):
         
         headers = self.get_headers()
         
@@ -79,7 +79,7 @@ class OneIncService:
 
         return schedule_id
 
-    def create_token(self, payment, body_data = None):
+    def create_token(self, payment, payment_values = None):
         body_data = {
             "ClientReferenceData": {}
         }
@@ -102,7 +102,7 @@ class OneIncService:
             }
             endpoint = "CreditCard"
 
-        body_data["ClientReferenceData"]["ClientReferenceData1"] = body_data["account_number"]
+        body_data["ClientReferenceData"]["ClientReferenceData1"] = payment_values["account_number"]
         
         headers = self.get_headers()
         endpoint = endpoint + "/Save"
@@ -111,6 +111,9 @@ class OneIncService:
         token = response.json()["token"]
         
         return token
+    
+    def validate_token(self, token):
+        return True
 
     async def get_transaction_fees(self, provider_short_name = None, amount = 0):
         headers = self.get_headers()
