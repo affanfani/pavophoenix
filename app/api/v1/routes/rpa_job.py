@@ -4,6 +4,7 @@ from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 from app.schemas.quote import rpa_job_quote
 from app.schemas.application import rpa_job_application
+from app.schemas.rpa.application_payment import ApplicationPaymentRequestDTO
 
 from app.services.rpa_job import RPAJOBS
 from app.utils import logging
@@ -46,3 +47,13 @@ async def rpa_application_status_verify(
     logger.info(f"Record from the finance Pro: {data}")
 
     return await rpa_quote_status_verify.rpa_application_status_verify(application_data.quote_number , application_data.account_status)
+
+@router.patch("/application/payment/fee")
+async def rpa_application_payment_fee(
+    application_payment_data: ApplicationPaymentRequestDTO,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["patch:application_payment_fee", "*:api"]))
+):
+    rpa_application_payment = RPAJOBS(db)
+
+    await rpa_application_payment.rpa_application_payment_fee(application_payment_data.quote_number, application_payment_data.payment_request)

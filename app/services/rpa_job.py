@@ -1,8 +1,12 @@
 from sqlalchemy.orm import Session
 from app.models.application.quote import Quote
 from app.models.application.application_status import ApplicationStatus
+from app.models.rpa.application_payment_fees import ApplicationPaymentFees
+from app.schemas.rpa.application_payment import PaymentRequestDTO
 from app.utils.slack import Slack
 from app.utils import logging
+from datetime import datetime
+from sqlalchemy import and_
 import os
 
 logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
@@ -123,3 +127,62 @@ class RPAJOBS():
 
         logger.info(f"Updated database with new application status '{mapped_status}' for Application ID: {application_id}")
         return False
+
+    async def rpa_application_payment_fee(self, quote_number: str, payment_data: PaymentRequestDTO):
+        # Fetch application_id using quote_number
+        application_record = (
+            self.db.query(Quote.application_id)
+            .filter(Quote.external_identifiers.like(f"%{quote_number}%"))
+            .first()
+        )
+
+        if not application_record:
+            logger.error(f"No application found for QuoteNumber: {quote_number}")
+            return False
+
+        application_id = application_record.application_id
+        logger.info(f"Retrieved Application ID: {application_id}")
+
+        # Determine if a new record needs to be added
+        if payment_data.amount > 0:
+            existing_fee = self.db.query(ApplicationPaymentFees).filter(
+                and_(
+                    ApplicationPaymentFees.application_id == application_id,
+                    ApplicationPaymentFees.fee_type == payment_data.fee_type,
+                    ApplicationPaymentFees.paid == False,
+                )
+            ).first()
+
+            if not existing_fee:
+                # Add a new fee record
+                new_fee = ApplicationPaymentFees(
+                    application_id=application_id,
+                    fee_type=payment_data.fee_type,
+                    amount=payment_data.amount,
+                    next_due_date=payment_data.next_due_date,
+                    paid=False,
+                )
+                self.db.add(new_fee)
+                logger.info(f"Inserted new '{payment_data.fee_type}' fee record.")
+            else:
+                logger.info(f"'{payment_data.fee_type}' fee already exists, no new record added.")
+
+        # Check if the fee needs to be marked as paid
+        elif payment_data.amount == 0:
+            existing_fee = self.db.query(ApplicationPaymentFees).filter(
+                and_(
+                    ApplicationPaymentFees.application_id == application_id,
+                    ApplicationPaymentFees.fee_type == payment_data.fee_type,
+                    ApplicationPaymentFees.paid == False,
+                )
+            ).first()
+
+            if existing_fee:
+                existing_fee.paid = True
+                existing_fee.updated_at = datetime.utcnow()
+                logger.info(f"Updated '{payment_data.fee_type}' fee status to paid.")
+
+        # Commit the changes to the database
+        self.db.commit()
+        return True
+
