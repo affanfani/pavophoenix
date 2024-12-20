@@ -280,7 +280,7 @@ class PaymentService:
                     if break_loop:
                         break
             
-            elif self.payment.payment_type == "monthly_payment" or self.payment.payment_type == "monthly_late_payment":
+            elif self.payment.payment_type == "monthly_payment" or self.payment.payment_type == "late_payment":
                 payment_values["payment_type"] = "installment"
                 payment_values["account_number"] = calculated_data["application_account_number"]
 
@@ -559,6 +559,7 @@ class PaymentService:
                 "monthlyPayment": quote["quoteTerms"]["paymentAmount"] if (("endorsementUid" in quote) and quote["status"] == "activated") or ("endorsementUid" not in quote) else 0,
                 "monthlyPaymentPastDue": total_amount_monthly_payments_past_due,
                 "next_due_date": next_due_date,
+                "pfa": pfa,
                 "agreements": quote["agreements"]
             }
 
@@ -708,8 +709,8 @@ class PaymentService:
         elif payment_type == "monthly_down_payment":
             amount = down_payment["amount"] + monthly_payment["amount"]
             fee = down_payment["fee"] + monthly_payment["fee"]
-        elif payment_type == "monthly_late_payment":
-            amount = late_payment["amount"] + monthly_payment["amount"]
+        elif payment_type == "late_payment":
+            amount = late_payment["amount"]
             fee = late_payment["fee"] + monthly_payment["fee"]
         elif payment_type == "total_payment":
             amount = down_payment["amount"] + monthly_payment["amount"] + late_payment["amount"]
