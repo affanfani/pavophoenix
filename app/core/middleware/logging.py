@@ -73,6 +73,9 @@ class DBLoggerMiddleware(BaseHTTPMiddleware):
         return Response(content=response_body, status_code=response.status_code, headers=dict(response.headers))
 
 def save_request_to_database(request_data):
+
+    
+
     request_json = json.dumps(request_data)
 
     request_uid = generate_uid("req")
