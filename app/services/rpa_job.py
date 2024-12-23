@@ -53,8 +53,8 @@ class RPAJOBS():
         logger.info(f"Starting application status verification for QuoteNumber: {quote_number}")
         # Map statuses from account to application
         Status_mapped = {
-            "New": "created",
-            "Current": "quoteAccepted",
+            "New": "activated",
+            "Current": "activated",
             "Overdue": "latePayment",
             "Intent To Cancel": "intentToCancel",
         }
