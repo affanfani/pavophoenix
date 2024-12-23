@@ -48,7 +48,7 @@ async def rpa_application_status_verify(
 
     return await rpa_quote_status_verify.rpa_application_status_verify(application_data.quote_number , application_data.account_status)
 
-@router.patch("/application/payment/fee")
+@router.post("/application/payment/fee")
 async def rpa_application_payment_fee(
     application_payment_data: ApplicationPaymentRequestDTO,
     db: Session = Depends(session_scope),
@@ -56,4 +56,4 @@ async def rpa_application_payment_fee(
 ):
     rpa_application_payment = RPAJOBS(db)
 
-    await rpa_application_payment.rpa_application_payment_fee(application_payment_data.quote_number, application_payment_data.payment_request)
+    await rpa_application_payment.rpa_application_payment_fee(application_payment_data.quote_number, application_payment_data.payment_request) 

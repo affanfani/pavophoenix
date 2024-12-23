@@ -128,61 +128,77 @@ class RPAJOBS():
         logger.info(f"Updated database with new application status '{mapped_status}' for Application ID: {application_id}")
         return False
 
-    async def rpa_application_payment_fee(self, quote_number: str, payment_data: PaymentRequestDTO):
-        # Fetch application_id using quote_number
-        application_record = (
-            self.db.query(Quote.application_id)
-            .filter(Quote.external_identifiers.like(f"%{quote_number}%"))
-            .first()
-        )
 
-        if not application_record:
-            logger.error(f"No application found for QuoteNumber: {quote_number}")
+    async def rpa_application_payment_fee(self, quote_number: str, fee_data: PaymentRequestDTO):
+        try:
+            # Fetch the application_id associated with the quote number
+            application_record = (
+                self.db.query(Quote.application_id)
+                .filter(Quote.external_identifiers.like(f"%{quote_number}%"))
+                .first()
+            )
+
+            if not application_record:
+                logger.error(f"No application found for QuoteNumber: {quote_number}")
+                return False
+
+            application_id = application_record.application_id
+            logger.info(f"Retrieved Application ID: {application_id}")
+
+            # Extract values from fee_data
+            next_due_date = fee_data.next_due_date
+            late_fee_amount = fee_data.late_fees 
+            cancel_fee_amount = fee_data.cancel_fees
+
+            # Process each fee type
+            for fee_type, fee_amount in [("late", late_fee_amount), ("cancel", cancel_fee_amount)]:
+                if fee_amount > 0:
+                    # Check if there’s an existing unpaid fee of the same type
+                    existing_fee = self.db.query(ApplicationPaymentFees).filter(
+                        and_(
+                            ApplicationPaymentFees.application_id == application_id,
+                            ApplicationPaymentFees.fee_type == fee_type,
+                            ApplicationPaymentFees.paid == False,
+                        )
+                    ).first()
+
+                    if not existing_fee:
+                        # Insert a new fee record
+                        new_fee = ApplicationPaymentFees(
+                            application_id=application_id,
+                            fee_type=fee_type,
+                            amount=fee_amount,
+                            next_due_date=next_due_date,
+                            paid=False,
+                        )
+                        self.db.add(new_fee)
+                        logger.info(f"Inserted new '{fee_type}' fee record.")
+                    else:
+                        logger.info(f"'{fee_type}' fee already exists, no new record added.")
+
+                elif fee_amount == 0:
+                    # Mark existing fee as paid if it exists
+                    existing_fee = self.db.query(ApplicationPaymentFees).filter(
+                        and_(
+                            ApplicationPaymentFees.application_id == application_id,
+                            ApplicationPaymentFees.fee_type == fee_type,
+                            ApplicationPaymentFees.paid == False,
+                        )
+                    ).first()
+
+                    if existing_fee:
+                        existing_fee.paid = True
+                        existing_fee.updated_at = datetime.utcnow()
+                        logger.info(f"Updated '{fee_type}' fee status to paid.")
+                    else:
+                        logger.warning(f"No existing unpaid '{fee_type}' fee record found to mark as paid.")
+
+            # Commit all changes
+            self.db.commit()
+            logger.info("Changes committed to the database.")
+            return True
+
+        except Exception as e:
+            logger.error(f"An error occurred: {e}")
+            self.db.rollback()
             return False
-
-        application_id = application_record.application_id
-        logger.info(f"Retrieved Application ID: {application_id}")
-
-        # Determine if a new record needs to be added
-        if payment_data.amount > 0:
-            existing_fee = self.db.query(ApplicationPaymentFees).filter(
-                and_(
-                    ApplicationPaymentFees.application_id == application_id,
-                    ApplicationPaymentFees.fee_type == payment_data.fee_type,
-                    ApplicationPaymentFees.paid == False,
-                )
-            ).first()
-
-            if not existing_fee:
-                # Add a new fee record
-                new_fee = ApplicationPaymentFees(
-                    application_id=application_id,
-                    fee_type=payment_data.fee_type,
-                    amount=payment_data.amount,
-                    next_due_date=payment_data.next_due_date,
-                    paid=False,
-                )
-                self.db.add(new_fee)
-                logger.info(f"Inserted new '{payment_data.fee_type}' fee record.")
-            else:
-                logger.info(f"'{payment_data.fee_type}' fee already exists, no new record added.")
-
-        # Check if the fee needs to be marked as paid
-        elif payment_data.amount == 0:
-            existing_fee = self.db.query(ApplicationPaymentFees).filter(
-                and_(
-                    ApplicationPaymentFees.application_id == application_id,
-                    ApplicationPaymentFees.fee_type == payment_data.fee_type,
-                    ApplicationPaymentFees.paid == False,
-                )
-            ).first()
-
-            if existing_fee:
-                existing_fee.paid = True
-                existing_fee.updated_at = datetime.utcnow()
-                logger.info(f"Updated '{payment_data.fee_type}' fee status to paid.")
-
-        # Commit the changes to the database
-        self.db.commit()
-        return True
-

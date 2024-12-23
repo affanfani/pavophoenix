@@ -8,7 +8,7 @@ class ApplicationPaymentFees(Base):
     __tablename__ = "application_payment_fees"
 
     id = Column(Integer, primary_key=True, nullable=False, autoincrement=True)
-    application_id = Column(Integer, ForeignKey('applications.id', name='fk_quo_applications_id'), nullable=False, index=True)
+    application_id = Column(Integer, ForeignKey('applications.id', name='fk_pay_applications_id'), nullable=False, index=True)
     fee_type = Column(
         Enum('late', 'cancel', name='apply_fee_type_enum', create_type=False),
         nullable=False,
@@ -20,5 +20,5 @@ class ApplicationPaymentFees(Base):
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)
 
-    # relationships with other models
+    # Relationship with Application
     application = relationship("Application", back_populates="application_payment_fees")
