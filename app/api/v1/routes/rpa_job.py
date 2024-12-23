@@ -55,5 +55,10 @@ async def rpa_application_payment_fee(
     _=Depends(require_scopes(["patch:application_payment_fee", "*:api"]))
 ):
     rpa_application_payment = RPAJOBS(db)
+    data = {
+        "quote Number": application_payment_data.quote_number,
+        "Account Status": application_payment_data.payment_request,
+    }
+    logger.info(f"Record from the finance Pro: {data}")
 
     await rpa_application_payment.rpa_application_payment_fee(application_payment_data.quote_number, application_payment_data.payment_request) 

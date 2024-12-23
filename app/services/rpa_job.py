@@ -130,6 +130,7 @@ class RPAJOBS():
 
 
     async def rpa_application_payment_fee(self, quote_number: str, fee_data: PaymentRequestDTO):
+        logger.info(f"Starting payment fee for QuoteNumber: {quote_number}")
         try:
             # Fetch the application_id associated with the quote number
             application_record = (
