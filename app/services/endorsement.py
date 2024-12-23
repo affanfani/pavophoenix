@@ -45,7 +45,10 @@ class EndorsementService:
     def get_endorsements(self, application_id: str):
         endorsements = (
             self.db.query(Endorsement)
-            .filter(Endorsement.application_id == application_id)
+            .filter(
+                Endorsement.application_id == application_id,
+                Endorsement.deleted_at.is_(None)
+            )
             .options(
                 joinedload(Endorsement.endorsement_policies).joinedload(EndorsementPolicy.policy),  # Load Policy for each EndorsementPolicy
                 joinedload(Endorsement.endorsement_policies).joinedload(EndorsementPolicy.endorsement_policy_fees).joinedload(EndorsementPolicyFee.fee),  # Load Fees through EndorsementPolicyFees

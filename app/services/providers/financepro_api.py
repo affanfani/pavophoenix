@@ -36,7 +36,7 @@ class FinanceProAPI:
         Fetch account details from FinancePro API to retrieve required IDs.
         """
         try:
-            response = requests.get(self.url, headers=self.generate_auth_headers)
+            response = requests.get(self.base_url, headers=self.generate_auth_headers)
             response.raise_for_status()
             account_data = response.json()
 

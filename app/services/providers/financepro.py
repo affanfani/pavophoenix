@@ -212,25 +212,31 @@ class FinanceProService(ProviderContract):
         # Fetch Endorsement Data
         endorsement = (
             self.db.query(Endorsement)
-            .filter(Endorsement.endorsement_uid == self.endorsement_uid)
+            .filter(
+                Endorsement.endorsement_uid == self.endorsement_uid,
+                Endorsement.deleted_at.is_(None)
+            )
             .first()
         )
 
         if not endorsement:
             raise Exception(f"Endorsement with UID {self.endorsement_uid} not found.")
 
-        policy = (
+        """ policy = (
             self.db.query(Policy)
             .filter(Policy.policy_uid == endorsement.endorsement_policies[0].policy_uid)
             .first()
         )
 
         if not policy:
-            raise Exception(f"Policy linked to Endorsement UID {self.endorsement_uid} not found.")
+            raise Exception(f"Policy linked to Endorsement UID {self.endorsement_uid} not found.") """
 
         endorsement_policy = (
             self.db.query(EndorsementPolicy)
-            .filter(EndorsementPolicy.endorsement_uid == endorsement.endorsement_uid)
+            .filter(
+                EndorsementPolicy.endorsement_uid == endorsement.endorsement_uid,
+                EndorsementPolicy.deleted_at.is_(None)
+            )
             .first()
         )
 
@@ -277,7 +283,7 @@ class FinanceProService(ProviderContract):
     async def generate_body_data(self, method: str = 'SubmitQuote'):
         
         if self.endorsement_uid:
-            return self.generate_endorsement_body_data()
+            return await self.generate_endorsement_body_data()
         
         print(f"Generate Body Data for {self.provider.short_name}")
         auth_header = await self.get_auth_header()
@@ -607,7 +613,7 @@ class FinanceProService(ProviderContract):
                 element.append(child_element)
 
     def get_headers(self):
-        if self.is_endorsement:
+        if self.endorsement_uid is not None:
             return self.api.generate_auth_headers()
         else:
             return {
