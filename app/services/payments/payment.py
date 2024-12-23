@@ -423,8 +423,8 @@ class PaymentService:
     def add_new_payment(self, payment_data):
         new_payment = ApplicationPayment(**payment_data)
         print("New Payment: ", new_payment)
-        #self.db.add(new_payment)
-        #self.db.commit()
+        self.db.add(new_payment)
+        self.db.commit()
 
     async def calculate_payment_info(self, make_payment=False, custom_amount=None):
         
@@ -750,7 +750,7 @@ class PaymentService:
 
         body_data["token"] = token
         
-        #transaction_id = await self.payment_service.make_payment(body_data)
+        transaction_id = await self.payment_service.make_payment(body_data)
 
         return {
             "transaction_id": transaction_id,
