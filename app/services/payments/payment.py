@@ -185,6 +185,7 @@ class PaymentService:
         
         # Checking payment type and according to that sending payments to epay            
         print("Payment Type: ", self.payment.payment_type)
+        print("Payment Service: ", self.payment_service)
         if self.payment.payment_type != "recurring_scheduled":
             if payment.notes:
                 payment_values["comments"] = payment.notes
@@ -421,8 +422,9 @@ class PaymentService:
         
     def add_new_payment(self, payment_data):
         new_payment = ApplicationPayment(**payment_data)
-        self.db.add(new_payment)
-        self.db.commit()
+        print("New Payment: ", new_payment)
+        #self.db.add(new_payment)
+        #self.db.commit()
 
     async def calculate_payment_info(self, make_payment=False, custom_amount=None):
         
@@ -742,12 +744,13 @@ class PaymentService:
     async def push_payment(self, body_data):
         print("Pushing Payment: ", body_data)
 
+        transaction_id = 0
         token = self.payment_service.create_token(self.payment, body_data)
         self.payment_service.validate_token(token)
 
         body_data["token"] = token
         
-        transaction_id = await self.payment_service.make_payment(body_data)
+        #transaction_id = await self.payment_service.make_payment(body_data)
 
         return {
             "transaction_id": transaction_id,
