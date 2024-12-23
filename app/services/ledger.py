@@ -1,5 +1,5 @@
 from app.services.application import ApplicationService
-from app.services.payment import PaymentService
+from app.services.payments.payment import PaymentService
 
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy import and_, exists, func, case, select

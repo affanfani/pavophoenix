@@ -416,7 +416,7 @@ class FinanceProService(ProviderContract):
                 'PolicyNumber': policy.policy_number,
                 'CoverageType': coverage_name,
                 'GrossPremium': policy.premium,
-                'MinEarnedPremium': policy.minimum_earned_percent,
+                'MinEarnedPercent': policy.minimum_earned_percent,
                 'PolicyFee': policy.fees.policy_fee.amount,
                 'PolicyTerm': policy.policy_term,
                 'TaxStampFee': policy.fees.tax_stamp_fee.amount,
@@ -485,7 +485,7 @@ class FinanceProService(ProviderContract):
             policy_data = {
                 'CoverageType': coverage_name,
                 'GrossPremium': new_policy_total_premium,
-                'MinEarnedPremium': 0,
+                'MinEarnedPercent': 0,
                 'InceptionDate': new_effective_date,
                 'ExpirationDate': new_expiration_date,
                 'PolicyFee': 0,
