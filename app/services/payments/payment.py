@@ -20,6 +20,7 @@ from app.schemas.payment import PaymentRequestDTO
 from app.services.application import ApplicationService
 from app.services.payments.epay import EPayService
 from app.services.payments.oneinc import OneIncService
+from app.services.payments.first_link import FirstLinkPaymentService
 from app.services.quote import QuoteService
 
 from app.utils.email import EmailQueue
@@ -95,6 +96,11 @@ class PaymentService:
         # ================================================
         if provider_uid == Constants.PROVIDER_SIUPREM:
             return OneIncService(self.db, application)
+        
+        # First Link.
+        # ================================================
+        if provider_uid == Constants.PROVIDER_FIRSTLINK:
+            return FirstLinkPaymentService(self.db, application)
     
     async def get_payment_information(self, custom_amount):
 
@@ -923,6 +929,7 @@ class PaymentService:
         self.payment_service.validate_token(token)
 
         body_data["token"] = token
+        body_data["payment"] = self.payment
         
         response = await self.payment_service.make_payment(body_data)
         if response.get("success", False):
