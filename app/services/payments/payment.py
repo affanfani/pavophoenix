@@ -185,6 +185,7 @@ class PaymentService:
         
         # Checking payment type and according to that sending payments to epay            
         print("Payment Type: ", self.payment.payment_type)
+        print("Payment Service: ", self.payment_service)
         if self.payment.payment_type != "recurring_scheduled":
             if payment.notes:
                 payment_values["comments"] = payment.notes
@@ -204,7 +205,7 @@ class PaymentService:
                         else:
                             amount_used = quote_info["downPaymentOpen"]
                             
-                        fees = await self.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used)
+                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used)
                         fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                         new_total_amount = float(amount_used) + fee
                         payment_values["total_amount"] = float(new_total_amount)
@@ -229,7 +230,7 @@ class PaymentService:
                     payment_values["payment_type"] = "installment"
                     payment_values["account_number"] = calculated_data["application_account_number"]
 
-                    fees = await self.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount)
+                    fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount)
                     fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
 
                     payment_values["total_amount"] = float(paid_amount) + fee
@@ -260,7 +261,7 @@ class PaymentService:
                         else:
                             amount_used = quote_info["downPaymentOpen"]
                             
-                        fees = await self.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used)
+                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used)
                         fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                         new_total_amount = float(amount_used) + fee
                         payment_values["total_amount"] = float(new_total_amount)
@@ -315,7 +316,7 @@ class PaymentService:
                             
                             break_loop = True
                         else:
-                            fees = await self.get_transaction_fees(self.application["quotes"][0]["providerShortName"], quote_info["downPaymentOpen"])
+                            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], quote_info["downPaymentOpen"])
                             new_total_amount = float(quote_info["downPaymentOpen"]) + float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                             payment_values["total_amount"] = float(new_total_amount)
                             payment_values["payerFee"] = fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"]
@@ -421,6 +422,7 @@ class PaymentService:
         
     def add_new_payment(self, payment_data):
         new_payment = ApplicationPayment(**payment_data)
+        print("New Payment: ", new_payment)
         self.db.add(new_payment)
         self.db.commit()
 
@@ -742,6 +744,7 @@ class PaymentService:
     async def push_payment(self, body_data):
         print("Pushing Payment: ", body_data)
 
+        transaction_id = 0
         token = self.payment_service.create_token(self.payment, body_data)
         self.payment_service.validate_token(token)
 
