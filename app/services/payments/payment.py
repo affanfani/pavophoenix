@@ -15,6 +15,7 @@ from app.schemas.payment import PaymentRequestDTO
 from app.services.application import ApplicationService
 from app.services.payments.epay import EPayService
 from app.services.payments.oneinc import OneIncService
+from app.services.payments.first_link import FirstLinkPaymentService
 from app.services.quote import QuoteService
 
 from app.utils.exceptions import GeneralException
@@ -83,6 +84,11 @@ class PaymentService:
         # ================================================
         if provider_uid == Constants.PROVIDER_SIUPREM:
             return OneIncService(self.db, application)
+        
+        # First Link.
+        # ================================================
+        if provider_uid == Constants.PROVIDER_FIRSTLINK:
+            return FirstLinkPaymentService(self.db, application)
     
     async def get_payment_information(self, custom_amount):
         
@@ -204,7 +210,7 @@ class PaymentService:
                         else:
                             amount_used = quote_info["downPaymentOpen"]
                             
-                        fees = await self.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used)
+                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used)
                         fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                         new_total_amount = float(amount_used) + fee
                         payment_values["total_amount"] = float(new_total_amount)
@@ -229,7 +235,7 @@ class PaymentService:
                     payment_values["payment_type"] = "installment"
                     payment_values["account_number"] = calculated_data["application_account_number"]
 
-                    fees = await self.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount)
+                    fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount)
                     fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
 
                     payment_values["total_amount"] = float(paid_amount) + fee
@@ -260,7 +266,7 @@ class PaymentService:
                         else:
                             amount_used = quote_info["downPaymentOpen"]
                             
-                        fees = await self.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used)
+                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used)
                         fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                         new_total_amount = float(amount_used) + fee
                         payment_values["total_amount"] = float(new_total_amount)
@@ -315,7 +321,7 @@ class PaymentService:
                             
                             break_loop = True
                         else:
-                            fees = await self.get_transaction_fees(self.application["quotes"][0]["providerShortName"], quote_info["downPaymentOpen"])
+                            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], quote_info["downPaymentOpen"])
                             new_total_amount = float(quote_info["downPaymentOpen"]) + float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                             payment_values["total_amount"] = float(new_total_amount)
                             payment_values["payerFee"] = fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"]
@@ -746,6 +752,7 @@ class PaymentService:
         self.payment_service.validate_token(token)
 
         body_data["token"] = token
+        body_data["payment"] = self.payment
         
         transaction_id = await self.payment_service.make_payment(body_data)
 
