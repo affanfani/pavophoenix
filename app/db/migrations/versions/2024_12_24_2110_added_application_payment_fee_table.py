@@ -1,19 +1,19 @@
-"""application_payment_fees table
+"""added application_payment_fee table
 
-Revision ID: 416aeb6ca3ce
-Revises: 3303828d5770
-Create Date: 2024-12-20 17:50:55.682632
+Revision ID: 2a0203dbc834
+Revises: 9e07c61890fd
+Create Date: 2024-12-24 21:10:09.016674
 
 """
 from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
-# from sqlalchemy.dialects import mysql
+from sqlalchemy.dialects import mysql
 
 # revision identifiers, used by Alembic.
-revision: str = '416aeb6ca3ce'
-down_revision: Union[str, None] = '3303828d5770'
+revision: str = '2a0203dbc834'
+down_revision: Union[str, None] = '9e07c61890fd'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
