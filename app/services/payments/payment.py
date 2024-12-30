@@ -308,7 +308,7 @@ class PaymentService:
                 break_loop = False
                 for quote_info in calculated_data["quotes_info"]:
                     payment_data["endorsement_uid"] = quote_info["endorsementUid"]
-                    if True:
+                    if quote_info["downPaymentOpen"] > 0:
                         payment_values["account_number"] = quote_info["quoteNumber"]
                         payment_data["quote_uid"] = quote_info["quoteUid"]
                         if quote_info["downPaymentOpen"] >= paid_amount:
