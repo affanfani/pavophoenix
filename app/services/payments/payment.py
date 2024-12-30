@@ -199,6 +199,10 @@ class PaymentService:
         
         schedule_id = None
         transaction_id = None
+
+        if payment.first_cc:
+            if not payment.transaction_id:
+                raise GeneralException(status_code=500, detail='transaction_id should be provided for FirstLink Onetime CC payment')
         
         payment_values = {
             "payment_type": "installment",
@@ -263,9 +267,9 @@ class PaymentService:
                         if not payment_response.get("success", False):
                             return payment_response                   
                         
-                        payment_data["token_id"] = payment_response["token"]
+                        payment_data["token_id"] = token_res
                         payment_data["payment_type"] = "down_payment"
-                        payment_data["transaction_id"] = payment_response["transaction_id"]
+                        payment_data["transaction_id"] = transaction_id
                         payment_data["payment_amount"] = amount_used
                         payment_data["fees"] = fee
                         self.add_new_payment(payment_data)
@@ -289,9 +293,9 @@ class PaymentService:
                     if not payment_response.get("success", False):
                         return payment_response
                         
-                    payment_data["token_id"] = payment_response["token"]
+                    payment_data["token_id"] = token_res
                     payment_data["payment_type"] = "monthly_payment"
-                    payment_data["transaction_id"] = payment_response["transaction_id"]
+                    payment_data["transaction_id"] = transaction_id
                     payment_data["payment_amount"] = paid_amount
                     payment_data["fees"] = fee
                     self.add_new_payment(payment_data)
@@ -304,7 +308,7 @@ class PaymentService:
                 break_loop = False
                 for quote_info in calculated_data["quotes_info"]:
                     payment_data["endorsement_uid"] = quote_info["endorsementUid"]
-                    if quote_info["downPaymentOpen"] > 0:
+                    if True:
                         payment_values["account_number"] = quote_info["quoteNumber"]
                         payment_data["quote_uid"] = quote_info["quoteUid"]
                         if quote_info["downPaymentOpen"] >= paid_amount:
@@ -325,9 +329,9 @@ class PaymentService:
                         if not payment_response.get("success", False):
                             return payment_response 
                         
-                        payment_data["token_id"] = payment_response["token"]
+                        payment_data["token_id"] = token_res
                         payment_data["payment_type"] = "down_payment"
-                        payment_data["transaction_id"] = payment_response["transaction_id"]
+                        payment_data["transaction_id"] = transaction_id
                         payment_data["payment_amount"] = amount_used
                         payment_data["fees"] = fee
                         self.add_new_payment(payment_data)
@@ -345,7 +349,7 @@ class PaymentService:
 
                 payment_data["token_id"] = payment_response["token"]
                 payment_data["payment_type"] = "monthly_payment"
-                payment_data["transaction_id"] = payment_response["transaction_id"]
+                payment_data["transaction_id"] = transaction_id
                 self.add_new_payment(payment_data)
 
                 if self.payment.payment_type == "late_payment":
@@ -401,9 +405,9 @@ class PaymentService:
                         if not payment_response.get("success", False):
                             return payment_response
                         
-                        payment_data["token_id"] = payment_response["token"]
+                        payment_data["token_id"] = token_res
                         payment_data["payment_type"] = "down_payment"
-                        payment_data["transaction_id"] = payment_response["transaction_id"]
+                        payment_data["transaction_id"] = transaction_id
                         self.add_new_payment(payment_data)
 
                     if break_loop:
@@ -420,9 +424,9 @@ class PaymentService:
                 if not payment_response.get("success", False):
                     return payment_response
 
-                payment_data["token_id"] = payment_response["token"]
+                payment_data["token_id"] = token_res
                 payment_data["payment_type"] = "monthly_payment"
-                payment_data["transaction_id"] = payment_response["transaction_id"]
+                payment_data["transaction_id"] = transaction_id
                 payment_data["payment_amount"] = monthly_payment_paid
                 payment_data["fees"] = fee
                 self.add_new_payment(payment_data)
