@@ -9,11 +9,7 @@ class ApplicationPaymentFees(Base):
 
     id = Column(Integer, primary_key=True, nullable=False, autoincrement=True)
     application_id = Column(Integer, ForeignKey('applications.id', name='fk_pay_applications_id'), nullable=False, index=True)
-    fee_type = Column(
-        Enum('late', 'cancel', name='apply_fee_type_enum', create_type=False),
-        nullable=False,
-    )
-    amount =Column(DECIMAL(10,2), nullable=False)
+    fee_id = Column(Integer, ForeignKey('fees.id', name='fk_apppayfee_fees_id'), primary_key=True, nullable=False)
     next_due_date = Column(DateTime, nullable=False)
     paid = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, server_default=func.now())
@@ -22,3 +18,4 @@ class ApplicationPaymentFees(Base):
 
     # Relationship with Application
     application = relationship("Application", back_populates="application_payment_fees")
+    fee = relationship("Fee", back_populates="application_payment_fees")
