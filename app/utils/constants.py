@@ -8,6 +8,7 @@ class Constants:
     FEETYPE_POLICY = 1
     FEETYPE_BROKER = 2
     FEETYPE_TAXSTAMP = 3
+    FEETYPE_LATE = 4
 
     PROVIDER_STETSON = "prov_2NhNBJHqi9JVYBQirwpTFc0iTNw"
     PROVIDER_AGILE = "prov_2NhNBJJPlcstqE1K0KCcd0Ysixf"
