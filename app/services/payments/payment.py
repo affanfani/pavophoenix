@@ -71,8 +71,6 @@ class PaymentService:
 
     def initialize_payment_service(self, application, provider_uid):
         
-        return FirstLinkPaymentService(self.db, application)
-        
         # EPAY
         # ================================================
         if provider_uid == Constants.PROVIDER_STETSON \
@@ -276,7 +274,7 @@ class PaymentService:
                 break_loop = False
                 for quote_info in calculated_data["quotes_info"]:
                     payment_data["endorsement_uid"] = quote_info["endorsementUid"]
-                    if True:
+                    if quote_info["downPaymentOpen"] > 0:
                         payment_values["account_number"] = quote_info["quoteNumber"]
                         payment_data["quote_uid"] = quote_info["quoteUid"]
                         if quote_info["downPaymentOpen"] >= paid_amount:
