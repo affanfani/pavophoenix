@@ -304,12 +304,13 @@ class PaymentService:
                     ).all()
 
                     print("Payment Fees: ", payment_fees)
-                    for payment_fee in payment_fees:
-                        print("Payment Fee: ", payment_fee)
-                        print("Payment Fee Fee Type: ", payment_fee.fee.fee_type_id)
-                        if payment_fee.fee.fee_type_id == Constants.FEETYPE_LATE:
-                            payment_fee.paid = 1
-                            self.db.commit()
+                    if payment_fees:
+                        for payment_fee in payment_fees:
+                            print("Payment Fee: ", payment_fee)
+                            print("Payment Fee Fee Type: ", payment_fee.fee.fee_type_id)
+                            if payment_fee.fee.fee_type_id == Constants.FEETYPE_LATE:
+                                payment_fee.paid = 1
+                                self.db.commit()
 
             elif self.payment.payment_type == "monthly_down_payment":
                 # get monthly amount from amounts_due where type is monthly_payment
