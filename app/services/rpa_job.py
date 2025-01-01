@@ -1,12 +1,13 @@
 from sqlalchemy.orm import Session
 from app.models.application.quote import Quote
+from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
 from app.models.rpa.application_payment_fees import ApplicationPaymentFees
 from app.schemas.rpa.application_payment import PaymentRequestDTO
 from app.utils.slack import Slack
 from app.utils import logging
 from datetime import datetime
-from sqlalchemy import and_
+from sqlalchemy import and_, func
 import os
 
 logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
@@ -262,6 +263,106 @@ class RPAJOBS():
 
         except Exception as e:
             error_message = f"An error occurred: {e}"
+            logger.error(error_message)
+            logs.append(error_message)
+            self.db.rollback()
+            return {"message": False, "details": "An error occurred during processing.", "logs": logs}
+
+    # setting  application voided 
+
+    async def set_application_voided(self):
+        logs = []
+        logger.info("Checking for applications to void after 25 days of creation")
+        
+        try:
+            # Latest version subquery
+            latest_version_subquery = (
+                self.db.query(
+                    Application.application_uid,
+                    func.max(Application.version_id).label("max_version_id"),
+                )
+                .group_by(Application.application_uid)
+                .subquery()
+            )
+
+            # Latest application status subquery
+            latest_status_subquery = (
+                self.db.query(
+                    ApplicationStatus.id.label("status_id"),
+                    ApplicationStatus.application_id,
+                    ApplicationStatus.status,
+                    ApplicationStatus.created_at.label("status_created"),
+                    func.row_number().over(
+                        partition_by=ApplicationStatus.application_id,
+                        order_by=ApplicationStatus.created_at.desc()
+                    ).label("row_num"),
+                )
+                .subquery()
+            )
+
+            # Main query: Find applications that are older than 25 days and still in "created" status
+            query = (
+                self.db.query(Application.id, Application.application_uid)
+                .join(
+                    latest_version_subquery,
+                    and_(
+                        Application.application_uid == latest_version_subquery.c.application_uid,
+                        Application.version_id == latest_version_subquery.c.max_version_id,
+                    )
+                )
+                .join(
+                    latest_status_subquery,
+                    and_(
+                        Application.id == latest_status_subquery.c.application_id,
+                        latest_status_subquery.c.row_num == 1,
+                    )
+                )
+                .filter(
+                    Application.created_at <= func.now() - func.interval(25, "DAY"),
+                    latest_status_subquery.c.status == "created",
+                )
+            )
+
+            # Fetch applications to be voided
+            applications_to_void = query.all()
+            
+            if not applications_to_void:
+                no_apps_message = "No applications to void at this time."
+                logger.info(no_apps_message)
+                logs.append(no_apps_message)
+                return {"message": True, "details": no_apps_message, "logs": logs}
+
+            found_message = f"Found {len(applications_to_void)} applications to void."
+            logger.info(found_message)
+            logs.append(found_message)
+
+            # Create a new ApplicationStatus record for each application
+            for application in applications_to_void:
+                application_id = application.id
+
+                new_application_status = ApplicationStatus(
+                    application_id=application_id,
+                    status="voided",
+                )
+                try:
+                    self.db.add(new_application_status)
+                    insert_message = f"Application ID {application_id} has been voided successfully."
+                    logger.info(insert_message)
+                    logs.append(insert_message)
+                except Exception as e:
+                    error_message = f"Failed to void Application ID {application_id}: {str(e)}"
+                    logger.error(error_message)
+                    logs.append(error_message)
+
+            # Commit all changes
+            self.db.commit()
+            success_message = f"Successfully voided {len(applications_to_void)} applications."
+            logger.info(success_message)
+            logs.append(success_message)
+            return {"message": True, "details": success_message, "logs": logs}
+
+        except Exception as e:
+            error_message = f"Error occurred while voiding applications: {str(e)}"
             logger.error(error_message)
             logs.append(error_message)
             self.db.rollback()

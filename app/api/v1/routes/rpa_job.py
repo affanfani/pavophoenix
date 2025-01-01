@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
-from app.schemas.rpa.rpa_jobs import (rpa_job_application, rpa_job_quote)
+from app.schemas.rpa.rpa_jobs import (RpaJobApplication, RpaJobQuote)
 from app.schemas.rpa.application_payment import ApplicationPaymentRequestDTO
 
 from app.services.rpa_job import RPAJOBS
@@ -17,7 +17,7 @@ router = APIRouter()
 
 @router.patch("/quote")
 async def rpa_quote_status_verify(
-    quote_data: rpa_job_quote,
+    quote_data: RpaJobQuote,
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["patch:external_identifier", "*:api"]))
 ):
@@ -34,7 +34,7 @@ async def rpa_quote_status_verify(
 
 @router.patch("/application")
 async def rpa_application_status_verify(
-    application_data: rpa_job_application,
+    application_data: RpaJobApplication,
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["patch:application_status", "*:api"]))
 ):
@@ -51,7 +51,7 @@ async def rpa_application_status_verify(
 async def rpa_application_payment_fee(
     application_payment_data: ApplicationPaymentRequestDTO,
     db: Session = Depends(session_scope),
-    _=Depends(require_scopes(["patch:application_payment_fee", "*:api"]))
+    _=Depends(require_scopes(["post:application_payment_fee", "*:api"]))
 ):
     rpa_application_payment = RPAJOBS(db)
     data = {
@@ -61,3 +61,14 @@ async def rpa_application_payment_fee(
     logger.info(f"Record from the finance Pro: {data}")
 
     return await rpa_application_payment.rpa_application_payment_fee(application_payment_data.quote_number, application_payment_data.payment_request) 
+
+
+@router.post("/application/status/voided")
+async def set_application_voided(
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["post:application_status_voided", "*:api"]))
+):
+    logger.info("Setting application to voided after 25 days of creation.")
+
+    rpa_application_status_voided = RPAJOBS(db)
+    return await rpa_application_status_voided.set_application_voided()
