@@ -22,6 +22,7 @@ from app.models.application import (
     application,
     application_status,
     application_payment,
+    application_payment_fees,
     fee_type,
     fee,
     application_fee,
