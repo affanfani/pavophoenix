@@ -33,7 +33,3 @@ class QuoteDTO(BaseDTO):
 
 class AcceptQuoteDTO(BaseDTO):
     application_status: str
-
-class rpa_job_quote(BaseDTO):
-    quote_number: Optional[str] = None
-    account_number: Optional[str] = None

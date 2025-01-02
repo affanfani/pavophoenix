@@ -2,8 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
-from app.schemas.quote import rpa_job_quote
-from app.schemas.application import rpa_job_application
+from app.schemas.rpa.rpa_jobs import (rpa_job_application, rpa_job_quote)
 from app.schemas.rpa.application_payment import ApplicationPaymentRequestDTO
 
 from app.services.rpa_job import RPAJOBS
@@ -25,8 +24,8 @@ async def rpa_quote_status_verify(
     rpa_quote_status_verify = RPAJOBS(db)
 
     data = {
+        "Quote Number": quote_data.quote_number, 
         "Account Number": quote_data.account_number,
-        "Quote Number": quote_data.quote_number,
     }
     logger.info(f"Record from the finance Pro: {data}")
 
@@ -61,4 +60,4 @@ async def rpa_application_payment_fee(
     }
     logger.info(f"Record from the finance Pro: {data}")
 
-    await rpa_application_payment.rpa_application_payment_fee(application_payment_data.quote_number, application_payment_data.payment_request) 
+    return await rpa_application_payment.rpa_application_payment_fee(application_payment_data.quote_number, application_payment_data.payment_request) 
