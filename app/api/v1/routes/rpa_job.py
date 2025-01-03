@@ -40,7 +40,7 @@ async def rpa_application_status_verify(
 ):
     rpa_quote_status_verify = RPAJOBS(db)
     data = {
-        "quote Number": application_data.quote_number,
+        "Quote Number": application_data.quote_number,
         "Account Status": application_data.account_status,
     }
     logger.info(f"Record from the finance Pro: {data}")
@@ -55,20 +55,10 @@ async def rpa_application_payment_fee(
 ):
     rpa_application_payment = RPAJOBS(db)
     data = {
-        "quote Number": application_payment_data.quote_number,
-        "Account Status": application_payment_data.payment_request,
+        "Quote Number": application_payment_data.quote_number,
+        "Payment Request": application_payment_data.payment_request,
     }
     logger.info(f"Record from the finance Pro: {data}")
 
     return await rpa_application_payment.rpa_application_payment_fee(application_payment_data.quote_number, application_payment_data.payment_request) 
 
-
-@router.post("/application/status/voided")
-async def set_application_voided(
-    db: Session = Depends(session_scope),
-    _=Depends(require_scopes(["post:application_status_voided", "*:api"]))
-):
-    logger.info("Setting application to voided after 25 days of creation.")
-
-    rpa_application_status_voided = RPAJOBS(db)
-    return await rpa_application_status_voided.set_application_voided()
