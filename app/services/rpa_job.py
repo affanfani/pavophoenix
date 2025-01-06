@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 from app.models.application.quote import Quote
 from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
-from app.models.rpa.application_payment_fees import ApplicationPaymentFees
+from app.models.application.application_payment_fees import ApplicationPaymentFees
 from app.schemas.rpa.application_payment import PaymentRequestDTO
 from app.utils.slack import Slack
 from app.utils import logging
@@ -72,9 +72,10 @@ class RPAJOBS():
 
         # Map statuses from account to application
         Status_mapped = {
+            "New": "activated",
             "Current": "activated",
             "Overdue": "latePayment",
-            "New": "created"
+            "Intent To Cancel": "intentToCancel",
         }
 
         # Fetch application_id using quote_number
@@ -199,9 +200,9 @@ class RPAJOBS():
             logs.append(info_message)
 
             # Extract values from fee_data
-            next_due_date = fee_data.next_due_date
-            late_fee_amount = fee_data.late_fees
-            cancel_fee_amount = fee_data.cancel_fees
+            next_due_date = fee_data["Next Due Date"]
+            late_fee_amount = float(fee_data["Late fees"])
+            cancel_fee_amount = float(fee_data["Cancel Fees"])
 
             # Process each fee type
             for fee_type, fee_amount in [("late", late_fee_amount), ("cancel", cancel_fee_amount)]:

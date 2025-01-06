@@ -1,0 +1,135 @@
+import os
+import requests
+from fastapi import HTTPException
+from decimal import Decimal
+from app.utils.exceptions import GeneralException
+
+
+class OneIncService:
+    
+    def __init__(self, application=None, payment=None):
+        self.application = application
+        self.payment = payment
+        
+    def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
+
+        url = os.environ.get("ONEINC_API_URL") + "/api/" + endpoint
+        
+        if body_data:
+            body_data["AuthenticationKey"] = os.environ.get("ONEINC_PROCESSONE_AUTHENTICATION_KEY")
+        
+        if method == "POST":
+            response = requests.post(url, json=body_data, headers=headers)
+        elif method == "GET":
+            response = requests.get(url, headers=headers)
+        elif method == "GETB":
+            response = requests.get(url, headers=headers, json=body_data)
+        elif method == "PATCH":
+            response = requests.patch(url, headers=headers, json=body_data)
+        elif method == "DELETE":
+            response = requests.delete(url, headers=headers)
+        else:
+            raise HTTPException(status_code=400, detail="Invalid HTTP method")
+
+        if response.status_code != 200:
+            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])    
+
+        return response
+        
+    async def make_payment(self, payment_values):
+
+        headers = self.get_headers()
+        
+        transaction_id = None
+        body_data = {
+            "Save": False,
+            "Amount": payment_values["total_amount"],
+            "Token": payment_values["token"],
+            "ClientReferenceData": {}
+        }
+
+        if "notes" in payment_values:
+            body_data["ClientReferenceData"]["ClientReferenceData4"] = payment_values["notes"]
+
+        if payment_values["payment_method"] == "CC":
+            endpoint = "CreditCard/Charge"
+        elif payment_values["payment_method"] == "ACH":
+            endpoint = "Eft/Debit"
+            
+        response = self.make_api_request("POST", endpoint, body_data, headers=headers)
+        transaction_id = response.json()["transactionId"]
+            
+        return transaction_id
+    
+    async def setup_autopay(self, payment_values):
+        
+        headers = self.get_headers()
+        
+        body_data = {
+            "emailAddress": self.application["insured"]["contact"]["email"],
+            "publicTokenId": payment_values["token"],
+            "attributeValues": {
+                "paymentType": "installment",
+                "accountNumber": self.application["quotes"][0]["accountNumber"],
+                "postalCode": self.application["insured"]["addresses"]["risk"]["zip"],
+            }
+        }
+        response = self.make_api_request("POST", "/autoPay", body_data, headers=headers)
+        schedule_id = response.json()["scheduleId"]
+
+        return schedule_id
+
+    def create_token(self, payment, payment_values = None):
+        body_data = {
+            "ClientReferenceData": {}
+        }
+        if payment.payment_method == "ACH":
+            body_data["EftDetails"] = {
+                "RoutingNumber": payment.bank_account.routing_number,
+                "AccountNumber": payment.bank_account.account_number,
+                "CustomerName": payment.bank_account.account_holder,
+            }
+            endpoint = "EFT"
+        elif payment.payment_method == "CC":
+            body_data["CreditCard"] = {
+                "ExpirationYear": payment.credit_card.expiration_year,
+                "ExpirationMonth": payment.credit_card.expiration_month,
+                "Holder": {
+                    "Name": payment.credit_card.account_holder
+                },
+                "Number": payment.credit_card.card_number,
+                "ValidationValue": payment.credit_card.cvc
+            }
+            endpoint = "CreditCard"
+
+        body_data["ClientReferenceData"]["ClientReferenceData1"] = payment_values["account_number"]
+        
+        headers = self.get_headers()
+        endpoint = endpoint + "/Save"
+        response = self.make_api_request("POST", endpoint, body_data, headers)
+        
+        token = response.json()["token"]
+        
+        return token
+    
+    def validate_token(self, token):
+        return True
+
+    async def get_transaction_fees(self, provider_short_name = None, amount = 0):
+        headers = self.get_headers()
+        body = {
+            "Amount": float(amount)
+        }
+        response_cc = self.make_api_request("POST", "CreditCard/GetConvenienceFee", body, headers)
+        response_ach = self.make_api_request("POST", "EFT/GetConvenienceFee", body, headers)
+
+        final_response = {
+            "creditCardPayerFee": response_cc.json()["convenienceFee"],
+            "achPayerFee": response_ach.json()["convenienceFee"]
+        }
+        return final_response
+    
+    def get_headers(self):
+        return {
+            'Content-Type': 'application/json'
+        }

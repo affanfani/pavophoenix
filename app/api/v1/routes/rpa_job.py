@@ -40,7 +40,7 @@ async def rpa_application_status_verify(
 ):
     rpa_quote_status_verify = RPAJOBS(db)
     data = {
-        "quote Number": application_data.quote_number,
+        "Quote Number": application_data.quote_number,
         "Account Status": application_data.account_status,
     }
     logger.info(f"Record from the finance Pro: {data}")
@@ -55,8 +55,8 @@ async def rpa_application_payment_fee(
 ):
     rpa_application_payment = RPAJOBS(db)
     data = {
-        "quote Number": application_payment_data.quote_number,
-        "Account Status": application_payment_data.payment_request,
+        "Quote Number": application_payment_data.quote_number,
+        "Payment Request": application_payment_data.payment_request,
     }
     logger.info(f"Record from the finance Pro: {data}")
 
