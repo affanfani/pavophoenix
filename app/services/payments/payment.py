@@ -811,7 +811,7 @@ class PaymentService:
 
         body_data["token"] = token
         
-        #transaction_id = await self.payment_service.make_payment(body_data)
+        transaction_id = await self.payment_service.make_payment(body_data)
 
         return {
             "transaction_id": transaction_id,

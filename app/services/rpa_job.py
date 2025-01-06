@@ -199,9 +199,9 @@ class RPAJOBS():
             logs.append(info_message)
 
             # Extract values from fee_data
-            next_due_date = fee_data.next_due_date
-            late_fee_amount = fee_data.late_fees
-            cancel_fee_amount = fee_data.cancel_fees
+            next_due_date = fee_data["Next Due Date"]
+            late_fee_amount = float(fee_data["Late fees"])
+            cancel_fee_amount = float(fee_data["Cancel Fees"])
 
             # Process each fee type
             for fee_type, fee_amount in [("late", late_fee_amount), ("cancel", cancel_fee_amount)]:
