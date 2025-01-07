@@ -26,6 +26,7 @@ class EPayService:
     def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
         
         url = os.environ.get("EPAY_API_URL") + "/api/v1" + endpoint
+        print("URL: ", url)
         
         username = os.environ.get("EPAY_API_KEY")
         password = os.environ.get("EPAY_API_SECRET")
@@ -54,6 +55,9 @@ class EPayService:
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
+        print("Response: ", response.json())
+        print("Status Code: ", response.status_code)
+        
         if response.status_code not in [200, 201]:
             raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
 
@@ -82,7 +86,7 @@ class EPayService:
         if "notes" in payment_values:
             body_data["comments"] = payment_values["notes"]
         
-        print("Pushing Payment: ", body_data)
+        print("Pushing Payment ePay: ", body_data)
         transaction_id = 0
         response = self.make_api_request("POST", "/transactions", body_data, headers=headers)
         if response.status_code == 201:
