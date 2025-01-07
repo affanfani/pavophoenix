@@ -379,12 +379,15 @@ class PaymentService:
                 "postalCode": payment_values["postal_code"],
             }
 
-            push_response = await self.payment_service.push_invoice_receipt(push_data)
+            try:
+                push_response = await self.payment_service.push_invoice_receipt(push_data)
             
-            if not push_response["success"]:
-                slack_util = Slack()
-                slack_message = f"Push Invoice Receipt for transaction_id {transaction_id} Error: {push_response["message"]}"
-                slack_util.send_message(slack_message, "#phoenix-prod-errors")
+                if not push_response["success"]:
+                    slack_util = Slack()
+                    slack_message = f"Push Invoice Receipt for transaction_id {transaction_id} Error: {push_response["message"]}"
+                    slack_util.send_message(slack_message, "#phoenix-prod-errors")
+            except Exception as e:
+                print(f"Error Pushing Invoice Receipt: {e}")
 
         elif self.payment.payment_type == "recurring_scheduled":
             payment_values["payment_type"] = "installment"
