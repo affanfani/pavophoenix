@@ -132,7 +132,12 @@ class EPayService:
             }
         }
 
+        print("Pushing Payment: ", body_data)
+        print("Headers: ", headers)
+
         response = self.make_api_request("POST", "/invoices/payments", body_data, headers=headers)
+
+        print("Response: ", response.json())
 
         is_success = True
         if response.status_code != 201:
