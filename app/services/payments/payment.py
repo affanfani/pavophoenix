@@ -379,9 +379,6 @@ class PaymentService:
                 "postalCode": payment_values["postal_code"],
             }
 
-            if payment.notes:
-                push_data["paidInvoices"][0]["comment"] = payment.notes
-
             push_response = await self.payment_service.push_invoice_receipt(push_data)
             
             if not push_response["success"]:
