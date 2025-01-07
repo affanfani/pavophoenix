@@ -19,6 +19,7 @@ from app.models.application.quote import Quote
 from app.models.contact import Contact
 from app.models.insured import Insured
 
+from app.models.provider.provider import Provider
 from app.schemas.fee import PolicyFeesDTO
 from app.schemas.finance_application import FeeDTO
 from app.services.insured import InsuredService
@@ -82,6 +83,7 @@ class EndorsementService:
     
     async def create(self, application_uid: str) -> ApplicationResponseDTO:
         
+        print("Creating endorsement in service")
         application = (
             self.db.query(Application)
             .filter(Application.application_uid == application_uid, Application.deleted_at.is_(None))
@@ -107,6 +109,8 @@ class EndorsementService:
         #TODO: Add validation for endorsement
         # lobs in endorsement has to be the same as the lobs in the application
         
+        print("Application ID: ", application.id)
+        
         new_endorsement = await self.add_endorsement(application.id)
 
         return EndorsementResponseDTO(
@@ -117,14 +121,26 @@ class EndorsementService:
         ).dict()
     
     async def add_endorsement(self, application_id):
+        print("Adding endorsement")
+
+        accepted_quote = self.db.query(Quote).filter(
+            Quote.application_id == application_id,
+            Quote.status == "accepted",
+            Quote.deleted_at.is_(None)
+        ).first()
+        
         # Create Endorsement
         endorsement_uid = generate_uid("end")
         
+        print("Endorsement UID: ", endorsement_uid)
+
         endorsement_attributes = {
             "endorsement_uid": endorsement_uid,
             "application_id": application_id,
             "is_cancellation": self.endorsement.is_cancellation,
         }
+
+        print("Endorsement Attributes: ", endorsement_attributes)
 
         endorsement = Endorsement(**endorsement_attributes)
         self.db.add(endorsement)
@@ -137,11 +153,15 @@ class EndorsementService:
             new_endorsement_policy = policy_service.create_endorsement(application_id, endorsement_uid)
             end_policies.append(new_endorsement_policy.dict())
 
+        print("Endorsement Policies: ", end_policies)
+
         fa_service = FinanceApplicationService(self.db, application_id)
         finance_application = fa_service.create()
 
+        provider = self.db.query(Provider).filter(Provider.provider_uid == accepted_quote.provider_uid).first()
+        
         quote_service = QuoteService(self.db, finance_application=finance_application, endorsement_uid=endorsement_uid)
-        quotes = await quote_service.create_quotes()
+        quotes = await quote_service.create_quote(provider)
 
         self.db.commit()
 

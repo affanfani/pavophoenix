@@ -59,12 +59,27 @@ class FinanceProService(ProviderContract):
         self.finance_application = None
         self.url = "https://secure.financepro.net/financepro/webservices/QuoteService.asmx?wsdl"
         self.quote_id = None
-        self.api = FinanceProAPI()
+        self.api = None
         self.endorsement_uid = None
         print("FinanceProService Initialized")
 
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
         print(f"Create quote for {self.provider.short_name} - In FP Service")
+        print("Application ID:", finance_application.application_id)
+
+        accepted_quote = self.db.query(Quote).filter(
+            Quote.application_id == finance_application.application_id,
+            Quote.status == "accepted",
+            Quote.endorsement_uid.is_(None),
+            Quote.deleted_at.is_(None)
+        ).first()
+
+        external_identifiers = accepted_quote.external_identifiers
+        external_identifiers = external_identifiers.replace("'", "\"")
+        external_identifiers = json.loads(external_identifiers)
+        
+        account_number = external_identifiers.get("AccountNumber")
+        print(f"Account Number: {account_number}")
         
         self.endorsement_uid = endorsement_uid
 
@@ -73,6 +88,8 @@ class FinanceProService(ProviderContract):
             for policy in finance_application.policies:
                 if policy.intermediary and policy.intermediary.uid == "int_2mUU5e4KUy58fyUKjvqzfnCG0Fx":
                     return None
+        
+        self.api = FinanceProAPI(self.provider.short_name, account_number)
         
         self.finance_application = finance_application
         quote_request_body_data = await self.generate_body_data()
@@ -204,11 +221,9 @@ class FinanceProService(ProviderContract):
     
     async def generate_endorsement_body_data(self):
 
-        account_ids = self.api.fetch_account_details()
-        insurance_company_id = account_ids.get("insuranceCompanyID")
-        general_agent_id = account_ids.get("generalAgentID")
-        policyID = account_ids.get("policyID")
-
+        policies = self.api.fetch_account_details()
+        print(f"policies for {self.provider.short_name}: {policies}")
+        
         # Fetch Endorsement Data
         endorsement = (
             self.db.query(Endorsement)
@@ -239,6 +254,8 @@ class FinanceProService(ProviderContract):
             )
             .first()
         )
+
+        
 
         policy_fee = broker_fee = tax_stamp_fee = None
         fees_data = (
@@ -283,6 +300,7 @@ class FinanceProService(ProviderContract):
     async def generate_body_data(self, method: str = 'SubmitQuote'):
         
         if self.endorsement_uid:
+            print(f"Generate Body Data for {self.provider.short_name} - Endorsement")
             return await self.generate_endorsement_body_data()
         
         print(f"Generate Body Data for {self.provider.short_name}")

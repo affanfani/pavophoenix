@@ -131,6 +131,10 @@ class PolicyService:
         return self.policy
     
     def create_endorsement(self, application_id: int, endorsement_uid: str) -> PolicyEndorsementDTO:
+        print("Adding endorsement Policy")
+        print("Line of business: ", self.policy.lob_uid)
+        print("Application ID: ", application_id)
+        
         policy = (
             self.db.query(Policy)
             .filter(
@@ -141,8 +145,13 @@ class PolicyService:
             .first()
         )
 
+        print("Policy query exectuted")
+        print(policy)
+
         if policy is None:
             raise InternalException("Policy not found")
+        
+        print("Policy found: ", policy.policy_uid)
         
         end_pol_data = {
             "endorsement_uid": endorsement_uid,
@@ -153,6 +162,8 @@ class PolicyService:
 
         if self.policy.description:
             end_pol_data["description"] = self.policy.description
+
+        print("Endorsement Policy Data: ", end_pol_data)
 
         endorsement_policy = EndorsementPolicy(**end_pol_data)
         self.db.add(endorsement_policy)

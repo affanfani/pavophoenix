@@ -158,8 +158,13 @@ class QuoteService:
         # create provider service
         provider_service = ProviderService(self.db, provider=provider)
 
+        print(f"{time.time()} Create Quote for Provider: {provider.short_name}")
+        print("provider_service: ", provider_service)
+
         # create quote
         quote_dto = await provider_service.create_quote(self.finance_application, endorsement_uid=self.endorsement_uid)
+
+        print("Quote_DTO: ", quote_dto)
 
         if hasattr(quote_dto, "quote_id"):
             print(f"Quote Create: {quote_dto}")

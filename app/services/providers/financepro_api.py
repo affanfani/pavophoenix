@@ -4,47 +4,62 @@ import requests
 
 class FinanceProAPI:
 
-    def __init__(self, log_import=False):
+    def __init__(self, provider_short_name, account_number, log_import=False):
         self.log_import = log_import
         self.base_url = f'http://secure.financepro.net/financepro/api/v1/accounts/'
+        self.account_number = account_number
+        self.provider_short_name = provider_short_name
+        self.username = os.getenv(f"PROVIDERS_{self.provider_short_name}_login_name".upper())
+        self.password = os.getenv(f"PROVIDERS_{self.provider_short_name}_password".upper())
+        self.importer_key = os.getenv(f"PROVIDERS_{self.provider_short_name}_key".upper())
 
     def generate_auth_headers(self):
         
-        username = os.getenv("FINANCE_PRO_USERNAME")
-        password = os.getenv("FINANCE_PRO_PASSWORD")
-        importer_key = os.getenv("FINANCE_PRO_IMPORTER_KEY")
-
-        if not username or not password:
-            raise ValueError("Both FINANCE_PRO_USERNAME and FINANCE_PRO_PASSWORD must be set in the environment variables.")
-
-        credentials = f"{username}:{password}".encode("utf-8")
+        
+        credentials = f"{self.username}:{self.password or ''}".encode("utf-8")
         encoded_credentials = base64.b64encode(credentials).decode("utf-8")
-
+        
         headers = {
             "Authorization": f"Basic {encoded_credentials}",
-            "VND.financepro.importerkey": importer_key
+            "VND.financepro.importerkey": self.importer_key
         }
 
         # Add optional headers if log_import is enabled
         if self.log_import:
             headers["VND.financepro.logimport"] = "true"
 
+        print("Headers:", headers)
+        
         return headers
     
     def fetch_account_details(self):
+        print("Fetching account details")
+        
         """
         Fetch account details from FinancePro API to retrieve required IDs.
         """
         try:
-            response = requests.get(self.base_url, headers=self.generate_auth_headers)
+            headers = self.generate_auth_headers()
+            url = f"{self.base_url}{self.account_number}"
+            
+            response = requests.get(url=url, headers=headers)
             response.raise_for_status()
             account_data = response.json()
 
+            policies = account_data.get("policies")
+
+            policies_array = []
+            for policy in policies:
+                policies_array.append({
+                    "id": policy.get("id"),
+                    "coverageType": policy.get("coverageType"),
+                    "insuranceCompanyID": policy.get("insuranceCompanyID"),
+                    "generalAgentID": policy.get("generalAgentID"),
+                })
+
             # Extract IDs (modify keys based on actual API response)
             return {
-                "insuranceCompanyID": account_data.get("insuranceCompanyID"),
-                "generalAgentID": account_data.get("generalAgentID"),
-                "policyID": account_data.get("policies")
+                "policies": policies_array,
             }
         except requests.RequestException as e:
             raise Exception(f"Failed to fetch account details: {str(e)}")
