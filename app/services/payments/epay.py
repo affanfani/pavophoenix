@@ -55,7 +55,7 @@ class EPayService:
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
-        print("Response: ", response.json())
+        print("Response: ", response.json()["message"])
         print("Status Code: ", response.status_code)
         
         if response.status_code not in [200, 201]:
