@@ -24,9 +24,9 @@ def session_scope():
     try:
         yield session
         session.commit()
-    except Exception as e:
-        session.rollback()
-        print(f"Error during database operation: {e}")
+    #except Exception as e:
+    #    session.rollback()
+    #    print(f"Error during database operation: {e}")
         #raise
     finally:
         session.close()
