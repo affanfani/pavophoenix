@@ -132,9 +132,6 @@ class EPayService:
             }
         }
 
-        if "notes" in data:
-            body_data["paidInvoices"]["comment"] = data["notes"]
-
         response = self.make_api_request("POST", "/invoices/payments", body_data, headers=headers)
 
         is_success = True
