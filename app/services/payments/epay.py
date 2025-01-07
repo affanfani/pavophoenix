@@ -107,6 +107,45 @@ class EPayService:
         
         return transaction_id
     
+    async def push_invoice_receipt(self, data):
+        headers = self.get_headers(self.application["quotes"][0]["providerShortName"])
+        
+        body_data = {
+            "id": data["transaction_id"],
+            "payer": data["payer"],
+            "emailAddress": data["emailAddress"],
+            "paidInvoices": [
+                {
+                    "id": data["accountNumber"],
+                    "paidAmount": data["paidAmount"],
+                    "attributeValues": {
+                        "paymentType": data["paymentType"],
+                        "accountNumber": data["accountNumber"],
+                        "postalCode": data["postalCode"]
+                    }
+                }
+            ],
+            "attributeValues": {
+                "paymentType": data["paymentType"],
+                "accountNumber": data["accountNumber"],
+                "postalCode": data["postalCode"]
+            }
+        }
+
+        if "notes" in data:
+            body_data["paidInvoices"]["comment"] = data["notes"]
+
+        response = self.make_api_request("POST", "/invoices/payments", body_data, headers=headers)
+
+        is_success = True
+        if response.status_code != 201:
+            is_success = False
+        
+        return {
+            "success": is_success,
+            "message": response.json()
+        }
+    
     async def setup_autopay(self, payment_values):
         
         headers = self.get_headers(self.application["quotes"][0]["providerShortName"])

@@ -369,28 +369,25 @@ class PaymentService:
                 self.add_new_payment(payment_data)
 
             # Push Invoice Receipt
-            """ body_data = {
-                "id": int(self.application["quotes"][0]["quoteNumber"]),
+            push_data = {
+                "transaction_id": transaction_id,
                 "payer": self.application["insured"]["contact"]["name"],
                 "emailAddress": self.application["insured"]["contact"]["email"],
-                "paidInvoices": [
-                    {
-                        "id": self.application["quotes"][0]["quoteId"],
-                        "paidAmount": float(total_amount),
-                        "attributeValues": attribute_values
-                    }
-                ],
-                "attributeValues": attribute_values
+                "accountNumber": payment_values["account_number"],
+                "paidAmount": float(total_amount),
+                "paymentType": payment_values["payment_type"],
+                "postalCode": payment_values["postal_code"],
             }
 
             if payment.notes:
-                body_data["paidInvoices"][0]["comment"] = payment.notes
+                push_data["paidInvoices"][0]["comment"] = payment.notes
 
-            response = self.api.make_request("POST", "/invoices/payments", body_data, headers=headers)
-            if response.status_code != 200:
+            push_response = await self.payment_service.push_invoice_receipt(push_data)
+            
+            if not push_response["success"]:
                 slack_util = Slack()
-                slack_message = f"Push Invoice Receipt for transaction_id {transaction_id} Error: {response.json()}"
-                slack_util.send_message(slack_message, "#phoenix-prod-errors") """
+                slack_message = f"Push Invoice Receipt for transaction_id {transaction_id} Error: {push_response["message"]}"
+                slack_util.send_message(slack_message, "#phoenix-prod-errors")
 
         elif self.payment.payment_type == "recurring_scheduled":
             payment_values["payment_type"] = "installment"
