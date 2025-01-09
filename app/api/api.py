@@ -45,4 +45,5 @@ router_v1_secured.include_router(rpa_job_api.router, prefix="/rpa/job", tags=[""
 # =============================================================================
 router_v1_public = APIRouter()
 router_v1_public.include_router(token.router, prefix="/oauth/token", tags=["oauth2_token"])
+router_v1_public.include_router(unsubscribe_mail.router, prefix="/unsubscribe", tags=["unsubscribe"])
 
