@@ -12,7 +12,8 @@ from .v1.routes import (
     quote,
     intermediary,ledger,
     rpa_job,
-    rpa_job_api
+    rpa_job_api,
+    unsubscribe_mail
 )
 
 from .v1.routes.oauth import token
@@ -40,4 +41,5 @@ router_v1_secured.include_router(rpa_job_api.router, prefix="/rpa/job", tags=[""
 # =============================================================================
 router_v1_public = APIRouter()
 router_v1_public.include_router(token.router, prefix="/oauth/token", tags=["oauth2_token"])
+router_v1_public.include_router(unsubscribe_mail.router, prefix="/unsubscribe", tags=["unsubscribe"])
 
