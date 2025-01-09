@@ -129,6 +129,7 @@ class PaymentService:
             "status": self.application['status'],
             "insured": self.application["insured"],
             "provider": self.application["quotes"][0]["providerShortName"],
+            "max_cc_payment_amount": self.application["quotes"][0].get("providerMaxCcPaymentAmount"),
             "set_payments": False,
             "set_payments_completed": False,
             "financing_details": calculated_data["financing_details"],
