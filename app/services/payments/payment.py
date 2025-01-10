@@ -491,7 +491,6 @@ class PaymentService:
         .limit(1)
     )
         payment_mails_flag = bool(self.db.execute(stmt).scalar()) 
-        print("----> bool", payment_mails_flag)   
         await self.send_payment_details(sender_details, payment_mails_flag, payment.unsubscribe_link)
 
         
@@ -909,8 +908,6 @@ class PaymentService:
             json_string = json_string.replace("'", '"')
             quote_data = json.loads(json_string)
 
-            print(quote_data, type(quote_data))
-
             # setting dynamic values for quote
             quote_field = ""
             quote_value = ""
@@ -948,8 +945,7 @@ class PaymentService:
                 "insured_name": insured[0],
             })
 
-            res = email_queue.send_message(recipient="hafiz@pavoinsure.com", subject=subject, body=content)
-            print("--->:",res)
+            email_queue.send_message(recipient="hafiz@pavoinsure.com", subject=subject, body=content)
             
         else:
             return None
