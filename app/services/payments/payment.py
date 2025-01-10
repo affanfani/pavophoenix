@@ -13,6 +13,7 @@ from app.models.application.application_payment import ApplicationPayment
 from app.models.agency import Agency
 from app.models.insured import Insured
 from app.models.unsubscribe_tokens import UnsubscribeToken
+from app.models.application.quote import Quote
 
 from app.models.application.application_payment_fees import ApplicationPaymentFees
 from app.models.application.quote import Quote
