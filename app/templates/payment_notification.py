@@ -150,7 +150,8 @@ email_body = """
                                                                 style="padding-bottom:5px;padding-left:20px;padding-right:10px;padding-top:10px;">
                                                                 <div
                                                                     style="color:#101112;font-family:Arial, Helvetica, sans-serif;font-size:16px;line-height:120%; text-align:left;">
-                                                                    <p style="margin: 0; margin-bottom: 20px;">Dear {agent_name},</p>
+                                                                    <p style="margin: 0; margin-bottom: 20px;">Dear
+                                                                        {agent_name},</p>
                                                                     <p style="margin: 0; margin-bottom: 20px;">We are
                                                                         pleased to inform you that a payment has been
                                                                         processed for the following application:</p>
@@ -163,54 +164,49 @@ email_body = """
                                                         style="border-collapse: collapse; width: 100%; margin: 20px 0;">
                                                         <thead>
                                                             <tr>
-                                                                <th
-                                                                    style="border: 1px solid #ddd; padding: 8px; text-align: left;">
-                                                                    Field</th>
-                                                                <th
-                                                                    style="border: 1px solid #ddd; padding: 8px; text-align: left;">
-                                                                    Value</th>
+                                                                
                                                             </tr>
                                                         </thead>
                                                         <tbody>
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">
-                                                                    Application ID</td>
-                                                                <td style="border: 1px solid #ddd; padding: 8px;">{application_id}</td>
-                                                            </tr>
-                                                            <tr>
-                                                                <td style="border: 1px solid #ddd; padding: 8px;">
                                                                     Insurd Name</td>
-                                                                <td style="border: 1px solid #ddd; padding: 8px;">{insurd_name}</td>
+                                                                <td style="border: 1px solid #ddd; padding: 8px;">
+                                                                    {insurd_name}</td>
                                                             </tr>
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">
-                                                                    Transaction ID</td>
-                                                                <td style="border: 1px solid #ddd; padding: 8px;">{transaction_id}</td>
+                                                                    Agent email</td>
+                                                                <td style="border: 1px solid #ddd; padding: 8px;">
+                                                                    {agent_email}</td>
                                                             </tr>
                                                             <tr>
-                                                                <td style="border: 1px solid #ddd; padding: 8px;">Quote
-                                                                    ID</td>
-                                                                <td style="border: 1px solid #ddd; padding: 8px;">{quote_uid}</td>
+                                                                <td style="border: 1px solid #ddd; padding: 8px;">{quote_field}</td>
+                                                                <td style="border: 1px solid #ddd; padding: 8px;">{quote_value}</td>
                                                             </tr>
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">
                                                                     Payment Method</td>
-                                                                <td style="border: 1px solid #ddd; padding: 8px;">{payment_method}</td>
+                                                                <td style="border: 1px solid #ddd; padding: 8px;">
+                                                                    {payment_method}</td>
                                                             </tr>
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">
                                                                     Payment Amount</td>
-                                                                <td style="border: 1px solid #ddd; padding: 8px;">${payment_amount}</td>
+                                                                <td style="border: 1px solid #ddd; padding: 8px;">
+                                                                    ${payment_amount}</td>
                                                             </tr>
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">Fees
                                                                 </td>
-                                                                <td style="border: 1px solid #ddd; padding: 8px;">${fees}</td>
+                                                                <td style="border: 1px solid #ddd; padding: 8px;">
+                                                                    ${fees}</td>
                                                             </tr>
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">
                                                                     Payment Type</td>
-                                                                <td style="border: 1px solid #ddd; padding: 8px;">{payment_type}</td>
+                                                                <td style="border: 1px solid #ddd; padding: 8px;">
+                                                                    {payment_type}</td>
                                                             </tr>
                                                         </tbody>
                                                     </table>
@@ -220,7 +216,10 @@ email_body = """
 
                                                     <p style="margin: 0; margin-bottom: 20px;">Best regards,<br>The Team
                                                     </p>
-                                                    <p style="margin-top: 20px; font-size: 12px; color: #666;">If you no longer wish to receive these emails, you can <a href="{unsubscribe_url}" style="color: #0066cc;">unsubscribe</a>.</p>
+                                                    <p style="margin-top: 20px; font-size: 12px; color: #666;">If you no
+                                                        longer wish to receive these emails, you can <a
+                                                            href="{unsubscribe_url}"
+                                                            style="color: #0066cc;">unsubscribe</a>.</p>
 
                                                 </td>
                                             </tr>
