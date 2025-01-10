@@ -69,7 +69,7 @@ class RPAJOBS():
         return {"message": True, "details": "Record found, no update needed.", "logs": logs}
 
 
-    async def rpa_application_status_verify(self, quote_number, account_status):
+    async def rpa_application_status_verify(self, quote_number, account_status, status_effective_date):
         logs = []
         logger.info(f"Starting application status verification for QuoteNumber: {quote_number}")
 
@@ -160,6 +160,7 @@ class RPAJOBS():
             new_application_status = ApplicationStatus(
                 application_id=application_id,
                 status=mapped_status,
+                status_effective_date = status_effective_date
             )
             self.db.add(new_application_status)
             self.db.commit()
