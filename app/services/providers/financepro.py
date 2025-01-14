@@ -293,6 +293,14 @@ class FinanceProService(ProviderContract):
         )
         policies = []
         for endorsement_policy in endorsement_policies:
+            provider_line_of_business = (
+                self.db.query(ProviderLineOfBusiness)
+                .filter(
+                    ProviderLineOfBusiness.provider_uid == self.provider.provider_uid,
+                    ProviderLineOfBusiness.line_of_business_uid == endorsement_policy.policy.line_of_business.line_of_business_uid,    
+                )
+                .first()
+            )
             policy_fee = broker_fee = tax_stamp_fee = None
             fees_data = (
                 self.db.query(EndorsementPolicyFee)
@@ -310,8 +318,7 @@ class FinanceProService(ProviderContract):
                
             brokerID = accountPolicyID = insurance_company_id = general_agent_id = None      
             for account_policy in account_policies.get("policies"):
-                # if account_policy.get("coverageType") == endorsement_policy.policy.line_of_business.name:
-                if account_policy.get("coverageType") == "Commercial Auto Liability":
+                if account_policy.get("coverageType") == provider_line_of_business.name:
                     insurance_company_id = account_policy.get("insuranceCompanyID")
                     general_agent_id = account_policy.get("generalAgentID")
                     accountPolicyID = account_policy.get("id")
