@@ -1,4 +1,5 @@
 import os
+import decimal
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import or_, and_
 
@@ -11,7 +12,6 @@ from app.services.providers.easy2quote import Easy2QuoteService
 from app.services.providers.financepro import FinanceProService
 from app.services.providers.firstlink import FirstLinkService
 from app.services.providers.pbs import PBSService
-
 from app.utils.constants import Constants
 from app.utils.slack import Slack
 
@@ -49,6 +49,8 @@ class ProviderService:
         if self.provider.provider_uid == Constants.PROVIDER_INPUT1:
             return PBSService(self.db, self.provider)
         
+        # FIRST Insurance Funding
+        # ================================================
         if self.provider.provider_uid == Constants.PROVIDER_FIRSTLINK:
             return FirstLinkService(self.db, self.provider)
         
@@ -82,5 +84,15 @@ class ProviderService:
             return False
         
         response = await self.provider_service.get_finance_agreement(quote_id)
+
+        return response
+
+    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0, collected_amount: decimal.Decimal = 0):
+        if not quote_id:
+            slack_message = f"Refresh Quote: No QuoteID passed in"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return False
+        
+        response = await self.provider_service.process_quote(quote_id)
 
         return response
