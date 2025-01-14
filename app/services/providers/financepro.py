@@ -88,22 +88,59 @@ class FinanceProService(ProviderContract):
             for policy in finance_application.policies:
                 if policy.intermediary and policy.intermediary.uid == "int_2mUU5e4KUy58fyUKjvqzfnCG0Fx":
                     return None
-        
-        self.api = FinanceProAPI(self.provider.short_name, account_number)
-        
+                
         self.finance_application = finance_application
+        
+        ## if quote is for endorsement
+        if self.endorsement_uid:
+            self.api = FinanceProAPI(self.provider.short_name, account_number)
+            return await self.create_endorsement_quote()
+        
         quote_request_body_data = await self.generate_body_data()
 
         print(f"Quote Request Body Data for {self.provider.short_name}: {quote_request_body_data}")
         
         headers = self.get_headers()
 
-        if self.endorsement_uid:
-            response = self.api.submit_quote(quote_request_body_data, headers)
-        else:
-            response = self.create_quote_request(quote_request_body_data, headers)
+        response = self.create_quote_request(quote_request_body_data, headers)
 
         return response
+    
+    async def create_endorsement_quote(self) -> FAQuoteDTO:
+        quote_request_body_data = await self.generate_endorsement_body_data()
+        headers = self.api.generate_auth_headers()
+        response = self.api.submit_quote(quote_request_body_data, headers)
+        return await self.process_endorsement_quote_response(response)
+        
+
+    async def process_endorsement_quote_response(self, response_data) -> FAQuoteDTO:
+        self.quote_id = str(response_data.get('id'))
+        quote_terms = {
+            'due_at_signing': response_data.get('downPayment'),
+            'amount_financed': response_data.get('amountFinanced'),
+            'number_of_payments': response_data.get('numberOfPayments'),
+            'payment_amount': response_data.get('paymentAmount'),
+            'first_payment_due': response_data.get('firstPaymentDue'),
+            'effective_apr': response_data.get('effectiveAPR'),
+            'interest_rate': response_data.get('interestRate'),
+            'finance_charge': response_data.get('financeCharge'),
+        }
+
+        quote_data = {
+            'provider_uid': self.provider.provider_uid,
+            'accepted': True,
+            'quote_number': response_data.get('quoteNumber'),   
+            'quote_id': self.quote_id,
+            'quote_terms': quote_terms,
+            'external_identifiers': {
+                'importId': "",
+                'QuoteNumber': response_data.get('quoteNumber'),
+            }
+        }
+        
+        quote_data['quote_url'] = await self.get_quote_agreement_url(self.quote_id)
+
+        return FAQuoteDTO(**quote_data)
 
     async def create_quote_request(self, body_data, headers):
 
@@ -221,8 +258,8 @@ class FinanceProService(ProviderContract):
     
     async def generate_endorsement_body_data(self):
 
-        policies = self.api.fetch_account_details()
-        print(f"policies for {self.provider.short_name}: {policies}")
+        account_policies = self.api.fetch_account_details()
+        print(f"policies for {self.provider.short_name}: {account_policies}")
         
         # Fetch Endorsement Data
         endorsement = (
@@ -246,63 +283,69 @@ class FinanceProService(ProviderContract):
         if not policy:
             raise Exception(f"Policy linked to Endorsement UID {self.endorsement_uid} not found.") """
 
-        endorsement_policy = (
+        endorsement_policies = (
             self.db.query(EndorsementPolicy)
             .filter(
                 EndorsementPolicy.endorsement_uid == endorsement.endorsement_uid,
                 EndorsementPolicy.deleted_at.is_(None)
             )
-            .first()
-        )
-
-        
-
-        policy_fee = broker_fee = tax_stamp_fee = None
-        fees_data = (
-            self.db.query(EndorsementPolicyFee)
-            .filter(EndorsementPolicyFee.endorsement_policy_id == endorsement_policy.id)
-            .options(joinedload(EndorsementPolicyFee.fee))
             .all()
         )
-        for fee_data in fees_data:
-            if fee_data.fee.fee_type_id == Constants.FEETYPE_POLICY:
-                policy_fee = float(fee_data.fee.amount)
-            elif fee_data.fee.fee_type_id == Constants.FEETYPE_BROKER:
-                broker_fee = float(fee_data.fee.amount)
-            elif fee_data.fee.fee_type_id == Constants.FEETYPE_TAXSTAMP:
-                tax_stamp_fee = float(fee_data.fee.amount)
-
-        # Construct Endorsement Body
+        policies = []
+        for endorsement_policy in endorsement_policies:
+            policy_fee = broker_fee = tax_stamp_fee = None
+            fees_data = (
+                self.db.query(EndorsementPolicyFee)
+                .filter(EndorsementPolicyFee.endorsement_policy_id == endorsement_policy.id)
+                .options(joinedload(EndorsementPolicyFee.fee))
+                .all()
+            )
+            for fee_data in fees_data:
+                if fee_data.fee.fee_type_id == Constants.FEETYPE_POLICY:
+                    policy_fee = float(fee_data.fee.amount)
+                elif fee_data.fee.fee_type_id == Constants.FEETYPE_BROKER:
+                    broker_fee = float(fee_data.fee.amount)
+                elif fee_data.fee.fee_type_id == Constants.FEETYPE_TAXSTAMP:
+                    tax_stamp_fee = float(fee_data.fee.amount)
+               
+            brokerID = accountPolicyID = insurance_company_id = general_agent_id = None      
+            for account_policy in account_policies.get("policies"):
+                # if account_policy.get("coverageType") == endorsement_policy.policy.line_of_business.name:
+                if account_policy.get("coverageType") == "Commercial Auto Liability":
+                    insurance_company_id = account_policy.get("insuranceCompanyID")
+                    general_agent_id = account_policy.get("generalAgentID")
+                    accountPolicyID = account_policy.get("id")
+                    brokerID = account_policy.get("brokerID")
+                    break
+            if not (insurance_company_id and general_agent_id and accountPolicyID):
+                raise Exception(f"Insurance Company ID or General Agent ID not found for Policy UID {endorsement_policy.policy_uid}")
+            
+            policies.append({
+                "policyType": "Endorsement",
+                "accountPolicyID": accountPolicyID,
+                "grossPremium": float(endorsement_policy.premium),
+                "inceptionDate": endorsement_policy.effective_date.strftime("%Y-%m-%d"),
+                "expirationDate": endorsement_policy.policy.expiration_date.strftime("%Y-%m-%d"),
+                "coverageType": endorsement_policy.policy.line_of_business.name,
+                "insuranceCompanyID": insurance_company_id,
+                "generalAgentID": general_agent_id,
+                "brokerID": brokerID,
+                "policyFee": policy_fee or 0.0,
+                "brokerFee": broker_fee or 0.0,
+                "taxStampFee": tax_stamp_fee or 0.0,
+                "inspectionFee": 0.0,
+                "minEarnedPercent": float(endorsement_policy.policy.minimum_earned_percent) if endorsement_policy.policy.minimum_earned_percent else 0.0,
+                "unearnedFees": 0.0,
+                "auditable": str(endorsement_policy.policy.auditable_policy).lower(),
+                "shortRate": str(endorsement_policy.policy.has_short_rate_terms).lower(),
+            })
+    
         return {
-            "id": endorsement_policy.id,
-            "policyNumber": endorsement_policy.policy.policy_number,
-            "policyType": "Endorsement",
-            "accountPolicyID": policyID,
-            "grossPremium": float(endorsement_policy.premium),
-            "inceptionDate": endorsement_policy.effective_date.strftime("%Y-%m-%d"),
-            "expirationDate": endorsement_policy.policy.expiration_date.strftime("%Y-%m-%d"),
-            "coverageType": endorsement_policy.policy.coverage_type,
-            "cancelTerms": endorsement_policy.policy.cancel_terms,
-            "insuranceCompanyID": insurance_company_id,
-            "generalAgentID": general_agent_id,
-            "brokerID": endorsement_policy.policy.broker_id,
-            "lienHolderID": endorsement_policy.policy.lien_holder_id,
-            "policyFee": policy_fee or 0.0,
-            "brokerFee": broker_fee or 0.0,
-            "taxStampFee": tax_stamp_fee or 0.0,
-            "inspectionFee": 0.0,
-            "minEarnedPercent": endorsement_policy.policy.minimum_earned_percent or 0.0,
-            "unearnedFees": 0.0,
-            "auditable": str(endorsement_policy.policy.auditable_policy).lower(),
-            "shortRate": str(endorsement_policy.policy.has_short_rate_terms).lower(),
+            "policies": policies,
         }
 
     async def generate_body_data(self, method: str = 'SubmitQuote'):
-        
-        if self.endorsement_uid:
-            print(f"Generate Body Data for {self.provider.short_name} - Endorsement")
-            return await self.generate_endorsement_body_data()
-        
+         
         print(f"Generate Body Data for {self.provider.short_name}")
         auth_header = await self.get_auth_header()
 
@@ -631,9 +674,6 @@ class FinanceProService(ProviderContract):
                 element.append(child_element)
 
     def get_headers(self):
-        if self.endorsement_uid is not None:
-            return self.api.generate_auth_headers()
-        else:
-            return {
-                "Content-Type": "text/xml; charset=utf-8",
-            }
+        return {
+            "Content-Type": "text/xml; charset=utf-8",
+        }

@@ -164,8 +164,6 @@ class QuoteService:
         # create quote
         quote_dto = await provider_service.create_quote(self.finance_application, endorsement_uid=self.endorsement_uid)
 
-        print("Quote_DTO: ", quote_dto)
-
         if hasattr(quote_dto, "quote_id"):
             print(f"Quote Create: {quote_dto}")
             # New quote information
@@ -236,12 +234,7 @@ class QuoteService:
                     effective_apr=quote_dto.quote_terms.effective_apr
                 )
             )
-
             return quote_dto
-            #except Exception as e:
-            #    slack_message = f"Create Quote: Error creating {provider.short_name} quote for {self.finance_application.application_id} - {e}"
-            #    self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            #    return None
         else:
             return None
 

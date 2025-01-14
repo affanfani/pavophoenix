@@ -48,27 +48,16 @@ class FinanceProAPI:
 
             policies = account_data.get("policies")
 
-            policies_array = []
-            for policy in policies:
-                policies_array.append({
-                    "id": policy.get("id"),
-                    "coverageType": policy.get("coverageType"),
-                    "insuranceCompanyID": policy.get("insuranceCompanyID"),
-                    "generalAgentID": policy.get("generalAgentID"),
-                })
-
             # Extract IDs (modify keys based on actual API response)
             return {
-                "policies": policies_array,
+                "policies": policies
             }
         except requests.RequestException as e:
             raise Exception(f"Failed to fetch account details: {str(e)}")
         
     def submit_quote(self, body_data, headers):
         
-        account_id = os.getenv("FINANCE_PRO_ACCOUNT_ID")
-        url = f"{self.base_url}{account_id}/quotes"
-        
+        url = f"{self.base_url}{self.account_number}/quotes"
         try:
             response = requests.post(url, json=body_data, headers=headers)
             response_data = response.json()

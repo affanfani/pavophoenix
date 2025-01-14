@@ -118,6 +118,7 @@ class EndorsementService:
             agency_uid=self.endorsement.agency_uid,
             is_cancellation=self.endorsement.is_cancellation,
             policies=self.endorsement.policies,
+            quote=new_endorsement.get("quote")
         ).dict()
     
     async def add_endorsement(self, application_id):
@@ -161,14 +162,14 @@ class EndorsementService:
         provider = self.db.query(Provider).filter(Provider.provider_uid == accepted_quote.provider_uid).first()
         
         quote_service = QuoteService(self.db, finance_application=finance_application, endorsement_uid=endorsement_uid)
-        quotes = await quote_service.create_quote(provider)
+        quote = await quote_service.create_quote(provider)
 
         self.db.commit()
 
         return {
             "uid": endorsement_uid,
             "policies": end_policies,
-            "quotes": quotes
+            "quote": quote
         }
 
 
