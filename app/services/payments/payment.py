@@ -1,15 +1,17 @@
+from decimal import Decimal
 import os
 import math
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import or_, and_, text
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, date
 from dateutil.relativedelta import relativedelta
 
 from app.models.application.application_payment import ApplicationPayment
 from app.models.agency import Agency
 
+from app.models.application.application_payment_fees import ApplicationPaymentFees
 from app.schemas.payment import PaymentRequestDTO
 
 from app.services.application import ApplicationService
@@ -195,6 +197,7 @@ class PaymentService:
         
         # Checking payment type and according to that sending payments to epay            
         print("Payment Type: ", self.payment.payment_type)
+        print("Payment Service: ", self.payment_service)
         if self.payment.payment_type != "recurring_scheduled":
             if payment.notes:
                 payment_values["comments"] = payment.notes
@@ -325,6 +328,24 @@ class PaymentService:
                 payment_data["transaction_id"] = transaction_id
                 self.add_new_payment(payment_data)
 
+                if self.payment.payment_type == "late_payment":
+                    # if there are late fees, set them to paid
+                    payment_fees = self.db.query(ApplicationPaymentFees).filter(
+                        ApplicationPaymentFees.application_id == self.application["id"],
+                        ApplicationPaymentFees.paid == 0
+                    ).options(
+                        joinedload(ApplicationPaymentFees.fee)
+                    ).all()
+
+                    print("Payment Fees: ", payment_fees)
+                    if payment_fees:
+                        for payment_fee in payment_fees:
+                            print("Payment Fee: ", payment_fee)
+                            print("Payment Fee Fee Type: ", payment_fee.fee.fee_type_id)
+                            if payment_fee.fee.fee_type_id == Constants.FEETYPE_LATE:
+                                payment_fee.paid = 1
+                                self.db.commit()
+
             elif self.payment.payment_type == "monthly_down_payment":
                 # get monthly amount from amounts_due where type is monthly_payment
                 monthly_payment_paid = next((d["amount"] for d in calculated_data["amounts_due"] if d["type"] == "monthly_payment"), None)
@@ -394,28 +415,25 @@ class PaymentService:
                 self.add_new_payment(payment_data)
 
             # Push Invoice Receipt
-            """ body_data = {
-                "id": int(self.application["quotes"][0]["quoteNumber"]),
+            push_data = {
+                "transaction_id": transaction_id,
                 "payer": self.application["insured"]["contact"]["name"],
                 "emailAddress": self.application["insured"]["contact"]["email"],
-                "paidInvoices": [
-                    {
-                        "id": self.application["quotes"][0]["quoteId"],
-                        "paidAmount": float(total_amount),
-                        "attributeValues": attribute_values
-                    }
-                ],
-                "attributeValues": attribute_values
+                "accountNumber": payment_values["account_number"],
+                "paidAmount": float(total_amount),
+                "paymentType": payment_values["payment_type"],
+                "postalCode": payment_values["postal_code"],
             }
 
-            if payment.notes:
-                body_data["paidInvoices"][0]["comment"] = payment.notes
-
-            response = self.api.make_request("POST", "/invoices/payments", body_data, headers=headers)
-            if response.status_code != 200:
-                slack_util = Slack()
-                slack_message = f"Push Invoice Receipt for transaction_id {transaction_id} Error: {response.json()}"
-                slack_util.send_message(slack_message, "#phoenix-prod-errors") """
+            #try:
+            #    push_response = await self.payment_service.push_invoice_receipt(push_data)
+            #
+            #    if not push_response["success"]:
+            #        slack_util = Slack()
+            #        slack_message = f"Push Invoice Receipt for transaction_id {transaction_id} Error: {push_response["message"]}"
+            #        slack_util.send_message(slack_message, "#phoenix-prod-errors")
+            #except Exception as e:
+            #    print(f"Error Pushing Invoice Receipt: {e}")
 
         elif self.payment.payment_type == "recurring_scheduled":
             payment_values["payment_type"] = "installment"
@@ -468,6 +486,7 @@ class PaymentService:
         
     def add_new_payment(self, payment_data):
         new_payment = ApplicationPayment(**payment_data)
+        print("New Payment: ", new_payment)
         self.db.add(new_payment)
         self.db.commit()
 
@@ -575,12 +594,12 @@ class PaymentService:
                         amounts_due.append({
                             "due_date": "past_due",
                             "type": "late_payment",
-                            "amount": total_amount_monthly_payments_past_due
+                            "amount": float(total_amount_monthly_payments_past_due)
                         })
                     else:
                         for item in amounts_due:
                             if item["due_date"] == "past_due":
-                                item["amount"] += total_amount_monthly_payments_past_due   
+                                item["amount"] += float(total_amount_monthly_payments_past_due)   
 
                 if not any(d["due_date"] == next_due_date for d in amounts_due):
                     amounts_due.append({
@@ -617,6 +636,20 @@ class PaymentService:
 
             quotes_info.append(quote_info)     
 
+        # check if there are late fees
+        late_fees = self.get_late_fees(self.application["id"])
+        if late_fees > 0:
+            if not any(d["type"] == "late_payment" for d in amounts_due):
+                amounts_due.append({
+                    "due_date": "due_now",
+                    "type": "late_payment",
+                    "amount": late_fees
+                })
+            else:
+                for item in amounts_due:
+                    if item["type"] == "late_payment":
+                        item["amount"] += late_fees
+        
         next_monthly_payment = sum(quote_info["monthlyPayment"] for quote_info in quotes_info)
         while total_monthly_payments > 0:
             
@@ -677,6 +710,13 @@ class PaymentService:
 
                 total_monthly_payments = 0
             
+        # Add all paid fees to the total_monthly_payments
+        paid_fees = self.get_late_fees(self.application["id"], paid=True)
+        for amount in amounts_due:
+            if amount["type"] == "monthly_payment":
+                amount["amount"] += Decimal(paid_fees)
+                break
+        
         # retrieve fees for each amount in amounts and add them to the amounts
         for amount in amounts_due:
             fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount["amount"])
@@ -786,9 +826,30 @@ class PaymentService:
         
         return quote_uid
     
+    def get_late_fees(self, application_id, paid=False):
+        late_fees = float(0.0)
+        
+        fees_data = (
+            self.db.query(ApplicationPaymentFees)
+            .filter(
+                ApplicationPaymentFees.application_id == application_id,
+                ApplicationPaymentFees.paid == paid
+            )
+            .options(
+                joinedload(ApplicationPaymentFees.fee)
+            )
+        )
+
+        for fee_data in fees_data:
+            if fee_data.fee.fee_type_id == Constants.FEETYPE_LATE:
+                late_fees += float(fee_data.fee.amount)
+        
+        return late_fees
+    
     async def push_payment(self, body_data):
         print("Pushing Payment: ", body_data)
 
+        transaction_id = 0
         token = self.payment_service.create_token(self.payment, body_data)
         self.payment_service.validate_token(token)
 

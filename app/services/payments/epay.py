@@ -10,6 +10,7 @@ from dateutil.relativedelta import relativedelta
 
 from app.models.application.application_payment import ApplicationPayment
 
+from app.utils.email import EmailQueue
 from app.utils.exceptions import GeneralException
 
 class EPayService:
@@ -25,6 +26,7 @@ class EPayService:
     def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
         
         url = os.environ.get("EPAY_API_URL") + "/api/v1" + endpoint
+        print("URL: ", url)
         
         username = os.environ.get("EPAY_API_KEY")
         password = os.environ.get("EPAY_API_SECRET")
@@ -53,6 +55,9 @@ class EPayService:
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
+        print("Response: ", response)
+        print("Status Code: ", response.status_code)
+        
         if response.status_code not in [200, 201]:
             raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
 
@@ -81,7 +86,7 @@ class EPayService:
         if "notes" in payment_values:
             body_data["comments"] = payment_values["notes"]
         
-        print("Pushing Payment: ", body_data)
+        print("Pushing Payment ePay: ", body_data)
         transaction_id = 0
         response = self.make_api_request("POST", "/transactions", body_data, headers=headers)
         if response.status_code == 201:
@@ -91,7 +96,61 @@ class EPayService:
             print(response.json())
             raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
         
+        if self.application["quotes"][0]["providerShortName"] == "agile":
+            # send email to accounting@agile-pf.com
+            if payment_values["payment_type"] == "down":
+                for_payment = f"Quote {payment_values["account_number"]}"
+            else:
+                for_payment = f"Account {payment_values["account_number"]}"
+            try:
+                email_content = f"New {payment_values["payment_type"]} Payment of {payment_values['total_amount']} has been made for {for_payment}"
+                email_queue = EmailQueue()
+                email_queue.send_message("accounting@agile-pf.com", "New Payment through PAVO Insure portal", email_content)
+            except Exception as e:
+                print(f"Email Error: {e}")
+        
         return transaction_id
+    
+    async def push_invoice_receipt(self, data):
+        headers = self.get_headers(self.application["quotes"][0]["providerShortName"])
+        
+        body_data = {
+            "id": data["transaction_id"],
+            "payer": data["payer"],
+            "emailAddress": data["emailAddress"],
+            "paidInvoices": [
+                {
+                    "id": data["accountNumber"],
+                    "paidAmount": data["paidAmount"],
+                    "attributeValues": {
+                        "paymentType": data["paymentType"],
+                        "accountNumber": data["accountNumber"],
+                        "postalCode": data["postalCode"]
+                    }
+                }
+            ],
+            "attributeValues": {
+                "paymentType": data["paymentType"],
+                "accountNumber": data["accountNumber"],
+                "postalCode": data["postalCode"]
+            }
+        }
+
+        print("Pushing Payment: ", body_data)
+        print("Headers: ", headers)
+
+        response = self.make_api_request("POST", "/invoices/payments", body_data, headers=headers)
+
+        print("Response: ", response.json())
+
+        is_success = True
+        if response.status_code != 201:
+            is_success = False
+        
+        return {
+            "success": is_success,
+            "message": response.json()
+        }
     
     async def setup_autopay(self, payment_values):
         
