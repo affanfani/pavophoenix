@@ -211,19 +211,24 @@ class PBSService(ProviderContract):
         
         print(f"Agency Credentials: {agency_cred}")
         print(f"Provider: {self.provider.short_name}")
-        print(f"Portfolio Code: {os.environ.get(f'PROVIDERS_{self.provider.short_name}_porfolio_code'.upper())}")
+        print(f"Portfolio Code: {os.environ.get(f'PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_porfolio_code'.upper())}")
         auth_header_data = {
                 'UserName': agency_cred.username,
                 'Password': agency_cred.password,
                 'PortfolioCode': os.environ.get(
-                                    f"PROVIDERS_{self.provider.short_name}_porfolio_code".upper()
+                                    f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_porfolio_code".upper()
                                 ),
                 'UserType': 'Entity'
             }
             
         return AuthenticationDTO (**auth_header_data)
         
-
+    def sanitize_provider_short_name(self, short_name):
+        # Replace non-alphanumeric characters with underscores
+        sanitized = re.sub(r'\W+', '_', short_name)
+        
+        return sanitized.upper()
+    
     def get_credential(self):
         credentials = (
             self.db.query(ProviderAgency)
