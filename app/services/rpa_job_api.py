@@ -257,8 +257,8 @@ class RpaJobApi:
 
             next_due_date = account_details["nextPaymentDueDate"]
             next_due_date = datetime.strptime(next_due_date, "%m/%d/%Y %I:%M:%S %p") 
-            late_fee_amount = 4355.23 # account_details["accountCalculations"]["lateChargesDue"]
-            cancel_fee_amount = 0 # account_details["accountCalculations"]["cancelFeesDue"]
+            late_fee_amount = account_details["accountCalculations"]["lateChargesDue"]
+            cancel_fee_amount = account_details["accountCalculations"]["cancelFeesDue"]
 
             fee_type_map = {"late_fee": 4, "cancel_fee": 5} 
             # Process each fee type
