@@ -210,7 +210,7 @@ class PBSService(ProviderContract):
             return None
         
         print(f"Agency Credentials: {agency_cred}")
-        print(f"Provider: {self.provider.short_name}")
+        print(f"Provider: {self.sanitize_provider_short_name(self.provider.short_name)}")
         print(f"Portfolio Code: {os.environ.get(f'PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_porfolio_code'.upper())}")
         auth_header_data = {
                 'UserName': agency_cred.username,
