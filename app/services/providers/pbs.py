@@ -19,6 +19,7 @@ from zeep.exceptions import ValidationError
 from lxml import etree
 from lxml.etree import QName
 
+from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
 from app.schemas.finance_application import FinanceApplicationDTO
 from app.schemas.provider.pbs import (
@@ -254,7 +255,6 @@ class PBSService(ProviderContract):
         financed_broker_fee = 0
         policies = []
         for policy in self.finance_application.policies:
-            '''
             coverage = self.db.query(ProviderLineOfBusiness).filter(
                 ProviderLineOfBusiness.line_of_business_uid == policy.line_of_business.uid,
                 ProviderLineOfBusiness.provider_uid == self.provider.provider_uid
@@ -282,11 +282,10 @@ class PBSService(ProviderContract):
                 insurance_company = {
                     'SearchCode': carrier.reference,
                 }
-            '''
-
-            coverage_name = "gl"
-            insurance_company = "c00003"
-            ga_code = "G00100"
+            
+            #coverage_name = "gl"
+            #insurance_company = "c00003"
+            #ga_code = "G00100"
 
             earned_taxes_fees = 0
             financed_taxes_fees = 0
@@ -313,8 +312,32 @@ class PBSService(ProviderContract):
             else:
                 policy_data['Policy_Number'] = "tba"
 
-            if ga_code:
-                policy_data['GA_Code'] = ga_code
+            if policy.intermediary:
+                # check if we find the intermediary in table provider_intermediary
+                provider_intermediary = self.db.query(ProviderIntermediary).filter(
+                    ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
+                    ProviderIntermediary.provider_uid == self.provider.provider_uid
+                ).first()
+
+                if provider_intermediary:
+                    intermediary = {
+                        'SearchCode': provider_intermediary.reference
+                    }
+                else:
+                    intermediary_data = policy.intermediary
+                    intermediary = {
+                        'Name': intermediary_data.name,
+                        'ContactName': intermediary_data.name,
+                    }
+
+                    if intermediary_data.address:
+                        intermediary['Address1'] = intermediary_data.address.address1
+                        intermediary['Address2'] = intermediary_data.address.address2
+                        intermediary['City'] = intermediary_data.address.city
+                        intermediary['State'] = intermediary_data.address.state
+                        intermediary['Zip'] = intermediary_data.address.zip
+
+                policy_data['GA_Code'] = intermediary
 
             policies.append(PolicyDTO(**policy_data))
             financed_broker_fee += policy.fees.broker_fee.amount
