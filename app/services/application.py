@@ -240,7 +240,13 @@ class ApplicationService:
             )
             finance_options_content += card_data
 
-        email_content = body_data.format(email_content=finance_options_content)
+        email_content = body_data.format(
+            insured_name=application.insured.name,
+            agency_logo="",
+            agency_name=application.agency.name,
+            email_content=finance_options_content,
+            broker_email=application.broker_email
+        )
         email_queue = EmailQueue()
         email_queue.send_message(application.insured.contact.email, "Your premium finance options", email_content)
     
