@@ -325,6 +325,7 @@ class PBSService(ProviderContract):
                 'Return_Method': return_method,
             }
 
+            print(f"Insurance Company: {insurance_company}")
             if "Code" in insurance_company:
                 policy_data['Carrier_Code'] = insurance_company['Code']
             else:
