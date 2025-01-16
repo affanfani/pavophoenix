@@ -283,7 +283,7 @@ class PBSService(ProviderContract):
             ).first()
 
             if not carrier:
-                slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Carrier UID {policy.carrier.uid}"
+                slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Carrier  {policy.carrier.name} ({policy.carrier.uid})"
                 self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                 
                 insurance_company = {
@@ -341,7 +341,7 @@ class PBSService(ProviderContract):
             else:
                 policy_data['Policy_Number'] = "tba"
 
-            if policy.intermediary:
+            if policy.intermediary and policy.intermediary.uid != 0:
                 # check if we find the intermediary in table provider_intermediary
                 provider_intermediary = self.db.query(ProviderIntermediary).filter(
                     ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
