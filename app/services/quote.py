@@ -109,7 +109,8 @@ class QuoteService:
         # check if intermediary on one of the policies is Diesel
         # if not, remove provider Firstlink from list
         for policy in self.finance_application.policies:
-            if policy.intermediary.uid != os.environ.get('DIESEL_INT_UID'):
+            if policy.intermediary.uid != 'int_2fVgty4djPMz4shYkQhzJSZwmbN':
+            #if policy.intermediary.uid != os.environ.get('DIESEL_INT_UID'):
                 providers = [provider for provider in providers if provider.short_name != "FIRSTLink"]
                
         quotes = []
