@@ -184,6 +184,7 @@ class QuoteService:
                 "payment_amount": quote_dto.quote_terms.payment_amount,
                 "external_identifiers": quote_dto.external_identifiers,
                 "status": "created",
+                "endorsement_uid": self.endorsement_uid
             }
             if quote_dto.quote_url:
                 quote_url = quote_dto.quote_url

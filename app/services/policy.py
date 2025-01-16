@@ -140,7 +140,8 @@ class PolicyService:
             .filter(
                 Policy.line_of_business_uid == self.policy.lob_uid,
                 Policy.application_id == application_id,
-                Policy.deleted_at.is_(None)
+                Policy.deleted_at.is_(None),
+                Policy.is_endorsement.is_(0)
             )
             .first()
         )

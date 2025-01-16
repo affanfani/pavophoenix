@@ -127,7 +127,8 @@ class EndorsementService:
         accepted_quote = self.db.query(Quote).filter(
             Quote.application_id == application_id,
             Quote.status == "accepted",
-            Quote.deleted_at.is_(None)
+            Quote.deleted_at.is_(None),
+            Quote.endorsement_uid.is_(None)
         ).first()
         
         # Create Endorsement
