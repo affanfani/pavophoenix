@@ -211,12 +211,12 @@ class PBSService(ProviderContract):
         
         print(f"Agency Credentials: {agency_cred}")
         print(f"Provider: {self.sanitize_provider_short_name(self.provider.short_name)}")
-        print(f"Portfolio Code: {os.environ.get(f'PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_porfolio_code'.upper())}")
+        print(f"Portfolio Code: {os.environ.get(f'PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE'.upper())}")
         auth_header_data = {
                 'UserName': agency_cred.username,
                 'Password': agency_cred.password,
                 'PortfolioCode': os.environ.get(
-                                    f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_porfolio_code".upper()
+                                    f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper()
                                 ),
                 'UserType': 'Entity'
             }
