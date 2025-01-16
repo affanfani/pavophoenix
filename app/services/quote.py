@@ -172,6 +172,7 @@ class QuoteService:
         # create quote
         quote_dto = await provider_service.create_quote(self.finance_application)
 
+        print("FIRST - Quote DTO quote_id: ", quote_dto.quote_id)
         if hasattr(quote_dto, "quote_id"):
             print(f"Quote Create: {quote_dto}")
             # New quote information
