@@ -153,7 +153,7 @@ class FirstLinkService(ProviderContract):
         if xml_content_match:
             import_quote_result = xml_content_match.group(1).strip()
         else:
-            slack_message = f"PBS - Could not find the ImportQuoteResult content in the response."
+            slack_message = f"FIRST - Could not find the ImportQuoteResult content in the response."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             raise ValueError("Could not find the ImportQuoteResult content in the response.")
         
