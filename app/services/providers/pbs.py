@@ -19,6 +19,8 @@ from zeep.exceptions import ValidationError
 from lxml import etree
 from lxml.etree import QName
 
+from app.models.address import Address
+from app.models.carrier import Carrier
 from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
 from app.schemas.finance_application import FinanceApplicationDTO
@@ -283,12 +285,22 @@ class PBSService(ProviderContract):
             if not carrier:
                 slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Carrier UID {policy.carrier.uid}"
                 self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                
                 insurance_company = {
                     'Name': policy.carrier.name,
                 }
+                
+                if policy.carrier.address_uid:
+                    address = self.db.query(Address).filter(Address.uid == policy.carrier.address_uid).first()
+                    insurance_company['Address'] = address.address1
+                    insurance_company['City'] = address.city
+                    insurance_company['Region'] = address.state
+                    insurance_company['Postal_Code'] = address.zip
+                    insurance_company['Country'] = "US"
+                
             else:
                 insurance_company = {
-                    'SearchCode': carrier.reference,
+                    'Code': carrier.reference,
                 }
             
             #coverage_name = "gl"
@@ -308,12 +320,22 @@ class PBSService(ProviderContract):
                 'Coverage_Code': coverage_name,
                 'Policy_Term': str(policy.policy_term),
                 'Days_To_Cancel': str(policy.days_to_cancel),
-                'Carrier_Code': insurance_company,
                 'Premium': str(policy.premium),
                 'Earned_Taxes_Fees': str(earned_taxes_fees),
                 'Financed_Taxes_Fees': str(financed_taxes_fees),
                 'Return_Method': return_method,
             }
+
+            if "Code" in insurance_company:
+                policy_data['Carrier_Code'] = insurance_company['Code']
+            else:
+                policy_data['Carrier_name'] = insurance_company['Name']
+                if "Address" in insurance_company:
+                    policy_data['Carrier_Address'] = insurance_company['Address']
+                    policy_data['Carrier_City'] = insurance_company['City']
+                    policy_data['Carrier_Region'] = insurance_company['Region']
+                    policy_data['Carrier_Postal_Code'] = insurance_company['Postal_Code']
+                    policy_data['Carrier_Country'] = insurance_company['Country']
 
             if policy.policy_number:
                 policy_data['Policy_Number'] = policy.policy_number
@@ -328,25 +350,20 @@ class PBSService(ProviderContract):
                 ).first()
 
                 if provider_intermediary:
-                    intermediary = {
-                        'SearchCode': provider_intermediary.reference
-                    }
+                    policy_data['GA_Code'] = provider_intermediary.reference
                 else:
                     intermediary_data = policy.intermediary
-                    intermediary = {
-                        'Name': intermediary_data.name,
-                        'ContactName': intermediary_data.name,
-                    }
-
+                    
+                    policy_data['GA_Name'] = intermediary_data.name
+                    
                     if intermediary_data.address:
-                        intermediary['Address1'] = intermediary_data.address.address1
-                        intermediary['Address2'] = intermediary_data.address.address2
-                        intermediary['City'] = intermediary_data.address.city
-                        intermediary['State'] = intermediary_data.address.state
-                        intermediary['Zip'] = intermediary_data.address.zip
+                        policy_data['GA_Address'] = intermediary_data.address.address1
+                        policy_data['GA_City'] = intermediary_data.address.city
+                        policy_data['GA_Regioin'] = intermediary_data.address.state
+                        policy_data['GA_Postal_Code'] = intermediary_data.address.zip
+                        policy_data['GA_Country'] = "US"
 
-                policy_data['GA_Code'] = intermediary
-
+            
             policies.append(PolicyDTO(**policy_data))
             financed_broker_fee += policy.fees.broker_fee.amount
         
