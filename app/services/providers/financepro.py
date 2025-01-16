@@ -347,8 +347,8 @@ class FinanceProService(ProviderContract):
                 new_effective_date = policy.effective_date
                 new_expiration_date = policy.expiration_date
                     
-            print(f"Intermediary UID for {self.provider.short_name}: {policy.intermediary.uid}")
-            if policy.intermediary and not policy.intermediary.uid == 0:
+            print(f"Intermediary UID for {self.provider.short_name}: {policy.intermediary.uid} (Type: {type(policy.intermediary.uid)})")
+            if policy.intermediary and not policy.intermediary.uid:
                 # check if we find the intermediary in table provider_intermediary
                 provider_intermediary = self.db.query(ProviderIntermediary).filter(
                     ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
