@@ -311,6 +311,13 @@ class FinanceProService(ProviderContract):
                 insurance_company = {
                     'Name': policy.carrier.name,
                 }
+
+                if policy.carrier.address:
+                    insurance_company['Address1'] = policy.carrier.address.address1
+                    insurance_company['City'] = policy.carrier.address.city
+                    insurance_company['State'] = policy.carrier.address.state
+                    insurance_company['Zip'] = policy.carrier.address.zip
+                    insurance_company['Country'] = "US"
             else:
                 insurance_company = {
                     'SearchCode': carrier.reference,
@@ -371,6 +378,8 @@ class FinanceProService(ProviderContract):
                 policy_data['CancelTerms'] = 10
             else:
                 policy_data['CancelTerms'] = policy.days_to_cancel
+
+            print(f"Policy Data for {self.provider.short_name}: {policy_data}")
 
             policies.append(PolicyDTO(**policy_data))
         
