@@ -19,6 +19,9 @@ from zeep.exceptions import ValidationError
 from lxml import etree
 from lxml.etree import QName
 
+from app.models.address import Address
+from app.models.carrier import Carrier
+from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
 from app.schemas.finance_application import FinanceApplicationDTO
 from app.schemas.provider.pbs import (
@@ -208,18 +211,26 @@ class PBSService(ProviderContract):
         if agency_cred is None:
             return None
         
+        print(f"Agency Credentials: {agency_cred}")
+        print(f"Provider: {self.sanitize_provider_short_name(self.provider.short_name)}")
+        print(f"Portfolio Code: {os.environ.get(f'PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE'.upper())}")
         auth_header_data = {
                 'UserName': agency_cred.username,
                 'Password': agency_cred.password,
                 'PortfolioCode': os.environ.get(
-                                    f"PROVIDERS_{self.provider.short_name}_porfolio_code".upper()
+                                    f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper()
                                 ),
                 'UserType': 'Entity'
             }
             
         return AuthenticationDTO (**auth_header_data)
         
-
+    def sanitize_provider_short_name(self, short_name):
+        # Replace non-alphanumeric characters with underscores
+        sanitized = re.sub(r'\W+', '_', short_name)
+        
+        return sanitized.upper()
+    
     def get_credential(self):
         credentials = (
             self.db.query(ProviderAgency)
@@ -254,7 +265,6 @@ class PBSService(ProviderContract):
         financed_broker_fee = 0
         policies = []
         for policy in self.finance_application.policies:
-            '''
             coverage = self.db.query(ProviderLineOfBusiness).filter(
                 ProviderLineOfBusiness.line_of_business_uid == policy.line_of_business.uid,
                 ProviderLineOfBusiness.provider_uid == self.provider.provider_uid
@@ -273,20 +283,28 @@ class PBSService(ProviderContract):
             ).first()
 
             if not carrier:
-                slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Carrier UID {policy.carrier.uid}"
+                slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Carrier  {policy.carrier.name} ({policy.carrier.uid})"
                 self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                
                 insurance_company = {
                     'Name': policy.carrier.name,
                 }
+                
+                if policy.carrier.address:
+                    insurance_company['Address'] = policy.carrier.address.address1
+                    insurance_company['City'] = policy.carrier.address.city
+                    insurance_company['Region'] = policy.carrier.address.state
+                    insurance_company['Postal_Code'] = policy.carrier.address.zip
+                    insurance_company['Country'] = "US"
+                
             else:
                 insurance_company = {
-                    'SearchCode': carrier.reference,
+                    'Code': carrier.reference,
                 }
-            '''
-
-            coverage_name = "gl"
-            insurance_company = "c00003"
-            ga_code = "G00100"
+            
+            #coverage_name = "gl"
+            #insurance_company = "c00003"
+            #ga_code = "G00100"
 
             earned_taxes_fees = 0
             financed_taxes_fees = 0
@@ -301,21 +319,51 @@ class PBSService(ProviderContract):
                 'Coverage_Code': coverage_name,
                 'Policy_Term': str(policy.policy_term),
                 'Days_To_Cancel': str(policy.days_to_cancel),
-                'Carrier_Code': insurance_company,
                 'Premium': str(policy.premium),
                 'Earned_Taxes_Fees': str(earned_taxes_fees),
                 'Financed_Taxes_Fees': str(financed_taxes_fees),
                 'Return_Method': return_method,
             }
 
+            print(f"Insurance Company: {insurance_company}")
+            if "Code" in insurance_company:
+                policy_data['Carrier_Code'] = insurance_company['Code']
+            else:
+                policy_data['Carrier_Name'] = insurance_company['Name']
+                if "Address" in insurance_company:
+                    policy_data['Carrier_Address'] = insurance_company['Address']
+                    policy_data['Carrier_City'] = insurance_company['City']
+                    policy_data['Carrier_Region'] = insurance_company['Region']
+                    policy_data['Carrier_Postal_Code'] = insurance_company['Postal_Code']
+                    policy_data['Carrier_Country'] = insurance_company['Country']
+
             if policy.policy_number:
                 policy_data['Policy_Number'] = policy.policy_number
             else:
                 policy_data['Policy_Number'] = "tba"
 
-            if ga_code:
-                policy_data['GA_Code'] = ga_code
+            if policy.intermediary and policy.intermediary.uid != 0:
+                # check if we find the intermediary in table provider_intermediary
+                provider_intermediary = self.db.query(ProviderIntermediary).filter(
+                    ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
+                    ProviderIntermediary.provider_uid == self.provider.provider_uid
+                ).first()
 
+                if provider_intermediary:
+                    policy_data['GA_Code'] = provider_intermediary.reference
+                else:
+                    intermediary_data = policy.intermediary
+                    
+                    policy_data['GA_Name'] = intermediary_data.name
+                    
+                    if intermediary_data.address:
+                        policy_data['GA_Address'] = intermediary_data.address.address1
+                        policy_data['GA_City'] = intermediary_data.address.city
+                        policy_data['GA_Regioin'] = intermediary_data.address.state
+                        policy_data['GA_Postal_Code'] = intermediary_data.address.zip
+                        policy_data['GA_Country'] = "US"
+
+            
             policies.append(PolicyDTO(**policy_data))
             financed_broker_fee += policy.fees.broker_fee.amount
         
@@ -351,6 +399,8 @@ class PBSService(ProviderContract):
             'Authentication': await self.get_auth_header(),
             'Data': quote_data
         }
+
+        print(f"Quote Data PBS: {pbs_data}")
 
         return PBSRequestDTO(**pbs_data)
 

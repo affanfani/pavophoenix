@@ -40,6 +40,7 @@ class ProviderService:
         # ================================================
         if self.provider.provider_uid == Constants.PROVIDER_STETSON \
         or self.provider.provider_uid == Constants.PROVIDER_AGILE \
+        or self.provider.provider_uid == Constants.PROVIDER_SIUPREM \
         or self.provider.provider_uid == Constants.PROVIDER_CAPITAL:
             
             return FinanceProService(self.db, self.provider)
