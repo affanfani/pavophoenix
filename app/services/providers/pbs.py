@@ -399,6 +399,8 @@ class PBSService(ProviderContract):
             'Data': quote_data
         }
 
+        print(f"Quote Data PBS: {pbs_data}")
+
         return PBSRequestDTO(**pbs_data)
 
     def add_base64_encoding(self, xml_data: str) -> str:
