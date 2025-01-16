@@ -290,12 +290,11 @@ class PBSService(ProviderContract):
                     'Name': policy.carrier.name,
                 }
                 
-                if policy.carrier.address_uid:
-                    address = self.db.query(Address).filter(Address.uid == policy.carrier.address_uid).first()
-                    insurance_company['Address'] = address.address1
-                    insurance_company['City'] = address.city
-                    insurance_company['Region'] = address.state
-                    insurance_company['Postal_Code'] = address.zip
+                if policy.carrier.address:
+                    insurance_company['Address'] = policy.carrier.address.address1
+                    insurance_company['City'] = policy.carrier.address.city
+                    insurance_company['Region'] = policy.carrier.address.state
+                    insurance_company['Postal_Code'] = policy.carrier.address.zip
                     insurance_company['Country'] = "US"
                 
             else:
