@@ -342,7 +342,7 @@ class PBSService(ProviderContract):
             else:
                 policy_data['Policy_Number'] = "tba"
 
-            if policy.intermediary and policy.intermediary.uid != 0:
+            if policy.intermediary and not policy.intermediary.uid == "0":
                 # check if we find the intermediary in table provider_intermediary
                 provider_intermediary = self.db.query(ProviderIntermediary).filter(
                     ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
