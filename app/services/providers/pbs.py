@@ -329,7 +329,7 @@ class PBSService(ProviderContract):
             if "Code" in insurance_company:
                 policy_data['Carrier_Code'] = insurance_company['Code']
             else:
-                policy_data['Carrier_name'] = insurance_company['Name']
+                policy_data['Carrier_Name'] = insurance_company['Name']
                 if "Address" in insurance_company:
                     policy_data['Carrier_Address'] = insurance_company['Address']
                     policy_data['Carrier_City'] = insurance_company['City']
