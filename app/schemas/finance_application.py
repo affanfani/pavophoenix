@@ -87,6 +87,7 @@ class PolicyDTO(BaseDTO):
 class FinanceApplicationDTO(BaseDTO):
     application_id: int
     replace_existing_quotes: bool = True
+    broker_email: Optional[str] = None
     agency: AgencyDTO
     insured: InsuredDTO
     policies: list[PolicyDTO]
