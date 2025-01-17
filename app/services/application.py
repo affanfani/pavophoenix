@@ -364,6 +364,7 @@ class ApplicationService:
         quotes = quote_service.get_quotes_by_application_id(application.id)
         print(f"Quotes: {quotes}")
     
+        payment_url = None
         accepted_quote = None
         for quote in quotes:
             print("Quote Status: ", quote.status)
@@ -374,12 +375,13 @@ class ApplicationService:
 
             await quote_service.refresh(quote_uid)
 
-        print("Accepted Quote: ", accepted_quote.quote_id)
-        print("Quote Provider: ", accepted_quote.provider.provider_uid)
-        # define the payment URL
-        provider_service = ProviderService(self.db, accepted_quote.provider)
-        payment_url = await provider_service.get_payment_url(accepted_quote.quote_id)
-        print("Payment URL: ", payment_url)
+        if accepted_quote:
+            print("Accepted Quote: ", accepted_quote.quote_id)
+            print("Quote Provider: ", accepted_quote.provider.provider_uid)
+            # define the payment URL
+            provider_service = ProviderService(self.db, accepted_quote.provider)
+            payment_url = await provider_service.get_payment_url(accepted_quote.quote_id)
+            print("Payment URL: ", payment_url)
         
         if quotes is None:
             raise NotFoundException(f"No Quotes found for application ID {application.id}")
