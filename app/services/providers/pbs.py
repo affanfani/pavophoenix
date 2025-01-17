@@ -131,27 +131,103 @@ class PBSService(ProviderContract):
         }
         quote_body_data = await self.generate_body_data(method='Esubmit')
         
-        response = requests.post(self.url, data=quote_body_data, headers=headers)
-
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.post(self.url, data=quote_body_data, headers=headers) as response:
                     if response.status == 200:
                         response_text = await response.text()
-                        quote_data = await self.process_quote_response(response_text, session) 
-                        quote_data.pop('external_identifiers')       
-
-                        return FAQuoteDTO(**quote_data)
+                        esubmit_data = await self.process_esubmit_response(response_text, session)
+                        
+                        return esubmit_data["ESignUrl"]
                     else:
                         response_text = await response.text()
-                        slack_message = f"Refresh Quote for quoteID: {quote_id} failed with status code {response.status}: {response_text}"
+                        slack_message = f"Get Payment URL for quoteID: {quote_id} failed with status code {response.status}: {response_text}"
                         self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                         return None
         except Exception as e:
-            slack_message = f"Refresh Quote for quoteID: {quote_id} failed with exception: {e}"
+            slack_message = f"Get Payment URL for quoteID: {quote_id} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
     
     async def process_quote_response(self, response, session):
+        # Decode HTML entities
+        decoded_response = html.unescape(response)
+
+        # Extract the actual XML content using a regular expression
+        xml_content_match = re.search(r'<ImportQuoteResult>(.*)</ImportQuoteResult>', decoded_response, re.DOTALL)
+        if xml_content_match:
+            import_quote_result = xml_content_match.group(1)
+        else:
+            slack_message = f"PBS - Could not find the ImportQuoteResult content in the response."
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            raise ValueError("Could not find the ImportQuoteResult content in the response.")
+        
+        # Decode the inner XML entities
+        inner_xml = html.unescape(import_quote_result)
+
+        # Parse the inner XML
+        inner_root = ET.fromstring(inner_xml)
+        
+        # Extract desired fields
+        quote_information = inner_root.find('.//QuoteInformation')
+        quote_details = {
+            'QuoteNumber': quote_information.find('QuoteNumber').text,
+            'TotalPaymentAmount': quote_information.find('TotalPaymentAmount').text,
+            'TotalPremium': quote_information.find('TotalPremium').text,
+            'DownPayment': quote_information.find('DownPayment').text,
+            'AmountFinanced': quote_information.find('AmountFinanced').text,
+            'FinanceCharge': quote_information.find('FinanceCharge').text,
+            'DocStampTax': quote_information.find('DocStampTax').text,
+            'NonRefundableFee': quote_information.find('NonRefundableFee').text,
+            'NumberOfInstallments': quote_information.find('NumberOfInstallments').text,
+            'InstallmentAmount': quote_information.find('InstallmentAmount').text,
+            'APR': quote_information.find('APR').text,
+            'AgentReferralFeeAmount': quote_information.find('AgentReferralFeeAmount').text,
+            'QuotingForReferralFeeAmount': quote_information.find('QuotingForReferralFeeAmount').text,
+        }
+
+        quote_terms = {
+            'due_at_signing': quote_information.find('DownPayment').text,
+            'amount_financed': quote_information.find('AmountFinanced').text,
+            'number_of_payments': quote_information.find('NumberOfInstallments').text,
+            'payment_amount': quote_information.find('InstallmentAmount').text,
+            'effective_apr': quote_information.find('APR').text,
+            'finance_charge': quote_information.find('FinanceCharge').text,
+        }
+
+        quote_data = {
+            'provider_uid': self.provider.provider_uid,
+            'accepted': True,
+            'quote_number': quote_information.find('QuoteNumber').text,
+            'quote_id': quote_information.find('QuoteNumber').text,
+            'quote_terms': quote_terms,
+            'external_identifiers': {
+                'QuoteNumber': quote_information.find('QuoteNumber').text,
+            }
+        }
+
+        print(f"PBS - Quote Data: {quote_data}")
+
+        # Extract the PFA field
+        pfa_element = inner_root.find('.//PFA')
+        pfa_base64 = pfa_element.text if pfa_element is not None else None
+
+        # Decode the Base64 PFA content to binary
+        if pfa_base64:
+            pfa_binary = base64.b64decode(pfa_base64)
+        else:
+            slack_message = f"PBS - PFA content is missing."
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            raise ValueError("PFA content is missing.")
+        
+        quote_data['pfa_binary'] = pfa_binary
+
+        return quote_data
+    
+    async def process_esubmit_response(self, response, session):
+        return {
+            "ESignURL": "https://portal.pavoinsure.com"
+        }
+        
         # Decode HTML entities
         decoded_response = html.unescape(response)
 
