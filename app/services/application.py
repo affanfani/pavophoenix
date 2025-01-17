@@ -366,17 +366,19 @@ class ApplicationService:
     
         accepted_quote = None
         for quote in quotes:
+            print("Quote Status: ", quote.status)
+            print("Quote Endorsement: ", quote.endorsement_uid)
             if quote.status == "accepted" and quote.endorsement_uid is None:
                 accepted_quote = quote
             quote_uid = quote.quote_uid
 
             await quote_service.refresh(quote_uid)
 
-        print("Accepted Quote: ", accepted_quote.quote_uid)
+        print("Accepted Quote: ", accepted_quote.quote_id)
         print("Quote Provider: ", accepted_quote.provider.provider_uid)
         # define the payment URL
         provider_service = ProviderService(self.db, accepted_quote.provider)
-        payment_url = await provider_service.get_payment_url(accepted_quote.quote_uid)
+        payment_url = await provider_service.get_payment_url(accepted_quote.quote_id)
         print("Payment URL: ", payment_url)
         
         if quotes is None:
