@@ -17,6 +17,7 @@ from app.models.insured import Insured
 from app.services.endorsement import EndorsementService
 from app.services.insured import InsuredService
 from app.services.policy import PolicyService
+from app.services.provider import ProviderService
 from app.services.quote import QuoteService
 from app.services.finance_application import FinanceApplicationService
 
@@ -363,11 +364,21 @@ class ApplicationService:
         quotes = quote_service.get_quotes_by_application_id(application.id)
         print(f"Quotes: {quotes}")
     
+        accepted_quote = None
         for quote in quotes:
+            if quote.status == "accepted" and quote.endorsement_uid is None:
+                accepted_quote = quote
             quote_uid = quote.quote_uid
 
             await quote_service.refresh(quote_uid)
 
+        print("Accepted Quote: ", accepted_quote.quote_uid)
+        print("Quote Provider: ", accepted_quote.provider.provider_uid)
+        # define the payment URL
+        provider_service = ProviderService(self.db, accepted_quote.provider)
+        payment_url = await provider_service.get_payment_url(accepted_quote.quote_uid)
+        print("Payment URL: ", payment_url)
+        
         if quotes is None:
             raise NotFoundException(f"No Quotes found for application ID {application.id}")
         quotesDTO = quote_service.to_dto(quotes, only_accepted=only_accepted)

@@ -12,6 +12,7 @@ from lxml import etree
 from lxml.etree import QName
 from decimal import Decimal
 
+from app.models.application.application import Application
 from app.models.provider.provider_agency import ProviderAgency
 from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
@@ -124,6 +125,9 @@ class FinanceProService(ProviderContract):
             slack_message = f"Refresh Quote for quoteID: {quote_id} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
 
+    async def get_payment_url(self, quote_id: str = None) -> str:
+        application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
+        return f"https://portal.pavoinsure.com/insured/dashboard/{application.application_uid}"
     
     async def process_quote_response(self, response, session):
         # Convert the string to bytes
@@ -311,6 +315,13 @@ class FinanceProService(ProviderContract):
                 insurance_company = {
                     'Name': policy.carrier.name,
                 }
+
+                if policy.carrier.address:
+                    insurance_company['Address1'] = policy.carrier.address.address1
+                    insurance_company['City'] = policy.carrier.address.city
+                    insurance_company['State'] = policy.carrier.address.state
+                    insurance_company['Zip'] = policy.carrier.address.zip
+                    insurance_company['Country'] = "US"
             else:
                 insurance_company = {
                     'SearchCode': carrier.reference,
@@ -340,7 +351,8 @@ class FinanceProService(ProviderContract):
                 new_effective_date = policy.effective_date
                 new_expiration_date = policy.expiration_date
                     
-            if policy.intermediary:
+            print(f"Intermediary UID for {self.provider.short_name}: {policy.intermediary.uid} (Type: {type(policy.intermediary.uid)})")
+            if policy.intermediary and not policy.intermediary.uid == "0":
                 # check if we find the intermediary in table provider_intermediary
                 provider_intermediary = self.db.query(ProviderIntermediary).filter(
                     ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
@@ -371,6 +383,8 @@ class FinanceProService(ProviderContract):
                 policy_data['CancelTerms'] = 10
             else:
                 policy_data['CancelTerms'] = policy.days_to_cancel
+
+            print(f"Policy Data for {self.provider.short_name}: {policy_data}")
 
             policies.append(PolicyDTO(**policy_data))
         
