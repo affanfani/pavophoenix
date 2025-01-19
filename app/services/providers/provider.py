@@ -97,3 +97,14 @@ class ProviderService:
         response = await self.provider_service.process_quote(quote_id)
 
         return response
+    
+    async def get_payment_url(self, quote_id: str = None) -> str:
+        
+        if not quote_id:
+            slack_message = f"Get Payment URL: No QuoteID passed in"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return False
+        
+        response = await self.provider_service.get_payment_url(quote_id)
+
+        return response

@@ -17,7 +17,7 @@ from app.models.insured import Insured
 from app.services.endorsement import EndorsementService
 from app.services.insured import InsuredService
 from app.services.policy import PolicyService
-from app.services.provider import ProviderService
+from app.services.providers.provider import ProviderService
 from app.services.quote import QuoteService
 from app.services.finance_application import FinanceApplicationService
 
