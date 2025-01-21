@@ -12,6 +12,7 @@ from lxml import etree
 from lxml.etree import QName
 from decimal import Decimal
 
+from app.models.application.application import Application
 from app.models.provider.provider_agency import ProviderAgency
 from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
@@ -124,6 +125,11 @@ class FinanceProService(ProviderContract):
             slack_message = f"Refresh Quote for quoteID: {quote_id} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
 
+    async def get_payment_url(self, finance_application: FinanceApplicationDTO, quote_id: str = None) -> str:
+        print(f"Get Payment URL Finance Pro for {self.provider.short_name}")
+        self.finance_application = finance_application
+        application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
+        return f"https://portal.pavoinsure.com/insured/dashboard/{application.application_uid}"
     
     async def process_quote_response(self, response, session):
         # Convert the string to bytes
