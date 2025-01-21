@@ -1,7 +1,9 @@
 finance_option_card = """
 <tr>
-  <td><img src="{provider_image}" alt="{provider_name}"/></td>
-  <td>
+  <td style="width: 50%; text-align: left;padding: 20px 5px;">
+    <img src="{provider_image}" alt="{provider_name}" style="max-width: 100px; max-height: 50px; object-fit: contain;" />
+  </td>
+  <td style="text-align: left;padding: 20px 5px;">
     Down Payment: <span style="font-weight: bold;">{due_at_signing}</span><br />
     Monthly Payments: <span style="font-weight: bold;">{payment_amount}</span><br />
     Installments: <span style="font-weight: bold;">{number_of_payments}</span>
@@ -18,48 +20,57 @@ body_data = """
     <style>
       body {{
         font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 0;
       }}
 
       .container {{
         width: 600px;
         margin: 0 auto;
+        background-color: #FFFFFF;
+        padding: 20px;
       }}
 
       .header {{
         text-align: left;
-        margin-bottom: 20px;
+        padding-left: 10px;
       }}
 
       .logo {{
         text-align: center;
-        margin: 20px 0;
       }}
 
-      .table-container {{
-        padding: 20px;
+      .logo img {{
+        width: 200px;
+        height: auto;
+        object-fit: contain;
       }}
 
       table {{
         width: 100%;
         border-collapse: collapse;
         background-color: #F4F4F4;
-        /* Light gray background for the table only */
       }}
 
       table,
       th,
       td {{
-        border: 1px solid #ccc;
-        padding: 10px;
+        border: none;     
       }}
 
-      td {{
+      tr {{
+        border: 1px solid #ccc;
+      }}
+
+      th {{
         text-align: center;
+        font-weight: bold;
+        background-color: #EDEDED;
       }}
 
       .details {{
-        text-align: center;
-        margin-top: 20px;
+        margin-top: 30px;
+        padding-left: 10px;
       }}
 
       .disclaimer {{
@@ -70,7 +81,6 @@ body_data = """
 
       .footer {{
         text-align: center;
-        margin-top: 30px;
         font-size: 12px;
         color: #666;
       }}
@@ -80,20 +90,18 @@ body_data = """
 
 
   <div class="container">
-    <div style="margin: 0 5px;">
       <div class="header">
         <p>Hi <span style="font-weight: bold;">{insured_name}</span>,</p>
         <p>Check out these Premium Finance options from <span style="font-weight: bold;">{broker_email}</span> at:</p>
       </div><br />
 
       <div class="logo">
-        <img src="{agency_logo}" alt="{agency_name}" />
-      </div><br /><br />
+      <img src="{agency_logo}" alt="{agency_name}" />
+    </div><br />
 
-      <p ">Review the details below and contact your broker for more information.</p>
-    </div>
+    <p style="margin-left: 10px">Review the details below and contact your broker for more information.</p> 
 
-    <div class="table-container">
+    <div>
       <table>
         {email_content}
       </table>
