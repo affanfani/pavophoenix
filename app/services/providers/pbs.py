@@ -145,8 +145,10 @@ class PBSService(ProviderContract):
                 async with session.post(self.url, data=body_data, headers=headers) as response:
                     if response.status == 200:
                         response_text = await response.text()
+                        print(f"SUCCESS: Response Text: {response_text}")
                         esubmit_data = await self.process_esubmit_response(response_text, session)
                         
+                        print(f"ESubmit Data: {esubmit_data}")
                         return esubmit_data["ESignUrl"]
                     else:
                         response_text = await response.text()
