@@ -141,7 +141,7 @@ class PBSService(ProviderContract):
         body_data = await self.generate_esubmit_body_data(quote_id)
         
         try:
-            print("Getting Payment URL - Sending Request")
+            print("Getting Payment URL - Sending Request to ", self.url)
             async with aiohttp.ClientSession() as session:
                 async with session.post(self.url, data=body_data, headers=headers) as response:
                     print("Getting Payment URL - Response")
@@ -155,6 +155,7 @@ class PBSService(ProviderContract):
                         return esubmit_data["ESignUrl"]
                     else:
                         response_text = await response.text()
+                        print("Response: ", response)
                         slack_message = f"Get Payment URL for quoteID: {quote_id} failed with status code {response.status}: {response_text}"
                         self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                         return None
