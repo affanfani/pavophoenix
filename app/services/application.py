@@ -376,11 +376,15 @@ class ApplicationService:
             await quote_service.refresh(quote_uid)
 
         if accepted_quote:
+            # Create Finance Application Object
+            fa_service = FinanceApplicationService(self.db, application.id)
+            finance_application = fa_service.create()
+
             print("Accepted Quote: ", accepted_quote.quote_id)
             print("Quote Provider: ", accepted_quote.provider.provider_uid)
             # define the payment URL
             provider_service = ProviderService(self.db, accepted_quote.provider)
-            payment_url = await provider_service.get_payment_url(accepted_quote.quote_id)
+            payment_url = await provider_service.get_payment_url(finance_application, accepted_quote.quote_id)
             print("Payment URL: ", payment_url)
         
         if quotes is None:
@@ -402,7 +406,8 @@ class ApplicationService:
             "broker_email": application.broker_email,
             "insured_signature_email": application.insured_signature_email,
             "status": application_status,
-            "custom_amount": application.custom_amount
+            "custom_amount": application.custom_amount,
+            "payment_url": payment_url
         }
 
         if with_id:

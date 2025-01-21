@@ -1,3 +1,4 @@
+import ast
 from datetime import datetime
 import os
 import asyncio
@@ -20,6 +21,7 @@ from lxml import etree
 from lxml.etree import QName
 
 from app.models.address import Address
+from app.models.application.application import Application
 from app.models.carrier import Carrier
 from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
@@ -120,7 +122,12 @@ class PBSService(ProviderContract):
             slack_message = f"Refresh Quote for quoteID: {quote_id} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
     
-    async def get_payment_url(self, quote_id: str = None) -> str:
+    async def get_payment_url(self, finance_application: FinanceApplicationDTO, quote_id: str = None) -> str:
+        print("Getting Payment URL PBS")
+        self.finance_application = finance_application
+
+        print(f"Quote ID: {quote_id}")
+        
         if not quote_id:
             raise InternalException("No Quote ID found")
         
@@ -129,11 +136,13 @@ class PBSService(ProviderContract):
         headers = {
             "Content-Type": "text/xml; charset=utf-8",
         }
-        quote_body_data = await self.generate_body_data(method='Esubmit')
+        
+        print("Getting Payment URL - Generate Body Data")
+        body_data = await self.generate_esubmit_body_data(quote_id)
         
         try:
             async with aiohttp.ClientSession() as session:
-                async with session.post(self.url, data=quote_body_data, headers=headers) as response:
+                async with session.post(self.url, data=body_data, headers=headers) as response:
                     if response.status == 200:
                         response_text = await response.text()
                         esubmit_data = await self.process_esubmit_response(response_text, session)
@@ -307,10 +316,41 @@ class PBSService(ProviderContract):
             quote = await self.generate_quote_data()
         
             xml_body_data = self.create_request_xml(quote)
-        elif method == 'Esubmit':
-            quote = await self.generate_quote_data()
         
-            xml_body_data = self.create_request_xml(quote)
+        return xml_body_data
+    
+    async def generate_esubmit_body_data(self, quote_id: str):
+        quote = self.db.query(Quote).filter(Quote.quote_id == quote_id).first()
+        application_id = quote.application_id
+
+        application = self.db.query(Application).filter(Application.id == application_id).first()
+        
+        authentication_data = await self.get_auth_header()
+
+        external_identifiers = ast.literal_eval(quote.external_identifiers)
+
+        xml_body_data = f'''
+            <Request>
+                <Authentication>
+                    <UserName>{authentication_data.UserName}</UserName>
+                    <Password>{authentication_data.Password}</Password>
+                    <PortfolioCode>{authentication_data.PortfolioCode}</PortfolioCode>
+                    <UserType>{authentication_data.UserType}</UserType>
+                </Authentication>
+                <Action>ESubmit</Action>
+                <Data>
+                    <ESubmit>
+                        <QuoteNumber>{external_identifiers.get("QuoteNumber")}</QuoteNumber>
+                        <AgentEmail>{application.broker_email}</AgentEmail>
+                        <InsuredEmail>{application.insured_signature_email}</InsuredEmail>
+                        <AdditionalEmail></AdditionalEmail>
+                        <ReturnEsignURL>true</ReturnEsignURL>
+                    </ESubmit>
+                </Data>
+            </Request>
+        '''
+
+        print(f"ESubmit XML Body Data: {xml_body_data}")
         
         return xml_body_data
 
