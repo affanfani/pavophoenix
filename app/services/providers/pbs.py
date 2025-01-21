@@ -154,6 +154,7 @@ class PBSService(ProviderContract):
                         esubmit_data = await self.process_esubmit_response(response_text, session)
                         
                         print(f"ESubmit Data: {esubmit_data}")
+                        print(f"ESign URL: {esubmit_data['ESignURL']}")
                         return esubmit_data["ESignUrl"]
                     else:
                         response_text = await response.text()
