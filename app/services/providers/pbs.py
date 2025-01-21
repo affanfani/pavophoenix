@@ -155,7 +155,7 @@ class PBSService(ProviderContract):
                         
                         print(f"ESubmit Data: {esubmit_data}")
                         print(f"ESign URL: {esubmit_data['ESignURL']}")
-                        return esubmit_data["ESignUrl"]
+                        return esubmit_data["ESignURL"]
                     else:
                         response_text = await response.text()
                         print("Response: ", response)
