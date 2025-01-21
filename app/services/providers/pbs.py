@@ -139,11 +139,13 @@ class PBSService(ProviderContract):
         
         print("Getting Payment URL - Generate Body Data")
         body_data = await self.generate_esubmit_body_data(quote_id)
+
+        url = "https://www.pbsnetaccess.com/ExternalServices/WS/Common/AccountServices.svc/Rest/PBSAPI"
         
         try:
             print("Getting Payment URL - Sending Request to ", self.url)
             async with aiohttp.ClientSession() as session:
-                async with session.post(self.url, data=body_data, headers=headers) as response:
+                async with session.post(url, data=body_data, headers=headers) as response:
                     print("Getting Payment URL - Response")
                     print("Response Status: ", response.status)
                     if response.status == 200:
