@@ -141,8 +141,11 @@ class PBSService(ProviderContract):
         body_data = await self.generate_esubmit_body_data(quote_id)
         
         try:
+            print("Getting Payment URL - Sending Request")
             async with aiohttp.ClientSession() as session:
                 async with session.post(self.url, data=body_data, headers=headers) as response:
+                    print("Getting Payment URL - Response")
+                    print("Response Status: ", response.status)
                     if response.status == 200:
                         response_text = await response.text()
                         print(f"SUCCESS: Response Text: {response_text}")
