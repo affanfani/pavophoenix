@@ -242,21 +242,25 @@ class PBSService(ProviderContract):
         return quote_data
     
     async def process_esubmit_response(self, response, session):
-        return {
-            "ESignURL": "https://portal.pavoinsure.com"
-        }
         
         # Decode HTML entities
         decoded_response = html.unescape(response)
 
         # Extract the actual XML content using a regular expression
-        xml_content_match = re.search(r'<ImportQuoteResult>(.*)</ImportQuoteResult>', decoded_response, re.DOTALL)
+        xml_content_match = re.search(r'<ESignUrl>(.*)</ESignUrl>', decoded_response, re.DOTALL)
         if xml_content_match:
-            import_quote_result = xml_content_match.group(1)
+            esignurl_result = xml_content_match.group(1)
         else:
-            slack_message = f"PBS - Could not find the ImportQuoteResult content in the response."
+            slack_message = f"PBS - Could not find the ESignUrl content in the response."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            raise ValueError("Could not find the ImportQuoteResult content in the response.")
+            raise ValueError("Could not find the ESignUrl content in the response.")
+        
+        print(f"Process ESign URL: {esignurl_result}")
+        
+        return {
+            "ESignURL": esignurl_result
+        }
+        
         
         # Decode the inner XML entities
         inner_xml = html.unescape(import_quote_result)
