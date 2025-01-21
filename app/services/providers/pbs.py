@@ -134,7 +134,7 @@ class PBSService(ProviderContract):
         self.quote_id = int(quote_id)
         
         headers = {
-            "Content-Type": "text/xml; charset=utf-8",
+            "Content-Type": "text/plain",
         }
         
         print("Getting Payment URL - Generate Body Data")
