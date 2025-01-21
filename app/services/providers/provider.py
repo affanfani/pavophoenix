@@ -97,4 +97,6 @@ class ProviderService:
         
         response = await self.provider_service.get_payment_url(finance_application, quote_id)
 
+        print(f"Payment URL: {response}")
+
         return response
