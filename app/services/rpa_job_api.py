@@ -443,13 +443,21 @@ class RpaJobApi:
                 if events:
                     latest_event = max(events, key=lambda event: event['eventDate'])
                     event_status = latest_event["eventType"]
+                    event_date_str = latest_event["eventDate"]
 
-                    # Update the payment_status only if it differs from the event_status
+                    # Parse the eventDate string into a datetime object
+                    event_date = datetime.fromisoformat(event_date_str)
+
+                    # Update the payment_status and payment_status_date only if they differ
                     if event_status != current_status:
                         self.db.execute(
                             update(ApplicationPayment)
                             .where(ApplicationPayment.transaction_id == transaction_id)
-                            .values(payment_status=event_status, updated_at=datetime.utcnow())
+                            .values(
+                                payment_status=event_status,
+                                payment_status_date=event_date,
+                                updated_at=datetime.utcnow()
+                            )
                         )
                         self.db.commit()
 
