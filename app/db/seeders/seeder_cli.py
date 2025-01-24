@@ -7,6 +7,7 @@ from app.db.seeders.seed_scopelevels import seed_scopelevels
 from app.db.seeders.seed_contacttypes import seed_contacttypes
 from app.db.seeders.seed_feetypes import seed_feetypes
 from app.db.seeders.seed_lines_of_business import seed_lines_of_business
+from app.db.seeders.seed_new_lines_of_business import seed_new_lines_of_business
 from app.db.seeders.seed_carriers import seed_carriers
 from app.db.seeders.seed_intermediaries import seed_intermediaries
 from app.db.seeders.seed_provider_carriers import seed_provider_carriers
@@ -49,6 +50,11 @@ def seedfeetypes():
 def seedlinesofbusiness():
     """Seed lines of business."""
     seed_lines_of_business()
+
+@app.command()
+def seednewlinesofbusiness():
+    """Seed new lines of business."""
+    seed_new_lines_of_business()
 
 @app.command()
 def seedcarriers():

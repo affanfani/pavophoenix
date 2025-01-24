@@ -98,6 +98,7 @@ class QuoteService:
             ).first()
 
             if provider_blacklist:
+                print(f"Provider {provider.provider_uid} is blacklisted for agency {self.finance_application.agency.uid}")
                 providers.remove(provider)
                
         quotes = []
