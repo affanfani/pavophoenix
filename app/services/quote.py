@@ -272,6 +272,9 @@ class QuoteService:
             if quote.status not in ["created", "selected"]:
                 print(f"Skipping refresh for quote {quote_uid} with status {quote.status}")
                 return quote
+            
+            if quote.provider.short_name == "FIRSTLink":
+                return quote
 
             # create provider service
             provider_service = ProviderService(self.db, quote.provider)
