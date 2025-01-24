@@ -89,16 +89,6 @@ class ProviderService:
 
         return response
 
-    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0, collected_amount: decimal.Decimal = 0):
-        if not quote_id:
-            slack_message = f"Refresh Quote: No QuoteID passed in"
-            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            return False
-        
-        response = await self.provider_service.process_quote(quote_id)
-
-        return response
-    
     async def get_payment_url(self, finance_application: FinanceApplicationDTO, quote_id: str = None) -> str:
         
         print(f"Get Payment URL provider for {self.provider.short_name}")
@@ -110,3 +100,11 @@ class ProviderService:
         response = await self.provider_service.get_payment_url(finance_application, quote_id)
 
         return response
+    
+    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0, collected_amount: decimal.Decimal = 0):
+        if not quote_id:
+            slack_message = f"Refresh Quote: No QuoteID passed in"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return False
+        
+        response = await self.provider_service.process_quote(quote_id)
