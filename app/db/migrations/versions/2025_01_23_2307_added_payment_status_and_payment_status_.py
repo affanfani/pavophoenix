@@ -29,9 +29,6 @@ def upgrade():
     if not any(col['name'] == 'payment_status' for col in columns):
         op.add_column('application_payments', sa.Column('payment_status', sa.String(length=50), nullable=True))
 
-    # Check if 'payment_status_date' column already exists
-    if not any(col['name'] == 'payment_status_date' for col in columns):
-        op.add_column('application_payments', sa.Column('payment_status_date', sa.DateTime(), nullable=True))
 
 def downgrade():
     # Create an inspector object to inspect the database
@@ -42,7 +39,3 @@ def downgrade():
     # Check if 'payment_status' column exists before dropping it
     if any(col['name'] == 'payment_status' for col in columns):
         op.drop_column('application_payments', 'payment_status')
-
-    # Check if 'payment_status_date' column exists before dropping it
-    if any(col['name'] == 'payment_status_date' for col in columns):
-        op.drop_column('application_payments', 'payment_status_date')
