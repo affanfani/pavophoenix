@@ -17,6 +17,7 @@ from app.models.insured import Insured
 from app.services.endorsement import EndorsementService
 from app.services.insured import InsuredService
 from app.services.policy import PolicyService
+from app.services.providers.provider import ProviderService
 from app.services.quote import QuoteService
 from app.services.finance_application import FinanceApplicationService
 
@@ -363,11 +364,29 @@ class ApplicationService:
         quotes = quote_service.get_quotes_by_application_id(application.id)
         print(f"Quotes: {quotes}")
     
+        payment_url = None
+        accepted_quote = None
         for quote in quotes:
+            print("Quote Status: ", quote.status)
+            print("Quote Endorsement: ", quote.endorsement_uid)
+            if quote.status == "accepted" and quote.endorsement_uid is None:
+                accepted_quote = quote
             quote_uid = quote.quote_uid
 
             await quote_service.refresh(quote_uid)
 
+        if accepted_quote:
+            # Create Finance Application Object
+            fa_service = FinanceApplicationService(self.db, application.id)
+            finance_application = fa_service.create()
+
+            print("Accepted Quote: ", accepted_quote.quote_id)
+            print("Quote Provider: ", accepted_quote.provider.provider_uid)
+            # define the payment URL
+            provider_service = ProviderService(self.db, accepted_quote.provider)
+            payment_url = await provider_service.get_payment_url(finance_application, accepted_quote.quote_id)
+            print("Payment URL: ", payment_url)
+        
         if quotes is None:
             raise NotFoundException(f"No Quotes found for application ID {application.id}")
         quotesDTO = quote_service.to_dto(quotes, only_accepted=only_accepted)
@@ -387,7 +406,8 @@ class ApplicationService:
             "broker_email": application.broker_email,
             "insured_signature_email": application.insured_signature_email,
             "status": application_status,
-            "custom_amount": application.custom_amount
+            "custom_amount": application.custom_amount,
+            "payment_url": payment_url
         }
 
         if with_id:
