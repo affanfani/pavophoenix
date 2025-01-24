@@ -12,7 +12,7 @@ class FirstLinkPaymentService:
         
     def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
 
-        url = os.environ.get("FIRSTLINK_API_BASE_URL") + "/ExternalServices/WS/" + endpoint
+        url = os.environ.get("PROVIDERS_FIRSTLINK_API_BASE_URL") + "/ExternalServices/WS/" + endpoint
         
         if method == "POST":
             response = requests.post(url, json=body_data, headers=headers)
