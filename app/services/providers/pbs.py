@@ -260,69 +260,6 @@ class PBSService(ProviderContract):
         return {
             "ESignURL": esignurl_result
         }
-        
-        
-        # Decode the inner XML entities
-        inner_xml = html.unescape(import_quote_result)
-
-        # Parse the inner XML
-        inner_root = ET.fromstring(inner_xml)
-        
-        # Extract desired fields
-        quote_information = inner_root.find('.//QuoteInformation')
-        quote_details = {
-            'QuoteNumber': quote_information.find('QuoteNumber').text,
-            'TotalPaymentAmount': quote_information.find('TotalPaymentAmount').text,
-            'TotalPremium': quote_information.find('TotalPremium').text,
-            'DownPayment': quote_information.find('DownPayment').text,
-            'AmountFinanced': quote_information.find('AmountFinanced').text,
-            'FinanceCharge': quote_information.find('FinanceCharge').text,
-            'DocStampTax': quote_information.find('DocStampTax').text,
-            'NonRefundableFee': quote_information.find('NonRefundableFee').text,
-            'NumberOfInstallments': quote_information.find('NumberOfInstallments').text,
-            'InstallmentAmount': quote_information.find('InstallmentAmount').text,
-            'APR': quote_information.find('APR').text,
-            'AgentReferralFeeAmount': quote_information.find('AgentReferralFeeAmount').text,
-            'QuotingForReferralFeeAmount': quote_information.find('QuotingForReferralFeeAmount').text,
-        }
-
-        quote_terms = {
-            'due_at_signing': quote_information.find('DownPayment').text,
-            'amount_financed': quote_information.find('AmountFinanced').text,
-            'number_of_payments': quote_information.find('NumberOfInstallments').text,
-            'payment_amount': quote_information.find('InstallmentAmount').text,
-            'effective_apr': quote_information.find('APR').text,
-            'finance_charge': quote_information.find('FinanceCharge').text,
-        }
-
-        quote_data = {
-            'provider_uid': self.provider.provider_uid,
-            'accepted': True,
-            'quote_number': quote_information.find('QuoteNumber').text,
-            'quote_id': quote_information.find('QuoteNumber').text,
-            'quote_terms': quote_terms,
-            'external_identifiers': {
-                'QuoteNumber': quote_information.find('QuoteNumber').text,
-            }
-        }
-
-        print(f"PBS - Quote Data: {quote_data}")
-
-        # Extract the PFA field
-        pfa_element = inner_root.find('.//PFA')
-        pfa_base64 = pfa_element.text if pfa_element is not None else None
-
-        # Decode the Base64 PFA content to binary
-        if pfa_base64:
-            pfa_binary = base64.b64decode(pfa_base64)
-        else:
-            slack_message = f"PBS - PFA content is missing."
-            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            raise ValueError("PFA content is missing.")
-        
-        quote_data['pfa_binary'] = pfa_binary
-
-        return quote_data
     
     async def generate_body_data(self, method: str = 'QuoteInfo'):
         if method == 'QuoteInfo':
