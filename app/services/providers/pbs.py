@@ -1,3 +1,4 @@
+import ast
 from datetime import datetime
 import os
 import asyncio
@@ -20,6 +21,7 @@ from lxml import etree
 from lxml.etree import QName
 
 from app.models.address import Address
+from app.models.application.application import Application
 from app.models.carrier import Carrier
 from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
@@ -91,7 +93,7 @@ class PBSService(ProviderContract):
                     
     async def refresh_quote(self, quote_id: str = None) -> FAQuoteDTO:
         if not quote_id:
-            raise InternalException("No Quote UID found")
+            raise InternalException("No Quote ID found")
         
         self.quote_id = int(quote_id)
         
@@ -119,7 +121,50 @@ class PBSService(ProviderContract):
         except Exception as e:
             slack_message = f"Refresh Quote for quoteID: {quote_id} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+    
+    async def get_payment_url(self, finance_application: FinanceApplicationDTO, quote_id: str = None) -> str:
+        print("Getting Payment URL PBS")
+        self.finance_application = finance_application
 
+        print(f"Quote ID: {quote_id}")
+        
+        if not quote_id:
+            raise InternalException("No Quote ID found")
+        
+        self.quote_id = int(quote_id)
+        
+        headers = {
+            "Content-Type": "text/plain",
+        }
+        
+        print("Getting Payment URL - Generate Body Data")
+        body_data = await self.generate_esubmit_body_data(quote_id)
+
+        url = "https://www.pbsnetaccess.com/ExternalServices/WS/Common/AccountServices.svc/Rest/PBSAPI"
+        
+        try:
+            print("Getting Payment URL - Sending Request to ", self.url)
+            async with aiohttp.ClientSession() as session:
+                async with session.post(url, data=body_data, headers=headers) as response:
+                    print("Getting Payment URL - Response")
+                    print("Response Status: ", response.status)
+                    if response.status == 200:
+                        response_text = await response.text()
+                        print(f"SUCCESS: Response Text: {response_text}")
+                        esubmit_data = await self.process_esubmit_response(response_text, session)
+                        
+                        print(f"ESubmit Data: {esubmit_data}")
+                        print(f"ESign URL: {esubmit_data['ESignURL']}")
+                        return esubmit_data["ESignURL"]
+                    else:
+                        response_text = await response.text()
+                        print("Response: ", response)
+                        slack_message = f"Get Payment URL for quoteID: {quote_id} failed with status code {response.status}: {response_text}"
+                        self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                        return None
+        except Exception as e:
+            slack_message = f"Get Payment URL for quoteID: {quote_id} failed with exception: {e}"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
     
     async def process_quote_response(self, response, session):
         # Decode HTML entities
@@ -196,11 +241,66 @@ class PBSService(ProviderContract):
 
         return quote_data
     
+    async def process_esubmit_response(self, response, session):
+        
+        # Decode HTML entities
+        decoded_response = html.unescape(response)
+
+        # Extract the actual XML content using a regular expression
+        xml_content_match = re.search(r'<ESignUrl>(.*)</ESignUrl>', decoded_response, re.DOTALL)
+        if xml_content_match:
+            esignurl_result = xml_content_match.group(1)
+        else:
+            slack_message = f"PBS - Could not find the ESignUrl content in the response."
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            raise ValueError("Could not find the ESignUrl content in the response.")
+        
+        print(f"Process ESign URL: {esignurl_result}")
+        
+        return {
+            "ESignURL": esignurl_result
+        }
+    
     async def generate_body_data(self, method: str = 'QuoteInfo'):
         if method == 'QuoteInfo':
             quote = await self.generate_quote_data()
         
             xml_body_data = self.create_request_xml(quote)
+        
+        return xml_body_data
+    
+    async def generate_esubmit_body_data(self, quote_id: str):
+        quote = self.db.query(Quote).filter(Quote.quote_id == quote_id).first()
+        application_id = quote.application_id
+
+        application = self.db.query(Application).filter(Application.id == application_id).first()
+        
+        authentication_data = await self.get_auth_header()
+
+        external_identifiers = ast.literal_eval(quote.external_identifiers)
+
+        xml_body_data = f'''
+            <Request>
+                <Authentication>
+                    <UserName>{authentication_data.UserName}</UserName>
+                    <Password>{authentication_data.Password}</Password>
+                    <PortfolioCode>{authentication_data.PortfolioCode}</PortfolioCode>
+                    <UserType>{authentication_data.UserType}</UserType>
+                </Authentication>
+                <Action>ESubmit</Action>
+                <Data>
+                    <ESubmit>
+                        <QuoteNumber>{external_identifiers.get("QuoteNumber")}</QuoteNumber>
+                        <AgentEmail>{application.broker_email}</AgentEmail>
+                        <InsuredEmail>{application.insured_signature_email}</InsuredEmail>
+                        <AdditionalEmail></AdditionalEmail>
+                        <ReturnEsignURL>true</ReturnEsignURL>
+                    </ESubmit>
+                </Data>
+            </Request>
+        '''
+
+        print(f"ESubmit XML Body Data: {xml_body_data}")
         
         return xml_body_data
 
@@ -342,7 +442,7 @@ class PBSService(ProviderContract):
             else:
                 policy_data['Policy_Number'] = "tba"
 
-            if policy.intermediary and policy.intermediary.uid != 0:
+            if policy.intermediary and not policy.intermediary.uid == "0":
                 # check if we find the intermediary in table provider_intermediary
                 provider_intermediary = self.db.query(ProviderIntermediary).filter(
                     ProviderIntermediary.intermediary_uid == policy.intermediary.uid,

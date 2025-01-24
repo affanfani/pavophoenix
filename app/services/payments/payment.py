@@ -332,7 +332,8 @@ class PaymentService:
                     # if there are late fees, set them to paid
                     payment_fees = self.db.query(ApplicationPaymentFees).filter(
                         ApplicationPaymentFees.application_id == self.application["id"],
-                        ApplicationPaymentFees.paid == 0
+                        ApplicationPaymentFees.paid == 0,
+                        ApplicationPaymentFees.deleted_at.is_(None)
                     ).options(
                         joinedload(ApplicationPaymentFees.fee)
                     ).all()
@@ -455,7 +456,8 @@ class PaymentService:
                 self.db.query(ApplicationPayment)
                 .filter(
                     ApplicationPayment.application_id == self.application["id"],
-                    ApplicationPayment.payment_type == "down_payment"
+                    ApplicationPayment.payment_type == "down_payment",
+                    ApplicationPayment.deleted_at.is_(None)
                 )
                 .with_entities(text("SUM(payment_amount)"))
                 .scalar()
@@ -496,6 +498,7 @@ class PaymentService:
             self.db.query(ApplicationPayment)
             .filter(
                 ApplicationPayment.application_id == self.application["id"],
+                ApplicationPayment.deleted_at.is_(None)
                     )
             .order_by(ApplicationPayment.created_at.desc())
             
@@ -833,7 +836,8 @@ class PaymentService:
             self.db.query(ApplicationPaymentFees)
             .filter(
                 ApplicationPaymentFees.application_id == application_id,
-                ApplicationPaymentFees.paid == paid
+                ApplicationPaymentFees.paid == paid,
+                ApplicationPaymentFees.deleted_at.is_(None)
             )
             .options(
                 joinedload(ApplicationPaymentFees.fee)
