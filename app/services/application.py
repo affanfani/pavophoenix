@@ -369,6 +369,7 @@ class ApplicationService:
         for quote in quotes:
             print("Quote Status: ", quote.status)
             print("Quote Endorsement: ", quote.endorsement_uid)
+            print("Quote URL: ", quote.quote_url)
             if quote.status == "accepted" and quote.endorsement_uid is None:
                 accepted_quote = quote
             quote_uid = quote.quote_uid
