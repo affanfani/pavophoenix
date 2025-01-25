@@ -21,7 +21,6 @@ async def generate_presigned_url(object_name, expiration=604800):
 
         # The response contains the presigned URL
         return response
-
 def check_file_exists(bucket_name, object_name):
     try:
         s3.head_object(Bucket=bucket_name, Key=object_name)
