@@ -45,7 +45,7 @@ async def rpa_application_status_verify(
     }
     logger.info(f"Record from the finance Pro: {data}")
 
-    return await rpa_quote_status_verify.rpa_application_status_verify(application_data.quote_number , application_data.account_status)
+    return await rpa_quote_status_verify.rpa_application_status_verify(application_data.quote_number , application_data.account_status, application_data.status_effective_date)
 
 @router.post("/application/payment/fee")
 async def rpa_application_payment_fee(
