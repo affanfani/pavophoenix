@@ -5,6 +5,7 @@ from app.models.application.quote import Quote
 from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
 from app.models.application.application_payment_fees import ApplicationPaymentFees
+from app.models.provider.provider import Provider
 from app.schemas.rpa.application_payment import PaymentRequestDTO
 from app.utils.slack import Slack
 from app.utils import logging
@@ -276,7 +277,8 @@ class RPAJOBS():
         try:
             # Query to fetch non-None external_identifiers
             account_records = (
-                self.db.query(Quote.external_identifiers, Quote.provider_uid)
+                self.db.query(Quote.external_identifiers, Provider.short_name)
+                .join(Provider, Quote.provider_uid == Provider.provider_uid)  
                 .filter(Quote.external_identifiers.isnot(None))
                 .all()
             )
@@ -303,7 +305,7 @@ class RPAJOBS():
                 account_number = parsed_external_id.get("AccountNumber")
                 account_record = {
                     "accountNumber": account_number,
-                    "providerUid": record.provider_uid,
+                    "providerUid": record.short_name,
                 }
                 if account_number:
                     extracted_account_numbers.append(account_record)
