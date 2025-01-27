@@ -11,6 +11,7 @@ FEE_TYPE_MAP = {
     2: "broker_fee", 
     3: "tax_stamp_fee",
     4: "late_fee",
+    5: "cancel_fee"
 }
 
 class FeeType(Base):

@@ -3,6 +3,7 @@ from app.models.application.fee import Fee
 from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
 from app.models.application.application_payment import ApplicationPayment
+from app.models.application.application_payment_fees import ApplicationPaymentFees
 from app.models.application.application_fee import ApplicationFee
 from app.models.application.endorsement_policy import EndorsementPolicy
 from app.models.application.policy import Policy
