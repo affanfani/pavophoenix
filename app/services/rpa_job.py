@@ -276,7 +276,7 @@ class RPAJOBS():
         try:
             # Query to fetch non-None external_identifiers
             account_records = (
-                self.db.query(Quote.external_identifiers)
+                self.db.query(Quote.external_identifiers, Quote.provider_uid)
                 .filter(Quote.external_identifiers.isnot(None))
                 .all()
             )
@@ -301,8 +301,12 @@ class RPAJOBS():
 
                 # Safely extract "AccountNumber"
                 account_number = parsed_external_id.get("AccountNumber")
+                account_record = {
+                    "accountNumber": account_number,
+                    "providerUid": record.provider_uid,
+                }
                 if account_number:
-                    extracted_account_numbers.append(account_number)
+                    extracted_account_numbers.append(account_record)
 
             return extracted_account_numbers
 
