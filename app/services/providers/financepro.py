@@ -65,8 +65,6 @@ class FinanceProService(ProviderContract):
 
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
         print(f"Create quote for {self.provider.short_name} - In FP Service")
-        print("Application ID:", finance_application.application_id)
-
         accepted_quote = self.db.query(Quote).filter(
             Quote.application_id == finance_application.application_id,
             Quote.status == "accepted",
@@ -79,8 +77,6 @@ class FinanceProService(ProviderContract):
         external_identifiers = json.loads(external_identifiers)
         
         account_number = external_identifiers.get("AccountNumber")
-        print(f"Account Number: {account_number}")
-        
         self.endorsement_uid = endorsement_uid
 
         if self.provider.short_name == "capital":
@@ -259,7 +255,6 @@ class FinanceProService(ProviderContract):
     async def generate_endorsement_body_data(self):
 
         account_policies = self.api.fetch_account_details()
-        print(f"policies for {self.provider.short_name}: {account_policies}")
         
         # Fetch Endorsement Data
         endorsement = (

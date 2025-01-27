@@ -27,9 +27,6 @@ class FinanceProAPI:
         # Add optional headers if log_import is enabled
         if self.log_import:
             headers["VND.financepro.logimport"] = "true"
-
-        print("Headers:", headers)
-        
         return headers
     
     def fetch_account_details(self):

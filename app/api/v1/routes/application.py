@@ -76,7 +76,6 @@ async def post_application(
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["post:endorsement", "*:api"]))
 ):
-    print("Creating endorsement")
     endorsement_service = EndorsementService(db, endorsement)
     
     return await endorsement_service.create(application_uid)
