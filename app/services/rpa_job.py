@@ -1,3 +1,5 @@
+import json
+import ast
 from sqlalchemy.orm import Session
 from app.models.application.quote import Quote
 from app.models.application.application import Application
@@ -269,6 +271,45 @@ class RPAJOBS():
             self.db.rollback()
             return {"message": False, "details": "An error occurred during processing.", "logs": logs}
 
+    # Get all account numbers
+    async def get_all_account_numbers(self):
+        try:
+            # Query to fetch non-None external_identifiers
+            account_records = (
+                self.db.query(Quote.external_identifiers)
+                .filter(Quote.external_identifiers.isnot(None))
+                .all()
+            )
+
+            extracted_account_numbers = []
+            for record in account_records:
+                external_id = record.external_identifiers
+
+                # Ensure external_id is a string before parsing
+                if isinstance(external_id, str):
+                    try:
+                        # Safely evaluate the string to a Python dict
+                        parsed_external_id = ast.literal_eval(external_id)
+                    except (SyntaxError, ValueError) as parse_err:
+                        logger.error(f"Failed to parse external_identifiers: {external_id} - Error: {parse_err}")
+                        continue  # Skip this record or handle as needed
+                elif isinstance(external_id, dict):
+                    parsed_external_id = external_id
+                else:
+                    logger.error(f"Unexpected type for external_identifiers: {type(external_id)} - Value: {external_id}")
+                    continue  # Skip this record or handle as needed
+
+                # Safely extract "AccountNumber"
+                account_number = parsed_external_id.get("AccountNumber")
+                if account_number:
+                    extracted_account_numbers.append(account_number)
+
+            return extracted_account_numbers
+
+        except Exception as e:
+            logger.error(f"Error in get_all_account_numbers: {e}", exc_info=True)
+            return {"message": False, "details": "An error occurred while fetching account numbers."}
+    
     # setting  application voided 
 
     async def set_application_voided(self):
