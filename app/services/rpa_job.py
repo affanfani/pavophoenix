@@ -1,0 +1,370 @@
+from sqlalchemy.orm import Session
+from app.models.application.quote import Quote
+from app.models.application.application import Application
+from app.models.application.application_status import ApplicationStatus
+from app.models.application.application_payment_fees import ApplicationPaymentFees
+from app.schemas.rpa.application_payment import PaymentRequestDTO
+from app.utils.slack import Slack
+from app.utils import logging
+from datetime import datetime
+from sqlalchemy import and_, func
+import os
+
+logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
+
+class RPAJOBS():
+    def __init__(self, db: Session):
+        self.db = db
+
+    async def rpa_quote_status_verify(self, quote_number: str, account_number: str):
+        logs = []
+        logger.info(f"Starting quote status verification for QuoteNumber: {quote_number}")
+        
+        # Query to find the record by QuoteNumber
+        results = (
+            self.db.query(Quote.quote_uid, Quote.external_identifiers)
+            .filter(Quote.external_identifiers.like(f"%{quote_number}%"))
+            .first()
+        )
+
+        if not results:
+            warning_message = f"QuoteNumber {quote_number} not found."
+            logger.warning(warning_message)
+            logs.append(warning_message)
+            return {"message": False, "details": "QuoteNumber not found.", "logs": logs}
+
+        quote_uid, external_identifiers = results
+        debug_message = f"Record in DB Quote UID: {quote_uid}, External Identifiers: {external_identifiers}"
+        logger.debug(debug_message)
+        logs.append(debug_message)
+
+        # Parse the external_identifiers string into a dictionary
+        external_data = eval(external_identifiers)
+
+        if "AccountNumber" not in external_data or external_data["AccountNumber"] != account_number:
+            # Update AccountNumber if it's missing or mismatched
+            external_data["AccountNumber"] = account_number
+            updated_external_identifiers = str(external_data)
+            info_message = f"Updating AccountNumber to: {account_number}"
+            logger.info(info_message)
+            logs.append(info_message)
+
+            # Perform the update in the database
+            self.db.query(Quote).filter(Quote.quote_uid == quote_uid).update(
+                {"external_identifiers": updated_external_identifiers}
+            )
+            self.db.commit()
+            
+            success_message = f"Successfully updated AccountNumber for Quote UID: {quote_uid}"
+            logger.info(success_message)
+            logs.append(success_message)
+            return {"message": True, "details": "AccountNumber updated.", "logs": logs}
+
+        no_update_message = f"No updates needed for Quote UID: {quote_uid}"
+        logger.info(no_update_message)
+        logs.append(no_update_message)
+        return {"message": True, "details": "Record found, no update needed.", "logs": logs}
+
+
+    async def rpa_application_status_verify(self, quote_number, account_status):
+        logs = []
+        logger.info(f"Starting application status verification for QuoteNumber: {quote_number}")
+
+        # Map statuses from account to application
+        Status_mapped = {
+            "New": "activated",
+            "Current": "activated",
+            "Overdue": "latePayment",
+            "Intent To Cancel": "intentToCancel",
+        }
+
+        # Fetch application_id using quote_number
+        application_record = (
+            self.db.query(Quote.application_id)
+            .filter(Quote.external_identifiers.like(f"%{quote_number}%"))
+            .first()
+        )
+
+        if not application_record:
+            error_message = f"No application found for QuoteNumber: {quote_number}"
+            logger.error(error_message)
+            logs.append(error_message)
+            return {"message": False, "details": "Application not found.", "logs": logs}
+
+        application_id = application_record.application_id
+        info_message = f"Retrieved Application ID: {application_id}"
+        logger.info(info_message)
+        logs.append(info_message)
+
+        # Get the latest application status
+        latest_application_status = (
+            self.db.query(ApplicationStatus)
+            .filter(ApplicationStatus.application_id == application_id)
+            .order_by(ApplicationStatus.created_at.desc())
+            .first()
+        )
+
+        if not latest_application_status:
+            error_message = f"No application status found for Application ID: {application_id}"
+            logger.error(error_message)
+            logs.append(error_message)
+            return {"message": False, "details": "Application status not found.", "logs": logs}
+
+        debug_message = f"Application Status in DB: {latest_application_status.status}"
+        logger.debug(debug_message)
+        logs.append(debug_message)
+
+        # Map and validate the provided account status
+        mapped_status = Status_mapped.get(account_status)
+        if not mapped_status:
+            warning_message = (
+                f"Unmapped account status '{account_status}' for QuoteNumber '{quote_number}', Application ID '{application_id}'."
+            )
+            logger.warning(warning_message)
+            logs.append(warning_message)
+
+            # Notify via Slack for unmapped statuses
+            slack_util = Slack()
+            slack_message = (
+                f"Unmapped account status: '{account_status}' "
+                f"for quote_number: '{quote_number}' and application_id: '{application_id}'."
+            )
+            slack_util.send_message(slack_message, "#rpa-job-alert")
+
+            error_message = f"ERROR: Unmapped account status: {account_status}"
+            logs.append(error_message)
+            logger.error(error_message)
+            return {"message": False, "details": "Unmapped account status.", "logs": logs}
+
+        # Compare the mapped status with the latest application status
+        if latest_application_status.status == mapped_status:
+            success_message = (
+                f"Account status matches the latest application status for Application ID: {application_id}"
+            )
+            logger.info(success_message)
+            logs.append(success_message)
+            return {"message": True, "details": "Status matches.", "logs": logs}
+
+        # Log and update if there is a mismatch
+        mismatch_message = (
+            f"Mismatch detected. Updating Application ID: {application_id} with status: '{mapped_status}'"
+        )
+        logger.info(mismatch_message)
+        logs.append(mismatch_message)
+
+        # Insert a new application status in the database
+        try:
+            new_application_status = ApplicationStatus(
+                application_id=application_id,
+                status=mapped_status,
+            )
+            self.db.add(new_application_status)
+            self.db.commit()
+
+            update_message = (
+                f"Updated database with new application status '{mapped_status}' for Application ID: {application_id}"
+            )
+            logger.info(update_message)
+            logs.append(update_message)
+            return {"message": True, "details": "Status updated.", "logs": logs}
+
+        except Exception as e:
+            error_message = f"An error occurred while updating status: {e}"
+            logger.error(error_message)
+            logs.append(error_message)
+            self.db.rollback()
+            return {"message": False, "details": "Failed to update status.", "logs": logs}
+
+
+    async def rpa_application_payment_fee(self, quote_number: str, fee_data: PaymentRequestDTO):
+        logs = []
+        logger.info(f"Starting payment fee for QuoteNumber: {quote_number}")
+
+        try:
+            # Fetch the application_id associated with the quote number
+            application_record = (
+                self.db.query(Quote.application_id)
+                .filter(Quote.external_identifiers.like(f"%{quote_number}%"))
+                .first()
+            )
+
+            if not application_record:
+                error_message = f"No application found for QuoteNumber: {quote_number}"
+                logger.error(error_message)
+                logs.append(error_message)
+                return {"message": False, "details": "Application not found.", "logs": logs}
+
+            application_id = application_record.application_id
+            info_message = f"Retrieved Application ID: {application_id}"
+            logger.info(info_message)
+            logs.append(info_message)
+
+            # Extract values from fee_data
+            next_due_date = fee_data["Next Due Date"]
+            late_fee_amount = float(fee_data["Late fees"])
+            cancel_fee_amount = float(fee_data["Cancel Fees"])
+
+            # Process each fee type
+            for fee_type, fee_amount in [("late", late_fee_amount), ("cancel", cancel_fee_amount)]:
+                if fee_amount > 0:
+                    # Check if there’s an existing unpaid fee of the same type
+                    existing_fee = self.db.query(ApplicationPaymentFees).filter(
+                        and_(
+                            ApplicationPaymentFees.application_id == application_id,
+                            ApplicationPaymentFees.fee_type == fee_type,
+                            ApplicationPaymentFees.paid == False,
+                        )
+                    ).first()
+
+                    if not existing_fee:
+                        # Insert a new fee record
+                        new_fee = ApplicationPaymentFees(
+                            application_id=application_id,
+                            fee_type=fee_type,
+                            amount=fee_amount,
+                            next_due_date=next_due_date,
+                            paid=False,
+                        )
+                        self.db.add(new_fee)
+                        insert_message = f"Inserted new '{fee_type}' fee record with amount: {fee_amount}"
+                        logger.info(insert_message)
+                        logs.append(insert_message)
+                    else:
+                        no_new_record_message = f"'{fee_type}' fee already exists, no new record added."
+                        logger.info(no_new_record_message)
+                        logs.append(no_new_record_message)
+
+                elif fee_amount == 0:
+                    # Mark existing fee as paid if it exists
+                    existing_fee = self.db.query(ApplicationPaymentFees).filter(
+                        and_(
+                            ApplicationPaymentFees.application_id == application_id,
+                            ApplicationPaymentFees.fee_type == fee_type,
+                            ApplicationPaymentFees.paid == False,
+                        )
+                    ).first()
+
+                    if existing_fee:
+                        existing_fee.paid = True
+                        existing_fee.updated_at = datetime.utcnow()
+                        paid_message = f"Updated '{fee_type}' fee status to paid."
+                        logger.info(paid_message)
+                        logs.append(paid_message)
+                    else:
+                        no_existing_record_message = f"No existing unpaid '{fee_type}' fee record found to mark as paid."
+                        logger.warning(no_existing_record_message)
+                        logs.append(no_existing_record_message)
+
+            # Commit all changes
+            self.db.commit()
+            success_message = "Changes committed to the database."
+            logger.info(success_message)
+            logs.append(success_message)
+            return {"message": True, "details": "Payment fees processed successfully.", "logs": logs}
+
+        except Exception as e:
+            error_message = f"An error occurred: {e}"
+            logger.error(error_message)
+            logs.append(error_message)
+            self.db.rollback()
+            return {"message": False, "details": "An error occurred during processing.", "logs": logs}
+
+    # setting  application voided 
+
+    async def set_application_voided(self):
+        logs = []
+        logger.info("Checking for applications to void after 25 days of creation")
+        
+        try:
+            # Latest version subquery
+            latest_version_subquery = (
+                self.db.query(
+                    Application.application_uid,
+                    func.max(Application.version_id).label("max_version_id"),
+                )
+                .group_by(Application.application_uid)
+                .subquery()
+            )
+
+            # Latest application status subquery
+            latest_status_subquery = (
+                self.db.query(
+                    ApplicationStatus.id.label("status_id"),
+                    ApplicationStatus.application_id,
+                    ApplicationStatus.status,
+                    ApplicationStatus.created_at.label("status_created"),
+                    func.row_number().over(
+                        partition_by=ApplicationStatus.application_id,
+                        order_by=ApplicationStatus.created_at.desc()
+                    ).label("row_num"),
+                )
+                .subquery()
+            )
+
+            # Main query: Find applications that are older than 25 days and still in "created" status
+            query = (
+                self.db.query(Application.id, Application.application_uid)
+                .join(
+                    latest_version_subquery,
+                    and_(
+                        Application.application_uid == latest_version_subquery.c.application_uid,
+                        Application.version_id == latest_version_subquery.c.max_version_id,
+                    )
+                )
+                .join(
+                    latest_status_subquery,
+                    and_(
+                        Application.id == latest_status_subquery.c.application_id,
+                        latest_status_subquery.c.row_num == 1,
+                    )
+                )
+                .filter(
+                    Application.created_at <= func.now() - func.interval(25, "DAY"),
+                    latest_status_subquery.c.status == "created",
+                )
+            )
+
+            # Fetch applications to be voided
+            applications_to_void = query.all()
+            
+            if not applications_to_void:
+                no_apps_message = "No applications to void at this time."
+                logger.info(no_apps_message)
+                logs.append(no_apps_message)
+                return {"message": True, "details": no_apps_message, "logs": logs}
+
+            found_message = f"Found {len(applications_to_void)} applications to void."
+            logger.info(found_message)
+            logs.append(found_message)
+
+            # Create a new ApplicationStatus record for each application
+            for application in applications_to_void:
+                application_id = application.id
+
+                new_application_status = ApplicationStatus(
+                    application_id=application_id,
+                    status="voided",
+                )
+                try:
+                    self.db.add(new_application_status)
+                    insert_message = f"Application ID {application_id} has been voided successfully."
+                    logger.info(insert_message)
+                    logs.append(insert_message)
+                except Exception as e:
+                    error_message = f"Failed to void Application ID {application_id}: {str(e)}"
+                    logger.error(error_message)
+                    logs.append(error_message)
+
+            # Commit all changes
+            self.db.commit()
+            success_message = f"Successfully voided {len(applications_to_void)} applications."
+            logger.info(success_message)
+            logs.append(success_message)
+            return {"message": True, "details": success_message, "logs": logs}
+
+        except Exception as e:
+            error_message = f"Error occurred while voiding applications: {str(e)}"
+            logger.error(error_message)
+            logs.append(error_message)
+            self.db.rollback()
+            return {"message": False, "details": "An error occurred during processing.", "logs": logs}

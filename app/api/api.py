@@ -10,7 +10,9 @@ from .v1.routes import (
     payment,
     provider,
     quote,
-    intermediary,ledger
+    intermediary,ledger,
+    rpa_job,
+    rpa_job_api
 )
 
 from .v1.routes.oauth import token
@@ -31,6 +33,8 @@ router_v1_secured.include_router(provider.router, prefix="/providers", tags=["pr
 router_v1_secured.include_router(quote.router, prefix="/quotes", tags=["quote"])
 router_v1_secured.include_router(intermediary.router, prefix="/intermediary", tags=["intermediary"])
 router_v1_secured.include_router(ledger.router, prefix="/ledger", tags=["ledger"])
+router_v1_secured.include_router(rpa_job.router, prefix="/rpa", tags=["rpa"])
+router_v1_secured.include_router(rpa_job_api.router, prefix="/rpa/job", tags=[""])
 
 # Below routes are publicly accessible witout OAuth Bearer Token authentication
 # =============================================================================

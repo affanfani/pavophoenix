@@ -2,6 +2,7 @@ import base64
 from fastapi import HTTPException
 import requests
 import os
+from app.utils.exceptions import GeneralException
 
 class EPayAPI:
     
@@ -38,5 +39,8 @@ class EPayAPI:
             response = requests.delete(url, headers=self.headers)
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
+
+        if response.status_code not in [200, 201]:
+            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
 
         return response

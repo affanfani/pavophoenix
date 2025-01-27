@@ -12,6 +12,7 @@ from lxml import etree
 from lxml.etree import QName
 from decimal import Decimal
 
+from app.models.application.application import Application
 from app.models.provider.provider_agency import ProviderAgency
 from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
@@ -124,6 +125,11 @@ class FinanceProService(ProviderContract):
             slack_message = f"Refresh Quote for quoteID: {quote_id} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
 
+    async def get_payment_url(self, finance_application: FinanceApplicationDTO, quote_id: str = None) -> str:
+        print(f"Get Payment URL Finance Pro for {self.provider.short_name}")
+        self.finance_application = finance_application
+        application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
+        return f"https://portal.pavoinsure.com/insured/dashboard/{application.application_uid}"
     
     async def process_quote_response(self, response, session):
         # Convert the string to bytes
@@ -311,6 +317,13 @@ class FinanceProService(ProviderContract):
                 insurance_company = {
                     'Name': policy.carrier.name,
                 }
+
+                if policy.carrier.address:
+                    insurance_company['Address1'] = policy.carrier.address.address1
+                    insurance_company['City'] = policy.carrier.address.city
+                    insurance_company['State'] = policy.carrier.address.state
+                    insurance_company['Zip'] = policy.carrier.address.zip
+                    insurance_company['Country'] = "US"
             else:
                 insurance_company = {
                     'SearchCode': carrier.reference,
@@ -323,7 +336,7 @@ class FinanceProService(ProviderContract):
                 'PolicyNumber': policy.policy_number,
                 'CoverageType': coverage_name,
                 'GrossPremium': policy.premium,
-                'MinEarnedPremium': policy.minimum_earned_percent,
+                'MinEarnedPercent': policy.minimum_earned_percent,
                 'PolicyFee': policy.fees.policy_fee.amount,
                 'PolicyTerm': policy.policy_term,
                 'TaxStampFee': policy.fees.tax_stamp_fee.amount,
@@ -340,7 +353,8 @@ class FinanceProService(ProviderContract):
                 new_effective_date = policy.effective_date
                 new_expiration_date = policy.expiration_date
                     
-            if policy.intermediary:
+            print(f"Intermediary UID for {self.provider.short_name}: {policy.intermediary.uid} (Type: {type(policy.intermediary.uid)})")
+            if policy.intermediary and not policy.intermediary.uid == "0":
                 # check if we find the intermediary in table provider_intermediary
                 provider_intermediary = self.db.query(ProviderIntermediary).filter(
                     ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
@@ -372,9 +386,11 @@ class FinanceProService(ProviderContract):
             else:
                 policy_data['CancelTerms'] = policy.days_to_cancel
 
+            print(f"Policy Data for {self.provider.short_name}: {policy_data}")
+
             policies.append(PolicyDTO(**policy_data))
         
-        if provider_agency and provider_agency.finance_broker_fee_approval:
+        if provider_agency and provider_agency.finance_broker_fee_approval and new_policy_total_premium > 0:
             if provider_agency.provider.short_name == 'agile':
                 coverage_name = 'Financed Broker Fee'
                 insurance_company = {
@@ -392,7 +408,7 @@ class FinanceProService(ProviderContract):
             policy_data = {
                 'CoverageType': coverage_name,
                 'GrossPremium': new_policy_total_premium,
-                'MinEarnedPremium': 0,
+                'MinEarnedPercent': 0,
                 'InceptionDate': new_effective_date,
                 'ExpirationDate': new_expiration_date,
                 'PolicyFee': 0,

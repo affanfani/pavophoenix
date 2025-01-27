@@ -25,6 +25,7 @@ from app.models.application import (
     fee_type,
     fee,
     application_fee,
+    application_payment_fees,
     policy,
     policy_fee,
     policy_intermediary,

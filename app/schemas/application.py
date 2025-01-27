@@ -72,6 +72,7 @@ class ApplicationResponseDTO(ApplicationRequestDTO, BaseDTO):
     status: Optional[str] = None
     custom_amount: Optional[bool] = False
     broker_email: Optional[str] = None
+    payment_url: Optional[str] = None
 
 class EndorsementResponseDTO(EndorsementRequestDTO, BaseDTO):
     uid: str
@@ -106,3 +107,4 @@ def check_email(
 class RenewQuoteRequest(BaseDTO):
     provider_short_name: str
     partner_uid: str
+

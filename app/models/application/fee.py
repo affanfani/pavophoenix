@@ -23,3 +23,4 @@ class Fee(Base):
     policy_fees = relationship("PolicyFee", back_populates="fee")
     application_fees = relationship("ApplicationFee", back_populates="fee")
     endorsement_policy_fees = relationship("EndorsementPolicyFee", back_populates="fee")
+    application_payment_fees = relationship("ApplicationPaymentFees", back_populates="fee")

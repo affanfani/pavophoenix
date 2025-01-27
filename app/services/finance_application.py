@@ -210,6 +210,7 @@ class FinanceApplicationService:
         
         return FinanceApplicationDTO(
             application_id=self.application_id,
+            broker_email=application_data.broker_email,
             agency=agency,
             insured=insured,
             policies=policies
