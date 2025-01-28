@@ -15,5 +15,5 @@ class RpaJobQuote(BaseDTO):
 
 # schema for the RPA-job api
 class RpaAccountDetails(BaseDTO):
-    provider_uid: str
+    provider_name: str
     quote_data: RpaJobQuote

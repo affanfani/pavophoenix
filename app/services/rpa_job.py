@@ -306,7 +306,7 @@ class RPAJOBS():
                 account_number = parsed_external_id.get("AccountNumber")
                 account_record = {
                     "accountNumber": account_number,
-                    "providerUid": record.short_name,
+                    "providerShortName": record.short_name,
                 }
                 if account_number:
                     extracted_account_numbers.append(account_record)
