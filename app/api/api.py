@@ -12,7 +12,7 @@ from .v1.routes import (
     quote,
     intermediary,ledger,
     rpa_job,
-    line_of_business
+    line_of_business,
     rpa_job_api
 )
 
