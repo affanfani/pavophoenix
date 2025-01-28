@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
+from app.models.provider.provider import Provider
 from app.schemas.rpa.rpa_jobs import RpaAccountDetails
 
 from app.services.rpa_job_api import RpaJobApi
@@ -20,7 +21,8 @@ async def rpa_account_job(
     _=Depends(require_scopes(["get:account_details", "*:api"]))
 ):
     logger.info(f"Received body data: {body_data}")
-    account_details = RpaJobApi(db, body_data.provider_name)
+    provider = db.query(Provider).filter(Provider.provider_uid == body_data.provider_uid).first()
+    
+    account_details = RpaJobApi(db, provider.short_name)
 
-
-    return await account_details.rpa_account_job(body_data.quote_data.quote_number, body_data.quote_data.account_number)
+    return await account_details.rpa_account_job(body_data.quote_data.account_number)
