@@ -15,8 +15,8 @@ class LineOfBusinessService:
 
         return [
             LobDTO(
-                uid=lob.line_of_business_uid,
-                name=lob.name,
+                lob_uid=lob.line_of_business_uid,
+                lob_name=lob.name,
                 minimum_earned_percent=lob.minimum_earned_percent
             )
             for lob in lobs
