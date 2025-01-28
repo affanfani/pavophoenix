@@ -484,14 +484,7 @@ class PaymentService:
                 "body": email_body
             }
 
-        stmt = (
-        select(UnsubscribeToken.is_used)
-        .where(UnsubscribeToken.email == broker_email)
-        .order_by(UnsubscribeToken.created_at.desc())
-        .limit(1)
-    )
-        payment_mails_flag = bool(self.db.execute(stmt).scalar()) 
-        await self.send_payment_details(sender_details, payment_mails_flag, payment.unsubscribe_link)
+        await self.send_payment_details(sender_details, payment.mails_flag, payment.unsubscribe_link)
 
         
         return True
@@ -899,7 +892,7 @@ class PaymentService:
         import json
         email_queue = EmailQueue()
 
-        if not flag:
+        if flag:
             print("Sending mail... ")
             agent = self.db.query(Agency.name).join(Application, Agency.agency_uid == Application.agency_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
             insured = self.db.query(Insured.name).join(Application, Insured.insured_uid == Application.insured_uid).filter(Application.id == payment_details["body"]["application_id"]).first()

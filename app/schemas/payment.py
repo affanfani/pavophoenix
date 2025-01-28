@@ -32,6 +32,8 @@ class PaymentRequestDTO(BaseDTO):
     first_cc: Optional[bool] = None
     first_cc_recurring: Optional[bool] = None
     transaction_id : Optional[str] = None
+    unsubscribe_link: str
+    mails_flag: bool
     
 # RESPONSE SCHEMAS
 # ===================================================================================================
