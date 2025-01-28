@@ -56,6 +56,7 @@ class RpaJobApi:
             logger.error(f"Error fetching account details: {e}")
             return None
     
+    """
     async def rpa_account_number(self, quote_number, account_number):
         logs = []
         logger.info(f"Starting checking Account Number verification for QuoteNumber: {quote_number}")
@@ -104,10 +105,11 @@ class RpaJobApi:
         logger.info(no_update_message)
         logs.append(no_update_message)
         return {"message": True, "details": "Record found, no update needed.", "logs": logs}
-
-    async def rpa_account_status(self, quote_number, account_number):
+    """
+    
+    async def rpa_account_status(self, account_number):
         logs = []
-        logger.info(f"Starting application status verification for QuoteNumber: {quote_number}")
+        logger.info(f"Starting application status verification for AccountNumber: {account_number}")
 
         # Map statuses from account to application
         Status_mapped = {
@@ -121,12 +123,12 @@ class RpaJobApi:
         # Fetch the application_id associated with the quote number
         application_record = (
                 self.db.query(Quote.application_id)
-                .filter(Quote.external_identifiers.like(f"%{quote_number}%"))
+                .filter(Quote.external_identifiers.like(f"%{account_number}%"))
                 .first()
             )
 
         if not application_record:
-            error_message = f"No application found for QuoteNumber: {quote_number}"
+            error_message = f"No application found for AccountNumber: {account_number}"
             logger.error(error_message)
             logs.append(error_message)
             return {"message": False, "details": "Application not found.", "logs": logs}
@@ -171,7 +173,7 @@ class RpaJobApi:
 
         if not mapped_status:
             warning_message = (
-            f"Unmapped account status '{account_status}' for QuoteNumber '{quote_number}', Application ID '{application_id}'."
+            f"Unmapped account status '{account_status}' for AccountNumber '{account_number}', Application ID '{application_id}'."
         )
             logger.warning(warning_message)
             logs.append(warning_message)
@@ -179,7 +181,7 @@ class RpaJobApi:
             # Notify via Slack for unmapped statuses
             slack_message = (
                 f"Unmapped account status: '{account_status}' "
-                f"for quote_number: '{quote_number}' and application_id: '{application_id}'."
+                f"for Account Number: '{account_number}' and application_id: '{application_id}'."
             )
             self.slack_util.send_message(slack_message, "#rpa-job-alert")
 
@@ -229,20 +231,20 @@ class RpaJobApi:
             return {"message": False, "details": "Failed to update status.", "logs": logs}
         
     
-    async def rpa_account_payment_details(self, quote_number, account_number):
+    async def rpa_account_payment_details(self, account_number):
         logs = []
-        logger.info(f"Starting Application Payment Fee for QuoteNumber: {quote_number}")
+        logger.info(f"Starting Application Payment Fee for AccountNumber: {account_number}")
 
         try:
             # Fetch the application_id associated with the quote number
             application_record = (
                 self.db.query(Quote.application_id)
-                .filter(Quote.external_identifiers.like(f"%{quote_number}%"))
+                .filter(Quote.external_identifiers.like(f"%{account_number}%"))
                 .first()
             )
 
             if not application_record:
-                error_message = f"No application found for QuoteNumber: {quote_number}"
+                error_message = f"No application found for AccountNumber: {account_number}"
                 logger.error(error_message)
                 logs.append(error_message)
                 return {"message": False, "details": "Application not found.", "logs": logs}
@@ -344,19 +346,18 @@ class RpaJobApi:
             return {"message": False, "details": "An error occurred during processing.", "logs": logs}
         
 
-    async def rpa_account_job(self, quote_number, account_number):
+    async def rpa_account_job(self, account_number):
         logs = []
         logger.info(f"Starting rpa job for Provider {self.provider_short_name}.")
 
         try:
-            account_number_response = await self.rpa_account_number(quote_number, account_number)
+            #account_number_response = await self.rpa_account_number(quote_number, account_number)
+            #time.sleep(3)
+            application_status_response = await self.rpa_account_status(account_number)
             time.sleep(3)
-            application_status_response = await self.rpa_account_status(quote_number, account_number)
-            time.sleep(3)
-            application_payment_fee_response = await self.rpa_account_payment_details(quote_number, account_number)
+            application_payment_fee_response = await self.rpa_account_payment_details(account_number)
 
             return {
-                "account_number": account_number_response,
                 "application_status": application_status_response,
                 "application_payment_fee": application_payment_fee_response
             }

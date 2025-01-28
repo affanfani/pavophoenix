@@ -11,8 +11,6 @@ import os
 
 logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 
-
-
 router = APIRouter()
 
 @router.patch("/quote")
@@ -72,3 +70,13 @@ async def set_application_voided(
 
     rpa_application_status_voided = RPAJOBS(db)
     return await rpa_application_status_voided.set_application_voided()
+
+@router.get("/accounts")
+async def get_accounts(
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:accounts", "*:api"]))
+):
+    logger.info("Getting all accounts.")
+
+    rpa_get_accounts = RPAJOBS(db)
+    return await rpa_get_accounts.get_all_account_numbers()
