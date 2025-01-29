@@ -34,6 +34,10 @@ class OneIncService:
         if response.status_code != 200:
             raise GeneralException(status_code=response.status_code, detail=response.json()["message"])    
 
+        print("One Inc API Request")
+        print(response.status_code)
+        print(response.json())
+        
         return response
         
     async def make_payment(self, payment_values):
