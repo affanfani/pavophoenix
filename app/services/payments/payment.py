@@ -472,17 +472,19 @@ class PaymentService:
                 application_service = ApplicationService(self.db)
                 await application_service.update_status(self.application["id"], "pendingApproval")
 
-            # Email Details.
-            broker_email = self.application['brokerEmail']
-            email_subject = f"Payment Received for Application Id : {self.application['id']}"
-            email_body = {**payment_values, **payment_data}
-            
+        # Email Details.
+        broker_email = self.application['brokerEmail']
+        email_subject = f"Payment Received for Application Id : {self.application['id']}"
+        email_body = {**payment_values, **payment_data}
+        
 
-            sender_details = {
-                "to": broker_email,
-                "subject": email_subject,
-                "body": email_body
-            }
+        sender_details = {
+            "to": broker_email,
+            "subject": email_subject,
+            "body": email_body
+        }
+
+        print("Sender Details: ", sender_details)
 
         await self.send_payment_details(sender_details, payment.mails_flag, payment.unsubscribe_link)
 
@@ -889,6 +891,10 @@ class PaymentService:
         }
     
     async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
+        print("Send Payment Details: ", payment_details)
+        print("Flag: ", flag)
+        print("Unsubscribe Link: ", unsubscribe_link)
+        
         import json
         email_queue = EmailQueue()
 
