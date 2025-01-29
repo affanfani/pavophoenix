@@ -116,6 +116,7 @@ class RpaJobApi:
         # Map statuses from account to application
         Status_mapped = {
             "New": "activated",
+            "Open": "activated",
             "Current": "activated",
             "Overdue": "latePayment",
             "Intent To Cancel": "intentToCancel",
