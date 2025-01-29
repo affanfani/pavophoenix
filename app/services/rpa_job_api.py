@@ -120,7 +120,8 @@ class RpaJobApi:
             "Current": "activated",
             "Overdue": "latePayment",
             "Intent To Cancel": "intentToCancel",
-            "FlatCancel": "canceled"
+            "FlatCancel": "canceled",
+            "Cancel": "canceled",
         }
         
         # Fetch the application_id associated with the quote number
