@@ -8,8 +8,12 @@ from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, date
 from dateutil.relativedelta import relativedelta
 
+from app.models.application.application import Application
 from app.models.application.application_payment import ApplicationPayment
 from app.models.agency import Agency
+from app.models.insured import Insured
+from app.models.unsubscribe_tokens import UnsubscribeToken
+from app.models.application.quote import Quote
 
 from app.models.application.application_payment_fees import ApplicationPaymentFees
 from app.schemas.payment import PaymentRequestDTO
@@ -23,7 +27,9 @@ from app.services.quote import QuoteService
 from app.utils.exceptions import GeneralException
 from app.utils.constants import Constants
 from app.utils.slack import Slack
-
+from app.utils.email import EmailQueue
+from app.templates.payment_notification import email_body
+from sqlalchemy import select, exists
 class PaymentService:
     
     slack_util = Slack()
@@ -465,6 +471,21 @@ class PaymentService:
             if total_down_payment == self.application["quotes"][0]["quoteTerms"]["dueAtSigning"] and self.application["status"] == "quoteAccepted":
                 application_service = ApplicationService(self.db)
                 await application_service.update_status(self.application["id"], "pendingApproval")
+
+            # Email Details.
+            broker_email = self.application['brokerEmail']
+            email_subject = f"Payment Received for Application Id : {self.application['id']}"
+            email_body = {**payment_values, **payment_data}
+            
+
+            sender_details = {
+                "to": broker_email,
+                "subject": email_subject,
+                "body": email_body
+            }
+
+        await self.send_payment_details(sender_details, payment.mails_flag, payment.unsubscribe_link)
+
         
         return True
     
@@ -866,3 +887,58 @@ class PaymentService:
             "transaction_id": transaction_id,
             "token": token
         }
+    
+    async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
+        import json
+        email_queue = EmailQueue()
+
+        if flag:
+            print("Sending mail... ")
+            agent = self.db.query(Agency.name).join(Application, Agency.agency_uid == Application.agency_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
+            insured = self.db.query(Insured.name).join(Application, Insured.insured_uid == Application.insured_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
+            external_identifiers = self.db.query(Quote.external_identifiers).join(Application, Quote.application_id == Application.id).filter(Application.id == payment_details["body"]["application_id"]).first()
+            json_string = external_identifiers[0]
+            json_string = json_string.replace("'", '"')
+            quote_data = json.loads(json_string)
+
+            # setting dynamic values for quote
+            quote_field = ""
+            quote_value = ""
+            if "AccountNumber" in quote_data:
+                quote_field = "Account Number"
+                quote_value = quote_data["AccountNumber"]
+            else:
+                quote_field = "Quote Number"
+                quote_value = quote_data["QuoteNumber"]
+
+
+
+
+            # Mail content
+            send_to = payment_details["to"]
+            subject = payment_details["subject"]
+            content = email_body.format(
+                agent_name=agent[0],
+                insurd_name=insured[0],
+                agent_email=payment_details["to"],
+                quote_field = quote_field,
+                quote_value = quote_value,
+                payment_amount=payment_details['body']["payment_amount"],
+                payment_method=payment_details['body']["payment_method"],
+                payment_type=payment_details['body']["payment_type"],
+                fees=payment_details['body']["fees"],
+                quote_uid=payment_details['body']["quote_uid"],
+                unsubscribe_url=unsubscribe_link
+            )
+            print({
+                "sender": send_to,
+                "agent": agent,
+                "agent_name": agent[0],
+                "insured": insured,
+                "insured_name": insured[0],
+            })
+
+            email_queue.send_message(recipient="hafiz@pavoinsure.com", subject=subject, body=content)
+            
+        else:
+            return None
