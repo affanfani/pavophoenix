@@ -920,7 +920,7 @@ class PaymentService:
 
             # Mail content
             send_to = payment_details["to"]
-            subject = email_subject = f"Payment Received for {insured[0]}"
+            subject = f"Payment Received for {insured[0]}"
             content = email_body.format(
                 agent_name=agent[0],
                 insurd_name=insured[0],
