@@ -944,7 +944,7 @@ class PaymentService:
                 "insured_name": insured[0],
             })
 
-            email_queue.send_message(recipient="hafiz@pavoinsure.com", subject=subject, body=content)
+            email_queue.send_message(recipient=send_to, subject=subject, body=content)
             
         else:
             return None
