@@ -474,13 +474,11 @@ class PaymentService:
 
         # Email Details.
         broker_email = self.application['brokerEmail']
-        email_subject = f"Payment Received for Application Id : {self.application['id']}"
         email_body = {**payment_values, **payment_data}
         
 
         sender_details = {
             "to": broker_email,
-            "subject": email_subject,
             "body": email_body
         }
 
@@ -922,7 +920,7 @@ class PaymentService:
 
             # Mail content
             send_to = payment_details["to"]
-            subject = payment_details["subject"]
+            subject = email_subject = f"Payment Received for {insured[0]}"
             content = email_body.format(
                 agent_name=agent[0],
                 insurd_name=insured[0],
