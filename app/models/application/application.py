@@ -37,6 +37,7 @@ class Application(Base):
     application_fees = relationship("ApplicationFee", back_populates="application")
     application_statuses = relationship("ApplicationStatus", back_populates="application")
     application_payments = relationship("ApplicationPayment", back_populates="application")
+    application_files = relationship("ApplicationFile", back_populates="application")
     policies = relationship("Policy", back_populates="application")
     quotes = relationship("Quote", back_populates="application")
     endorsements = relationship("Endorsement", back_populates="application")
