@@ -129,7 +129,7 @@ class FinanceProService(ProviderContract):
         print(f"Get Payment URL Finance Pro for {self.provider.short_name}")
         self.finance_application = finance_application
         application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
-        return f"https://portal.pavoinsure.com/insured/dashboard/{application.application_uid}"
+        return f"{os.environ.get("PORTAL_URL")}insured/dashboard/{application.application_uid}"
     
     async def process_quote_response(self, response, session):
         # Convert the string to bytes
