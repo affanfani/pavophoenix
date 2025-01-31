@@ -113,8 +113,8 @@ class EPayService:
             else:
                 try:
                     email_content = f"New {payment_values["payment_type"]} Payment of {payment_values['total_amount']} has been made for {for_payment}"
-                    email_queue = EmailQueue()
-                    email_queue.send_message("accounting@agile-pf.com", "New Payment through PAVO Insure portal", email_content)
+                    #email_queue = EmailQueue()
+                    #email_queue.send_message("accounting@agile-pf.com", "New Payment through PAVO Insure portal", email_content)
                 except Exception as e:
                     print(f"Email Error: {e}")
         
