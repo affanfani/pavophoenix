@@ -96,18 +96,27 @@ class EPayService:
             print(response.json())
             raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
         
+        env = os.environ.get("ENV")
+        if env is None:
+            print("Warning: ENV variable not set. Assuming default value LOCAL.")
+            env = "local"
+        
         if self.application["quotes"][0]["providerShortName"] == "agile":
             # send email to accounting@agile-pf.com
             if payment_values["payment_type"] == "down":
                 for_payment = f"Quote {payment_values["account_number"]}"
             else:
                 for_payment = f"Account {payment_values["account_number"]}"
-            try:
-                email_content = f"New {payment_values["payment_type"]} Payment of {payment_values['total_amount']} has been made for {for_payment}"
-                email_queue = EmailQueue()
-                email_queue.send_message("accounting@agile-pf.com", "New Payment through PAVO Insure portal", email_content)
-            except Exception as e:
-                print(f"Email Error: {e}")
+            
+            if env.lower() in ["local", "dev"]:
+                print(f"Email sent to Aglie with: New {payment_values["payment_type"]} Payment of {payment_values['total_amount']} has been made for {for_payment}")
+            else:
+                try:
+                    email_content = f"New {payment_values["payment_type"]} Payment of {payment_values['total_amount']} has been made for {for_payment}"
+                    email_queue = EmailQueue()
+                    email_queue.send_message("accounting@agile-pf.com", "New Payment through PAVO Insure portal", email_content)
+                except Exception as e:
+                    print(f"Email Error: {e}")
         
         return transaction_id
     
