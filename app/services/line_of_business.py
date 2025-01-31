@@ -21,5 +21,3 @@ class LineOfBusinessService:
             )
             for lob in lobs
         ]
-
-
