@@ -119,7 +119,7 @@ class RpaJobApi:
             "Open": "activated",
             "Current": "activated",
             "Overdue": "latePayment",
-            "Intent To Cancel": "intentToCancel",
+            "IntentCancel": "intentToCancel",
             "FlatCancel": "canceled",
             "Cancel": "canceled",
         }
@@ -216,8 +216,8 @@ class RpaJobApi:
                 application_id=application_id,
                 status=mapped_status
             )
-            #self.db.add(new_application_status)
-            #self.db.commit()
+            self.db.add(new_application_status)
+            self.db.commit()
 
             update_message = (
             f"Updated database with new application status '{mapped_status}' for Application ID: {application_id}"
@@ -231,7 +231,7 @@ class RpaJobApi:
             error_message = f"An error occurred while updating status: {e}"
             logger.error(error_message)
             logs.append(error_message)
-            #self.db.rollback()
+            self.db.rollback()
             return {"message": False, "details": "Failed to update status.", "logs": logs}
         
     
@@ -290,8 +290,8 @@ class RpaJobApi:
                             fee_type_id=fee_type_id,
                             amount=fee_amount,
                         )
-                        #self.db.add(new_fee)
-                        #self.db.flush()
+                        self.db.add(new_fee)
+                        self.db.flush()
 
                         # Insert new ApplicationPaymentFee record
                         new_application_payment_fee = ApplicationPaymentFees(
@@ -300,8 +300,8 @@ class RpaJobApi:
                             next_due_date=next_due_date,
                             paid=False,
                         )
-                        #self.db.add(new_application_payment_fee)
-                        #self.db.commit()
+                        self.db.add(new_application_payment_fee)
+                        self.db.commit()
                         logger.info(f"Inserted new '{fee_type}' fee record with amount: {fee_amount}")
                         logs.append(f"Inserted new '{fee_type}' fee record with amount: {fee_amount}")
                     else:
@@ -336,7 +336,7 @@ class RpaJobApi:
                         logs.append(no_existing_record_message)
 
             # Commit all changes
-            #self.db.commit()
+            self.db.commit()
             success_message = "Changes committed to the database."
             logger.info(success_message)
             logs.append(success_message)
@@ -346,7 +346,7 @@ class RpaJobApi:
             error_message = f"An error occurred: {e}"
             logger.error(error_message)
             logs.append(error_message)
-            #self.db.rollback()
+            self.db.rollback()
             return {"message": False, "details": "An error occurred during processing.", "logs": logs}
         
 
