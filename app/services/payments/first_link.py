@@ -1,12 +1,18 @@
 import os
 import requests
+
+from sqlalchemy.orm import Session
 from fastapi import HTTPException
+from app.models.provider.provider import Provider
+from app.services.providers.firstlink import FirstLinkService
+from app.utils.constants import Constants
 from app.utils.exceptions import GeneralException
 
 
 class FirstLinkPaymentService:
     
-    def __init__(self, application=None, payment=None):
+    def __init__(self, db: Session, application=None, payment=None):
+        self.db = db
         self.application = application
         self.payment = payment
         
@@ -129,3 +135,12 @@ class FirstLinkPaymentService:
                 "Data": data
             }
         }
+
+    async def process_quote(self, quote_id, dp_amount=0, collected_amount=0):
+        
+        provider = self.db.query(Provider).filter(Provider.provider_uid == Constants.PROVIDER_FIRSTLINK).first()
+        
+        provider_service = FirstLinkService(self.db, provider)
+        provider_service.process_quote(quote_id, dp_amount, collected_amount)
+        
+        return True

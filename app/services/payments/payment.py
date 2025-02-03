@@ -28,11 +28,12 @@ class PaymentService:
     
     slack_util = Slack()
     
-    def __init__(self, db: Session, application=None, accepted_quote=None, payment_service=None):
+    def __init__(self, db: Session, application=None, accepted_quote=None, payment_service=None, provider_uid=None):
         self.db = db
         self.application = application
         self.accepted_quote = accepted_quote
         self.payment_service = payment_service
+        self.provider_uid = None
     
     @classmethod
     async def create(cls, db, application_uid):
@@ -69,7 +70,7 @@ class PaymentService:
             payment_service_instance = cls(db, application, accepted_quote)
             payment_service = payment_service_instance.initialize_payment_service(application, accepted_quote.provider_uid)
 
-        return cls(db, application, accepted_quote, payment_service)
+        return cls(db, application, accepted_quote, payment_service, accepted_quote.provider_uid)
 
     def initialize_payment_service(self, application, provider_uid):
         
@@ -240,6 +241,10 @@ class PaymentService:
                         payment_data["fees"] = fee
                         self.add_new_payment(payment_data)
 
+                        if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
+                            # process quote
+                            await self.payment_service.process_quote(quote_info["quoteNumber"], amount_used)
+
                     if break_loop:
                         break
 
@@ -308,6 +313,10 @@ class PaymentService:
                         payment_data["payment_amount"] = amount_used
                         payment_data["fees"] = fee
                         self.add_new_payment(payment_data)
+
+                        if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
+                            # process quote
+                            await self.payment_service.process_quote(quote_info["quoteNumber"], amount_used)
 
                     if break_loop:
                         break
