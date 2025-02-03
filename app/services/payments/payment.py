@@ -33,7 +33,7 @@ class PaymentService:
         self.application = application
         self.accepted_quote = accepted_quote
         self.payment_service = payment_service
-        self.provider_uid = None
+        self.provider_uid = provider_uid
     
     @classmethod
     async def create(cls, db, application_uid):
