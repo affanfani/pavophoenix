@@ -27,9 +27,6 @@ class FirstLinkPaymentService:
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
-        if ('IsSuccessful' in response.json() and not response.json()["IsSuccessful"]) or response.json()["Errors"]:
-            raise GeneralException(status_code=500, detail=response.json()["Errors"])    
-
         return response
         
     async def make_payment(self, payment_values):
@@ -57,7 +54,17 @@ class FirstLinkPaymentService:
         body_data = self.get_pbsapi_body_data(data, "CreateBankPayment")
         
         response = self.make_api_request("POST", "Common/AccountServices.svc/REST/PBSAPI", body_data, headers=headers)
-        return response.json()["Data"]["ReferenceNumber"]
+        
+        if ('IsSuccessful' in response.json() and not response.json()["IsSuccessful"]) or response.json()["Errors"]:
+            return {
+                "success": False,
+                "message": response.json()["Errors"]
+            }
+
+        return {
+            "success": True,
+            "transaction_id": response.json()["Data"]["ReferenceNumber"]
+        }
     
     async def setup_autopay(self, payment_values):
         

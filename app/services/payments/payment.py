@@ -237,6 +237,8 @@ class PaymentService:
                             token_res = None
                         else:
                             payment_response = await self.push_payment(payment_values)
+                            if not payment_response.get("success", False):
+                                return payment_response
                             transaction_id = payment_response["transaction_id"]
                             token_res = payment_response["token"]
                         
@@ -266,6 +268,8 @@ class PaymentService:
                         token_res = None
                     else:
                         payment_response = await self.push_payment(payment_values)
+                        if not payment_response.get("success", False):
+                            return payment_response
                         transaction_id = payment_response["transaction_id"]
                         token_res = payment_response["token"]
                         
@@ -306,6 +310,8 @@ class PaymentService:
                             token_res = None
                         else:
                             payment_response = await self.push_payment(payment_values)
+                            if not payment_response.get("success", False):
+                                return payment_response
                             transaction_id = payment_response["transaction_id"]
                             token_res = payment_response["token"]
                         
@@ -328,6 +334,8 @@ class PaymentService:
                     token_res = None
                 else:
                     payment_response = await self.push_payment(payment_values)
+                    if not payment_response.get("success", False):
+                        return payment_response
                     transaction_id = payment_response["transaction_id"]
                     token_res = payment_response["token"]
                 payment_data["token_id"] = token_res
@@ -389,6 +397,8 @@ class PaymentService:
                             token_res = None
                         else:
                             payment_response = await self.push_payment(payment_values)
+                            if not payment_response.get("success", False):
+                                return payment_response
                             transaction_id = payment_response["transaction_id"]
                             token_res = payment_response["token"]
                         
@@ -412,6 +422,8 @@ class PaymentService:
                     token_res = None
                 else:
                     payment_response = await self.push_payment(payment_values)
+                    if not payment_response.get("success", False):
+                        return payment_response
                     transaction_id = payment_response["transaction_id"]
                     token_res = payment_response["token"]
 
@@ -486,9 +498,11 @@ class PaymentService:
         print("Sender Details: ", sender_details)
 
         await self.send_payment_details(sender_details, payment.mails_flag, payment.unsubscribe_link)
-
-        
-        return True
+  
+        return {
+            "success": True,
+            "message": "Payment Processed Successfully"
+        }
     
     def calculate_months_payment_due(self, first_payment_due):
         today = datetime.today().date()
@@ -882,12 +896,19 @@ class PaymentService:
         body_data["token"] = token
         body_data["payment"] = self.payment
         
-        transaction_id = await self.payment_service.make_payment(body_data)
-
-        return {
-            "transaction_id": transaction_id,
-            "token": token
-        }
+        response = await self.payment_service.make_payment(body_data)
+        if response.get("success", False):
+            return {
+                "success": True,
+                "transaction_id": transaction_id,
+                "token": token,
+                "message": "Payment Processed Successfully."
+            }
+        else:
+            return {
+                "success": False,
+                "message": response.get("message", "")
+            }
     
     async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
         print("Send Payment Details: ", payment_details)
