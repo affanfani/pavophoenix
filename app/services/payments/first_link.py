@@ -142,6 +142,6 @@ class FirstLinkPaymentService:
         provider = self.db.query(Provider).filter(Provider.provider_uid == Constants.PROVIDER_FIRSTLINK).first()
         
         provider_service = FirstLinkService(self.db, provider)
-        provider_service.process_quote(quote_id, dp_amount, collected_amount)
+        await provider_service.process_quote(quote_id, dp_amount, collected_amount)
         
         return True
