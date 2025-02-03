@@ -241,6 +241,8 @@ class PaymentService:
                         payment_data["fees"] = fee
                         self.add_new_payment(payment_data)
 
+                        print("Make Total Payment - Provider UID: ", self.provider_uid)
+                        print("Make Total Payment - Constants.PROVIDER_FIRSTLINK: ", Constants.PROVIDER_FIRSTLINK)
                         if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
                             # process quote
                             await self.payment_service.process_quote(quote_info["quoteNumber"], amount_used)
@@ -314,6 +316,8 @@ class PaymentService:
                         payment_data["fees"] = fee
                         self.add_new_payment(payment_data)
 
+                        print("Make DP Payment - Provider UID: ", self.provider_uid)
+                        print("Make DP Payment - Constants.PROVIDER_FIRSTLINK: ", Constants.PROVIDER_FIRSTLINK)
                         if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
                             # process quote
                             await self.payment_service.process_quote(quote_info["quoteNumber"], amount_used)

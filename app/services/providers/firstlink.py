@@ -118,6 +118,7 @@ class FirstLinkService(ProviderContract):
     
     async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0, collected_amount: decimal.Decimal = 0):
 
+        print(f"ProviderService - Processing quote for FirstLink: {quote_id} ({dp_amount})")
         if not quote_id:
             raise InternalException("No Quote UID found")
         
@@ -129,9 +130,14 @@ class FirstLinkService(ProviderContract):
         
         process_quote_body_data = await self.process_quote_request_body(dp_amount, collected_amount)
 
+        print(f"ProviderService - Process Quote Body Data: {process_quote_body_data}")
+
         try:
             async with aiohttp.ClientSession() as session:
+                print(f"ProviderService - Process Quote URL: {self.url}")
+                print(f"ProviderService - Process Quote Headers: {headers}")
                 async with session.post(self.url, json=process_quote_body_data, headers=headers) as response:
+                    print(f"ProviderService - Process Quote Response: {response.status}")
                     if response.status == 200:
                         response_text = await response.text()
                         return json.loads(response_text)

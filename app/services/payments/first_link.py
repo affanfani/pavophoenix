@@ -138,6 +138,7 @@ class FirstLinkPaymentService:
 
     async def process_quote(self, quote_id, dp_amount=0, collected_amount=0):
         
+        print(f"PaymentService - Processing quote for FirstLink: {quote_id} ({dp_amount})")
         provider = self.db.query(Provider).filter(Provider.provider_uid == Constants.PROVIDER_FIRSTLINK).first()
         
         provider_service = FirstLinkService(self.db, provider)
