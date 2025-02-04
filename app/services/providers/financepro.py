@@ -127,6 +127,8 @@ class FinanceProService(ProviderContract):
 
     async def get_payment_url(self, finance_application: FinanceApplicationDTO, quote_id: str = None) -> str:
         print(f"Get Payment URL Finance Pro for {self.provider.short_name}")
+        return None
+        
         self.finance_application = finance_application
         application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
         return f"https://portal.pavoinsure.com/insured/dashboard/{application.application_uid}"
