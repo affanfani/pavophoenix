@@ -7,6 +7,7 @@ from typing import Optional, Literal
 
 from .fee import PolicyFeesDTO
 from .intermediary import IntermediaryDTO
+from .carrier import CarriersDTO
 
 class PolicyDTO(BaseDTO):
     uid: Optional[str] = None

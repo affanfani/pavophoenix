@@ -1,4 +1,6 @@
 from app.db.database import session_scope
+import datetime
+import pytz
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -10,6 +12,7 @@ from app.models.application.fee_type import FEE_TYPE_MAP
 from app.models.application.fee import Fee
 from app.models.application.policy_intermediary import PolicyIntermediary
 from app.models.intermediary import Intermediary
+from app.models.carrier import Carrier
 from app.schemas.fee import PolicyFeesDTO, Fee as FeeDTO
 from app.schemas.policy import PolicyDTO, PolicyEndorsementDTO
 
