@@ -39,9 +39,12 @@ class OneIncService:
         
     async def make_payment(self, payment_values):
 
+        transaction_id = None
+        is_success = False
+        message = ""
+
         headers = self.get_headers()
         
-        transaction_id = None
         body_data = {
             "Save": False,
             "Amount": payment_values["total_amount"],
@@ -60,20 +63,22 @@ class OneIncService:
         response = self.make_api_request("POST", endpoint, body_data, headers=headers)
         if response.status_code == 200:
             transaction_id = response.json()["transactionId"]
+            is_success = True
         else:
-            print(f"Transaction Error")
-            return {
-                "success": False,
-                "message": response.json()["message"]
-            }
+            message = response.json()["message"]
  
         return {
-            "success": True,
-            "transaction_id": transaction_id 
+            "success": is_success,
+            "transaction_id": transaction_id,
+            "message": message
         }
     
     async def setup_autopay(self, payment_values):
         
+        schedule_id = None
+        is_success = False
+        message = ""
+
         headers = self.get_headers()
         
         body_data = {
@@ -86,11 +91,24 @@ class OneIncService:
             }
         }
         response = self.make_api_request("POST", "/autoPay", body_data, headers=headers)
-        schedule_id = response.json()["scheduleId"]
-
-        return schedule_id
+        if response.status_code == 200:
+            schedule_id = response.json()["scheduleId"]
+            is_success = True
+        else:
+            message = response.json()["message"]
+ 
+        return {
+            "success": is_success,
+            "schedule_id": schedule_id,
+            "message": message
+        }
 
     def create_token(self, payment, payment_values = None):
+        
+        token = None
+        is_success = False
+        message = ""
+
         body_data = {
             "ClientReferenceData": {}
         }
@@ -119,9 +137,17 @@ class OneIncService:
         endpoint = endpoint + "/Save"
         response = self.make_api_request("POST", endpoint, body_data, headers)
         
-        token = response.json()["token"]
-        
-        return token
+        if response.status_code == 200:
+            is_success = True
+            token = response.json()["token"]
+        else:
+            message = response.json()["message"]
+            
+        return {
+            "success": is_success,
+            "token": token,
+            "message": message
+        }
     
     def validate_token(self, token):
         return True

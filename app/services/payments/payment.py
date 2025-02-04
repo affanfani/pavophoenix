@@ -406,7 +406,10 @@ class PaymentService:
             payment_values["payment_type"] = "installment"
             payment_values["account_number"] = calculated_data["application_account_number"]
             
-            schedule_id = self.payment_service.setup_autopay(payment_values)
+            autopay_response = self.payment_service.setup_autopay(payment_values)
+            if not autopay_response["success"]:
+                return autopay_response
+            schedule_id = autopay_response["schedule_id"]
         
         payment_type = self.payment.payment_type.replace("_", " ").title()
 
@@ -821,8 +824,13 @@ class PaymentService:
     async def push_payment(self, body_data):
         print("Pushing Payment: ", body_data)
 
-        transaction_id = 0
-        token = self.payment_service.create_token(self.payment, body_data)
+        token_response = self.payment_service.create_token(self.payment, body_data)
+        if not token_response["success"]:
+            return {
+                "success": False,
+                "message": token_response["message"]
+            }
+        token = token_response["token"]
         self.payment_service.validate_token(token)
 
         body_data["token"] = token
@@ -831,12 +839,12 @@ class PaymentService:
         if response.get("success", False):
             return {
                 "success": True,
-                "transaction_id": transaction_id,
+                "transaction_id": response["transaction_id"],
                 "token": token,
                 "message": "Payment Processed Successfully."
             }
         else:
             return {
                 "success": False,
-                "message": response.get("message", "")
+                "message": response["message"]
             }
