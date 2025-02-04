@@ -216,6 +216,8 @@ class PaymentService:
                         paid_amount -= float(amount_used)
                         
                         payment_response = await self.push_payment(payment_values)
+                        if not payment_response.get("success", False):
+                            return payment_response                   
                         
                         payment_data["token_id"] = payment_response["token"]
                         payment_data["payment_type"] = "down_payment"
@@ -238,6 +240,8 @@ class PaymentService:
                     payment_values["total_amount"] = float(paid_amount) + fee
                     payment_values["payerFee"] = fee
                     payment_response = await self.push_payment(payment_values)
+                    if not payment_response.get("success", False):
+                        return payment_response
                         
                     payment_data["token_id"] = payment_response["token"]
                     payment_data["payment_type"] = "monthly_payment"
@@ -272,6 +276,8 @@ class PaymentService:
                         paid_amount -= float(amount_used)
                         
                         payment_response = await self.push_payment(payment_values)
+                        if not payment_response.get("success", False):
+                            return payment_response 
                         
                         payment_data["token_id"] = payment_response["token"]
                         payment_data["payment_type"] = "down_payment"
@@ -288,6 +294,8 @@ class PaymentService:
                 payment_values["account_number"] = calculated_data["application_account_number"]
 
                 payment_response = await self.push_payment(payment_values)
+                if not payment_response.get("success", False):
+                    return payment_response
 
                 payment_data["token_id"] = payment_response["token"]
                 payment_data["payment_type"] = "monthly_payment"
@@ -344,6 +352,8 @@ class PaymentService:
                             paid_amount -= float(quote_info["downPaymentOpen"])
                         
                         payment_response = await self.push_payment(payment_values)
+                        if not payment_response.get("success", False):
+                            return payment_response
                         
                         payment_data["token_id"] = payment_response["token"]
                         payment_data["payment_type"] = "down_payment"
@@ -361,6 +371,8 @@ class PaymentService:
                 payment_values["payer_fee"] = fee
                 payment_values["total_amount"] = float(monthly_payment_paid) + fee
                 payment_response = await self.push_payment(payment_values)
+                if not payment_response.get("success", False):
+                    return payment_response
 
                 payment_data["token_id"] = payment_response["token"]
                 payment_data["payment_type"] = "monthly_payment"
@@ -419,7 +431,10 @@ class PaymentService:
                 application_service = ApplicationService(self.db)
                 await application_service.update_status(self.application["id"], "pendingApproval")
         
-        return True
+        return {
+            "success": True,
+            "message": "Payment Processed Successfully"
+        }
     
     def calculate_months_payment_due(self, first_payment_due):
         today = datetime.today().date()
@@ -812,9 +827,16 @@ class PaymentService:
 
         body_data["token"] = token
         
-        transaction_id = await self.payment_service.make_payment(body_data)
-
-        return {
-            "transaction_id": transaction_id,
-            "token": token
-        }
+        response = await self.payment_service.make_payment(body_data)
+        if response.get("success", False):
+            return {
+                "success": True,
+                "transaction_id": transaction_id,
+                "token": token,
+                "message": "Payment Processed Successfully."
+            }
+        else:
+            return {
+                "success": False,
+                "message": response.get("message", "")
+            }

@@ -31,9 +31,10 @@ class OneIncService:
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
-        if response.status_code != 200:
-            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])    
-
+        print("One Inc API Request")
+        print(response.status_code)
+        print(response.json())
+        
         return response
         
     async def make_payment(self, payment_values):
@@ -57,9 +58,19 @@ class OneIncService:
             endpoint = "Eft/Debit"
             
         response = self.make_api_request("POST", endpoint, body_data, headers=headers)
-        transaction_id = response.json()["transactionId"]
-            
-        return transaction_id
+        if response.status_code == 200:
+            transaction_id = response.json()["transactionId"]
+        else:
+            print(f"Transaction Error")
+            return {
+                "success": False,
+                "message": response.json()["message"]
+            }
+ 
+        return {
+            "success": True,
+            "transaction_id": transaction_id 
+        }
     
     async def setup_autopay(self, payment_values):
         

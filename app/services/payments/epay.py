@@ -57,10 +57,6 @@ class EPayService:
 
         print("Response: ", response)
         print("Status Code: ", response.status_code)
-        
-        if response.status_code not in [200, 201]:
-            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
-
         return response
     
     async def make_payment(self, payment_values):
@@ -93,8 +89,10 @@ class EPayService:
             transaction_id = response.headers["Location"].split("/")[-1]
         else:
             print(f"Transaction Error")
-            print(response.json())
-            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
+            return {
+                "success": False,
+                "message": response.json()["message"]
+            }
         
         env = os.environ.get("ENV")
         if env is None:
@@ -118,7 +116,10 @@ class EPayService:
                 except Exception as e:
                     print(f"Email Error: {e}")
         
-        return transaction_id
+        return {
+            "success": True,
+            "transaction_id": transaction_id 
+        }
     
     async def push_invoice_receipt(self, data):
         headers = self.get_headers(self.application["quotes"][0]["providerShortName"])
