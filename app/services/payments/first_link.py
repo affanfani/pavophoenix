@@ -55,11 +55,12 @@ class FirstLinkPaymentService:
             "ProcessingFee": payment_values["payerFee"],
             "BankAccountNumber": payment_values["payment"].bank_account.account_number,
             "RoutingNumber": payment_values["payment"].bank_account.routing_number,
-            "BankAccountType": payment_values["payment"].bank_account.account_type,
+            "BankAccountType": "Checking",
             "CustomerIPAddress": "Unable to Obtain",
             "CustomerAuthorizationAuditTrail": "This is the audit trail.",
             "WebsiteSource": "www.youragency.com"
         }
+
         body_data = self.get_pbsapi_body_data(data, "CreateBankPayment")
         
         response = self.make_api_request("POST", "Common/AccountServices.svc/REST/PBSAPI", body_data, headers=headers)
@@ -80,7 +81,7 @@ class FirstLinkPaymentService:
             "AccountNumber": payment_values["account_number"],
             "BillingMethod": "ACH",
             "BankAccountNumber": payment_values["payment"].bank_account.account_number,
-            "AccountType": payment_values["payment"].bank_account.account_type,
+            "AccountType": "Checking",
             "RoutingCode": payment_values["payment"].bank_account.routing_number,
             "CustomerIPAddress": "Unable to Obtain",
             "CustomerAuthorizationAuditTrail": "This is the audit trail."
