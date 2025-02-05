@@ -218,7 +218,7 @@ class PaymentService:
                         else:
                             amount_used = quote_info["downPaymentOpen"]
                             
-                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used)
+                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used, is_quote=True)
                         fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                         new_total_amount = float(amount_used) + fee
                         payment_values["total_amount"] = float(new_total_amount)
@@ -255,7 +255,7 @@ class PaymentService:
                     payment_values["payment_type"] = "installment"
                     payment_values["account_number"] = calculated_data["application_account_number"]
 
-                    fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount)
+                    fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount, is_quote=False)
                     fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
 
                     payment_values["total_amount"] = float(paid_amount) + fee
@@ -293,7 +293,7 @@ class PaymentService:
                         else:
                             amount_used = quote_info["downPaymentOpen"]
                             
-                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used)
+                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used, is_quote=True)
                         fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                         new_total_amount = float(amount_used) + fee
                         payment_values["total_amount"] = float(new_total_amount)
@@ -384,7 +384,7 @@ class PaymentService:
                             
                             break_loop = True
                         else:
-                            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], quote_info["downPaymentOpen"])
+                            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], quote_info["downPaymentOpen"], is_quote=True)
                             new_total_amount = float(quote_info["downPaymentOpen"]) + float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                             payment_values["total_amount"] = float(new_total_amount)
                             payment_values["payerFee"] = fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"]
@@ -735,7 +735,7 @@ class PaymentService:
         
         # retrieve fees for each amount in amounts and add them to the amounts
         for amount in amounts_due:
-            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount["amount"])
+            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount["amount"], is_quote=False)
             amount["fees"] = fees
 
         financing_details = {

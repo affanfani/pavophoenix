@@ -230,7 +230,7 @@ class EPayService:
         
         return True
 
-    async def get_transaction_fees(self, provider_short_name, amount):
+    async def get_transaction_fees(self, provider_short_name, amount, is_quote = True):
         headers = self.get_headers(provider_short_name)
         
         url = f"/transactionFees?amount={amount}"

@@ -20,6 +20,8 @@ class FirstLinkPaymentService:
 
         url = os.environ.get("PROVIDERS_FIRSTLINK_API_BASE_URL") + "/ExternalServices/WS/" + endpoint
         
+        print("FirstLinkPaymentService - make_api_request - url: ", url)
+        
         if method == "POST":
             response = requests.post(url, json=body_data, headers=headers)
         elif method == "GET":
@@ -33,6 +35,7 @@ class FirstLinkPaymentService:
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
+        print("FirstLinkPaymentService - make_api_request - response: ", response.json())
         if ('IsSuccessful' in response.json() and not response.json()["IsSuccessful"]) or response.json()["Errors"]:
             raise GeneralException(status_code=500, detail=response.json()["Errors"])    
 
@@ -61,9 +64,15 @@ class FirstLinkPaymentService:
             "WebsiteSource": "www.youragency.com"
         }
 
+        print("FirstLinkPaymentService - make_payment - data: ", data)
+
         body_data = self.get_pbsapi_body_data(data, "CreateBankPayment")
+
+        print("FirstLinkPaymentService - make_payment - body_data: ", body_data)
         
         response = self.make_api_request("POST", "Common/AccountServices.svc/REST/PBSAPI", body_data, headers=headers)
+        print("FirstLinkPaymentService - make_payment - response: ", response.json())
+        
         return response.json()["Data"]["ReferenceNumber"]
     
     async def setup_autopay(self, payment_values):
@@ -98,30 +107,36 @@ class FirstLinkPaymentService:
     def validate_token(self, token):
         return True
 
-    async def get_transaction_fees(self, provider_short_name = None, amount = 0):
-        endpoint = "First/FirstService.svc/CustomerAccountSearch"
-        headers = {
-            'Content-Type': 'application/json'
-        }
-        body_data = {
-            "authInfo":{
-                "UserName": "Diesel",
-                "Password": "P@ssw0rd",
-                "PortfolioCode": "900",
-                "UserType": "Entity"
+    async def get_transaction_fees(self, provider_short_name = None, amount = 0, is_quote = True):
+        if is_quote:
+            return {
+                "achPayerFee": 0,
+                "creditCardPayerFee": 0
             }
-        }
-        response = self.make_api_request("POST", endpoint, body_data=body_data, headers=headers)
-        account_number = response.json()["Data"][0]["AccountNumber"]
-        
-        endpoint = "First/FirstService.svc/GetCustomerAccountInfo"
-        body_data["accountNumber"] = account_number
-        response = self.make_api_request("POST", endpoint, body_data=body_data, headers=headers)
-        fee = response.json()["AccountInformation"]["EPaymentProcessingFee"]
-        return {
-            "achPayerFee": fee,
-            "creditCardPayerFee": 0
-        }
+        else:       
+            endpoint = "First/FirstService.svc/CustomerAccountSearch"
+            headers = {
+                'Content-Type': 'application/json'
+            }
+            body_data = {
+                "authInfo":{
+                    "UserName": "Diesel",
+                    "Password": "P@ssw0rd",
+                    "PortfolioCode": "900",
+                    "UserType": "Entity"
+                }
+            }
+            response = self.make_api_request("POST", endpoint, body_data=body_data, headers=headers)
+            account_number = response.json()["Data"][0]["AccountNumber"]
+            
+            endpoint = "First/FirstService.svc/GetCustomerAccountInfo"
+            body_data["accountNumber"] = account_number
+            response = self.make_api_request("POST", endpoint, body_data=body_data, headers=headers)
+            fee = response.json()["AccountInformation"]["EPaymentProcessingFee"]
+            return {
+                "achPayerFee": fee,
+                "creditCardPayerFee": 0
+            }
     
     def get_pbsapi_body_data(self, data, action):
         return {
