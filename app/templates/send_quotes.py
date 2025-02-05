@@ -113,7 +113,7 @@ body_data = """
 
     <div class="footer">
       <p>All quotes subject to approval by finance company.</p>
-      <p>PAVO Insurance Solutions Inc. 2024</p>
+      <p>PAVO Insurance Solutions Inc. {year}</p>
     </div>
   </div>
 

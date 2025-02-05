@@ -1,4 +1,5 @@
 import locale
+from datetime import datetime
 
 from sqlalchemy.orm import aliased, contains_eager, joinedload
 from sqlalchemy import func, or_, and_
@@ -255,7 +256,8 @@ class ApplicationService:
             agency_logo=agency_logo,
             agency_name=application.agency.name,
             email_content=finance_options_content,
-            broker_email=application.broker_email
+            broker_email=application.broker_email,
+            year=str(datetime.now().year)
         )
         email_queue = EmailQueue()
         email_queue.send_message(application.insured.contact.email, "Your premium finance options", email_content)
@@ -384,6 +386,7 @@ class ApplicationService:
         for quote in quotes:
             print("Quote Status: ", quote.status)
             print("Quote Endorsement: ", quote.endorsement_uid)
+            print("Quote URL: ", quote.quote_url)
             if quote.status == "accepted" and quote.endorsement_uid is None:
                 accepted_quote = quote
             quote_uid = quote.quote_uid
