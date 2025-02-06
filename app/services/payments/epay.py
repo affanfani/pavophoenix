@@ -173,21 +173,23 @@ class EPayService:
 
         attribute_values = {
             "paymentType": payment_values["payment_type"],
-            "accountNumber": payment_values["account_number"],
+            "AccountNumber": payment_values["account_number"],
             "postalCode": payment_values["postal_code"],
         }
         
         body_data = {
-            "emailddress": self.application["insured"]["contact"]["email"],
+            "emailAddress": self.application["insured"]["contact"]["email"],
             "publicTokenId": payment_values["token"],
             "attributeValues": attribute_values
         }
 
+        
         response = self.make_api_request("POST", "/autoPay", body_data, headers=headers)
         if response.status_code == 201:
             # Getting the schedule_id 
             is_success = True
             schedule_id = response.headers.get("Location").split('/')[-1]
+            print("Schedule ID: ", schedule_id)
         else:
             message = response.json()["message"]
 
