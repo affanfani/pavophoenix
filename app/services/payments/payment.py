@@ -407,8 +407,20 @@ class PaymentService:
         elif self.payment.payment_type == "recurring_scheduled":
             payment_values["payment_type"] = "installment"
             payment_values["account_number"] = calculated_data["application_account_number"]
+
+            token = self.payment_service.create_token(self.payment, payment_values)
+            self.payment_service.validate_token(token)
+
+            payment_values["token"] = token
             
-            schedule_id = self.payment_service.setup_autopay(payment_values)
+            schedule_id = await self.payment_service.setup_autopay(payment_values)
+
+            payment_data["token_id"] = token
+            payment_data["payment_type"] = "recurring_scheduled"
+            payment_data["schedule_id"] = schedule_id
+            payment_data["payment_amount"] = 0
+            payment_data["fees"] = 0
+            self.add_new_payment(payment_data)
         
         payment_type = self.payment.payment_type.replace("_", " ").title()
 
