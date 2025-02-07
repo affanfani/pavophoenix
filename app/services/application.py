@@ -257,7 +257,8 @@ class ApplicationService:
             agency_name=application.agency.name,
             email_content=finance_options_content,
             broker_email=application.broker_email,
-            year=str(datetime.now().year)
+            year=str(datetime.now().year),
+            agency_logo=agency_logo
         )
         email_queue = EmailQueue()
         email_queue.send_message(application.insured.contact.email, "Your premium finance options", email_content)
