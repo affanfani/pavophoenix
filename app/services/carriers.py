@@ -1,6 +1,7 @@
 from app.models.carrier import Carrier
+from app.models.address import Address
 from app.schemas.carrier import CarriersDTO
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.inspection import inspect
 from sqlalchemy.future import select
 from typing import List
@@ -22,7 +23,8 @@ class CarriersService:
         name = request.name if request.name is not None else ""
 
         # Start building the query
-        query = select(Carrier)
+        query = select(Carrier).outerjoin(Address).options(selectinload(Carrier.address))
+        
         query = query.order_by(
             case(
                 (Carrier.name == "Not Found", 1),
@@ -55,5 +57,13 @@ class CarriersService:
                 c.key: getattr(obj, c.key) for c in inspect(obj).mapper.column_attrs
             }
 
-        # Map the results to a list of dictionaries
-        return [object_to_dict(carrier) for carrier in carriers]
+        # Map the results to a list of dictionaries, including address details
+        response = []
+        for carrier in carriers:
+            carrier_dict = object_to_dict(carrier)
+            if carrier.address:
+                carrier_dict["address"] = object_to_dict(carrier.address)
+            else:
+                carrier_dict["address"] = None
+            response.append(carrier_dict)
+        return response

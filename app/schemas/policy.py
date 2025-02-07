@@ -19,6 +19,7 @@ class PolicyDTO(BaseDTO):
     policy_term: Optional[int] = None
     policy_term_unit: Optional[Literal["days", "months", "years"]] = "months"
     carrier_uid: Optional[str] = None
+    carrier: list[CarriersDTO] = None
     carrier_same_as_application: Optional[bool] = False
     intermediaries: list[IntermediaryDTO] = []
     line_of_business_uid: str = Field(..., alias='lobUid')
@@ -47,7 +48,7 @@ class PolicyDTO(BaseDTO):
         super().__init__(**data)
         if self.carrier_same_as_application:
             self.carrier_uid = None
-        elif not self.carrier_uid:
+        elif not self.carrier_uid and not len(self.carrier):
             raise ValueError(
                 "if `carrier_same_as_application` is not True, "
                 "you have to specify a carrier for the policy."

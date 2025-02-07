@@ -44,13 +44,35 @@ class PolicyService:
     def create(self, application_id = 0) -> Policy:
         
         policy_uid = generate_uid("pol")
+
+        for carrier in self.policy.carrier:
+
+            # Check if the agent is selected as not-listed then add the new intermediary
+            if carrier.uid == "1":
+                # Create new intermediary address
+                address_service = AddressService(self.db, carrier.address)
+                carrier_address = address_service.create()
+                carrier_address_uid = carrier_address.address_uid
+                new_carrier_id = generate_uid("car")
+
+                # New Intermediary parameters
+                carrier_parameters = {
+                    "carrier_uid": new_carrier_id,
+                    "name": carrier.name,
+                    "city": carrier.city,
+                    "state": carrier.state,
+                    "address_uid": carrier_address_uid,
+                }
+                new_carrier = Carrier(**carrier_parameters)
+                self.db.add(new_carrier)
+                self.db.commit()
         
         policy_parameters = {
             "policy_uid": policy_uid,
             "application_id": application_id,
             "is_endorsement": self.policy.is_endorsement if self.policy.is_endorsement else False,
             "is_cancellation": self.policy.is_cancellation if self.policy.is_cancellation else False,
-            "carrier_uid": self.policy.carrier_uid,
+            "carrier_uid": new_carrier.carrier_uid,
             "policy_number": self.policy.policy_number,
             "line_of_business_uid": self.policy.line_of_business_uid,
             "effective_date": self.policy.effective_date,
