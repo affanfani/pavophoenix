@@ -1,6 +1,7 @@
 from app.db.database import session_scope
 import datetime
 import pytz
+from fastapi import exceptions
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -13,6 +14,7 @@ from app.models.application.fee import Fee
 from app.models.application.policy_intermediary import PolicyIntermediary
 from app.models.intermediary import Intermediary
 from app.models.carrier import Carrier
+from app.models.address import Address
 from app.schemas.fee import PolicyFeesDTO, Fee as FeeDTO
 from app.schemas.policy import PolicyDTO, PolicyEndorsementDTO
 
@@ -22,6 +24,7 @@ from app.utils.exceptions import InternalException, ExistsException
 from app.services.address import AddressService
 
 class PolicyService:
+    address_cache = {}
     
     def __init__(self, db: Session, policy: PolicyDTO = None, endorsement_policy: PolicyEndorsementDTO = None):
         # Initialize the service with database session
@@ -41,21 +44,53 @@ class PolicyService:
         
         return policies
     
-    def create(self, application_id = 0) -> Policy:
-        
+    def create(self, application_id=0) -> Policy:
         policy_uid = generate_uid("pol")
+        new_carrier = None
+        carrier_uid = self.policy.carrier[0].uid
 
         for carrier in self.policy.carrier:
-
-            # Check if the agent is selected as not-listed then add the new intermediary
             if carrier.uid == "1":
-                # Create new intermediary address
-                address_service = AddressService(self.db, carrier.address)
-                carrier_address = address_service.create()
-                carrier_address_uid = carrier_address.address_uid
+                address = carrier.address
+                address_key = f"{address.address1}-{address.city}-{address.state}-{address.zip}"
+                print("keys", address_key)
+
+                # Check if the address is already cached
+                if address_key in self.address_cache:
+                    carrier_address_uid = self.address_cache[address_key]
+                else:
+                    # Check if the address already exists in the database
+                    existing_address = (
+                        self.db.query(Address.address_uid)
+                        .filter(
+                            Address.address1 == address.address1,
+                            Address.city == address.city,
+                            Address.state == address.state,
+                            Address.zip == address.zip,
+                            Address.deleted_at.is_(None),
+                        )
+                        .first()
+                    )
+
+                    if existing_address:
+                        raise exceptions.HTTPException(
+                        status_code=400,
+                        detail="Carrer alreay exist at the give address."
+                    )
+
+                    else:
+                        # Create new address
+                        address_service = AddressService(self.db, address)
+                        carrier_address = address_service.create()
+                        carrier_address_uid = carrier_address.address_uid
+
+                        # Store in cache to prevent redundant inserts
+                        self.address_cache[address_key] = carrier_address_uid
+
+                # Generate new carrier UID
                 new_carrier_id = generate_uid("car")
 
-                # New Intermediary parameters
+                # Create new carrier
                 carrier_parameters = {
                     "carrier_uid": new_carrier_id,
                     "name": carrier.name,
@@ -66,13 +101,18 @@ class PolicyService:
                 new_carrier = Carrier(**carrier_parameters)
                 self.db.add(new_carrier)
                 self.db.commit()
+
+                carrier.uid = new_carrier.carrier_uid
+
+            # Use the correct carrier UID
+            carrier_uid = new_carrier.carrier_uid if new_carrier else carrier_uid
         
         policy_parameters = {
             "policy_uid": policy_uid,
             "application_id": application_id,
             "is_endorsement": self.policy.is_endorsement if self.policy.is_endorsement else False,
             "is_cancellation": self.policy.is_cancellation if self.policy.is_cancellation else False,
-            "carrier_uid": new_carrier.carrier_uid,
+            "carrier_uid": carrier_uid,
             "policy_number": self.policy.policy_number,
             "line_of_business_uid": self.policy.line_of_business_uid,
             "effective_date": self.policy.effective_date,
