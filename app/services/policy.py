@@ -5,6 +5,7 @@ from fastapi import exceptions
 from app.db.database import session_scope
 import datetime
 import pytz
+from fastapi import exceptions
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -48,8 +49,7 @@ class PolicyService:
         
         return policies
     
-    def create(self, application_id = 0) -> Policy:
-        
+    def create(self, application_id=0) -> Policy:
         policy_uid = generate_uid("pol")
         new_carrier = None
         carrier_uid = self.policy.carrier[0].uid
