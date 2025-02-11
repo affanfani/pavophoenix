@@ -1,4 +1,5 @@
 import locale
+from datetime import datetime
 
 from sqlalchemy.orm import aliased, contains_eager, joinedload
 from sqlalchemy import func, or_, and_
@@ -29,6 +30,7 @@ from app.templates.send_quotes import body_data, finance_option_card
 from app.utils.strings import generate_uid
 from app.utils.exceptions import NotFoundException
 from app.utils.email import EmailQueue
+from app.utils.aws import generate_presigned_url
 
 class ApplicationService:
     
@@ -229,6 +231,13 @@ class ApplicationService:
         except locale.Error:
             locale.setlocale(locale.LC_ALL, 'en_US')
         
+        logo_name= f"{application.agency_uid}_logo"
+        possible_logo_names = [f"{logo_name}.png", f"{logo_name}.jpg", f"{logo_name}.jpeg"]
+        for logo_name in possible_logo_names:
+            agency_logo = await generate_presigned_url(logo_name)
+            if agency_logo:
+                break
+        agency_logo = agency_logo if agency_logo else ""
         finance_options_content = ""
         for quote in quotes:
             due_at_signing = locale.currency(quote.due_at_signing, grouping=True)
@@ -242,7 +251,14 @@ class ApplicationService:
             )
             finance_options_content += card_data
 
-        email_content = body_data.format(email_content=finance_options_content)
+        email_content = body_data.format(
+            insured_name=application.insured.name,
+            agency_logo=agency_logo,
+            agency_name=application.agency.name,
+            email_content=finance_options_content,
+            broker_email=application.broker_email,
+            year=str(datetime.now().year)
+        )
         email_queue = EmailQueue()
         email_queue.send_message(application.insured.contact.email, "Your premium finance options", email_content)
     
@@ -374,7 +390,9 @@ class ApplicationService:
                 accepted_quote = quote
             quote_uid = quote.quote_uid
 
-            await quote_service.refresh(quote_uid)
+            
+            if not quote.provider_uid == "prov_2iSLb4MAyRpPBOHVDaOk1aBKSPa":
+                await quote_service.refresh(quote_uid)
 
         if accepted_quote:
             # Create Finance Application Object
