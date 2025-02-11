@@ -235,6 +235,8 @@ class PaymentService:
                         paid_amount -= float(amount_used)
                         
                         payment_response = await self.push_payment(payment_values)
+                        if not payment_response.get("success", False):
+                            return payment_response                   
                         
                         payment_data["token_id"] = payment_response["token"]
                         payment_data["payment_type"] = "down_payment"
@@ -259,6 +261,8 @@ class PaymentService:
                     payment_values["total_amount"] = float(paid_amount) + fee
                     payment_values["payerFee"] = fee
                     payment_response = await self.push_payment(payment_values)
+                    if not payment_response.get("success", False):
+                        return payment_response
                         
                     payment_data["token_id"] = payment_response["token"]
                     payment_data["payment_type"] = "monthly_payment"
@@ -293,6 +297,8 @@ class PaymentService:
                         paid_amount -= float(amount_used)
                         
                         payment_response = await self.push_payment(payment_values)
+                        if not payment_response.get("success", False):
+                            return payment_response 
                         
                         payment_data["token_id"] = payment_response["token"]
                         payment_data["payment_type"] = "down_payment"
@@ -309,6 +315,8 @@ class PaymentService:
                 payment_values["account_number"] = calculated_data["application_account_number"]
 
                 payment_response = await self.push_payment(payment_values)
+                if not payment_response.get("success", False):
+                    return payment_response
 
                 payment_data["token_id"] = payment_response["token"]
                 payment_data["payment_type"] = "monthly_payment"
@@ -365,6 +373,8 @@ class PaymentService:
                             paid_amount -= float(quote_info["downPaymentOpen"])
                         
                         payment_response = await self.push_payment(payment_values)
+                        if not payment_response.get("success", False):
+                            return payment_response
                         
                         payment_data["token_id"] = payment_response["token"]
                         payment_data["payment_type"] = "down_payment"
@@ -382,6 +392,8 @@ class PaymentService:
                 payment_values["payer_fee"] = fee
                 payment_values["total_amount"] = float(monthly_payment_paid) + fee
                 payment_response = await self.push_payment(payment_values)
+                if not payment_response.get("success", False):
+                    return payment_response
 
                 payment_data["token_id"] = payment_response["token"]
                 payment_data["payment_type"] = "monthly_payment"
@@ -420,7 +432,7 @@ class PaymentService:
 
             payment_values["token"] = token
             
-            schedule_id = await self.payment_service.setup_autopay(payment_values)
+            autopay_response = await self.payment_service.setup_autopay(payment_values)
 
             payment_data["token_id"] = token
             payment_data["payment_type"] = "recurring_scheduled"
@@ -428,6 +440,11 @@ class PaymentService:
             payment_data["payment_amount"] = 0
             payment_data["fees"] = 0
             self.add_new_payment(payment_data)
+
+            if not autopay_response["success"]:
+                return autopay_response
+            
+            schedule_id = autopay_response["schedule_id"]
         
         payment_type = self.payment.payment_type.replace("_", " ").title()
 
@@ -466,7 +483,10 @@ class PaymentService:
 
         await self.send_payment_details(sender_details, payment.mails_flag, payment.unsubscribe_link)
         
-        return True
+        return {
+            "success": True,
+            "message": "Payment Processed Successfully"
+        }
     
     def calculate_months_payment_due(self, first_payment_due):
         today = datetime.today().date()
@@ -873,18 +893,31 @@ class PaymentService:
     async def push_payment(self, body_data):
         print("Pushing Payment: ", body_data)
 
-        transaction_id = 0
-        token = self.payment_service.create_token(self.payment, body_data)
+        token_response = self.payment_service.create_token(self.payment, body_data)
+        if not token_response["success"]:
+            return {
+                "success": False,
+                "message": token_response["message"]
+            }
+        token = token_response["token"]
         self.payment_service.validate_token(token)
 
         body_data["token"] = token
         
-        transaction_id = await self.payment_service.make_payment(body_data)
+        response = await self.payment_service.make_payment(body_data)
+        if response.get("success", False):
+            return {
+                "success": True,
+                "transaction_id": response["transaction_id"],
+                "token": token,
+                "message": "Payment Processed Successfully."
+            }
+        else:
+            return {
+                "success": False,
+                "message": response["message"]
+            }
 
-        return {
-            "transaction_id": transaction_id,
-            "token": token
-        }
     
     async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
         print("Send Payment Details: ", payment_details)
