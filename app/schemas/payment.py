@@ -29,6 +29,7 @@ class PaymentRequestDTO(BaseDTO):
     notes: Optional[str] = None
     custom_amount: Optional[float] = None
     autopay: bool = False
+    paid_by: Optional[str] = None
     
 # RESPONSE SCHEMAS
 # ===================================================================================================
