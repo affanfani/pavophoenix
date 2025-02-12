@@ -144,7 +144,7 @@ class PaymentService:
             "custom_amount": self.application["customAmount"]
         }
     
-    def get_payment_history(self):
+    async def get_payment_history(self):
         payment_history = (
             self.db.query(ApplicationPayment)
             .filter(
