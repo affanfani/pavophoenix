@@ -32,6 +32,7 @@ class PaymentService:
         self.application = application
         self.accepted_quote = accepted_quote
         self.payment_service = payment_service
+        self.provider_uid = None
     
     @classmethod
     async def create(cls, db, application_uid):
@@ -71,6 +72,8 @@ class PaymentService:
         return cls(db, application, accepted_quote, payment_service)
 
     def initialize_payment_service(self, application, provider_uid):
+        
+        self.provider_uid = provider_uid
         
         # EPAY
         # ================================================
@@ -140,6 +143,19 @@ class PaymentService:
             "agency": agency_details,
             "custom_amount": self.application["customAmount"]
         }
+    
+    def get_payment_history(self):
+        payment_history = (
+            self.db.query(ApplicationPayment)
+            .filter(
+                ApplicationPayment.application_id == self.application["id"],
+                ApplicationPayment.deleted_at.is_(None),
+                ApplicationPayment.payment_type!="recurring_scheduled"
+            )
+            .order_by(ApplicationPayment.created_at.desc())
+        )
+
+        return payment_history
     
     async def make_payment(self, payment: PaymentRequestDTO):
         
