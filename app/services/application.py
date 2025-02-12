@@ -390,7 +390,9 @@ class ApplicationService:
                 accepted_quote = quote
             quote_uid = quote.quote_uid
 
-            await quote_service.refresh(quote_uid)
+            
+            if not quote.provider_uid == "prov_2iSLb4MAyRpPBOHVDaOk1aBKSPa":
+                await quote_service.refresh(quote_uid)
 
         if accepted_quote:
             # Create Finance Application Object
