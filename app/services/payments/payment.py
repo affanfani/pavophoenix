@@ -87,6 +87,8 @@ class PaymentService:
             return OneIncService(self.db, application)
     
     async def get_payment_information(self, custom_amount):
+
+        print("Getting Payment Information: ", custom_amount)
         
         application_service = ApplicationService(self.db)
         self.application = await application_service.get(self.application["uid"], with_id=True)
@@ -102,7 +104,7 @@ class PaymentService:
             .first()
         )
 
-        calculated_data = await self.calculate_payment_info(custom_amount)
+        calculated_data = await self.calculate_payment_info(custom_amount=custom_amount)
         self.calculated_data = calculated_data
         
         agency_details = {
@@ -141,6 +143,8 @@ class PaymentService:
     
     async def make_payment(self, payment: PaymentRequestDTO):
         
+        print("Making Payment: ", payment)
+        
         if not payment:
             slack_message = f"Make Payment for provider {self.accepted_quote.provider_uid}: No payment DTO passed in"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
@@ -153,9 +157,15 @@ class PaymentService:
         calculated_data = await self.calculate_payment_info(custom_amount=self.payment.custom_amount, make_payment=True)
         self.calculated_data = calculated_data
 
-        calculated_amounts = self.calculate_amounts(self.payment.payment_type, payment.payment_method)
+        print("Calculated Data: ", calculated_data)
+
+        calculated_amounts = self.calculate_amounts(self.payment.payment_type, payment.payment_method, custom_amount=self.payment.custom_amount)
         amount = calculated_amounts["amount"]
         fee = calculated_amounts["fee"]
+        if self.payment.custom_amount:
+            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], self.payment.custom_amount)
+            fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
+        
         total_amount = float(amount) + float(fee)
         
         schedule_id = None
@@ -196,7 +206,9 @@ class PaymentService:
                 # check if there is a down payment open
                 paid_amount = amount
                 break_loop = False
+                print("Paid Amount: ", paid_amount)
                 for quote_info in calculated_data["quotes_info"]:
+                    print("Quote Info Down Payment Open: ", quote_info["downPaymentOpen"])
                     payment_data["endorsement_uid"] = quote_info["endorsementUid"]
                     if quote_info["downPaymentOpen"] > 0:
                         payment_values["account_number"] = quote_info["quoteNumber"]
@@ -226,6 +238,8 @@ class PaymentService:
 
                     if break_loop:
                         break
+
+                print("Paid Amount: ", paid_amount)
 
                 # if there is still an amount to pay, then it is a payment towards the monthly payments
                 if paid_amount > 0:
@@ -298,7 +312,8 @@ class PaymentService:
                     # if there are late fees, set them to paid
                     payment_fees = self.db.query(ApplicationPaymentFees).filter(
                         ApplicationPaymentFees.application_id == self.application["id"],
-                        ApplicationPaymentFees.paid == 0
+                        ApplicationPaymentFees.paid == 0,
+                        ApplicationPaymentFees.deleted_at.is_(None)
                     ).options(
                         joinedload(ApplicationPaymentFees.fee)
                     ).all()
@@ -369,34 +384,43 @@ class PaymentService:
                 self.add_new_payment(payment_data)
 
             # Push Invoice Receipt
-            """ body_data = {
-                "id": int(self.application["quotes"][0]["quoteNumber"]),
+            push_data = {
+                "transaction_id": transaction_id,
                 "payer": self.application["insured"]["contact"]["name"],
                 "emailAddress": self.application["insured"]["contact"]["email"],
-                "paidInvoices": [
-                    {
-                        "id": self.application["quotes"][0]["quoteId"],
-                        "paidAmount": float(total_amount),
-                        "attributeValues": attribute_values
-                    }
-                ],
-                "attributeValues": attribute_values
+                "accountNumber": payment_values["account_number"],
+                "paidAmount": float(total_amount),
+                "paymentType": payment_values["payment_type"],
+                "postalCode": payment_values["postal_code"],
             }
 
-            if payment.notes:
-                body_data["paidInvoices"][0]["comment"] = payment.notes
-
-            response = self.api.make_request("POST", "/invoices/payments", body_data, headers=headers)
-            if response.status_code != 200:
-                slack_util = Slack()
-                slack_message = f"Push Invoice Receipt for transaction_id {transaction_id} Error: {response.json()}"
-                slack_util.send_message(slack_message, "#phoenix-prod-errors") """
+            #try:
+            #    push_response = await self.payment_service.push_invoice_receipt(push_data)
+            #
+            #    if not push_response["success"]:
+            #        slack_util = Slack()
+            #        slack_message = f"Push Invoice Receipt for transaction_id {transaction_id} Error: {push_response["message"]}"
+            #        slack_util.send_message(slack_message, "#phoenix-prod-errors")
+            #except Exception as e:
+            #    print(f"Error Pushing Invoice Receipt: {e}")
 
         elif self.payment.payment_type == "recurring_scheduled":
             payment_values["payment_type"] = "installment"
             payment_values["account_number"] = calculated_data["application_account_number"]
+
+            token = self.payment_service.create_token(self.payment, payment_values)
+            self.payment_service.validate_token(token)
+
+            payment_values["token"] = token
             
-            schedule_id = self.payment_service.setup_autopay(payment_values)
+            schedule_id = await self.payment_service.setup_autopay(payment_values)
+
+            payment_data["token_id"] = token
+            payment_data["payment_type"] = "recurring_scheduled"
+            payment_data["schedule_id"] = schedule_id
+            payment_data["payment_amount"] = 0
+            payment_data["fees"] = 0
+            self.add_new_payment(payment_data)
         
         payment_type = self.payment.payment_type.replace("_", " ").title()
 
@@ -411,7 +435,8 @@ class PaymentService:
                 self.db.query(ApplicationPayment)
                 .filter(
                     ApplicationPayment.application_id == self.application["id"],
-                    ApplicationPayment.payment_type == "down_payment"
+                    ApplicationPayment.payment_type == "down_payment",
+                    ApplicationPayment.deleted_at.is_(None)
                 )
                 .with_entities(text("SUM(payment_amount)"))
                 .scalar()
@@ -452,6 +477,7 @@ class PaymentService:
             self.db.query(ApplicationPayment)
             .filter(
                 ApplicationPayment.application_id == self.application["id"],
+                ApplicationPayment.deleted_at.is_(None)
                     )
             .order_by(ApplicationPayment.created_at.desc())
             
@@ -688,10 +714,24 @@ class PaymentService:
 
         autopay = True if payment_history.filter(ApplicationPayment.payment_type == 'recurring_scheduled').first() else False
 
+        amount = float(0.0)
+        fees = {}
+        total = {}
+        
+        print("Custom Amount: ", custom_amount)
+        if custom_amount:
+            amount = custom_amount
+            fees = fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], custom_amount)
+            total = {
+                "cc": Decimal(amount) + Decimal(fees["creditCardPayerFee"]),
+                "ach": Decimal(amount) + Decimal(fees["achPayerFee"])
+            }
+            
+
         payment_info = {
-            "amount": 0.0,
-            "fees": {},
-            "total": {},
+            "amount": amount,
+            "fees": fees,
+            "total": total,
             "quotes_info": quotes_info,
             "amounts_due": amounts_due,
             "financing_details": financing_details,
@@ -703,7 +743,7 @@ class PaymentService:
 
         return payment_info
     
-    def calculate_amounts(self, payment_type, payment_method):
+    def calculate_amounts(self, payment_type, payment_method, custom_amount=None):
         amounts_due = self.calculated_data["amounts_due"]
 
         method = "achPayerFee" if payment_method == "ACH" else "creditCardPayerFee"
@@ -726,6 +766,14 @@ class PaymentService:
         amount = float(0.0)
         fee = float(0.0)
 
+        if custom_amount:
+            amount = custom_amount
+            fee = float(amount) * 0.03
+            return {
+                "amount": amount,
+                "fee": fee
+            }
+        
         for amount_due in amounts_due:
             if amount_due["type"] == "down_payment":
                 down_payment["amount"] = float(amount_due["amount"])
@@ -759,8 +807,6 @@ class PaymentService:
             amount = down_payment["amount"] + monthly_payment["amount"] + late_payment["amount"]
             fee = down_payment["fee"] + monthly_payment["fee"] + late_payment["fee"]
         
-        
-        
         return {
             "amount": amount,
             "fee": fee
@@ -789,7 +835,8 @@ class PaymentService:
             self.db.query(ApplicationPaymentFees)
             .filter(
                 ApplicationPaymentFees.application_id == application_id,
-                ApplicationPaymentFees.paid == paid
+                ApplicationPaymentFees.paid == paid,
+                ApplicationPaymentFees.deleted_at.is_(None)
             )
             .options(
                 joinedload(ApplicationPaymentFees.fee)

@@ -11,8 +11,6 @@ import os
 
 logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 
-
-
 router = APIRouter()
 
 @router.patch("/quote")
@@ -62,3 +60,23 @@ async def rpa_application_payment_fee(
 
     return await rpa_application_payment.rpa_application_payment_fee(application_payment_data.quote_number, application_payment_data.payment_request) 
 
+
+@router.post("/application/status/voided")
+async def set_application_voided(
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["post:application_status_voided", "*:api"]))
+):
+    logger.info("Setting application to voided after 25 days of creation.")
+
+    rpa_application_status_voided = RPAJOBS(db)
+    return await rpa_application_status_voided.set_application_voided()
+
+@router.get("/accounts")
+async def get_accounts(
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:accounts", "*:api"]))
+):
+    logger.info("Getting all accounts.")
+
+    rpa_get_accounts = RPAJOBS(db)
+    return await rpa_get_accounts.get_all_account_numbers()

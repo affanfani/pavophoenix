@@ -55,6 +55,15 @@ class ApplicationListRequestDTO(BaseDTO):
 class EndorsementRequestDTO(EndorsementDTO, BaseDTO):
     agency_uid: str
 
+class ApplicationFileRequestDTO(BaseDTO):
+    application_uid: str
+    name: str
+    type: str
+    url: str
+
+class ApplicationFileUpdateRequestDTO(BaseDTO):
+    file_type: str
+
 # RESPONSE SCHEMAS
 # ===================================================================================================
 class ApplicationResponseDTO(ApplicationRequestDTO, BaseDTO):
@@ -63,6 +72,7 @@ class ApplicationResponseDTO(ApplicationRequestDTO, BaseDTO):
     status: Optional[str] = None
     custom_amount: Optional[bool] = False
     broker_email: Optional[str] = None
+    payment_url: Optional[str] = None
 
 class EndorsementResponseDTO(EndorsementRequestDTO, BaseDTO):
     uid: str
@@ -71,6 +81,18 @@ class ApplicationListResponseDTO(BaseDTO):
     count: int
     applications: list[ApplicationResponseDTO]
 
+class ApplicationFileResponseDTO(BaseDTO):
+    id: int
+    application_id: int
+    name: str
+    type: str
+    url: str
+    created_at: str
+
+
+class ApplicationFilesListResponseDTO(BaseDTO):
+    count: int
+    files: list[ApplicationFileResponseDTO]
 
 def check_email(
         v: str, field_name: str
