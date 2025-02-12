@@ -152,10 +152,13 @@ class PBSService(ProviderContract):
                         response_text = await response.text()
                         print(f"SUCCESS: Response Text: {response_text}")
                         esubmit_data = await self.process_esubmit_response(response_text, session)
-                        
-                        print(f"ESubmit Data: {esubmit_data}")
-                        print(f"ESign URL: {esubmit_data['ESignURL']}")
-                        return esubmit_data["ESignURL"]
+
+                        if esubmit_data["Successful"]:
+                            print(f"ESubmit Data: {esubmit_data}")
+                            print(f"ESign URL: {esubmit_data['ESignURL']}")
+                            return esubmit_data["ESignURL"]
+                        else:
+                            return None
                     else:
                         response_text = await response.text()
                         print("Response: ", response)
@@ -247,11 +250,22 @@ class PBSService(ProviderContract):
         # Decode HTML entities
         decoded_response = html.unescape(response)
 
+        isSuccessful = True
+        
+        xml_content_success = re.search(r'<IsSuccessful>(.*)</IsSuccessful>', decoded_response, re.DOTALL)
+        if xml_content_success:
+            if xml_content_success.group(1).lower() == "false":
+                isSuccessful = False
+                slack_message = f"PBS - ESubmit failed. Response: {decoded_response}"
+                self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                raise ValueError("ESubmit failed.")
+
         # Extract the actual XML content using a regular expression
         xml_content_match = re.search(r'<ESignUrl>(.*)</ESignUrl>', decoded_response, re.DOTALL)
         if xml_content_match:
             esignurl_result = xml_content_match.group(1)
         else:
+            isSuccessful = False
             slack_message = f"PBS - Could not find the ESignUrl content in the response."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             raise ValueError("Could not find the ESignUrl content in the response.")
@@ -259,6 +273,7 @@ class PBSService(ProviderContract):
         print(f"Process ESign URL: {esignurl_result}")
         
         return {
+            "Successful": isSuccessful,
             "ESignURL": esignurl_result
         }
     
