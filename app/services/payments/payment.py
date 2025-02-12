@@ -152,7 +152,7 @@ class PaymentService:
                 ApplicationPayment.deleted_at.is_(None),
                 ApplicationPayment.payment_type!="recurring_scheduled"
             )
-            .order_by(ApplicationPayment.created_at.desc())
+            .order_by(ApplicationPayment.created_at.desc()).all()
         )
 
         return payment_history
