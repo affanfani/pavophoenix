@@ -204,6 +204,8 @@ class PaymentService:
             "endorsement_uid": self.application["quotes"][0]["endorsementUid"] if "endorsementUid" in self.application["quotes"][0] else None,
             "quote_uid": self.application["quotes"][0]["uid"],
             "payment_type": self.payment.payment_type,
+            "payment_status": "Created",
+            "payment_status_date": datetime.now(),
             "schedule_id": schedule_id,
             "transaction_id": transaction_id,
             "payment_method": payment.payment_method.lower(),
