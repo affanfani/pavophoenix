@@ -395,6 +395,12 @@ class RpaJobApi:
         logger.info("Starting payment status verification for transactions.")
         logs.append("Starting payment status verification for transactions.")
 
+        # Map statuses from account to application
+        status_mapped = {
+            "Sale": "Processed",
+            "Void": "Declined",
+        }
+        
         # List of provider UIDs
         provider_uids = [Constants.PROVIDER_STETSON, Constants.PROVIDER_AGILE, Constants.PROVIDER_CAPITAL]
 
@@ -441,6 +447,10 @@ class RpaJobApi:
                 # Extract and process the latest event
                 events = result.get("events", [])
                 if events:
+                    logger.debug(f"Events for transaction: {transaction_id}")
+                    logger.debug(events)
+                    logs.append(f"Events for transaction: {transaction_id}")
+                    logs.append(events)
                     latest_event = max(events, key=lambda event: event['eventDate'])
                     event_status = latest_event["eventType"]
                     event_date_str = latest_event["eventDate"]
@@ -448,6 +458,10 @@ class RpaJobApi:
                     # Parse the eventDate string into a datetime object
                     event_date = datetime.fromisoformat(event_date_str)
 
+                    mapped_status = status_mapped.get(event_status)
+                    debug_message = f"Payment Status in Epay: {mapped_status} / Event Status: {event_status} / Current Status: {current_status}"
+                    logger.debug(debug_message)
+                    logs.append(debug_message)
                     # Update the payment_status and payment_status_date only if they differ
                     if event_status != current_status:
                         self.db.execute(
