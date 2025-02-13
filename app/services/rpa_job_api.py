@@ -446,27 +446,27 @@ class RpaJobApi:
                     event_date = datetime.fromisoformat(event_date_str)
 
                     mapped_status = status_mapped.get(event_status)
-                    debug_message = f"Payment Status in Epay: {mapped_status} / Event Status: {event_status} / Current Status: {current_status}"
+                    debug_message = f"Payment Status in Epay - Event: {event_status} / Mapped: {mapped_status} / Current Status: {current_status}"
                     logger.info(debug_message)
                     logs.append(debug_message)
                     # Update the payment_status and payment_status_date only if they differ
-                    if event_status != current_status:
+                    if mapped_status != current_status:
                         self.db.execute(
                             update(ApplicationPayment)
                             .where(ApplicationPayment.transaction_id == transaction_id)
                             .values(
-                                payment_status=event_status,
+                                payment_status=mapped_status,
                                 payment_status_date=event_date,
                                 updated_at=datetime.utcnow()
                             )
                         )
                         self.db.commit()
 
-                        info_message = f"Updated payment status for transaction {transaction_id}: {event_status}"
+                        info_message = f"Updated payment status for transaction {transaction_id}: {mapped_status}"
                         logger.info(info_message)
                         logs.append(info_message)
                     else:
-                        no_update_message = f"No update needed for transaction {transaction_id}. Status is already {event_status}"
+                        no_update_message = f"No update needed for transaction {transaction_id}. Status is already {mapped_status}"
                         logger.info(no_update_message)
                         logs.append(no_update_message)
                 else:
