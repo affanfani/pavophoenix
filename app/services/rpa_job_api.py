@@ -416,14 +416,14 @@ class RpaJobApi:
             return {"message": False, "details": "No transactions found.", "logs": logs}
 
         debug_message = f"Fetched {len(transaction_data)} transactions for payment status verification."
-        logger.debug(debug_message)
+        logger.info(debug_message)
         logs.append(debug_message)
 
         # Fetch payment status for each transaction ID
         epay_api = EPayAPI()
         for transaction_id, current_status in transaction_data:
             endpoint = f"/transactions/{transaction_id}"
-            logger.debug(f"Fetching payment status for transaction: {transaction_id}")
+            logger.info(f"Fetching payment status for transaction: {transaction_id}")
             logs.append(f"Fetching payment status for transaction: {transaction_id}")
 
             try:
@@ -434,8 +434,8 @@ class RpaJobApi:
                 # Extract and process the latest event
                 events = result.get("events", [])
                 if events:
-                    logger.debug(f"Events for transaction: {transaction_id}")
-                    logger.debug(events)
+                    logger.info(f"Events for transaction: {transaction_id}")
+                    logger.info(events)
                     logs.append(f"Events for transaction: {transaction_id}")
                     logs.append(events)
                     latest_event = max(events, key=lambda event: event['eventDate'])
@@ -447,7 +447,7 @@ class RpaJobApi:
 
                     mapped_status = status_mapped.get(event_status)
                     debug_message = f"Payment Status in Epay: {mapped_status} / Event Status: {event_status} / Current Status: {current_status}"
-                    logger.debug(debug_message)
+                    logger.info(debug_message)
                     logs.append(debug_message)
                     # Update the payment_status and payment_status_date only if they differ
                     if event_status != current_status:
@@ -471,7 +471,7 @@ class RpaJobApi:
                         logs.append(no_update_message)
                 else:
                     debug_message = f"No events found for transaction: {transaction_id}"
-                    logger.debug(debug_message)
+                    logger.info(debug_message)
                     logs.append(debug_message)
 
             except Exception as e:
