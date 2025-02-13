@@ -236,9 +236,10 @@ class PBSService(ProviderContract):
         if pfa_base64:
             pfa_binary = base64.b64decode(pfa_base64)
         else:
+            pfa_binary = None
             slack_message = f"PBS - PFA content is missing."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            raise ValueError("PFA content is missing.")
+            #raise ValueError("PFA content is missing.")
         
         quote_data['pfa_binary'] = pfa_binary
 

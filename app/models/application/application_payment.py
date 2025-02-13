@@ -21,6 +21,8 @@ class ApplicationPayment(Base):
         nullable=False,
         server_default='down_payment'
     )
+    payment_status = Column(String(50), nullable=True)
+    payment_status_date = Column(DateTime, nullable=True)
     schedule_id = Column(Integer, nullable=True)
     payment_amount = Column(DECIMAL(10,2), nullable=False)
     fees = Column(DECIMAL(10,2), nullable=False)
