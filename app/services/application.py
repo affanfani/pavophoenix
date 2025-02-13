@@ -1,4 +1,5 @@
 import locale
+from datetime import datetime
 
 from sqlalchemy.orm import aliased, contains_eager, joinedload
 from sqlalchemy import func, or_, and_
@@ -11,22 +12,25 @@ from app.models.application.application_status import ApplicationStatus
 from app.models.application.endorsement import Endorsement
 from app.models.application.policy import Policy
 from app.models.application.quote import Quote
+from app.models.application.application_file import ApplicationFile
 from app.models.contact import Contact
 from app.models.insured import Insured
 
 from app.services.endorsement import EndorsementService
 from app.services.insured import InsuredService
 from app.services.policy import PolicyService
+from app.services.providers.provider import ProviderService
 from app.services.quote import QuoteService
 from app.services.finance_application import FinanceApplicationService
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, ApplicationFilesListResponseDTO, ApplicationFileRequestDTO, ApplicationFileResponseDTO
 
 from app.templates.send_quotes import body_data, finance_option_card
 
 from app.utils.strings import generate_uid
 from app.utils.exceptions import NotFoundException
 from app.utils.email import EmailQueue
+from app.utils.aws import generate_presigned_url
 
 class ApplicationService:
     
@@ -227,6 +231,13 @@ class ApplicationService:
         except locale.Error:
             locale.setlocale(locale.LC_ALL, 'en_US')
         
+        logo_name= f"{application.agency_uid}_logo"
+        possible_logo_names = [f"{logo_name}.png", f"{logo_name}.jpg", f"{logo_name}.jpeg"]
+        for logo_name in possible_logo_names:
+            agency_logo = await generate_presigned_url(logo_name)
+            if agency_logo:
+                break
+        agency_logo = agency_logo if agency_logo else ""
         finance_options_content = ""
         for quote in quotes:
             due_at_signing = locale.currency(quote.due_at_signing, grouping=True)
@@ -240,7 +251,14 @@ class ApplicationService:
             )
             finance_options_content += card_data
 
-        email_content = body_data.format(email_content=finance_options_content)
+        email_content = body_data.format(
+            insured_name=application.insured.name,
+            agency_logo=agency_logo,
+            agency_name=application.agency.name,
+            email_content=finance_options_content,
+            broker_email=application.broker_email,
+            year=str(datetime.now().year)
+        )
         email_queue = EmailQueue()
         email_queue.send_message(application.insured.contact.email, "Your premium finance options", email_content)
     
@@ -363,11 +381,31 @@ class ApplicationService:
         quotes = quote_service.get_quotes_by_application_id(application.id)
         print(f"Quotes: {quotes}")
     
+        payment_url = None
+        accepted_quote = None
         for quote in quotes:
+            print("Quote Status: ", quote.status)
+            print("Quote Endorsement: ", quote.endorsement_uid)
+            if quote.status == "accepted" and quote.endorsement_uid is None:
+                accepted_quote = quote
             quote_uid = quote.quote_uid
 
-            await quote_service.refresh(quote_uid)
+            
+            if not quote.provider_uid == "prov_2iSLb4MAyRpPBOHVDaOk1aBKSPa":
+                await quote_service.refresh(quote_uid)
 
+        if accepted_quote:
+            # Create Finance Application Object
+            fa_service = FinanceApplicationService(self.db, application.id)
+            finance_application = fa_service.create()
+
+            print("Accepted Quote: ", accepted_quote.quote_id)
+            print("Quote Provider: ", accepted_quote.provider.provider_uid)
+            # define the payment URL
+            provider_service = ProviderService(self.db, accepted_quote.provider)
+            payment_url = await provider_service.get_payment_url(finance_application, accepted_quote.quote_id)
+            print("Payment URL: ", payment_url)
+        
         if quotes is None:
             raise NotFoundException(f"No Quotes found for application ID {application.id}")
         quotesDTO = quote_service.to_dto(quotes, only_accepted=only_accepted)
@@ -387,7 +425,8 @@ class ApplicationService:
             "broker_email": application.broker_email,
             "insured_signature_email": application.insured_signature_email,
             "status": application_status,
-            "custom_amount": application.custom_amount
+            "custom_amount": application.custom_amount,
+            "payment_url": payment_url
         }
 
         if with_id:
@@ -418,3 +457,77 @@ class ApplicationService:
         )
 
         return {status.application_id: status for status in latest_statuses}
+    
+    def get_files(self, application_uid: str):
+        
+        application = (
+            self.db.query(Application).filter(Application.application_uid == application_uid).options(
+                joinedload(Application.application_files)
+            ).first()
+        )
+        files_response = []
+        if application:
+            files = application.application_files
+            for file in files:
+                files_response.append({
+                    "id": file.id,
+                    "application_id": file.application_id,
+                    "name": file.name,
+                    "type": file.type,
+                    "url": file.url,
+                    "created_at": file.created_at.isoformat()
+                })
+        return ApplicationFilesListResponseDTO(
+            count=len(files_response),
+            files=files_response
+        )
+        
+    def save_file(self, file_data: ApplicationFileRequestDTO):
+
+        application = self.db.query(Application).filter(Application.application_uid == file_data.application_uid).first()
+
+        if not application:
+            raise NotFoundException(f"No application found for application uid {file_data.application_uid}")
+        
+        data = {
+            "application_id": application.id,
+            "name": file_data.name,
+            "type": file_data.type,
+            "url": file_data.url
+        }
+        file = ApplicationFile(**data)
+        self.db.add(file)
+        self.db.commit()
+
+        file_response = {
+            "id": file.id,
+            "application_id": file.application_id,
+            "name": file.name,
+            "type": file.type,
+            "url": file.url,
+            "created_at": file.created_at.isoformat()
+        }
+
+        return ApplicationFileResponseDTO(**file_response)
+
+    def delete_file(self, file_id: int):
+
+        file = self.db.query(ApplicationFile).get(file_id) 
+        self.db.delete(file)
+        self.db.commit()
+        return "File Deleted Successfully"
+    
+    def update_application_file_type(self, file_id: int, new_type: str):
+
+        file = self.db.query(ApplicationFile).get(file_id)
+
+        if not file:
+            raise NotFoundException("File not found")
+
+        # Update the field
+        file.type = new_type
+
+        # Commit the changes
+        self.db.commit()
+
+        return "File Updated Successfully"

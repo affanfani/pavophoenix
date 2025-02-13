@@ -98,6 +98,7 @@ class QuoteService:
             ).first()
 
             if provider_blacklist:
+                print(f"Provider {provider.provider_uid} is blacklisted for agency {self.finance_application.agency.uid}")
                 providers.remove(provider)
                
         quotes = []
@@ -351,12 +352,14 @@ class QuoteService:
         print(f"{time.time()} Number of Quotes: {len(quotes)}")
         print(f"{time.time()} Max Quotes: {max_quotes}")
         
+        """
         if len(quotes) > max_quotes:
             # Sort ramdomly
             random.shuffle(quotes)
 
             quotes = quotes[:max_quotes]
-        
+        """
+            
         for quote in quotes:
             print(f"{time.time()} Quote in reduce: {quote}")
             if quote:

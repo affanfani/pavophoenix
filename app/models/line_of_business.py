@@ -1,7 +1,7 @@
 import pytz
 from datetime import datetime
 
-from sqlalchemy import Column, String, DateTime, func
+from sqlalchemy import Column, String, DateTime, func, DECIMAL
 from sqlalchemy.orm import relationship
 
 from app.db.base import Base
@@ -11,6 +11,7 @@ class LineOfBusiness(Base):
 
     line_of_business_uid = Column(String(35), primary_key=True, nullable=False)
     name = Column(String(50), nullable=False)
+    minimum_earned_percent = Column(DECIMAL(10,2), nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)

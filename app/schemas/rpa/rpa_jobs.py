@@ -9,7 +9,6 @@ class RpaJobApplication(BaseDTO):
 
 # RPA job for account number
 class RpaJobQuote(BaseDTO):
-    quote_number: Optional[str] = None
     account_number: Optional[str] = None
 
 # schema for the RPA-job api
