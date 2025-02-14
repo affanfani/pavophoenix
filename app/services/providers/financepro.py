@@ -66,18 +66,6 @@ class FinanceProService(ProviderContract):
 
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
         print(f"Create quote for {self.provider.short_name} - In FP Service")
-        accepted_quote = self.db.query(Quote).filter(
-            Quote.application_id == finance_application.application_id,
-            Quote.status == "accepted",
-            Quote.endorsement_uid.is_(None),
-            Quote.deleted_at.is_(None)
-        ).first()
-
-        external_identifiers = accepted_quote.external_identifiers
-        external_identifiers = external_identifiers.replace("'", "\"")
-        external_identifiers = json.loads(external_identifiers)
-        
-        account_number = external_identifiers.get("AccountNumber")
         self.endorsement_uid = endorsement_uid
 
         if self.provider.short_name == "capital":
@@ -90,6 +78,18 @@ class FinanceProService(ProviderContract):
         
         ## if quote is for endorsement
         if self.endorsement_uid:
+            accepted_quote = self.db.query(Quote).filter(
+                Quote.application_id == finance_application.application_id,
+                Quote.status == "accepted",
+                Quote.endorsement_uid.is_(None),
+                Quote.deleted_at.is_(None)
+            ).first()
+
+            external_identifiers = accepted_quote.external_identifiers
+            external_identifiers = external_identifiers.replace("'", "\"")
+            external_identifiers = json.loads(external_identifiers)
+            
+            account_number = external_identifiers.get("AccountNumber")
             self.api = FinanceProAPI(self.provider.short_name, account_number)
             return await self.create_endorsement_quote()
         
@@ -99,14 +99,18 @@ class FinanceProService(ProviderContract):
         
         headers = self.get_headers()
 
-        response = self.create_quote_request(quote_request_body_data, headers)
+        response = await self.create_quote_request(quote_request_body_data, headers)
 
         return response
     
     async def create_endorsement_quote(self) -> FAQuoteDTO:
+        print("Create Endorsement Quote for FinancePro")
         quote_request_body_data = await self.generate_endorsement_body_data()
+        print(f"Endorsement Quote Request Body Data for {self.provider.short_name}: {quote_request_body_data}")
         headers = self.api.generate_auth_headers()
+        print(f"Endorsement Quote Headers for {self.provider.short_name}: {headers}")
         response = self.api.submit_quote(quote_request_body_data, headers)
+        print(f"Endorsement Quote Response for {self.provider.short_name}: {response}")
         return await self.process_endorsement_quote_response(response)
         
 
@@ -136,6 +140,7 @@ class FinanceProService(ProviderContract):
         }
         
         quote_data['quote_url'] = await self.get_quote_agreement_url(self.quote_id)
+        print(f"Endorsement Quote Data for {self.provider.short_name}: {quote_data}")
 
         return FAQuoteDTO(**quote_data)
 

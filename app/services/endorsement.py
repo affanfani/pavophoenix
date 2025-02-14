@@ -44,6 +44,7 @@ class EndorsementService:
         self.endorsement = endorsement
 
     def get_endorsements(self, application_id: str):
+        print("Getting endorsements")
         endorsements = (
             self.db.query(Endorsement)
             .filter(
@@ -65,20 +66,25 @@ class EndorsementService:
 
         quote_service = QuoteService(self.db)
 
+        print("Endorsements", endorsements)
         for endorsement in endorsements:
             endorsement_dto = self.convert_to_dto(endorsement.endorsement_policies).dict()
             endorsement_dto["uid"] = endorsement.endorsement_uid
             endorsement_dto["is_cancellation"] = endorsement.is_cancellation
             quotes_list = []
+            print("Quotes", endorsement.quotes)
             for quote in quote_service.to_dto(endorsement.quotes):
                 quote_dict = quote.dict()
                 quote_dict["pfa"] = quote_dict["agreements"]["unsigned"]["url"]
                 quote_dict["status"] = quote_dict["status"]
                 quotes_list.append(quote_dict)
+
+            print("Quotes List", quotes_list)
             
             endorsement_dto["quotes"] = quotes_list
             endorsements_list.append(endorsement_dto)
 
+        print("Endorsements List", endorsements_list)
         return endorsements_list
     
     async def create(self, application_uid: str) -> ApplicationResponseDTO:
