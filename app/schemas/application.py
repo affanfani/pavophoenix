@@ -12,7 +12,7 @@ class EndorsementDTO(BaseDTO):
     uid: Optional[str] = None
     is_cancellation: Optional[bool] = False
     policies: list[PolicyEndorsementDTO]
-    quote: Optional[QuoteDTO] = None
+    quotes: list[dict] = []
 
 # REQUEST SCHEMAS
 # ===================================================================================================

@@ -1,3 +1,4 @@
+from datetime import datetime
 import json
 import os
 import asyncio
@@ -116,12 +117,15 @@ class FinanceProService(ProviderContract):
 
     async def process_endorsement_quote_response(self, response_data) -> FAQuoteDTO:
         self.quote_id = str(response_data.get('id'))
+        
+        first_payment_due = datetime.strptime(response_data.get('firstPaymentDue'), "%m/%d/%Y %I:%M:%S %p")     
+        
         quote_terms = {
             'due_at_signing': response_data.get('downPayment'),
             'amount_financed': response_data.get('amountFinanced'),
             'number_of_payments': response_data.get('numberOfPayments'),
             'payment_amount': response_data.get('paymentAmount'),
-            'first_payment_due': response_data.get('firstPaymentDue'),
+            'first_payment_due': first_payment_due.strftime("%Y-%m-%dT%H:%M:%S"),
             'effective_apr': response_data.get('effectiveAPR'),
             'interest_rate': response_data.get('interestRate'),
             'finance_charge': response_data.get('financeCharge'),
