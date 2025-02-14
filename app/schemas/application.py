@@ -107,4 +107,6 @@ def check_email(
 class RenewQuoteRequest(BaseDTO):
     provider_short_name: str
     partner_uid: str
-
+        
+class SendQuoteRequestDTO(BaseDTO):
+    email: Optional[str] = None
