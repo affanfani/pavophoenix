@@ -385,6 +385,7 @@ class RpaJobApi:
         # Map statuses from account to application
         status_mapped = {
             "Sale": "Processed",
+            "Reject": "Declined",
             "Void": "Declined",
         }
         
