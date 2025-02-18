@@ -55,7 +55,7 @@ class PBSService(ProviderContract):
         self.url = "https://www.pbsnetaccess.com/ExternalServices/WS/Common/AccountServices.svc/Soap"
         self.quote_id = None
         
-    async def create_quote(self, finance_application: FinanceApplicationDTO) -> FAQuoteDTO:
+    async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
         self.finance_application = finance_application
 
         # Fetch the credentials for the agency
