@@ -28,9 +28,10 @@ class QuoteService:
     
     slack_util = Slack()
     
-    def __init__(self, db: Session, finance_application: FinanceApplicationDTO = None):
+    def __init__(self, db: Session, finance_application: FinanceApplicationDTO = None, endorsement_uid: str = None):
         self.db = db
         self.finance_application = finance_application
+        self.endorsement_uid = endorsement_uid
 
     def get_quotes_by_application_id(self, application_id: str) -> list:
         application_status = (
@@ -102,37 +103,38 @@ class QuoteService:
                 providers.remove(provider)
                
         quotes = []
-        
-        #try:
-        application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
-        application_uid = application.application_uid
-        application_alias = aliased(Application)
-        if self.finance_application.replace_existing_quotes:
-            # Remove existing quotes by setting deleted_at to current datetime
-            self.db.execute(
-                update(Quote)
-                .where(Quote.application_id == application_alias.id)
-                .where(application_alias.application_uid == application_uid)
-                .values(deleted_at=func.now())
-                .execution_options(synchronize_session="fetch")
-            )
-            self.db.commit()
-        else:
-            # Pull latest information from existing quotes
-            existing_quotes = (
-                self.db.query(Quote)
-                .join(application_alias, Quote.application_id == application_alias.id)
-                .filter(application_alias.application_uid == application_uid)
-                .filter(Quote.deleted_at.is_(None))
-                .all()
-            )
-            if existing_quotes:
-                tasks = [self.refresh_quote(existing_quote) for existing_quote in existing_quotes]
-                refreshed_quotes = await asyncio.gather(*tasks)
-                quotes.extend(refreshed_quotes)
-                
-            # remove provider from providers
-            providers = [provider for provider in self.providers if provider.uid not in [quote['provider_uid'] for quote in quotes]]
+
+        if not self.endorsement_uid:
+            #try:
+            application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
+            application_uid = application.application_uid
+            application_alias = aliased(Application)
+            if self.finance_application.replace_existing_quotes:
+                # Remove existing quotes by setting deleted_at to current datetime
+                self.db.execute(
+                    update(Quote)
+                    .where(Quote.application_id == application_alias.id)
+                    .where(application_alias.application_uid == application_uid)
+                    .values(deleted_at=func.now())
+                    .execution_options(synchronize_session="fetch")
+                )
+                self.db.commit()
+            else:
+                # Pull latest information from existing quotes
+                existing_quotes = (
+                    self.db.query(Quote)
+                    .join(application_alias, Quote.application_id == application_alias.id)
+                    .filter(application_alias.application_uid == application_uid)
+                    .filter(Quote.deleted_at.is_(None))
+                    .all()
+                )
+                if existing_quotes:
+                    tasks = [self.refresh_quote(existing_quote) for existing_quote in existing_quotes]
+                    refreshed_quotes = await asyncio.gather(*tasks)
+                    quotes.extend(refreshed_quotes)
+                    
+                # remove provider from providers
+                providers = [provider for provider in self.providers if provider.uid not in [quote['provider_uid'] for quote in quotes]]
 
         tasks = [self.create_quote(provider) for provider in providers]
         new_quotes = await asyncio.gather(*tasks)
@@ -157,10 +159,13 @@ class QuoteService:
         # create provider service
         provider_service = ProviderService(self.db, provider=provider)
 
-        # create quote
-        quote_dto = await provider_service.create_quote(self.finance_application)
+        print(f"{time.time()} Create Quote for Provider: {provider.short_name}")
+        print("provider_service: ", provider_service)
 
-        if hasattr(quote_dto, "quote_id"):
+        # create quote
+        quote_dto = await provider_service.create_quote(self.finance_application, endorsement_uid=self.endorsement_uid)
+
+        if hasattr(quote_dto, "quote_id") and quote_dto.quote_id != "0":
             print(f"Quote Create: {quote_dto}")
             # New quote information
             #try:
@@ -180,6 +185,7 @@ class QuoteService:
                 "payment_amount": quote_dto.quote_terms.payment_amount,
                 "external_identifiers": quote_dto.external_identifiers,
                 "status": "created",
+                "endorsement_uid": self.endorsement_uid
             }
             if quote_dto.quote_url:
                 quote_url = quote_dto.quote_url
@@ -230,12 +236,7 @@ class QuoteService:
                     effective_apr=quote_dto.quote_terms.effective_apr
                 )
             )
-
             return quote_dto
-            #except Exception as e:
-            #    slack_message = f"Create Quote: Error creating {provider.short_name} quote for {self.finance_application.application_id} - {e}"
-            #    self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            #    return None
         else:
             return None
 
