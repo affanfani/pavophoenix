@@ -26,6 +26,7 @@ class ApplicationPayment(Base):
     schedule_id = Column(Integer, nullable=True)
     payment_amount = Column(DECIMAL(10,2), nullable=False)
     fees = Column(DECIMAL(10,2), nullable=False)
+    paid_by = Column(String(128), nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)
