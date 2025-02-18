@@ -57,13 +57,14 @@ class EPayService:
 
         print("Response: ", response)
         print("Status Code: ", response.status_code)
-        
-        if response.status_code not in [200, 201]:
-            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
-
         return response
     
     async def make_payment(self, payment_values):
+        
+        transaction_id = None
+        is_success = False
+        message = ""
+        
         
         headers = self.get_headers(self.application["quotes"][0]["providerShortName"])
 
@@ -87,14 +88,12 @@ class EPayService:
             body_data["comments"] = payment_values["notes"]
         
         print("Pushing Payment ePay: ", body_data)
-        transaction_id = 0
         response = self.make_api_request("POST", "/transactions", body_data, headers=headers)
         if response.status_code == 201:
+            is_success = True
             transaction_id = response.headers["Location"].split("/")[-1]
         else:
-            print(f"Transaction Error")
-            print(response.json())
-            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
+            message = response.json()["message"]
         
         env = os.environ.get("ENV")
         if env is None:
@@ -118,7 +117,11 @@ class EPayService:
                 except Exception as e:
                     print(f"Email Error: {e}")
         
-        return transaction_id
+        return {
+            "success": is_success,
+            "transaction_id": transaction_id,
+            "message": message
+        }
     
     async def push_invoice_receipt(self, data):
         headers = self.get_headers(self.application["quotes"][0]["providerShortName"])
@@ -163,6 +166,9 @@ class EPayService:
     
     async def setup_autopay(self, payment_values):
         
+        schedule_id = None
+        is_success = False
+        message=""
         headers = self.get_headers(self.application["quotes"][0]["providerShortName"])
 
         attribute_values = {
@@ -181,16 +187,24 @@ class EPayService:
         response = self.make_api_request("POST", "/autoPay", body_data, headers=headers)
         if response.status_code == 201:
             # Getting the schedule_id 
+            is_success = True
             schedule_id = response.headers.get("Location").split('/')[-1]
             print("Schedule ID: ", schedule_id)
         else:
-            print(f"Transaction Error")
-            print(response.json())
-            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
-        
-        return schedule_id
-        
+            message = response.json()["message"]
+
+        return {
+            "success": is_success,
+            "schedule_id": schedule_id,
+            "message": message
+        }
+
     def create_token(self, payment, body_data = None):
+        
+        token = None
+        is_success = False
+        message=""
+        
         body_data = {
             "payer": self.application["insured"]["contact"]["name"],
             "emailAddress": self.application["insured"]["contact"]["email"],
@@ -217,11 +231,18 @@ class EPayService:
         headers = self.get_headers(self.application["quotes"][0]["providerShortName"])
         response = self.make_api_request("POST", "/tokens", body_data, headers)
 
-        if response.status_code != 201:
-            print(f"Token Error")
-            raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
-        
-        return response.headers["Location"].split("/")[-1]
+        if response.status_code == 201:
+            is_success = True
+            token = response.headers["Location"].split("/")[-1]
+        else:
+            message = response.json()["message"]
+            
+        return {
+            "success": is_success,
+            "token": token,
+            "message": message
+        }
+
     
     def validate_token(self, token):
         headers = self.get_headers(self.application["quotes"][0]["providerShortName"])

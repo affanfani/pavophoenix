@@ -8,10 +8,13 @@ from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, date
 from dateutil.relativedelta import relativedelta
 
+from app.models.application.application import Application
 from app.models.application.application_payment import ApplicationPayment
 from app.models.agency import Agency
 
 from app.models.application.application_payment_fees import ApplicationPaymentFees
+from app.models.application.quote import Quote
+from app.models.insured import Insured
 from app.schemas.payment import PaymentRequestDTO
 
 from app.services.application import ApplicationService
@@ -19,9 +22,13 @@ from app.services.payments.epay import EPayService
 from app.services.payments.oneinc import OneIncService
 from app.services.quote import QuoteService
 
+from app.utils.email import EmailQueue
 from app.utils.exceptions import GeneralException
 from app.utils.constants import Constants
 from app.utils.slack import Slack
+from app.utils.email import EmailQueue
+
+from app.templates.payment_notification import email_body
 
 class PaymentService:
     
@@ -32,6 +39,7 @@ class PaymentService:
         self.application = application
         self.accepted_quote = accepted_quote
         self.payment_service = payment_service
+        self.provider_uid = None
     
     @classmethod
     async def create(cls, db, application_uid):
@@ -71,6 +79,8 @@ class PaymentService:
         return cls(db, application, accepted_quote, payment_service)
 
     def initialize_payment_service(self, application, provider_uid):
+        
+        self.provider_uid = provider_uid
         
         # EPAY
         # ================================================
@@ -140,6 +150,19 @@ class PaymentService:
             "agency": agency_details,
             "custom_amount": self.application["customAmount"]
         }
+    
+    async def get_payment_history(self):
+        payment_history = (
+            self.db.query(ApplicationPayment)
+            .filter(
+                ApplicationPayment.application_id == self.application["id"],
+                ApplicationPayment.deleted_at.is_(None),
+                ApplicationPayment.payment_type!="recurring_scheduled"
+            )
+            .order_by(ApplicationPayment.created_at.desc()).all()
+        )
+
+        return payment_history
     
     async def make_payment(self, payment: PaymentRequestDTO):
         
@@ -229,6 +252,8 @@ class PaymentService:
                         paid_amount -= float(amount_used)
                         
                         payment_response = await self.push_payment(payment_values)
+                        if not payment_response.get("success", False):
+                            return payment_response                   
                         
                         payment_data["token_id"] = payment_response["token"]
                         payment_data["payment_type"] = "down_payment"
@@ -253,6 +278,8 @@ class PaymentService:
                     payment_values["total_amount"] = float(paid_amount) + fee
                     payment_values["payerFee"] = fee
                     payment_response = await self.push_payment(payment_values)
+                    if not payment_response.get("success", False):
+                        return payment_response
                         
                     payment_data["token_id"] = payment_response["token"]
                     payment_data["payment_type"] = "monthly_payment"
@@ -287,6 +314,8 @@ class PaymentService:
                         paid_amount -= float(amount_used)
                         
                         payment_response = await self.push_payment(payment_values)
+                        if not payment_response.get("success", False):
+                            return payment_response 
                         
                         payment_data["token_id"] = payment_response["token"]
                         payment_data["payment_type"] = "down_payment"
@@ -303,6 +332,8 @@ class PaymentService:
                 payment_values["account_number"] = calculated_data["application_account_number"]
 
                 payment_response = await self.push_payment(payment_values)
+                if not payment_response.get("success", False):
+                    return payment_response
 
                 payment_data["token_id"] = payment_response["token"]
                 payment_data["payment_type"] = "monthly_payment"
@@ -359,6 +390,8 @@ class PaymentService:
                             paid_amount -= float(quote_info["downPaymentOpen"])
                         
                         payment_response = await self.push_payment(payment_values)
+                        if not payment_response.get("success", False):
+                            return payment_response
                         
                         payment_data["token_id"] = payment_response["token"]
                         payment_data["payment_type"] = "down_payment"
@@ -376,6 +409,8 @@ class PaymentService:
                 payment_values["payer_fee"] = fee
                 payment_values["total_amount"] = float(monthly_payment_paid) + fee
                 payment_response = await self.push_payment(payment_values)
+                if not payment_response.get("success", False):
+                    return payment_response
 
                 payment_data["token_id"] = payment_response["token"]
                 payment_data["payment_type"] = "monthly_payment"
@@ -414,7 +449,7 @@ class PaymentService:
 
             payment_values["token"] = token
             
-            schedule_id = await self.payment_service.setup_autopay(payment_values)
+            autopay_response = await self.payment_service.setup_autopay(payment_values)
 
             payment_data["token_id"] = token
             payment_data["payment_type"] = "recurring_scheduled"
@@ -422,6 +457,11 @@ class PaymentService:
             payment_data["payment_amount"] = 0
             payment_data["fees"] = 0
             self.add_new_payment(payment_data)
+
+            if not autopay_response["success"]:
+                return autopay_response
+            
+            schedule_id = autopay_response["schedule_id"]
         
         payment_type = self.payment.payment_type.replace("_", " ").title()
 
@@ -446,7 +486,25 @@ class PaymentService:
                 application_service = ApplicationService(self.db)
                 await application_service.update_status(self.application["id"], "pendingApproval")
         
-        return True
+        # Email Details.
+        broker_email = self.application['brokerEmail']
+        email_subject = f"Payment Received for Application Id : {self.application['id']}"
+        email_body = {**payment_values, **payment_data}
+
+        sender_details = {
+            "to": broker_email,
+            "subject": email_subject,
+            "body": email_body
+        }
+
+        print("Sender Details: ", sender_details)
+
+        await self.send_payment_details(sender_details, payment.mails_flag, payment.unsubscribe_link)
+        
+        return {
+            "success": True,
+            "message": "Payment Processed Successfully"
+        }
     
     def calculate_months_payment_due(self, first_payment_due):
         today = datetime.today().date()
@@ -853,15 +911,87 @@ class PaymentService:
     async def push_payment(self, body_data):
         print("Pushing Payment: ", body_data)
 
-        transaction_id = 0
-        token = self.payment_service.create_token(self.payment, body_data)
+        token_response = self.payment_service.create_token(self.payment, body_data)
+        if not token_response["success"]:
+            return {
+                "success": False,
+                "message": token_response["message"]
+            }
+        token = token_response["token"]
         self.payment_service.validate_token(token)
 
         body_data["token"] = token
         
-        transaction_id = await self.payment_service.make_payment(body_data)
+        response = await self.payment_service.make_payment(body_data)
+        if response.get("success", False):
+            return {
+                "success": True,
+                "transaction_id": response["transaction_id"],
+                "token": token,
+                "message": "Payment Processed Successfully."
+            }
+        else:
+            return {
+                "success": False,
+                "message": response["message"]
+            }
 
-        return {
-            "transaction_id": transaction_id,
-            "token": token
-        }
+    
+    async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
+        print("Send Payment Details: ", payment_details)
+        print("Flag: ", flag)
+        print("Unsubscribe Link: ", unsubscribe_link)
+
+        import json
+        email_queue = EmailQueue()
+
+        if flag:
+            print("Sending mail... ")
+            agent = self.db.query(Agency.name).join(Application, Agency.agency_uid == Application.agency_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
+            insured = self.db.query(Insured.name).join(Application, Insured.insured_uid == Application.insured_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
+            external_identifiers = self.db.query(Quote.external_identifiers).join(Application, Quote.application_id == Application.id).filter(Application.id == payment_details["body"]["application_id"]).first()
+            json_string = external_identifiers[0]
+            json_string = json_string.replace("'", '"')
+            quote_data = json.loads(json_string)
+
+            # setting dynamic values for quote
+            quote_field = ""
+            quote_value = ""
+            if "AccountNumber" in quote_data:
+                quote_field = "Account Number"
+                quote_value = quote_data["AccountNumber"]
+            else:
+                quote_field = "Quote Number"
+                quote_value = quote_data["QuoteNumber"]
+
+
+
+
+            # Mail content
+            send_to = payment_details["to"]
+            subject = payment_details["subject"]
+            content = email_body.format(
+                agent_name=agent[0],
+                insurd_name=insured[0],
+                agent_email=payment_details["to"],
+                quote_field = quote_field,
+                quote_value = quote_value,
+                payment_amount=payment_details['body']["payment_amount"],
+                payment_method=payment_details['body']["payment_method"],
+                payment_type=payment_details['body']["payment_type"],
+                fees=payment_details['body']["fees"],
+                quote_uid=payment_details['body']["quote_uid"],
+                unsubscribe_url=unsubscribe_link
+            )
+            print({
+                "sender": send_to,
+                "agent": agent,
+                "agent_name": agent[0],
+                "insured": insured,
+                "insured_name": insured[0],
+            })
+
+            email_queue.send_message(recipient=send_to, subject=subject, body=content)
+
+        else:
+            return None

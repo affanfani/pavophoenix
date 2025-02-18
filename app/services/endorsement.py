@@ -19,6 +19,7 @@ from app.models.application.quote import Quote
 from app.models.contact import Contact
 from app.models.insured import Insured
 
+from app.models.provider.provider import Provider
 from app.schemas.fee import PolicyFeesDTO
 from app.schemas.finance_application import FeeDTO
 from app.services.insured import InsuredService
@@ -43,9 +44,13 @@ class EndorsementService:
         self.endorsement = endorsement
 
     def get_endorsements(self, application_id: str):
+        print("Getting endorsements")
         endorsements = (
             self.db.query(Endorsement)
-            .filter(Endorsement.application_id == application_id)
+            .filter(
+                Endorsement.application_id == application_id,
+                Endorsement.deleted_at.is_(None)
+            )
             .options(
                 joinedload(Endorsement.endorsement_policies).joinedload(EndorsementPolicy.policy),  # Load Policy for each EndorsementPolicy
                 joinedload(Endorsement.endorsement_policies).joinedload(EndorsementPolicy.endorsement_policy_fees).joinedload(EndorsementPolicyFee.fee),  # Load Fees through EndorsementPolicyFees
@@ -61,20 +66,25 @@ class EndorsementService:
 
         quote_service = QuoteService(self.db)
 
+        print("Endorsements", endorsements)
         for endorsement in endorsements:
             endorsement_dto = self.convert_to_dto(endorsement.endorsement_policies).dict()
             endorsement_dto["uid"] = endorsement.endorsement_uid
             endorsement_dto["is_cancellation"] = endorsement.is_cancellation
             quotes_list = []
+            print("Quotes", endorsement.quotes)
             for quote in quote_service.to_dto(endorsement.quotes):
                 quote_dict = quote.dict()
                 quote_dict["pfa"] = quote_dict["agreements"]["unsigned"]["url"]
                 quote_dict["status"] = quote_dict["status"]
                 quotes_list.append(quote_dict)
+
+            print("Quotes List", quotes_list)
             
             endorsement_dto["quotes"] = quotes_list
             endorsements_list.append(endorsement_dto)
 
+        print("Endorsements List", endorsements_list)
         return endorsements_list
     
     async def create(self, application_uid: str) -> ApplicationResponseDTO:
@@ -103,7 +113,6 @@ class EndorsementService:
 
         #TODO: Add validation for endorsement
         # lobs in endorsement has to be the same as the lobs in the application
-        
         new_endorsement = await self.add_endorsement(application.id)
 
         return EndorsementResponseDTO(
@@ -111,12 +120,20 @@ class EndorsementService:
             agency_uid=self.endorsement.agency_uid,
             is_cancellation=self.endorsement.is_cancellation,
             policies=self.endorsement.policies,
+            quote=new_endorsement.get("quote")
         ).dict()
     
     async def add_endorsement(self, application_id):
+
+        accepted_quote = self.db.query(Quote).filter(
+            Quote.application_id == application_id,
+            Quote.status == "accepted",
+            Quote.deleted_at.is_(None),
+            Quote.endorsement_uid.is_(None)
+        ).first()
+        
         # Create Endorsement
         endorsement_uid = generate_uid("end")
-        
         endorsement_attributes = {
             "endorsement_uid": endorsement_uid,
             "application_id": application_id,
@@ -134,11 +151,20 @@ class EndorsementService:
             new_endorsement_policy = policy_service.create_endorsement(application_id, endorsement_uid)
             end_policies.append(new_endorsement_policy.dict())
 
+        fa_service = FinanceApplicationService(self.db, application_id)
+        finance_application = fa_service.create()
+
+        provider = self.db.query(Provider).filter(Provider.provider_uid == accepted_quote.provider_uid).first()
+        
+        quote_service = QuoteService(self.db, finance_application=finance_application, endorsement_uid=endorsement_uid)
+        quote = await quote_service.create_quote(provider)
+
         self.db.commit()
 
         return {
             "uid": endorsement_uid,
             "policies": end_policies,
+            "quote": quote
         }
 
 

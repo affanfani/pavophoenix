@@ -30,6 +30,8 @@ class PaymentRequestDTO(BaseDTO):
     custom_amount: Optional[float] = None
     autopay: bool = False
     paid_by: Optional[str] = None
+    unsubscribe_link: str
+    mails_flag: bool
     
 # RESPONSE SCHEMAS
 # ===================================================================================================

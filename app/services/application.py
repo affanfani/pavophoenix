@@ -196,7 +196,7 @@ class ApplicationService:
             applications=applications_list
         )
     
-    async def send_quotes(self, application_uid: str):
+    async def send_quotes(self, application_uid: str, email=None):
         application = (
             self.db.query(Application)
             .join(Insured, Application.insured_uid == Insured.insured_uid)
@@ -260,7 +260,11 @@ class ApplicationService:
             year=str(datetime.now().year)
         )
         email_queue = EmailQueue()
-        email_queue.send_message(application.insured.contact.email, "Your premium finance options", email_content)
+    
+        if not email:  
+            email = application.insured.contact.email
+    
+        email_queue.send_message(email, "Your premium finance options", email_content)
     
     async def add_application(self, application: ApplicationRequestDTO):
         # Create Insured
