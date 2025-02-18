@@ -20,6 +20,19 @@ async def create_payment(
 
     return response
 
+@router.get("/payment_history/{application_uid}")
+@router.get("/payment_history/{application_uid}/")
+async def get_payment_history(
+    application_uid: str,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:paymnet", "*:api"]))
+):
+    paymentService = await PaymentService.create(db, application_uid)
+
+    response = await paymentService.get_payment_history()
+
+    return response
+
 @router.get("/{application_uid}")
 @router.get("/{application_uid}/")
 async def get_payment_information(

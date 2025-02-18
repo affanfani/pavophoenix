@@ -55,14 +55,16 @@ class ProviderService:
             return FirstLinkService(self.db, self.provider)
         
     
-    async def create_quote(self, finance_application: FinanceApplicationDTO = None):
+    async def create_quote(self, finance_application: FinanceApplicationDTO = None, endorsement_uid=None):
+        
+        print(f"ProviderService.create_quote: {self.provider.short_name}")
         
         if not finance_application:
             slack_message = f"Create Quote for provider {self.provider.short_name}: No Finance Application passed in"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
 
-        response = await self.provider_service.create_quote(finance_application)
+        response = await self.provider_service.create_quote(finance_application, endorsement_uid)
         
         return response
     
