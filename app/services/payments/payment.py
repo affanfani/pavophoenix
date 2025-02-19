@@ -707,7 +707,7 @@ class PaymentService:
                 "quoteUid": quote["uid"],
                 "endorsementUid": quote["endorsementUid"] if "endorsementUid" in quote else None,
                 "quoteNumber": quote["quoteNumber"],
-                "accountNumber": quote["accountNumber"] if hasattr(quote, "accountNumber") else None,
+                "accountNumber": quote["accountNumber"] if "accountNumber" in quote else None,
                 "providerShortName": quote["providerShortName"],
                 "downPayment": quote["quoteTerms"]["dueAtSigning"],
                 "downPaymentOpen": down_payment_open,
