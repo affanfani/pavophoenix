@@ -30,6 +30,9 @@ class PaymentRequestDTO(BaseDTO):
     custom_amount: Optional[float] = None
     autopay: bool = False
     paid_by: Optional[str] = None
+    first_cc: Optional[bool] = None
+    first_cc_recurring: Optional[bool] = None
+    transaction_id : Optional[str] = None
     unsubscribe_link: str
     mails_flag: bool
     
