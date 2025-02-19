@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO
+from app.schemas.application import SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
 from app.services.quote import QuoteService
@@ -84,12 +84,13 @@ async def post_application(
 @router.post("/{application_uid}/sendquotes/")
 async def post_application(
     application_uid: str,
+    data: SendQuoteRequestDTO,
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["post:send_quotes", "*:api"]))
 ):
     application_service = ApplicationService(db)
     
-    await application_service.send_quotes(application_uid)
+    await application_service.send_quotes(application_uid, data.email)
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
