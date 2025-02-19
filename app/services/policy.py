@@ -30,6 +30,8 @@ from app.services.address import AddressService
 class PolicyService:
     carrier_address_cache = {}
     carrier_cache = {}
+    intermediary_cache = {}
+    Inter_address_cache = {}
     
     def __init__(self, db: Session, policy: PolicyDTO = None, endorsement_policy: PolicyEndorsementDTO = None):
         # Initialize the service with database session
