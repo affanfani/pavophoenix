@@ -215,7 +215,8 @@ class PaymentService:
             "transaction_id": transaction_id,
             "payment_method": payment.payment_method.lower(),
             "payment_amount": amount,
-            "fees": fee
+            "fees": fee,
+            "paid_by": payment.paid_by
         }
         
         # Checking payment type and according to that sending payments to epay            
