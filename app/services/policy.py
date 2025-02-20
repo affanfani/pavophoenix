@@ -90,6 +90,23 @@ class PolicyService:
                         # Store in cache to prevent redundant inserts
                         self.carrier_address_cache[address_key] = carrier_address_uid
 
+                # Check if a carrier with the same address but a different name already exists
+                conflicting_carrier = (
+                    self.db.query(Carrier)
+                    .filter(
+                        Carrier.address_uid == carrier_address_uid,
+                        Carrier.name != carrier.name,
+                        Carrier.deleted_at.is_(None),
+                    )
+                    .first()
+                )
+
+                if conflicting_carrier:
+                    raise exceptions.HTTPException(
+                        status_code=400,
+                        detail="A different carrier already exists at this address."
+                    )
+                
                 # Check if a carrier with the same name and address already exists
                 existing_carrier = (
                     self.db.query(Carrier)
