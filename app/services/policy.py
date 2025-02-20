@@ -196,6 +196,23 @@ class PolicyService:
                         # Store in cache to prevent redundant inserts
                         self.Inter_address_cache[address_key] = intermediary_address_uid
 
+                # Check if a intermediary with the same address but a different name already exists
+                conflicting_intermediary = (
+                    self.db.query(Intermediary)
+                    .filter(
+                        Intermediary.address_uid == intermediary_address_uid,
+                        Intermediary.name != intermediary.name,
+                        Intermediary.deleted_at.is_(None),
+                    )
+                    .first()
+                )
+
+                if conflicting_intermediary:
+                    raise exceptions.HTTPException(
+                        status_code=400,
+                        detail="A different Intermediary already exists at this address."
+                    )
+
                 # Check if an intermediary with the same name and address already exists
                 existing_intermediary = (
                     self.db.query(Intermediary)
