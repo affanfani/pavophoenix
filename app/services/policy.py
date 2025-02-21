@@ -1,3 +1,7 @@
+import datetime
+import pytz
+from fastapi import exceptions
+
 from app.db.database import session_scope
 import datetime
 import pytz
@@ -13,6 +17,8 @@ from app.models.application.fee_type import FEE_TYPE_MAP
 from app.models.application.fee import Fee
 from app.models.application.policy_intermediary import PolicyIntermediary
 from app.models.intermediary import Intermediary
+from app.models.carrier import Carrier
+from app.models.address import Address
 from app.schemas.fee import PolicyFeesDTO, Fee as FeeDTO
 from app.schemas.policy import PolicyDTO, PolicyEndorsementDTO
 
@@ -22,6 +28,8 @@ from app.utils.exceptions import InternalException, ExistsException
 from app.services.address import AddressService
 
 class PolicyService:
+    carrier_address_cache = {}
+    carrier_cache = {}
     
     def __init__(self, db: Session, policy: PolicyDTO = None, endorsement_policy: PolicyEndorsementDTO = None):
         # Initialize the service with database session
@@ -143,7 +151,7 @@ class PolicyService:
             "application_id": application_id,
             "is_endorsement": self.policy.is_endorsement if self.policy.is_endorsement else False,
             "is_cancellation": self.policy.is_cancellation if self.policy.is_cancellation else False,
-            "carrier_uid": self.policy.carrier_uid,
+            "carrier_uid": carrier_uid,
             "policy_number": self.policy.policy_number,
             "line_of_business_uid": self.policy.line_of_business_uid,
             "effective_date": self.policy.effective_date,
