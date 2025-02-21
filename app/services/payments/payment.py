@@ -444,7 +444,13 @@ class PaymentService:
             payment_values["payment_type"] = "installment"
             payment_values["account_number"] = calculated_data["application_account_number"]
 
-            token = self.payment_service.create_token(self.payment, payment_values)
+            token_response = self.payment_service.create_token(self.payment, payment_values)
+            if not token_response["success"]:
+                return {
+                    "success": False,
+                    "message": token_response["message"]
+                }
+            token = token_response["token"]
             self.payment_service.validate_token(token)
 
             payment_values["token"] = token
