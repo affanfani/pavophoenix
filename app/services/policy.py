@@ -30,6 +30,8 @@ from app.services.address import AddressService
 class PolicyService:
     carrier_address_cache = {}
     carrier_cache = {}
+    intermediary_cache = {}
+    Inter_address_cache = {}
     
     def __init__(self, db: Session, policy: PolicyDTO = None, endorsement_policy: PolicyEndorsementDTO = None):
         # Initialize the service with database session
@@ -176,31 +178,95 @@ class PolicyService:
 
             # Check if the agent is selected as not-listed then add the new intermediary
             if intermediary.uid == "1":
-                # Create new intermediary address
-                address_service = AddressService(self.db, intermediary.address)
-                intermediary_address = address_service.create()
-                intermediary_address_uid = intermediary_address.address_uid
-                new_intermediary_id = generate_uid("int")
+                address = intermediary.address
+                address_key = f"{address.address1}-{address.city}-{address.state}-{address.zip}"
+                intermediary_key = f"{intermediary.name}-{address_key}"
+                print("keys", address_key, "inter_key", intermediary_key)
 
-                # New Intermediary parameters
-                intermediary_parameters = {
-                    "intermediary_uid": new_intermediary_id,
-                    "name": intermediary.name,
-                    "city": intermediary.city,
-                    "state": intermediary.state,
-                    "address_uid": intermediary_address_uid,
+                if address_key in self.Inter_address_cache:
+                    intermediary_address_uid = self.Inter_address_cache[address_key]
+                else:
+                    # Check if the address already exists in the database
+                    existing_address = (
+                        self.db.query(Address.address_uid)
+                        .filter(
+                            Address.address1 == address.address1,
+                            Address.city == address.city,
+                            Address.state == address.state,
+                            Address.zip == address.zip,
+                            Address.deleted_at.is_(None),
+                        )
+                        .first()
+                    )
+
+                    if existing_address:
+                        raise exceptions.HTTPException(
+                        status_code=400,
+                        detail="intermediary alreay exist at the give address."
+                    )
+                    else:
+                        # Create new intermediary address
+                        address_service = AddressService(self.db, address)
+                        intermediary_address = address_service.create()
+                        intermediary_address_uid = intermediary_address.address_uid
+
+                        # Store in cache to prevent redundant inserts
+                        self.Inter_address_cache[address_key] = intermediary_address_uid
+
+                # Check if a intermediary with the same address but a different name already exists
+                conflicting_intermediary = (
+                    self.db.query(Intermediary)
+                    .filter(
+                        Intermediary.address_uid == intermediary_address_uid,
+                        Intermediary.name != intermediary.name,
+                        Intermediary.deleted_at.is_(None),
+                    )
+                    .first()
+                )
+
+                if conflicting_intermediary:
+                    raise exceptions.HTTPException(
+                        status_code=400,
+                        detail="A different Intermediary already exists at this address."
+                    )
+
+                # Check if an intermediary with the same name and address already exists
+                existing_intermediary = (
+                    self.db.query(Intermediary)
+                    .filter(
+                        Intermediary.name == intermediary.name,
+                        Intermediary.address_uid == intermediary_address_uid,
+                        Intermediary.deleted_at.is_(None),
+                    )
+                    .first()
+                )
+
+                if existing_intermediary:
+                    intermediary.uid = existing_intermediary.intermediary_uid
+                
+                else:
+                    # Create a new intermediary
+                    new_intermediary_id = generate_uid("int")
+                    intermediary_parameters = {
+                        "intermediary_uid": new_intermediary_id,
+                        "name": intermediary.name,
+                        "city": intermediary.city,
+                        "state": intermediary.state,
+                        "address_uid": intermediary_address_uid,
+                    }
+                    new_intermediary = Intermediary(**intermediary_parameters)
+                    self.db.add(new_intermediary)
+                    self.db.commit()
+
+                    intermediary.uid = new_intermediary.intermediary_uid
+                    self.intermediary_cache[intermediary_key] = intermediary.uid
+
+                # Add PolicyIntermediary entry
+                intermediary_policy_parameters = {
+                    "policy_uid": policy_uid,
+                    "intermediary_uid": intermediary.uid,
+                    "placement": intermediary.placement,
                 }
-                new_intermediary = Intermediary(**intermediary_parameters)
-                self.db.add(new_intermediary)
-                self.db.commit()
-                intermediary.uid = new_intermediary.intermediary_uid
-
-            intermediary_policy_parameters = {
-                "policy_uid": policy_uid,
-                "intermediary_uid": intermediary.uid,
-                "placement": intermediary.placement
-            }
-            
             intermediary_policy = PolicyIntermediary(**intermediary_policy_parameters)
 
             self.db.add(intermediary_policy)
