@@ -58,6 +58,13 @@ class PBSService(ProviderContract):
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
         self.finance_application = finance_application
 
+        # In case of Input 1 we cannot allow intermediary Trinity Underwriters, LLC 
+        policies = self.finance_application.policies
+        for policy in policies:
+            if policy.intermediary and policy.intermediary.uid == "int_2mUU5e4KUy58fyUKjvqzfnCG0Fx":
+                print("Intermediary Trinity Underwriters, LLC found for Input 1")
+                return None
+        
         # Fetch the credentials for the agency
         credentials = await self.get_auth_header()
         
