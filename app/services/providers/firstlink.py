@@ -318,9 +318,7 @@ class FirstLinkService(ProviderContract):
         print(f"Generate Quote Data for {self.provider.short_name}")
         customer_info = {
             'Quoting_For': self.finance_application.insured.name,
-            'Name_1': self.finance_application.insured.name,
-            'Address_Line_1': self.finance_application.insured.business_address.address1,
-            'City': self.finance_application.insured.business_address.city,
+            'City': self.finance_application.insured.business_address.city[:30],
             'Region': self.finance_application.insured.business_address.state,
             'Postal_Code': self.finance_application.insured.business_address.zip,
             'Address_IsMailing': True,
@@ -336,11 +334,20 @@ class FirstLinkService(ProviderContract):
             'Quote_Profile': 'Commercial',
         }
 
+        # check if insured.name is more than 40 characters
+        # if so, add the first 40 characters to Name_1 and the rest, to a max of another 40 characters, to Name_2
+        if len(self.finance_application.insured.name) > 40:
+            customer_info['Name_1'] = self.finance_application.insured.name[:40]
+            customer_info['Name_2'] = self.finance_application.insured.name[40:80]
+
+        if len(self.finance_application.insured.business_address.address1) > 40:
+            customer_info['Address_Line_1'] = self.finance_application.insured.business_address.address1[:40]
+            customer_info['Address_Line_2'] = self.finance_application.insured.business_address.address1[40:80]
+
 
         financed_broker_fee = 0
         policies = []
         for policy in self.finance_application.policies:
-            '''
             coverage = self.db.query(ProviderLineOfBusiness).filter(
                 ProviderLineOfBusiness.line_of_business_uid == policy.line_of_business.uid,
                 ProviderLineOfBusiness.provider_uid == self.provider.provider_uid
@@ -359,19 +366,25 @@ class FirstLinkService(ProviderContract):
             ).first()
 
             if not carrier:
-                slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Carrier UID {policy.carrier.uid}"
+                slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Carrier  {policy.carrier.name} ({policy.carrier.uid})"
                 self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                
                 insurance_company = {
                     'Name': policy.carrier.name,
                 }
+                
+                if policy.carrier.address:
+                    insurance_company['Address'] = policy.carrier.address.address1
+                    insurance_company['City'] = policy.carrier.address.city
+                    insurance_company['Region'] = policy.carrier.address.state
+                    insurance_company['Postal_Code'] = policy.carrier.address.zip
+                    insurance_company['Country'] = "US"
+                
             else:
                 insurance_company = {
-                    'SearchCode': carrier.reference,
+                    'Code': carrier.reference,
                 }
-            '''
 
-            coverage_name = "gl"
-            insurance_company = "c00003"
             ga_code = "G00100"
 
             earned_taxes_fees = 0
@@ -394,13 +407,43 @@ class FirstLinkService(ProviderContract):
                 'Return_Method': return_method,
             }
 
+            print(f"Insurance Company: {insurance_company}")
+            if "Code" in insurance_company:
+                policy_data['Carrier_Code'] = insurance_company['Code']
+            else:
+                policy_data['Carrier_Name'] = insurance_company['Name']
+                if "Address" in insurance_company:
+                    policy_data['Carrier_Address'] = insurance_company['Address']
+                    policy_data['Carrier_City'] = insurance_company['City']
+                    policy_data['Carrier_Region'] = insurance_company['Region']
+                    policy_data['Carrier_Postal_Code'] = insurance_company['Postal_Code']
+                    policy_data['Carrier_Country'] = insurance_company['Country']
+            
             if policy.policy_number:
                 policy_data['Policy_Number'] = policy.policy_number
             else:
                 policy_data['Policy_Number'] = "tba"
 
-            if ga_code:
-                policy_data['GA_Code'] = ga_code
+            if policy.intermediary and not policy.intermediary.uid == "0":
+                # check if we find the intermediary in table provider_intermediary
+                provider_intermediary = self.db.query(ProviderIntermediary).filter(
+                    ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
+                    ProviderIntermediary.provider_uid == self.provider.provider_uid
+                ).first()
+
+                if provider_intermediary:
+                    policy_data['GA_Code'] = provider_intermediary.reference
+                else:
+                    intermediary_data = policy.intermediary
+                    
+                    policy_data['GA_Name'] = intermediary_data.name
+                    
+                    if intermediary_data.address:
+                        policy_data['GA_Address'] = intermediary_data.address.address1
+                        policy_data['GA_City'] = intermediary_data.address.city
+                        policy_data['GA_Regioin'] = intermediary_data.address.state
+                        policy_data['GA_Postal_Code'] = intermediary_data.address.zip
+                        policy_data['GA_Country'] = "US"
 
             policies.append(PolicyDTO(**policy_data))
             financed_broker_fee += policy.fees.broker_fee.amount
