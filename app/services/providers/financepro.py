@@ -159,6 +159,10 @@ class FinanceProService(ProviderContract):
                         print(f"SUCCESS {self.provider.short_name}: Response Text: {response_text}")
                         quote_data = await self.process_quote_response(response_text, session)   
                         print(f"Quote Data for {self.provider.short_name}: {quote_data}")        
+                        
+                        if quote_data is None:     
+                            return None
+                        
                         return FAQuoteDTO(**quote_data)
                     else:
                         response_text = await response.text()
@@ -190,7 +194,11 @@ class FinanceProService(ProviderContract):
                     if response.status == 200:
                         response_text = await response.text()
                         quote_data = await self.process_quote_response(response_text, session) 
-                        quote_data.pop('external_identifiers')       
+                        
+                        if quote_data is None:     
+                            return None
+                        
+                        quote_data.pop('external_identifiers')      
 
                         return FAQuoteDTO(**quote_data)
                     else:

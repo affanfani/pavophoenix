@@ -72,6 +72,10 @@ class FirstLinkService(ProviderContract):
                     response_text = await response.text()
                     print(f"SUCCESS First: Response Text: {response_text}")
                     quote_data = await self.process_quote_response(response_text, session)        
+                    
+                    if quote_data is None:     
+                            return None
+                    
                     return FAQuoteDTO(**quote_data)
                 else:
                     response_text = await response.text()
@@ -98,8 +102,11 @@ class FirstLinkService(ProviderContract):
                 async with session.post(self.url, data=quote_body_data, headers=headers) as response:
                     if response.status == 200:
                         response_text = await response.text()
-                        quote_data = await self.process_quote_response(response_text, session)     
+                        quote_data = await self.process_quote_response(response_text, session)
 
+                        if quote_data is None:     
+                            return None
+                        
                         return FAQuoteDTO(**quote_data)
                     else:
                         response_text = await response.text()
@@ -153,15 +160,17 @@ class FirstLinkService(ProviderContract):
     async def process_quote_response(self, response, session):
         # Decode HTML entities
         decoded_response = html.unescape(response)
+        decoded_response = response
 
         # Extract the actual XML content using a regular expression
         xml_content_match = re.search(r'<QuoteResponse>(.*?)</QuoteResponse>', decoded_response, re.DOTALL)
         if xml_content_match:
             import_quote_result = xml_content_match.group(1).strip()
         else:
-            slack_message = f"PBS - Could not find the ImportQuoteResult content in the response."
+            slack_message = f"FIRST - Could not find the ImportQuoteResult content in the response."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            raise ValueError("Could not find the ImportQuoteResult content in the response.")
+            return None
+            #raise ValueError("Could not find the ImportQuoteResult content in the response.")
         
         # Decode the inner XML entities
         inner_xml = html.unescape(import_quote_result)
