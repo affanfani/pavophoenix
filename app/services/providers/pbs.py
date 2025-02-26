@@ -359,10 +359,8 @@ class PBSService(ProviderContract):
     
     async def generate_quote_data(self):
         customer_info = {
-            'Quoting_For': self.finance_application.insured.name,
-            'Name_1': self.finance_application.insured.name,
-            'Address_Line_1': self.finance_application.insured.business_address.address1,
-            'City': self.finance_application.insured.business_address.city,
+            'Quoting_For': self.finance_application.insured.name[:40],
+            'City': self.finance_application.insured.business_address.city[:30],
             'Region': self.finance_application.insured.business_address.state,
             'Postal_Code': self.finance_application.insured.business_address.zip,
             'Address_IsMailing': True,
@@ -377,6 +375,16 @@ class PBSService(ProviderContract):
             'Agent_Phone': self.finance_application.agency.contact.phone,
             'Quote_Profile': 'Commercial',
         }
+
+        # check if insured.name is more than 40 characters
+        # if so, add the first 40 characters to Name_1 and the rest, to a max of another 40 characters, to Name_2
+        if len(self.finance_application.insured.name) > 40:
+            customer_info['Name_1'] = self.finance_application.insured.name[:40]
+            customer_info['Name_2'] = self.finance_application.insured.name[40:80]
+
+        if len(self.finance_application.insured.business_address.address1) > 40:
+            customer_info['Address_Line_1'] = self.finance_application.insured.business_address.address1[:40]
+            customer_info['Address_Line_2'] = self.finance_application.insured.business_address.address1[40:80]
 
         financed_broker_fee = 0
         policies = []
@@ -418,10 +426,6 @@ class PBSService(ProviderContract):
                     'Code': carrier.reference,
                 }
             
-            #coverage_name = "gl"
-            #insurance_company = "c00003"
-            #ga_code = "G00100"
-
             earned_taxes_fees = 0
             financed_taxes_fees = 0
 

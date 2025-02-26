@@ -317,7 +317,7 @@ class FirstLinkService(ProviderContract):
     async def generate_quote_data(self):
         print(f"Generate Quote Data for {self.provider.short_name}")
         customer_info = {
-            'Quoting_For': self.finance_application.insured.name,
+            'Quoting_For': self.finance_application.insured.name[:40],
             'City': self.finance_application.insured.business_address.city[:30],
             'Region': self.finance_application.insured.business_address.state,
             'Postal_Code': self.finance_application.insured.business_address.zip,
@@ -384,8 +384,6 @@ class FirstLinkService(ProviderContract):
                 insurance_company = {
                     'Code': carrier.reference,
                 }
-
-            ga_code = "G00100"
 
             earned_taxes_fees = 0
             financed_taxes_fees = 0
