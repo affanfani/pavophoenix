@@ -80,13 +80,13 @@ class PBSService(ProviderContract):
             async with session.post(self.url, data=request_body_data, headers=headers) as response:
                 if response.status == 200:
                     response_text = await response.text()
-                    print(f"SUCCESS: Response Text: {response_text}")
+                    print(f"SUCCESS PBS: Response Text: {response_text}")
                     quote_data = await self.process_quote_response(response_text, session)           
                     return FAQuoteDTO(**quote_data)
                 else:
                     response_text = await response.text()
                     print("--------------------------------------------------")
-                    print(f"FAIL: Response Text: {response_text}")
+                    print(f"FAIL PBS: Response Text: {response_text}")
                     slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
                     self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                     return None
