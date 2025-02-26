@@ -400,7 +400,6 @@ class FirstLinkService(ProviderContract):
                 'Coverage_Code': coverage_name,
                 'Policy_Term': str(policy.policy_term),
                 'Days_To_Cancel': str(policy.days_to_cancel),
-                'Carrier_Code': insurance_company,
                 'Premium': str(policy.premium),
                 'Earned_Taxes_Fees': str(earned_taxes_fees),
                 'Financed_Taxes_Fees': str(financed_taxes_fees),
