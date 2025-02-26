@@ -445,6 +445,8 @@ class FirstLinkService(ProviderContract):
                         policy_data['GA_Postal_Code'] = intermediary_data.address.zip
                         policy_data['GA_Country'] = "US"
 
+            print(f"Policy Data: {policy_data}")
+            
             policies.append(PolicyDTO(**policy_data))
             financed_broker_fee += policy.fees.broker_fee.amount
         
