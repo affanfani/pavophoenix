@@ -61,7 +61,7 @@ class FirstLinkPaymentService:
             "BankAccountType": "Checking",
             "CustomerIPAddress": "Unable to Obtain",
             "CustomerAuthorizationAuditTrail": "This is the audit trail.",
-            "WebsiteSource": "www.youragency.com"
+            "WebsiteSource": "sub2.portal.pavoinsure.com"
         }
 
         print("FirstLinkPaymentService - make_payment - data: ", data)
@@ -73,7 +73,10 @@ class FirstLinkPaymentService:
         response = self.make_api_request("POST", "Common/AccountServices.svc/REST/PBSAPI", body_data, headers=headers)
         print("FirstLinkPaymentService - make_payment - response: ", response.json())
         
-        return response.json()["Data"]["ReferenceNumber"]
+        return {
+            "success": True,
+            "transaction_id": response.json()["Data"]["ReferenceNumber"]
+        }
     
     async def setup_autopay(self, payment_values):
         
@@ -102,7 +105,11 @@ class FirstLinkPaymentService:
         return schedule_id
 
     def create_token(self, payment, payment_values = None):
-        return "token"
+        return {
+            "success": True,
+            "message": "Token created successfully",
+            "token": "token"
+        }
     
     def validate_token(self, token):
         return True

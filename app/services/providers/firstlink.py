@@ -135,7 +135,7 @@ class FirstLinkService(ProviderContract):
             "Content-Type": "text/plain",
         }
         
-        process_quote_body_data = await self.process_quote_request_body(dp_amount, collected_amount)
+        process_quote_body_data = await self.process_quote_request_body()
 
         print(f"ProviderService - Process Quote Body Data: {process_quote_body_data}")
 
@@ -340,6 +340,7 @@ class FirstLinkService(ProviderContract):
             'Agent_Region': self.finance_application.agency.address.state,
             'Agent_Postal_Code': self.finance_application.agency.address.zip,
             'Agent_Phone': self.finance_application.agency.contact.phone,
+            'Agent_External_ID': self.finance_application.agency.uid,
             'Quote_Profile': 'Commercial',
         }
 
@@ -348,13 +349,17 @@ class FirstLinkService(ProviderContract):
         if len(self.finance_application.insured.name) > 40:
             customer_info['Name_1'] = self.finance_application.insured.name[:40]
             customer_info['Name_2'] = self.finance_application.insured.name[40:80]
+        else:
+            customer_info['Name_1'] = self.finance_application.insured.name
 
         if len(self.finance_application.insured.business_address.address1) > 40:
             customer_info['Address_Line_1'] = self.finance_application.insured.business_address.address1[:40]
             customer_info['Address_Line_2'] = self.finance_application.insured.business_address.address1[40:80]
+        else:
+            customer_info['Address_Line_1'] = self.finance_application.insured.business_address.address1
 
 
-        financed_broker_fee = 0
+        broker_fee = 0
         policies = []
         for policy in self.finance_application.policies:
             coverage = self.db.query(ProviderLineOfBusiness).filter(
@@ -380,6 +385,7 @@ class FirstLinkService(ProviderContract):
                 
                 insurance_company = {
                     'Name': policy.carrier.name,
+                    'id': policy.carrier.uid,
                 }
                 
                 if policy.carrier.address:
@@ -392,10 +398,11 @@ class FirstLinkService(ProviderContract):
             else:
                 insurance_company = {
                     'Code': carrier.reference,
+                    'id': policy.carrier.uid,
                 }
 
             earned_taxes_fees = 0
-            financed_taxes_fees = 0
+            financed_taxes_fees = policy.fees.tax_stamp_fee.amount + policy.fees.policy_fee.amount
 
             return_method = 'Short-Rate' if policy.has_short_rate_terms else 'Pro-Rata'
                 
@@ -411,6 +418,7 @@ class FirstLinkService(ProviderContract):
                 'Earned_Taxes_Fees': str(earned_taxes_fees),
                 'Financed_Taxes_Fees': str(financed_taxes_fees),
                 'Return_Method': return_method,
+                'Minimum_Earned_Premium_Percent': str(policy.minimum_earned_percent),
             }
 
             print(f"Insurance Company: {insurance_company}")
@@ -424,6 +432,7 @@ class FirstLinkService(ProviderContract):
                     policy_data['Carrier_Region'] = insurance_company['Region']
                     policy_data['Carrier_Postal_Code'] = insurance_company['Postal_Code']
                     policy_data['Carrier_Country'] = insurance_company['Country']
+            policy_data["Carrier_External_ID"] = insurance_company['id']
             
             if policy.policy_number:
                 policy_data['Policy_Number'] = policy.policy_number
@@ -454,21 +463,28 @@ class FirstLinkService(ProviderContract):
             print(f"Policy Data: {policy_data}")
             
             policies.append(PolicyDTO(**policy_data))
-            financed_broker_fee += policy.fees.broker_fee.amount
+            broker_fee += policy.fees.broker_fee.amount
         
         policy_count = policies.__len__()
         policy_info = {
             "Policy_Count": str(policy_count),
             "Policy": policies
         }
+
+        # Check if we have an reference for the agency
+        provider_agency = self.db.query(ProviderAgency).filter(
+            ProviderAgency.agency_uid == self.finance_application.agency.uid,
+            ProviderAgency.provider_uid == self.provider.provider_uid
+        ).first()
         
-        terms_info = {
-            "Rate_Chart": "",
-            "Quoting_For_ReferralFeePlan_Name": "",
-            "Agent_ReferralFeePlan_Name": "",
-            "Earned_Broker_Fee": "0",
-            "Financed_Broker_Fee": str(financed_broker_fee)
-        }
+        if provider_agency and provider_agency.finance_broker_fee_approval:
+            terms_info = {
+                "Financed_Broker_Fee": str(broker_fee)
+            }
+        else:
+            terms_info = {
+                "Earned_Broker_Fee": str(broker_fee)
+            }
         
         quote_info = {
             'CustomerInfo': customer_info,
@@ -503,7 +519,7 @@ class FirstLinkService(ProviderContract):
         
         return QuoteIDDTO(**quote_data)
 
-    async def process_quote_request_body(self, dp_amount: decimal.Decimal = 0, collected_amount: decimal.Decimal = 0):        
+    async def process_quote_request_body(self):        
         auth = await self.get_auth_header()
 
         return {
@@ -512,8 +528,8 @@ class FirstLinkService(ProviderContract):
                 "Action": "ProcessQuote",
                 "Data": {
                     "QuoteNumber": self.quote_id,
-                    "AgentDPCollectedAmount": str(dp_amount),
-                    "AgentAdditionalPymtsCollectedAmount": str(collected_amount)
+                    "AgentDPCollectedAmount": 0,
+                    "AgentAdditionalPymtsCollectedAmount": 0
                 }
             }
         }
@@ -571,6 +587,12 @@ class FirstLinkService(ProviderContract):
 
     def model_to_xml(self, model: BaseModel, root: etree.Element, namespace_prefix=None) -> etree.Element:
         for field_name, field_value in model:
+            # Skip fields with no meaningful value:
+            if field_value is None or (isinstance(field_value, str) and not field_value.strip()):
+                continue
+            if isinstance(field_value, list) and not field_value:
+                continue
+            
             tag = field_name
             if namespace_prefix and (isinstance(field_value, BaseModel) or isinstance(field_value, list) or field_name == 'Policy_Count'):
                 tag = f"{{TemporaryQuote}}{tag}"
@@ -589,8 +611,8 @@ class FirstLinkService(ProviderContract):
             else:
                 if field_value is not None:
                     root.set(tag, str(field_value))
-                else:
-                    root.set(tag, "")
+                #else:
+                    #root.set(tag, "")
         return root
     
     def extract_xml_field_lxml(self, other_info_xml: str, field_name: str) -> Optional[str]:

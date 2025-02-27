@@ -390,10 +390,14 @@ class PBSService(ProviderContract):
         if len(self.finance_application.insured.name) > 40:
             customer_info['Name_1'] = self.finance_application.insured.name[:40]
             customer_info['Name_2'] = self.finance_application.insured.name[40:80]
+        else:
+            customer_info['Name_1'] = self.finance_application.insured.name
 
         if len(self.finance_application.insured.business_address.address1) > 40:
             customer_info['Address_Line_1'] = self.finance_application.insured.business_address.address1[:40]
             customer_info['Address_Line_2'] = self.finance_application.insured.business_address.address1[40:80]
+        else:
+            customer_info['Address_Line_1'] = self.finance_application.insured.business_address.address1
 
         financed_broker_fee = 0
         policies = []

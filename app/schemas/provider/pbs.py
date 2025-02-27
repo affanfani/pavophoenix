@@ -1,5 +1,7 @@
 from typing import List, Optional
 
+from pydantic import Field
+
 from ..base import XMLBase
 
 class AuthenticationDTO(XMLBase):
@@ -32,7 +34,7 @@ class CustomerInfoDTO(XMLBase):
     Additional_Address_IsMailing: bool
     Drivers_License: Optional[str] = ""
     Tax_Id: Optional[str] = ""
-    E_Mail: Optional[str] = ""
+    E_mail: Optional[str] = Field("", alias="E-Mail")
     Main_Fax: Optional[str] = ""
     Main_Phone: Optional[str] = ""
     Home_Phone: Optional[str] = ""
@@ -43,6 +45,7 @@ class CustomerInfoDTO(XMLBase):
     Agent_Region: str
     Agent_Postal_Code: str
     Agent_Phone: Optional[str] = ""
+    Agent_External_ID: Optional[str] = ""
     Quote_Profile: str
     Quote_Configuration: Optional[str] = ""
     Is_Renewal: Optional[str] = ""
@@ -67,6 +70,7 @@ class PolicyDTO(XMLBase):
     Carrier_Postal_Code: Optional[str] = ""
     Carrier_Country: Optional[str] = ""
     Carrier_Phone: Optional[str] = ""
+    Carrier_External_ID: Optional[str] = ""
     GA_Code: Optional[str] = ""
     GA_Name: Optional[str] = ""
     GA_Address: Optional[str] = ""
@@ -104,8 +108,8 @@ class PolicyDTO(XMLBase):
     SL4_Postal_Code: Optional[str] = ""
     SL4_Country: Optional[str] = ""
     Premium: str
-    Earned_Taxes_Fees: str
-    Financed_Taxes_Fees: str
+    Earned_Taxes_Fees: str = "0.00"
+    Financed_Taxes_Fees: str = "0.00"
     Return_Method: str
     Minimum_Earned_Premium_Percent: Optional[str] = ""
     Commission_Percent: Optional[str] = ""
@@ -121,8 +125,8 @@ class TermsInfoDTO(XMLBase):
     Rate_Chart: Optional[str] = ""
     Quoting_For_ReferralFeePlan_Name: Optional[str] = ""
     Agent_ReferralFeePlan_Name: Optional[str] = ""
-    Earned_Broker_Fee: str
-    Financed_Broker_Fee: str
+    Earned_Broker_Fee: str = "0.00"
+    Financed_Broker_Fee: str = "0.00"
 
 class QuoteInfoDTO(XMLBase):
     CustomerInfo: CustomerInfoDTO

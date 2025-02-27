@@ -808,7 +808,10 @@ class PaymentService:
         
         # retrieve fees for each amount in amounts and add them to the amounts
         for amount in amounts_due:
-            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount["amount"], is_quote=False)
+            is_quote = True
+            if amount["type"] == "down_payment":
+                is_quote = False
+            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount["amount"], is_quote=is_quote)
             amount["fees"] = fees
 
         financing_details = {
@@ -833,7 +836,6 @@ class PaymentService:
                 "cc": Decimal(amount) + Decimal(fees["creditCardPayerFee"]),
                 "ach": Decimal(amount) + Decimal(fees["achPayerFee"])
             }
-            
 
         payment_info = {
             "amount": amount,
