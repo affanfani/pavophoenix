@@ -401,8 +401,8 @@ class FirstLinkService(ProviderContract):
                     'id': policy.carrier.uid,
                 }
 
-            earned_taxes_fees = 0
-            financed_taxes_fees = policy.fees.tax_stamp_fee.amount + policy.fees.policy_fee.amount
+            earned_taxes_fees = policy.fees.policy_fee.amount
+            financed_taxes_fees = policy.fees.tax_stamp_fee.amount
 
             return_method = 'Short-Rate' if policy.has_short_rate_terms else 'Pro-Rata'
                 
