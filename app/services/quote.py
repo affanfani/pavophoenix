@@ -343,9 +343,12 @@ class QuoteService:
         # remove quotes where the url is not a valid url
         valid_quotes = []
         for quote in quotes:
-            # check if quote_url starts with http or https
-            if quote.agreements.unsigned and (quote.agreements.unsigned.url.startswith("http://") or quote.agreements.unsigned.url.startswith("https://")):
-                valid_quotes.append(quote)
+            if quote is None:
+                continue
+            else:
+                # check if quote_url starts with http or https
+                if quote.agreements.unsigned and (quote.agreements.unsigned.url.startswith("http://") or quote.agreements.unsigned.url.startswith("https://")):
+                    valid_quotes.append(quote)
 
         return valid_quotes
     
