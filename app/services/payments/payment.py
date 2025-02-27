@@ -806,11 +806,12 @@ class PaymentService:
                 amount["amount"] += Decimal(paid_fees)
                 break
         
+        is_quote = True
+        if application_account_number:
+            is_quote = False
+        
         # retrieve fees for each amount in amounts and add them to the amounts
         for amount in amounts_due:
-            is_quote = True
-            if amount["type"] == "down_payment":
-                is_quote = False
             fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount["amount"], is_quote=is_quote)
             amount["fees"] = fees
 
@@ -831,7 +832,7 @@ class PaymentService:
         print("Custom Amount: ", custom_amount)
         if custom_amount:
             amount = custom_amount
-            fees = fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], custom_amount)
+            fees = fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], custom_amount, is_quote=is_quote)
             total = {
                 "cc": Decimal(amount) + Decimal(fees["creditCardPayerFee"]),
                 "ach": Decimal(amount) + Decimal(fees["achPayerFee"])

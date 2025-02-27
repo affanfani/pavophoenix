@@ -115,10 +115,13 @@ class FirstLinkPaymentService:
         return True
 
     async def get_transaction_fees(self, provider_short_name = None, amount = 0, is_quote = True):
+        print("FirstLinkPaymentService - get_transaction_fees - amount: ", amount)
+        print("FirstLinkPaymentService - get_transaction_fees - is_quote: ", is_quote)
+        
         if is_quote:
             return {
                 "achPayerFee": 0,
-                "creditCardPayerFee": 0
+                "creditCardPayerFee": float(amount) * float(0.03)
             }
         else:       
             endpoint = "First/FirstService.svc/CustomerAccountSearch"
@@ -142,7 +145,7 @@ class FirstLinkPaymentService:
             fee = response.json()["AccountInformation"]["EPaymentProcessingFee"]
             return {
                 "achPayerFee": fee,
-                "creditCardPayerFee": 0
+                "creditCardPayerFee": float(amount) * float(0.03)
             }
     
     def get_pbsapi_body_data(self, data, action):
