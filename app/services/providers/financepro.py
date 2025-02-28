@@ -174,6 +174,7 @@ class FinanceProService(ProviderContract):
         except Exception as e:
             slack_message = f"Create Quote for provider: {self.provider.short_name} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return None
         
     async def refresh_quote(self, quote_id: str = None) -> FAQuoteDTO:
         if not quote_id:

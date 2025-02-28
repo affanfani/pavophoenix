@@ -225,7 +225,8 @@ class PaymentService:
             "transaction_id": transaction_id,
             "payment_method": payment.payment_method.lower(),
             "payment_amount": amount,
-            "fees": fee
+            "fees": fee,
+            "paid_by": payment.paid_by
         }
         
         # Checking payment type and according to that sending payments to epay            
@@ -492,7 +493,13 @@ class PaymentService:
             if payment.first_cc_recurring:
                 schedule_id = self.payment_service.setup_autopay(payment_values)
             else:
-                token = self.payment_service.create_token(self.payment, payment_values)
+                token_response = self.payment_service.create_token(self.payment, payment_values)
+                if not token_response["success"]:
+                    return {
+                        "success": False,
+                        "message": token_response["message"]
+                    }
+                token = token_response["token"]
                 self.payment_service.validate_token(token)
 
                 payment_values["token"] = token
