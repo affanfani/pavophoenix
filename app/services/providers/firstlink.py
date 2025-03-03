@@ -505,6 +505,8 @@ class FirstLinkService(ProviderContract):
             'Data': quote_data
         }
 
+        print(f"First Link - Create Quote Data: {firstlink_data}")
+
         return FirstLinkRequestDTO(**firstlink_data)
     
     async def generate_quote_id_data(self): 
@@ -593,7 +595,14 @@ class FirstLinkService(ProviderContract):
             if isinstance(field_value, list) and not field_value:
                 continue
             
-            tag = field_name
+            if field_name == 'E_Mail':
+                print("Field name is E_Mail")
+                tag = "E-Mail"
+            else:
+                tag = field_name
+            
+            print(f"Field Name: {field_name} - Field Value: {field_value}")
+            print(f"Tag: {tag}")
             if namespace_prefix and (isinstance(field_value, BaseModel) or isinstance(field_value, list) or field_name == 'Policy_Count'):
                 tag = f"{{TemporaryQuote}}{tag}"
             if isinstance(field_value, BaseModel):

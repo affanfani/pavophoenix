@@ -409,6 +409,7 @@ class QuoteService:
                         ),
                         provider=quote.provider_uid,
                         provider_short_name=quote.provider.short_name,
+                        provider_name=quote.provider.name,
                         quote_id=quote.quote_id,
                         quote_number=external_identifiers.get("QuoteNumber"),
                         account_number=external_identifiers.get("AccountNumber", None),

@@ -34,7 +34,7 @@ class CustomerInfoDTO(XMLBase):
     Additional_Address_IsMailing: bool
     Drivers_License: Optional[str] = ""
     Tax_Id: Optional[str] = ""
-    E_mail: Optional[str] = Field("", alias="E-Mail")
+    E_mail: Optional[str] = ""
     Main_Fax: Optional[str] = ""
     Main_Phone: Optional[str] = ""
     Home_Phone: Optional[str] = ""

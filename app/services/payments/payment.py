@@ -147,6 +147,7 @@ class PaymentService:
             "status": self.application['status'],
             "insured": self.application["insured"],
             "provider": self.application["quotes"][0]["providerShortName"],
+            "provider_name": self.application["quotes"][0]["providerName"],
             "set_payments": False,
             "set_payments_completed": False,
             "financing_details": calculated_data["financing_details"],
