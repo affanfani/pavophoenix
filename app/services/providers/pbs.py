@@ -64,6 +64,10 @@ class PBSService(ProviderContract):
             if policy.intermediary and policy.intermediary.uid == "int_2mUU5e4KUy58fyUKjvqzfnCG0Fx":
                 print("Intermediary Trinity Underwriters, LLC found for Input 1")
                 return None
+            
+            if policy.carrier and policy.carrier.uid == "car_2oWt8HjrQhTJ20812ZEwKOZAMXI":
+                print("Carrier CIMARRON INSURANCE COMPANY INC not allowed for Input 1")
+                return None
         
         # Fetch the credentials for the agency
         credentials = await self.get_auth_header()
