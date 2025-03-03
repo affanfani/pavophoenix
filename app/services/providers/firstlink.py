@@ -567,6 +567,7 @@ class FirstLinkService(ProviderContract):
 
             data = self.create_xml_element('Data')
             quote_info = self.create_xml_element('{TemporaryQuote}QuoteInfo', nsmap={'tq': 'TemporaryQuote'})
+            print(f"First Link - Quote Info to XML: {request.Data.QuoteInfo}")
             self.model_to_xml(request.Data.QuoteInfo, quote_info, namespace_prefix='tq')
             data.append(quote_info)
             
@@ -596,13 +597,10 @@ class FirstLinkService(ProviderContract):
                 continue
             
             if field_name == 'E_Mail':
-                print("Field name is E_Mail")
                 tag = "E-Mail"
             else:
                 tag = field_name
             
-            print(f"Field Name: {field_name} - Field Value: {field_value}")
-            print(f"Tag: {tag}")
             if namespace_prefix and (isinstance(field_value, BaseModel) or isinstance(field_value, list) or field_name == 'Policy_Count'):
                 tag = f"{{TemporaryQuote}}{tag}"
             if isinstance(field_value, BaseModel):
