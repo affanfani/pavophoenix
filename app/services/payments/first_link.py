@@ -121,7 +121,7 @@ class FirstLinkPaymentService:
         if is_quote:
             return {
                 "achPayerFee": 0,
-                "creditCardPayerFee": float(amount) * float(0.03)
+                "creditCardPayerFee": round(float(amount) * float(0.03), 2)
             }
         else:       
             endpoint = "First/FirstService.svc/CustomerAccountSearch"
@@ -130,8 +130,8 @@ class FirstLinkPaymentService:
             }
             body_data = {
                 "authInfo":{
-                    "UserName": "Diesel",
-                    "Password": "P@ssw0rd",
+                    "UserName": os.environ.get("PROVIDERS_FIRSTLINK_LOGIN_NAME"),
+                    "Password": os.environ.get("PROVIDERS_FIRSTLINK_LOGIN_PASSWORD"),
                     "PortfolioCode": "900",
                     "UserType": "Entity"
                 }
@@ -145,7 +145,7 @@ class FirstLinkPaymentService:
             fee = response.json()["AccountInformation"]["EPaymentProcessingFee"]
             return {
                 "achPayerFee": fee,
-                "creditCardPayerFee": float(amount) * float(0.03)
+                "creditCardPayerFee": round(float(amount) * float(0.03), 2)
             }
     
     def get_pbsapi_body_data(self, data, action):
