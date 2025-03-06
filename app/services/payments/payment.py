@@ -417,7 +417,7 @@ class PaymentService:
                         if quote_info["downPaymentOpen"] >= paid_amount:
                             fee = float(down_payment_fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                             
-                            payment_values["account_number"] = quote_info["quoteUid"]
+                            payment_values["account_number"] = quote_info["application_quote_number"]
                             payment_values["payerFee"] = fee
                             payment_values["total_amount"] = float(quote_info["downPaymentOpen"]) + fee
 
