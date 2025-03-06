@@ -7,6 +7,7 @@ from app.models.provider.provider import Provider
 from app.services.providers.firstlink import FirstLinkService
 from app.utils.constants import Constants
 from app.utils.exceptions import GeneralException
+from datetime import datetime
 
 
 class FirstLinkPaymentService:
@@ -52,6 +53,7 @@ class FirstLinkPaymentService:
             'Content-Type': 'text/plain'
         }
 
+        timestamp = datetime.now().strftime("%m/%d/%Y %I:%M %p %Z")
         data = {
             "QuoteNumber": payment_values["account_number"],
             "PaymentAmount": payment_values["amount"],
@@ -59,8 +61,8 @@ class FirstLinkPaymentService:
             "BankAccountNumber": payment_values["payment"].bank_account.account_number,
             "RoutingNumber": payment_values["payment"].bank_account.routing_number,
             "BankAccountType": "Checking",
-            "CustomerIPAddress": "Unable to Obtain",
-            "CustomerAuthorizationAuditTrail": "This is the audit trail.",
+            "CustomerIPAddress": payment_values["ip_address"],
+            "CustomerAuthorizationAuditTrail": f"Timestamp: {timestamp}. IP Address: {payment_values['ip_address']}. User {payment_values['email_address']} submitted bank payment.",
             "WebsiteSource": "sub2.portal.pavoinsure.com"
         }
 

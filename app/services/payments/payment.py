@@ -1,6 +1,7 @@
 from decimal import Decimal
 import os
 import math
+from fastapi import Request
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import or_, and_, text
 
@@ -171,7 +172,7 @@ class PaymentService:
 
         return payment_history
     
-    async def make_payment(self, payment: PaymentRequestDTO):
+    async def make_payment(self, payment: PaymentRequestDTO, request: Request):
         
         print("Making Payment: ", payment)
         
@@ -205,6 +206,9 @@ class PaymentService:
             if not payment.transaction_id:
                 raise GeneralException(status_code=500, detail='transaction_id should be provided for FirstLink Onetime CC payment')
         
+        user_ip = request.headers.get("X-User-IP")
+        print(f"User IP: {user_ip}")
+        
         payment_values = {
             "payment_type": "installment",
             "payment_method": payment.payment_method,
@@ -215,6 +219,7 @@ class PaymentService:
             "total_amount": float(total_amount),
             "payer": self.application["insured"]["contact"]["name"],
             "email_address": self.application["insured"]["contact"]["email"],
+            "ip_address": user_ip
         }
         
         payment_data = {
