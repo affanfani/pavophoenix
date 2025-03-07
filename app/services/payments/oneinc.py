@@ -73,6 +73,12 @@ class OneIncService:
             "message": message
         }
     
+    async def push_invoice_receipt(self, data):
+        return {
+            "success": True,
+            "message": "No need to push invoice receipt to One Inc"
+        }
+    
     async def setup_autopay(self, payment_values):
         
         schedule_id = None

@@ -56,8 +56,8 @@ class FirstLinkPaymentService:
         timestamp = datetime.now().strftime("%m/%d/%Y %I:%M %p %Z")
         data = {
             "QuoteNumber": payment_values["account_number"],
-            "PaymentAmount": payment_values["amount"],
-            "ProcessingFee": payment_values["payerFee"],
+            "PaymentAmount": payment_values["total_amount"],
+            "ProcessingFee": payment_values["payer_fee"],
             "BankAccountNumber": payment_values["payment"].bank_account.account_number,
             "RoutingNumber": payment_values["payment"].bank_account.routing_number,
             "BankAccountType": "Checking",
@@ -78,6 +78,12 @@ class FirstLinkPaymentService:
         return {
             "success": True,
             "transaction_id": response.json()["Data"]["ReferenceNumber"]
+        }
+    
+    async def push_invoice_receipt(self, data):
+        return {
+            "success": True,
+            "message": "No need to push invoice receipt to FIRSTLink"
         }
     
     async def setup_autopay(self, payment_values):
