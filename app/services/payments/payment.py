@@ -452,7 +452,7 @@ class PaymentService:
                 fee = float(monthly_payment_fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                 
                 payment_values["payment_type"] = "installment"
-                payment_values["account_number"] = calculated_data["application_account_number"]
+                payment_values["account_number"] = calculated_data["application_account_number"] if calculated_data["application_account_number"] else calculated_data["application_quote_number"]
 
                 payment_values["payer_fee"] = fee
                 payment_values["total_amount"] = float(monthly_payment_paid) + fee
