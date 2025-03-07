@@ -681,6 +681,9 @@ class PaymentService:
                     # Save the remainder of the division
                     monthly_payment_remainder = total_monthly_payments % quote["quoteTerms"]["paymentAmount"]
 
+                print("Monthly Payment Count: ", monthly_payment_count)
+                print("Monthly Payment Remainder: ", monthly_payment_remainder)
+
                 number_of_monthly_payments_due = self.calculate_months_payment_due(first_payment_due)
                 number_of_monthly_payments_past_due = self.calculate_months_payment_past_due(number_of_monthly_payments_due, quote["quoteTerms"]["paymentAmount"], total_monthly_payments)
                 
