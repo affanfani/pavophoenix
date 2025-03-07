@@ -711,17 +711,17 @@ class PaymentService:
                 print("Total Amount Monthly Payments Past Due: ", total_amount_monthly_payments_past_due)
                 print("Total Amount Monthly Payments Due: ", total_amount_monthly_payments_due)
                 
-                if total_amount_monthly_payments_past_due > 0:
+                if total_past_due > 0:
                     if not any(d["due_date"] == "past_due" for d in amounts_due):
                         amounts_due.append({
                             "due_date": "past_due",
                             "type": "late_payment",
-                            "amount": float(total_amount_monthly_payments_past_due)
+                            "amount": float(total_past_due)
                         })
                     else:
                         for item in amounts_due:
                             if item["due_date"] == "past_due":
-                                item["amount"] += float(total_amount_monthly_payments_past_due)   
+                                item["amount"] += float(total_past_due)   
 
                 if not any(d["due_date"] == next_due_date for d in amounts_due):
                     amounts_due.append({
