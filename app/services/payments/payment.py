@@ -694,7 +694,7 @@ class PaymentService:
                 if total_due <= total_monthly_payments:
                     total_past_due = 0
                 else:
-                    total_past_due = total_due - monthly_payment_remainder
+                    total_past_due = total_due - (monthly_payment_count * monthly_payment) - monthly_payment_remainder
                 
                 print("Total Due: ", total_due)
                 print("Total Past Due: ", total_past_due)
