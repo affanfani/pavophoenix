@@ -612,6 +612,15 @@ class PaymentService:
         )
         total_monthly_payments = total_monthly_payment if total_monthly_payment else 0
 
+        # subtract all paid late fees from the total_monthly_payments
+        paid_fees = self.get_late_fees(self.application["id"], paid=True)
+        total_monthly_payments -= paid_fees
+        
+        for amount in amounts_due:
+            if amount["type"] == "monthly_payment":
+                amount["amount"] += Decimal(paid_fees)
+                break
+
         total_amount_monthly_payments_past_due = 0
         next_due_date = ""
         
@@ -672,7 +681,7 @@ class PaymentService:
                 
                 print("Total Monthly Payments: ", total_monthly_payments)
                 
-                if total_monthly_payments == 0 or total_monthly_payments is None:
+                if total_monthly_payments <= 0 or total_monthly_payments is None:
                     monthly_payment_count = 0
                     monthly_payment_remainder = 0
                 else:
@@ -759,7 +768,7 @@ class PaymentService:
             total_amount_monthly_payments_past_due = 0
 
             quotes_info.append(quote_info)     
-
+        
         # check if there are late fees
         late_fees = self.get_late_fees(self.application["id"])
         if late_fees > 0:
@@ -837,11 +846,11 @@ class PaymentService:
                 total_monthly_payments = 0
             
         # Add all paid fees to the total_monthly_payments
-        paid_fees = self.get_late_fees(self.application["id"], paid=True)
-        for amount in amounts_due:
-            if amount["type"] == "monthly_payment":
-                amount["amount"] += Decimal(paid_fees)
-                break
+        #paid_fees = self.get_late_fees(self.application["id"], paid=True)
+        #for amount in amounts_due:
+        #    if amount["type"] == "monthly_payment":
+        #        amount["amount"] += Decimal(paid_fees)
+        #       break
         
         is_quote = True
         if application_account_number:
