@@ -669,6 +669,9 @@ class PaymentService:
 
             # sum all payments with payment type monthly_payment
             if (("endorsementUid" in quote) and quote["status"] == "activated") or ("endorsementUid" not in quote):
+                
+                print("Total Monthly Payments: ", total_monthly_payments)
+                
                 if total_monthly_payments == 0 or total_monthly_payments is None:
                     monthly_payment_count = 0
                     monthly_payment_remainder = 0
