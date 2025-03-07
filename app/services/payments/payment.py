@@ -677,25 +677,34 @@ class PaymentService:
                     monthly_payment_remainder = 0
                 else:
                     # Calculate the number of monthly payments made
-                    monthly_payment_count = total_monthly_payments // quote["quoteTerms"]["paymentAmount"]
+                    monthly_payment_count = total_monthly_payments // monthly_payment
                     # Save the remainder of the division
-                    monthly_payment_remainder = total_monthly_payments % quote["quoteTerms"]["paymentAmount"]
+                    monthly_payment_remainder = total_monthly_payments % monthly_payment
 
                 print("Monthly Payment Count: ", monthly_payment_count)
                 print("Monthly Payment Remainder: ", monthly_payment_remainder)
 
                 number_of_monthly_payments_due = self.calculate_months_payment_due(first_payment_due)
-                number_of_monthly_payments_past_due = self.calculate_months_payment_past_due(number_of_monthly_payments_due, quote["quoteTerms"]["paymentAmount"], total_monthly_payments)
+                number_of_monthly_payments_past_due = self.calculate_months_payment_past_due(number_of_monthly_payments_due, monthly_payment, total_monthly_payments)
                 
                 print("Number of Monthly Payments Due: ", number_of_monthly_payments_due)
                 print("Number of Monthly Payments Past Due: ", number_of_monthly_payments_past_due)
+
+                total_due = number_of_monthly_payments_due * monthly_payment
+                if total_due <= total_monthly_payments:
+                    total_past_due = 0
+                else:
+                    total_past_due = total_due - monthly_payment_remainder
+                
+                print("Total Due: ", total_due)
+                print("Total Past Due: ", total_past_due)
 
                 next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
 
                 print("Next Due Date: ", next_due_date)
                 
-                total_amount_monthly_payments_past_due = number_of_monthly_payments_past_due * quote["quoteTerms"]["paymentAmount"]
-                total_amount_monthly_payments_due = (number_of_monthly_payments_due - number_of_monthly_payments_past_due) * quote["quoteTerms"]["paymentAmount"]
+                total_amount_monthly_payments_past_due = number_of_monthly_payments_past_due * monthly_payment
+                total_amount_monthly_payments_due = (number_of_monthly_payments_due - number_of_monthly_payments_past_due) * monthly_payment
 
                 print("Total Amount Monthly Payments Past Due: ", total_amount_monthly_payments_past_due)
                 print("Total Amount Monthly Payments Due: ", total_amount_monthly_payments_due)
