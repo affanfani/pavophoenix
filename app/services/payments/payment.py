@@ -681,10 +681,18 @@ class PaymentService:
                 number_of_monthly_payments_due = self.calculate_months_payment_due(first_payment_due)
                 number_of_monthly_payments_past_due = self.calculate_months_payment_past_due(number_of_monthly_payments_due, quote["quoteTerms"]["paymentAmount"], total_monthly_payments)
                 
+                print("Number of Monthly Payments Due: ", number_of_monthly_payments_due)
+                print("Number of Monthly Payments Past Due: ", number_of_monthly_payments_past_due)
+
                 next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
+
+                print("Next Due Date: ", next_due_date)
                 
                 total_amount_monthly_payments_past_due = number_of_monthly_payments_past_due * quote["quoteTerms"]["paymentAmount"]
                 total_amount_monthly_payments_due = (number_of_monthly_payments_due - number_of_monthly_payments_past_due) * quote["quoteTerms"]["paymentAmount"]
+
+                print("Total Amount Monthly Payments Past Due: ", total_amount_monthly_payments_past_due)
+                print("Total Amount Monthly Payments Due: ", total_amount_monthly_payments_due)
                 
                 if total_amount_monthly_payments_past_due > 0:
                     if not any(d["due_date"] == "past_due" for d in amounts_due):
@@ -708,6 +716,8 @@ class PaymentService:
                     for item in amounts_due:
                         if item["due_date"] == next_due_date:
                             item["amount"] += monthly_payment
+
+                print("Amounts Due: ", amounts_due)
 
                 total_monthly_payments -= total_amount_monthly_payments_due
 
@@ -746,6 +756,8 @@ class PaymentService:
                 for item in amounts_due:
                     if item["type"] == "late_payment":
                         item["amount"] += late_fees
+
+        print("Amounts Due: ", amounts_due)
         
         next_monthly_payment = sum(quote_info["monthlyPayment"] for quote_info in quotes_info)
         while total_monthly_payments > 0:
