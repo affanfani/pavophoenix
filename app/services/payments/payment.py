@@ -699,38 +699,53 @@ class PaymentService:
                 print("Number of Monthly Payments Due: ", number_of_monthly_payments_due)
                 print("Number of Monthly Payments Past Due: ", number_of_monthly_payments_past_due)
 
-                total_due = number_of_monthly_payments_due * monthly_payment
-                if total_due <= total_monthly_payments:
-                    total_past_due = 0
-                    total_monthly_payments -= total_due
-                else:
-                    total_past_due = total_due - (monthly_payment_count * monthly_payment) - monthly_payment_remainder
-                    total_monthly_payments = 0
-                
-                print("Total Due: ", total_due)
-                print("Total Past Due: ", total_past_due)
+                if monthly_payment < 0:
+                    return_due = number_of_monthly_payments_due * monthly_payment
 
-                next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
-
-                print("Next Due Date: ", next_due_date)
-                
-                total_amount_monthly_payments_past_due = number_of_monthly_payments_past_due * monthly_payment
-                total_amount_monthly_payments_due = (number_of_monthly_payments_due - number_of_monthly_payments_past_due) * monthly_payment
-
-                print("Total Amount Monthly Payments Past Due: ", total_amount_monthly_payments_past_due)
-                print("Total Amount Monthly Payments Due: ", total_amount_monthly_payments_due)
-                
-                if total_past_due > 0:
                     if not any(d["due_date"] == "past_due" for d in amounts_due):
                         amounts_due.append({
                             "due_date": "past_due",
                             "type": "late_payment",
-                            "amount": float(total_past_due)
+                            "amount": float(return_due)
                         })
                     else:
                         for item in amounts_due:
                             if item["due_date"] == "past_due":
-                                item["amount"] += float(total_past_due)   
+                                item["amount"] += float(return_due)  
+
+                else:
+                    total_due = number_of_monthly_payments_due * monthly_payment
+                    if total_due <= total_monthly_payments:
+                        total_past_due = 0
+                        total_monthly_payments -= total_due
+                    else:
+                        total_past_due = total_due - (monthly_payment_count * monthly_payment) - monthly_payment_remainder
+                        total_monthly_payments = 0
+                    
+                    print("Total Due: ", total_due)
+                    print("Total Past Due: ", total_past_due)
+
+                    next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
+
+                    print("Next Due Date: ", next_due_date)
+                    
+                    total_amount_monthly_payments_past_due = number_of_monthly_payments_past_due * monthly_payment
+                    total_amount_monthly_payments_due = (number_of_monthly_payments_due - number_of_monthly_payments_past_due) * monthly_payment
+
+                    print("Total Amount Monthly Payments Past Due: ", total_amount_monthly_payments_past_due)
+                    print("Total Amount Monthly Payments Due: ", total_amount_monthly_payments_due)
+                    
+                    if total_past_due > 0:
+                        if not any(d["due_date"] == "past_due" for d in amounts_due):
+                            amounts_due.append({
+                                "due_date": "past_due",
+                                "type": "late_payment",
+                                "amount": float(total_past_due)
+                            })
+                        else:
+                            for item in amounts_due:
+                                if item["due_date"] == "past_due":
+                                    item["amount"] += float(total_past_due)   
 
                 if not any(d["due_date"] == next_due_date for d in amounts_due):
                     amounts_due.append({
@@ -774,7 +789,7 @@ class PaymentService:
         if late_fees > 0:
             if not any(d["type"] == "late_payment" for d in amounts_due):
                 amounts_due.append({
-                    "due_date": "due_now",
+                    "due_date": "past_due",
                     "type": "late_payment",
                     "amount": late_fees
                 })
@@ -782,6 +797,11 @@ class PaymentService:
                 for item in amounts_due:
                     if item["type"] == "late_payment":
                         item["amount"] += late_fees
+
+        # check amounts_due for late_payment type, and if amount is below 0, remove it
+        for amount in amounts_due:
+            if amount["type"] == "late_payment" and amount["amount"] <= 0:
+                amounts_due.remove(amount)
 
         print("Amounts Due: ", amounts_due)
         
