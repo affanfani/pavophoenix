@@ -693,8 +693,10 @@ class PaymentService:
                 total_due = number_of_monthly_payments_due * monthly_payment
                 if total_due <= total_monthly_payments:
                     total_past_due = 0
+                    total_monthly_payments -= total_due
                 else:
                     total_past_due = total_due - (monthly_payment_count * monthly_payment) - monthly_payment_remainder
+                    total_monthly_payments = 0
                 
                 print("Total Due: ", total_due)
                 print("Total Past Due: ", total_past_due)
@@ -734,7 +736,7 @@ class PaymentService:
 
                 print("Amounts Due: ", amounts_due)
 
-                total_monthly_payments -= total_amount_monthly_payments_due
+                
 
             quote_info = {
                 "quoteUid": quote["uid"],
