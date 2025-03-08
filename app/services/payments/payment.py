@@ -623,6 +623,8 @@ class PaymentService:
 
         total_amount_monthly_payments_past_due = 0
         next_due_date = ""
+
+        financing_details = {}
         
         quotes_info = []
         for quote in self.application["quotes"]:
@@ -646,7 +648,17 @@ class PaymentService:
             monthly_payment = quote["quoteTerms"]["paymentAmount"]
             number_of_payments = quote["quoteTerms"]["numberOfPayments"]
             
-            pfa = quote["agreements"]["unsigned"]["url"]   
+            pfa = quote["agreements"]["unsigned"]["url"]
+
+            if "endorsementUid" not in quote:
+                financing_details = {
+                    "down_payment": down_payment,
+                    "amount_financed": amount_financed,
+                    "monthly_payment": monthly_payment,
+                    "number_of_payments": number_of_payments,
+                    "pfa": pfa
+                }
+
             first_payment_due = datetime.strptime(quote["quoteTerms"]["firstPaymentDue"], "%Y-%m-%d").date()
 
             # sum all payments with payment type down_payment
@@ -881,13 +893,13 @@ class PaymentService:
             fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount["amount"], is_quote=is_quote)
             amount["fees"] = fees
 
-        financing_details = {
-            "down_payment": down_payment,
-            "amount_financed": amount_financed,
-            "number_of_payments": number_of_payments,
-            "monthly_payment": monthly_payment,
-            "pfa": pfa
-        }
+        #financing_details = {
+        #    "down_payment": down_payment,
+        #    "amount_financed": amount_financed,
+        #    "number_of_payments": number_of_payments,
+        #    "monthly_payment": monthly_payment,
+        #    "pfa": pfa
+        #}
 
         autopay = True if payment_history.filter(ApplicationPayment.payment_type == 'recurring_scheduled').first() else False
 
