@@ -630,8 +630,19 @@ class PaymentService:
         )
         total_monthly_payments = total_monthly_payment if total_monthly_payment else 0
 
+        # subtract all paid late fees from the total_monthly_payments
+        paid_fees = self.get_late_fees(self.application["id"], paid=True)
+        total_monthly_payments -= Decimal(paid_fees)
+        
+        for amount in amounts_due:
+            if amount["type"] == "monthly_payment":
+                amount["amount"] += Decimal(paid_fees)
+                break
+
         total_amount_monthly_payments_past_due = 0
         next_due_date = ""
+
+        financing_details = {}
         
         quotes_info = []
         for quote in self.application["quotes"]:
@@ -655,7 +666,17 @@ class PaymentService:
             monthly_payment = float(quote["quoteTerms"]["paymentAmount"])
             number_of_payments = quote["quoteTerms"]["numberOfPayments"]
             
-            pfa = quote["agreements"]["unsigned"]["url"]   
+            pfa = quote["agreements"]["unsigned"]["url"]
+
+            if "endorsementUid" not in quote:
+                financing_details = {
+                    "down_payment": down_payment,
+                    "amount_financed": amount_financed,
+                    "monthly_payment": monthly_payment,
+                    "number_of_payments": number_of_payments,
+                    "pfa": pfa
+                }
+
             first_payment_due = datetime.strptime(quote["quoteTerms"]["firstPaymentDue"], "%Y-%m-%d").date()
 
             # sum all payments with payment type down_payment
@@ -685,47 +706,76 @@ class PaymentService:
                         if item["type"] == "down_payment":
                             item["amount"] += total_amount_dp_due
 
-            print("Application: ", self.application)
-            
-            print("Total Amount DP Due: ", total_amount_dp_due)
-            print("Effective Date: ", self.application["policies"][0]["effectiveDate"])
-            print("Today: ", datetime.today().date())
+            # sum all payments with payment type monthly_payment
+            if (("endorsementUid" in quote) and quote["status"] == "activated") or ("endorsementUid" not in quote):
+                
+                print("Total Monthly Payments: ", total_monthly_payments)
+                
+                if total_monthly_payments <= 0 or total_monthly_payments is None:
+                    monthly_payment_count = 0
+                    monthly_payment_remainder = 0
+                else:
+                    # Calculate the number of monthly payments made
+                    monthly_payment_count = total_monthly_payments // monthly_payment
+                    # Save the remainder of the division
+                    monthly_payment_remainder = total_monthly_payments % monthly_payment
 
-            number_of_monthly_payments_due = self.calculate_months_payment_due(first_payment_due)
-            number_of_monthly_payments_past_due = self.calculate_months_payment_past_due(number_of_monthly_payments_due, quote["quoteTerms"]["paymentAmount"], total_monthly_payments)
-            
-            next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
-            
-            total_amount_monthly_payments_past_due = number_of_monthly_payments_past_due * quote["quoteTerms"]["paymentAmount"]
-            total_amount_monthly_payments_due = (number_of_monthly_payments_due - number_of_monthly_payments_past_due) * quote["quoteTerms"]["paymentAmount"]
-            
-            if total_amount_monthly_payments_past_due > 0:
-                monthly_amount = float(total_amount_monthly_payments_past_due)
-            else:
-                monthly_amount = float(monthly_payment)
-            
-            # total_amount_dp_due > 0 and effective date is in the past
-            effective_date = datetime.strptime(self.application["policies"][0]["effectiveDate"], "%Y-%m-%d").date()
-            if total_amount_dp_due > 0 and effective_date < datetime.today().date():
-                amounts_due.append({
-                    "due_date": "due_now",
-                    "type": "monthly_payment",
-                    "amount": float(monthly_amount)
-                })
-            else:
-                # sum all payments with payment type monthly_payment
-                if (("endorsementUid" in quote) and quote["status"] == "activated") or ("endorsementUid" not in quote):
-                    if total_amount_monthly_payments_past_due > 0:
+                print("Monthly Payment Count: ", monthly_payment_count)
+                print("Monthly Payment Remainder: ", monthly_payment_remainder)
+
+                number_of_monthly_payments_due = self.calculate_months_payment_due(first_payment_due)
+                number_of_monthly_payments_past_due = self.calculate_months_payment_past_due(number_of_monthly_payments_due, monthly_payment, total_monthly_payments)
+                
+                print("Number of Monthly Payments Due: ", number_of_monthly_payments_due)
+                print("Number of Monthly Payments Past Due: ", number_of_monthly_payments_past_due)
+
+                if monthly_payment < 0:
+                    return_due = number_of_monthly_payments_due * monthly_payment
+
+                    if not any(d["due_date"] == "past_due" for d in amounts_due):
+                        amounts_due.append({
+                            "due_date": "past_due",
+                            "type": "late_payment",
+                            "amount": float(return_due)
+                        })
+                    else:
+                        for item in amounts_due:
+                            if item["due_date"] == "past_due":
+                                item["amount"] += float(return_due)  
+
+                else:
+                    total_due = number_of_monthly_payments_due * monthly_payment
+                    if total_due <= total_monthly_payments:
+                        total_past_due = 0
+                        total_monthly_payments -= total_due
+                    else:
+                        total_past_due = total_due - (monthly_payment_count * monthly_payment) - monthly_payment_remainder
+                        total_monthly_payments = 0
+                    
+                    print("Total Due: ", total_due)
+                    print("Total Past Due: ", total_past_due)
+
+                    next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
+
+                    print("Next Due Date: ", next_due_date)
+                    
+                    total_amount_monthly_payments_past_due = number_of_monthly_payments_past_due * monthly_payment
+                    total_amount_monthly_payments_due = (number_of_monthly_payments_due - number_of_monthly_payments_past_due) * monthly_payment
+
+                    print("Total Amount Monthly Payments Past Due: ", total_amount_monthly_payments_past_due)
+                    print("Total Amount Monthly Payments Due: ", total_amount_monthly_payments_due)
+                    
+                    if total_past_due > 0:
                         if not any(d["due_date"] == "past_due" for d in amounts_due):
                             amounts_due.append({
                                 "due_date": "past_due",
                                 "type": "late_payment",
-                                "amount": float(total_amount_monthly_payments_past_due)
+                                "amount": float(total_past_due)
                             })
                         else:
                             for item in amounts_due:
                                 if item["due_date"] == "past_due":
-                                    item["amount"] += float(total_amount_monthly_payments_past_due)   
+                                    item["amount"] += float(total_past_due)   
 
                     if not any(d["due_date"] == next_due_date for d in amounts_due):
                         amounts_due.append({
@@ -738,7 +788,9 @@ class PaymentService:
                             if item["due_date"] == next_due_date:
                                 item["amount"] += monthly_payment
 
-                    total_monthly_payments -= total_amount_monthly_payments_due
+                print("Amounts Due: ", amounts_due)
+
+                
 
             quote_info = {
                 "quoteUid": quote["uid"],
@@ -761,13 +813,13 @@ class PaymentService:
             total_amount_monthly_payments_past_due = 0
 
             quotes_info.append(quote_info)     
-
+        
         # check if there are late fees
         late_fees = self.get_late_fees(self.application["id"])
         if late_fees > 0:
             if not any(d["type"] == "late_payment" for d in amounts_due):
                 amounts_due.append({
-                    "due_date": "due_now",
+                    "due_date": "past_due",
                     "type": "late_payment",
                     "amount": late_fees
                 })
@@ -775,6 +827,13 @@ class PaymentService:
                 for item in amounts_due:
                     if item["type"] == "late_payment":
                         item["amount"] += late_fees
+
+        # check amounts_due for late_payment type, and if amount is below 0, remove it
+        for amount in amounts_due:
+            if amount["type"] == "late_payment" and amount["amount"] <= 0:
+                amounts_due.remove(amount)
+
+        print("Amounts Due: ", amounts_due)
         
         next_monthly_payment = sum(quote_info["monthlyPayment"] for quote_info in quotes_info)
         while total_monthly_payments > 0:
@@ -837,11 +896,11 @@ class PaymentService:
                 total_monthly_payments = 0
             
         # Add all paid fees to the total_monthly_payments
-        paid_fees = self.get_late_fees(self.application["id"], paid=True)
-        for amount in amounts_due:
-            if amount["type"] == "monthly_payment":
-                amount["amount"] += float(paid_fees)
-                break
+        #paid_fees = self.get_late_fees(self.application["id"], paid=True)
+        #for amount in amounts_due:
+        #    if amount["type"] == "monthly_payment":
+        #        amount["amount"] += Decimal(paid_fees)
+        #       break
         
         is_quote = True
         if application_account_number:
@@ -852,13 +911,13 @@ class PaymentService:
             fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount["amount"], is_quote=is_quote)
             amount["fees"] = fees
 
-        financing_details = {
-            "down_payment": down_payment,
-            "amount_financed": amount_financed,
-            "number_of_payments": number_of_payments,
-            "monthly_payment": monthly_payment,
-            "pfa": pfa
-        }
+        #financing_details = {
+        #    "down_payment": down_payment,
+        #    "amount_financed": amount_financed,
+        #    "number_of_payments": number_of_payments,
+        #    "monthly_payment": monthly_payment,
+        #    "pfa": pfa
+        #}
 
         autopay = True if payment_history.filter(ApplicationPayment.payment_type == 'recurring_scheduled').first() else False
 
