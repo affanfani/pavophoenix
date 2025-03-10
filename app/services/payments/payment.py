@@ -591,9 +591,9 @@ class PaymentService:
         return months_passed
     
     def calculate_months_payment_past_due(self, total_payments_due, monthly_payment, total_payments_made):
-        total_amount_due = total_payments_due * monthly_payment
-        total_amount_left = total_amount_due - (total_payments_made if total_payments_made else 0)
-        total_amount_left = total_amount_left if total_amount_left > 0 else 0
+        total_amount_due = float(total_payments_due * monthly_payment)
+        total_amount_left = total_amount_due - (float(total_payments_made) if total_payments_made else float(0.0))
+        total_amount_left = total_amount_left if total_amount_left > 0 else float(0.0)
         total_number_of_payments_left = 0 if total_amount_left == 0 else total_amount_left / monthly_payment
         
         return math.ceil(total_number_of_payments_left)
@@ -722,13 +722,13 @@ class PaymentService:
                     print("Total Monthly Payments: ", total_monthly_payments)
                     
                     if total_monthly_payments <= 0 or total_monthly_payments is None:
-                        monthly_payment_count = 0
-                        monthly_payment_remainder = 0
+                        monthly_payment_count = float(0.0)
+                        monthly_payment_remainder = float(0.0)
                     else:
                         # Calculate the number of monthly payments made
-                        monthly_payment_count = total_monthly_payments // monthly_payment
+                        monthly_payment_count = float(total_monthly_payments) // monthly_payment
                         # Save the remainder of the division
-                        monthly_payment_remainder = total_monthly_payments % monthly_payment
+                        monthly_payment_remainder = float(total_monthly_payments) % monthly_payment
 
                     print("Monthly Payment Count: ", monthly_payment_count)
                     print("Monthly Payment Remainder: ", monthly_payment_remainder)
@@ -754,13 +754,13 @@ class PaymentService:
                                     item["amount"] += float(return_due)  
 
                     else:
-                        total_due = number_of_monthly_payments_due * monthly_payment
+                        total_due = float(number_of_monthly_payments_due) * monthly_payment
                         if total_due <= total_monthly_payments:
                             total_past_due = 0
-                            total_monthly_payments -= total_due
+                            total_monthly_payments = float(total_monthly_payments) - total_due
                         else:
                             total_past_due = total_due - (monthly_payment_count * monthly_payment) - monthly_payment_remainder
-                            total_monthly_payments = 0
+                            total_monthly_payments = float(0.0)
                         
                         print("Total Due: ", total_due)
                         print("Total Past Due: ", total_past_due)
