@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Response, status, Body
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
-from app.schemas.quote import AcceptQuoteDTO, SpcificQuoteData
+from app.schemas.quote import AcceptQuoteDTO, SpecificQuoteData
 from app.services.quote import QuoteService
 
 router = APIRouter()
@@ -34,7 +34,7 @@ async def accept_quote(
 
 @router.post("/{application_uid}/specific/provider")
 async def quote_specific_finance_provider(
-    uids: SpcificQuoteData,
+    uids: SpecificQuoteData,
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["post:quote_specific_finance_provider", "*:api"]))
 ):

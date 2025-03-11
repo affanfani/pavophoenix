@@ -35,6 +35,6 @@ class QuoteDTO(BaseDTO):
 class AcceptQuoteDTO(BaseDTO):
     application_status: str
 
-class SpcificQuoteData(BaseDTO):
+class SpecificQuoteData(BaseDTO):
     application_uid: str
     provider_uid: str

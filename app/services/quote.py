@@ -599,7 +599,6 @@ class QuoteService:
             (q for q in existing_quotes if q.provider_uid == provider.provider_uid), 
             None
         )
-        print("---> ALl quote", existing_quotes, "-->", existing_provider_quote)
         
         if existing_provider_quote:
             # Replace the existing quote
