@@ -41,3 +41,14 @@ async def quote_specific_finance_provider(
     quote_service = QuoteService(db)
 
     return await quote_service.quote_specific_finance_provider(uids.application_uid, uids.provider_uid)
+
+@router.post("/{quote_uid}/process")
+@router.post("/{quote_uid}/process/")
+async def process_quote(
+    quote_uid: str,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["process:quote", "*:api"]))
+):
+    quote_service = QuoteService(db, quote_uid)
+
+    return await quote_service.process(quote_uid)

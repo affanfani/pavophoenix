@@ -20,6 +20,7 @@ from app.schemas.payment import PaymentRequestDTO
 from app.services.application import ApplicationService
 from app.services.payments.epay import EPayService
 from app.services.payments.oneinc import OneIncService
+from app.services.payments.first_link import FirstLinkPaymentService
 from app.services.quote import QuoteService
 
 from app.utils.email import EmailQueue
@@ -34,12 +35,12 @@ class PaymentService:
     
     slack_util = Slack()
     
-    def __init__(self, db: Session, application=None, accepted_quote=None, payment_service=None):
+    def __init__(self, db: Session, application=None, accepted_quote=None, payment_service=None, provider_uid=None):
         self.db = db
         self.application = application
         self.accepted_quote = accepted_quote
         self.payment_service = payment_service
-        self.provider_uid = None
+        self.provider_uid = provider_uid
     
     @classmethod
     async def create(cls, db, application_uid):
@@ -76,7 +77,7 @@ class PaymentService:
             payment_service_instance = cls(db, application, accepted_quote)
             payment_service = payment_service_instance.initialize_payment_service(application, accepted_quote.provider_uid)
 
-        return cls(db, application, accepted_quote, payment_service)
+        return cls(db, application, accepted_quote, payment_service, accepted_quote.provider_uid)
 
     def initialize_payment_service(self, application, provider_uid):
         
@@ -95,6 +96,11 @@ class PaymentService:
         # ================================================
         if provider_uid == Constants.PROVIDER_SIUPREM:
             return OneIncService(self.db, application)
+        
+        # First Link.
+        # ================================================
+        if provider_uid == Constants.PROVIDER_FIRSTLINK:
+            return FirstLinkPaymentService(self.db, application)
     
     async def get_payment_information(self, custom_amount):
 
@@ -141,6 +147,7 @@ class PaymentService:
             "status": self.application['status'],
             "insured": self.application["insured"],
             "provider": self.application["quotes"][0]["providerShortName"],
+            "provider_name": self.application["quotes"][0]["providerName"],
             "set_payments": False,
             "set_payments_completed": False,
             "financing_details": calculated_data["financing_details"],
@@ -193,6 +200,10 @@ class PaymentService:
         
         schedule_id = None
         transaction_id = None
+
+        if payment.first_cc:
+            if not payment.transaction_id:
+                raise GeneralException(status_code=500, detail='transaction_id should be provided for FirstLink Onetime CC payment')
         
         payment_values = {
             "payment_type": "installment",
@@ -243,24 +254,34 @@ class PaymentService:
                         else:
                             amount_used = quote_info["downPaymentOpen"]
                             
-                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used)
+                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used, is_quote=True)
                         fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                         new_total_amount = float(amount_used) + fee
                         payment_values["total_amount"] = float(new_total_amount)
                         payment_values["payer_fee"] = fee
                         
                         paid_amount -= float(amount_used)
+
+                        if payment.first_cc:
+                            transaction_id = payment.transaction_id
+                            token_res = None
+                        else:
+                            payment_response = await self.push_payment(payment_values)
+                            transaction_id = payment_response["transaction_id"]
+                            token_res = payment_response["token"]
                         
-                        payment_response = await self.push_payment(payment_values)
-                        if not payment_response.get("success", False):
-                            return payment_response                   
-                        
-                        payment_data["token_id"] = payment_response["token"]
+                        payment_data["token_id"] = token_res
                         payment_data["payment_type"] = "down_payment"
-                        payment_data["transaction_id"] = payment_response["transaction_id"]
+                        payment_data["transaction_id"] = transaction_id
                         payment_data["payment_amount"] = amount_used
                         payment_data["fees"] = fee
                         self.add_new_payment(payment_data)
+
+                        print("Make Total Payment - Provider UID: ", self.provider_uid)
+                        print("Make Total Payment - Constants.PROVIDER_FIRSTLINK: ", Constants.PROVIDER_FIRSTLINK)
+                        if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
+                            # process quote
+                            await self.payment_service.process_quote(quote_info["quoteNumber"], amount_used)
 
                     if break_loop:
                         break
@@ -272,18 +293,23 @@ class PaymentService:
                     payment_values["payment_type"] = "installment"
                     payment_values["account_number"] = calculated_data["application_account_number"]
 
-                    fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount)
+                    fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount, is_quote=False)
                     fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
 
                     payment_values["total_amount"] = float(paid_amount) + fee
                     payment_values["payerFee"] = fee
-                    payment_response = await self.push_payment(payment_values)
-                    if not payment_response.get("success", False):
-                        return payment_response
+
+                    if payment.first_cc:
+                        transaction_id = payment.transaction_id
+                        token_res = None
+                    else:
+                        payment_response = await self.push_payment(payment_values)
+                        transaction_id = payment_response["transaction_id"]
+                        token_res = payment_response["token"]
                         
-                    payment_data["token_id"] = payment_response["token"]
+                    payment_data["token_id"] = token_res
                     payment_data["payment_type"] = "monthly_payment"
-                    payment_data["transaction_id"] = payment_response["transaction_id"]
+                    payment_data["transaction_id"] = transaction_id
                     payment_data["payment_amount"] = paid_amount
                     payment_data["fees"] = fee
                     self.add_new_payment(payment_data)
@@ -305,24 +331,34 @@ class PaymentService:
                         else:
                             amount_used = quote_info["downPaymentOpen"]
                             
-                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used)
+                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used, is_quote=True)
                         fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                         new_total_amount = float(amount_used) + fee
                         payment_values["total_amount"] = float(new_total_amount)
                         payment_values["payerFee"] = fee
                         
                         paid_amount -= float(amount_used)
+
+                        if payment.first_cc:
+                            transaction_id = payment.transaction_id
+                            token_res = None
+                        else:
+                            payment_response = await self.push_payment(payment_values)
+                            transaction_id = payment_response["transaction_id"]
+                            token_res = payment_response["token"]
                         
-                        payment_response = await self.push_payment(payment_values)
-                        if not payment_response.get("success", False):
-                            return payment_response 
-                        
-                        payment_data["token_id"] = payment_response["token"]
+                        payment_data["token_id"] = token_res
                         payment_data["payment_type"] = "down_payment"
-                        payment_data["transaction_id"] = payment_response["transaction_id"]
+                        payment_data["transaction_id"] = transaction_id
                         payment_data["payment_amount"] = amount_used
                         payment_data["fees"] = fee
                         self.add_new_payment(payment_data)
+
+                        print("Make DP Payment - Provider UID: ", self.provider_uid)
+                        print("Make DP Payment - Constants.PROVIDER_FIRSTLINK: ", Constants.PROVIDER_FIRSTLINK)
+                        if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
+                            # process quote
+                            await self.payment_service.process_quote(quote_info["quoteNumber"], amount_used)
 
                     if break_loop:
                         break
@@ -331,13 +367,16 @@ class PaymentService:
                 payment_values["payment_type"] = "installment"
                 payment_values["account_number"] = calculated_data["application_account_number"]
 
-                payment_response = await self.push_payment(payment_values)
-                if not payment_response.get("success", False):
-                    return payment_response
-
-                payment_data["token_id"] = payment_response["token"]
+                if payment.first_cc:
+                    transaction_id = payment.transaction_id
+                    token_res = None
+                else:
+                    payment_response = await self.push_payment(payment_values)
+                    transaction_id = payment_response["transaction_id"]
+                    token_res = payment_response["token"]
+                payment_data["token_id"] = token_res
                 payment_data["payment_type"] = "monthly_payment"
-                payment_data["transaction_id"] = payment_response["transaction_id"]
+                payment_data["transaction_id"] = transaction_id
                 self.add_new_payment(payment_data)
 
                 if self.payment.payment_type == "late_payment":
@@ -383,19 +422,23 @@ class PaymentService:
                             
                             break_loop = True
                         else:
-                            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], quote_info["downPaymentOpen"])
+                            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], quote_info["downPaymentOpen"], is_quote=True)
                             new_total_amount = float(quote_info["downPaymentOpen"]) + float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                             payment_values["total_amount"] = float(new_total_amount)
                             payment_values["payerFee"] = fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"]
                             paid_amount -= float(quote_info["downPaymentOpen"])
                         
-                        payment_response = await self.push_payment(payment_values)
-                        if not payment_response.get("success", False):
-                            return payment_response
+                        if payment.first_cc:
+                            transaction_id = payment.transaction_id
+                            token_res = None
+                        else:
+                            payment_response = await self.push_payment(payment_values)
+                            transaction_id = payment_response["transaction_id"]
+                            token_res = payment_response["token"]
                         
-                        payment_data["token_id"] = payment_response["token"]
+                        payment_data["token_id"] = token_res
                         payment_data["payment_type"] = "down_payment"
-                        payment_data["transaction_id"] = payment_response["transaction_id"]
+                        payment_data["transaction_id"] = transaction_id
                         self.add_new_payment(payment_data)
 
                     if break_loop:
@@ -408,13 +451,17 @@ class PaymentService:
 
                 payment_values["payer_fee"] = fee
                 payment_values["total_amount"] = float(monthly_payment_paid) + fee
-                payment_response = await self.push_payment(payment_values)
-                if not payment_response.get("success", False):
-                    return payment_response
+                if payment.first_cc:
+                    transaction_id = payment.transaction_id
+                    token_res = None
+                else:
+                    payment_response = await self.push_payment(payment_values)
+                    transaction_id = payment_response["transaction_id"]
+                    token_res = payment_response["token"]
 
-                payment_data["token_id"] = payment_response["token"]
+                payment_data["token_id"] = token_res
                 payment_data["payment_type"] = "monthly_payment"
-                payment_data["transaction_id"] = payment_response["transaction_id"]
+                payment_data["transaction_id"] = transaction_id
                 payment_data["payment_amount"] = monthly_payment_paid
                 payment_data["fees"] = fee
                 self.add_new_payment(payment_data)
@@ -444,30 +491,33 @@ class PaymentService:
             payment_values["payment_type"] = "installment"
             payment_values["account_number"] = calculated_data["application_account_number"]
 
-            token_response = self.payment_service.create_token(self.payment, payment_values)
-            if not token_response["success"]:
-                return {
-                    "success": False,
-                    "message": token_response["message"]
-                }
-            token = token_response["token"]
-            self.payment_service.validate_token(token)
+            if payment.first_cc_recurring:
+                schedule_id = self.payment_service.setup_autopay(payment_values)
+            else:
+                token_response = self.payment_service.create_token(self.payment, payment_values)
+                if not token_response["success"]:
+                    return {
+                        "success": False,
+                        "message": token_response["message"]
+                    }
+                token = token_response["token"]
+                self.payment_service.validate_token(token)
 
-            payment_values["token"] = token
-            
-            autopay_response = await self.payment_service.setup_autopay(payment_values)
+                payment_values["token"] = token
+                
+                autopay_response = await self.payment_service.setup_autopay(payment_values)
 
-            payment_data["token_id"] = token
-            payment_data["payment_type"] = "recurring_scheduled"
-            payment_data["schedule_id"] = schedule_id
-            payment_data["payment_amount"] = 0
-            payment_data["fees"] = 0
-            self.add_new_payment(payment_data)
+                payment_data["token_id"] = token
+                payment_data["payment_type"] = "recurring_scheduled"
+                payment_data["schedule_id"] = schedule_id
+                payment_data["payment_amount"] = 0
+                payment_data["fees"] = 0
+                self.add_new_payment(payment_data)
 
-            if not autopay_response["success"]:
-                return autopay_response
-            
-            schedule_id = autopay_response["schedule_id"]
+                if not autopay_response["success"]:
+                    return autopay_response
+                
+                schedule_id = autopay_response["schedule_id"]
         
         payment_type = self.payment.payment_type.replace("_", " ").title()
 
@@ -562,8 +612,19 @@ class PaymentService:
         )
         total_monthly_payments = total_monthly_payment if total_monthly_payment else 0
 
+        # subtract all paid late fees from the total_monthly_payments
+        paid_fees = self.get_late_fees(self.application["id"], paid=True)
+        total_monthly_payments -= Decimal(paid_fees)
+        
+        for amount in amounts_due:
+            if amount["type"] == "monthly_payment":
+                amount["amount"] += Decimal(paid_fees)
+                break
+
         total_amount_monthly_payments_past_due = 0
         next_due_date = ""
+
+        financing_details = {}
         
         quotes_info = []
         for quote in self.application["quotes"]:
@@ -587,7 +648,17 @@ class PaymentService:
             monthly_payment = quote["quoteTerms"]["paymentAmount"]
             number_of_payments = quote["quoteTerms"]["numberOfPayments"]
             
-            pfa = quote["agreements"]["unsigned"]["url"]   
+            pfa = quote["agreements"]["unsigned"]["url"]
+
+            if "endorsementUid" not in quote:
+                financing_details = {
+                    "down_payment": down_payment,
+                    "amount_financed": amount_financed,
+                    "monthly_payment": monthly_payment,
+                    "number_of_payments": number_of_payments,
+                    "pfa": pfa
+                }
+
             first_payment_due = datetime.strptime(quote["quoteTerms"]["firstPaymentDue"], "%Y-%m-%d").date()
 
             # sum all payments with payment type down_payment
@@ -619,34 +690,74 @@ class PaymentService:
 
             # sum all payments with payment type monthly_payment
             if (("endorsementUid" in quote) and quote["status"] == "activated") or ("endorsementUid" not in quote):
-                if total_monthly_payments == 0 or total_monthly_payments is None:
+                
+                print("Total Monthly Payments: ", total_monthly_payments)
+                
+                if total_monthly_payments <= 0 or total_monthly_payments is None:
                     monthly_payment_count = 0
                     monthly_payment_remainder = 0
                 else:
                     # Calculate the number of monthly payments made
-                    monthly_payment_count = total_monthly_payments // quote["quoteTerms"]["paymentAmount"]
+                    monthly_payment_count = total_monthly_payments // monthly_payment
                     # Save the remainder of the division
-                    monthly_payment_remainder = total_monthly_payments % quote["quoteTerms"]["paymentAmount"]
+                    monthly_payment_remainder = total_monthly_payments % monthly_payment
+
+                print("Monthly Payment Count: ", monthly_payment_count)
+                print("Monthly Payment Remainder: ", monthly_payment_remainder)
 
                 number_of_monthly_payments_due = self.calculate_months_payment_due(first_payment_due)
-                number_of_monthly_payments_past_due = self.calculate_months_payment_past_due(number_of_monthly_payments_due, quote["quoteTerms"]["paymentAmount"], total_monthly_payments)
+                number_of_monthly_payments_past_due = self.calculate_months_payment_past_due(number_of_monthly_payments_due, monthly_payment, total_monthly_payments)
                 
-                next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
-                
-                total_amount_monthly_payments_past_due = number_of_monthly_payments_past_due * quote["quoteTerms"]["paymentAmount"]
-                total_amount_monthly_payments_due = (number_of_monthly_payments_due - number_of_monthly_payments_past_due) * quote["quoteTerms"]["paymentAmount"]
-                
-                if total_amount_monthly_payments_past_due > 0:
+                print("Number of Monthly Payments Due: ", number_of_monthly_payments_due)
+                print("Number of Monthly Payments Past Due: ", number_of_monthly_payments_past_due)
+
+                if monthly_payment < 0:
+                    return_due = number_of_monthly_payments_due * monthly_payment
+
                     if not any(d["due_date"] == "past_due" for d in amounts_due):
                         amounts_due.append({
                             "due_date": "past_due",
                             "type": "late_payment",
-                            "amount": float(total_amount_monthly_payments_past_due)
+                            "amount": float(return_due)
                         })
                     else:
                         for item in amounts_due:
                             if item["due_date"] == "past_due":
-                                item["amount"] += float(total_amount_monthly_payments_past_due)   
+                                item["amount"] += float(return_due)  
+
+                else:
+                    total_due = number_of_monthly_payments_due * monthly_payment
+                    if total_due <= total_monthly_payments:
+                        total_past_due = 0
+                        total_monthly_payments -= total_due
+                    else:
+                        total_past_due = total_due - (monthly_payment_count * monthly_payment) - monthly_payment_remainder
+                        total_monthly_payments = 0
+                    
+                    print("Total Due: ", total_due)
+                    print("Total Past Due: ", total_past_due)
+
+                    next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
+
+                    print("Next Due Date: ", next_due_date)
+                    
+                    total_amount_monthly_payments_past_due = number_of_monthly_payments_past_due * monthly_payment
+                    total_amount_monthly_payments_due = (number_of_monthly_payments_due - number_of_monthly_payments_past_due) * monthly_payment
+
+                    print("Total Amount Monthly Payments Past Due: ", total_amount_monthly_payments_past_due)
+                    print("Total Amount Monthly Payments Due: ", total_amount_monthly_payments_due)
+                    
+                    if total_past_due > 0:
+                        if not any(d["due_date"] == "past_due" for d in amounts_due):
+                            amounts_due.append({
+                                "due_date": "past_due",
+                                "type": "late_payment",
+                                "amount": float(total_past_due)
+                            })
+                        else:
+                            for item in amounts_due:
+                                if item["due_date"] == "past_due":
+                                    item["amount"] += float(total_past_due)   
 
                 if not any(d["due_date"] == next_due_date for d in amounts_due):
                     amounts_due.append({
@@ -659,13 +770,15 @@ class PaymentService:
                         if item["due_date"] == next_due_date:
                             item["amount"] += monthly_payment
 
-                total_monthly_payments -= total_amount_monthly_payments_due
+                print("Amounts Due: ", amounts_due)
+
+                
 
             quote_info = {
                 "quoteUid": quote["uid"],
                 "endorsementUid": quote["endorsementUid"] if "endorsementUid" in quote else None,
                 "quoteNumber": quote["quoteNumber"],
-                "accountNumber": quote["accountNumber"] if hasattr(quote, "accountNumber") else None,
+                "accountNumber": quote["accountNumber"] if "accountNumber" in quote else None,
                 "providerShortName": quote["providerShortName"],
                 "downPayment": quote["quoteTerms"]["dueAtSigning"],
                 "downPaymentOpen": down_payment_open,
@@ -682,13 +795,13 @@ class PaymentService:
             total_amount_monthly_payments_past_due = 0
 
             quotes_info.append(quote_info)     
-
+        
         # check if there are late fees
         late_fees = self.get_late_fees(self.application["id"])
         if late_fees > 0:
             if not any(d["type"] == "late_payment" for d in amounts_due):
                 amounts_due.append({
-                    "due_date": "due_now",
+                    "due_date": "past_due",
                     "type": "late_payment",
                     "amount": late_fees
                 })
@@ -696,6 +809,13 @@ class PaymentService:
                 for item in amounts_due:
                     if item["type"] == "late_payment":
                         item["amount"] += late_fees
+
+        # check amounts_due for late_payment type, and if amount is below 0, remove it
+        for amount in amounts_due:
+            if amount["type"] == "late_payment" and amount["amount"] <= 0:
+                amounts_due.remove(amount)
+
+        print("Amounts Due: ", amounts_due)
         
         next_monthly_payment = sum(quote_info["monthlyPayment"] for quote_info in quotes_info)
         while total_monthly_payments > 0:
@@ -758,24 +878,28 @@ class PaymentService:
                 total_monthly_payments = 0
             
         # Add all paid fees to the total_monthly_payments
-        paid_fees = self.get_late_fees(self.application["id"], paid=True)
-        for amount in amounts_due:
-            if amount["type"] == "monthly_payment":
-                amount["amount"] += Decimal(paid_fees)
-                break
+        #paid_fees = self.get_late_fees(self.application["id"], paid=True)
+        #for amount in amounts_due:
+        #    if amount["type"] == "monthly_payment":
+        #        amount["amount"] += Decimal(paid_fees)
+        #       break
+        
+        is_quote = True
+        if application_account_number:
+            is_quote = False
         
         # retrieve fees for each amount in amounts and add them to the amounts
         for amount in amounts_due:
-            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount["amount"])
+            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount["amount"], is_quote=is_quote)
             amount["fees"] = fees
 
-        financing_details = {
-            "down_payment": down_payment,
-            "amount_financed": amount_financed,
-            "number_of_payments": number_of_payments,
-            "monthly_payment": monthly_payment,
-            "pfa": pfa
-        }
+        #financing_details = {
+        #    "down_payment": down_payment,
+        #    "amount_financed": amount_financed,
+        #    "number_of_payments": number_of_payments,
+        #    "monthly_payment": monthly_payment,
+        #    "pfa": pfa
+        #}
 
         autopay = True if payment_history.filter(ApplicationPayment.payment_type == 'recurring_scheduled').first() else False
 
@@ -786,12 +910,11 @@ class PaymentService:
         print("Custom Amount: ", custom_amount)
         if custom_amount:
             amount = custom_amount
-            fees = fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], custom_amount)
+            fees = fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], custom_amount, is_quote=is_quote)
             total = {
                 "cc": Decimal(amount) + Decimal(fees["creditCardPayerFee"]),
                 "ach": Decimal(amount) + Decimal(fees["achPayerFee"])
             }
-            
 
         payment_info = {
             "amount": amount,
@@ -927,6 +1050,7 @@ class PaymentService:
         self.payment_service.validate_token(token)
 
         body_data["token"] = token
+        body_data["payment"] = self.payment
         
         response = await self.payment_service.make_payment(body_data)
         if response.get("success", False):

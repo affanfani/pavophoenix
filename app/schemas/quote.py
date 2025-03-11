@@ -26,6 +26,7 @@ class QuoteDTO(BaseDTO):
     agreements: QuoteAgreementDTO
     provider: str
     provider_short_name: str
+    provider_name: Optional[str] = None
     quote_number: str
     quote_id: Optional[str] = None
     account_number: Optional[str] = None
