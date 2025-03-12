@@ -693,10 +693,10 @@ class PaymentService:
             
             down_payment_taken = False
             for policy in self.application["policies"]:
-                if policy.intermediary.uid == os.environ.get('DIESEL_INT_UID'):
-                    down_payment_received = True
+                if policy["intermediary"]["uid"] == os.environ.get('DIESEL_INT_UID'):
+                    down_payment_taken = True
             
-            if down_payment_received:
+            if down_payment_taken:
                 down_payment_open = 0
                 total_amount_dp_due = 0
             else:
