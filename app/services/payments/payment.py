@@ -690,9 +690,18 @@ class PaymentService:
                 .scalar()
             )
             total_down_payments = total_down_payment if total_down_payment else 0
-            down_payment_open = down_payment - (total_down_payment if total_down_payment else 0)
-
-            total_amount_dp_due = quote["quoteTerms"]["dueAtSigning"] - total_down_payments
+            
+            down_payment_taken = False
+            for policy in self.application["policies"]:
+                if policy.intermediary.uid == os.environ.get('DIESEL_INT_UID'):
+                    down_payment_received = True
+            
+            if down_payment_received:
+                down_payment_open = 0
+                total_amount_dp_due = 0
+            else:
+                down_payment_open = down_payment - (total_down_payment if total_down_payment else 0)
+                total_amount_dp_due = quote["quoteTerms"]["dueAtSigning"] - total_down_payments
 
             if total_amount_dp_due > 0:
                 if not any(d["type"] == "down_payment" for d in amounts_due):
