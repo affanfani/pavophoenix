@@ -561,7 +561,6 @@ class QuoteService:
                 status_details["processed_time"] = processed_time
                 quote.status_details = json.dumps(status_details)
             
-            quote.status = 'submitted'
             self.db.commit()
 
         if quote.provider.short_name == 'FIRSTLink':
