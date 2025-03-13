@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
-from app.services.carriers import CarriersService
+from app.services.carrier import CarrierService
 from app.schemas.carrier import CarrierRequestDTO
 
 router = APIRouter()
@@ -16,6 +16,6 @@ async def list_carriers(
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["list:carriers", "*:api"]))
 ):
-    carriers_service = CarriersService(db)
+    carrier_service = CarrierService(db)
 
-    return await carriers_service.list(request)
+    return await carrier_service.list(request)
