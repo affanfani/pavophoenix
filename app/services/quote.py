@@ -21,6 +21,7 @@ from app.schemas.finance_application import FinanceApplicationDTO
 
 from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO
 from app.services.providers.provider import ProviderService
+from app.utils.constants import Constants
 from app.utils.exceptions import BadRequestException, InternalException, NotFoundException
 from app.utils.strings import generate_uid
 from app.utils.slack import Slack
@@ -540,9 +541,16 @@ class QuoteService:
 
         provider_service = ProviderService(self.db, quote.provider)
         down_payment_sum = sum(payment.payment_amount for payment in quote.application.application_payments if payment.payment_type == 'down_payment')
-        monthly_payment = sum(payment.payment_amount for payment in quote.application.application_payments if payment.payment_type == 'monthly_payment')
         
-        process_quote = await provider_service.process_quote(quote.quote_id, down_payment_sum, monthly_payment)
+        print(f"Down Payment Sum: {down_payment_sum}")
+        print(f"Quote Provider: {quote.provider.short_name}")
+        print(f"Quote Due at Signing: {quote.due_at_signing}")
+        if quote.provider.short_name == 'FIRSTLink':
+            dp_amount = quote.due_at_signing
+        else:
+            dp_amount = 0
+        
+        process_quote = await provider_service.process_quote(quote.quote_id, dp_amount)
         if process_quote['IsSuccessful'] == True:
             processed_time = datetime.now().strftime("%d/%m/%Y %H:%M")
 
@@ -555,6 +563,12 @@ class QuoteService:
             
             quote.status = 'submitted'
             self.db.commit()
+
+        if quote.provider.short_name == 'FIRSTLink':
+            # update application status to pendingApproval
+            from app.services.application import ApplicationService
+            application_service = ApplicationService(self.db)
+            await application_service.update_status(quote.application_id, 'pendingApproval')
 
         return process_quote
 

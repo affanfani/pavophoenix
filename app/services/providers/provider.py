@@ -105,12 +105,12 @@ class ProviderService:
 
         return response
 
-    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0, collected_amount: decimal.Decimal = 0):
+    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0, dp_collected: bool = False):
         if not quote_id:
             slack_message = f"Refresh Quote: No QuoteID passed in"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
         
-        response = await self.provider_service.process_quote(quote_id)
+        response = await self.provider_service.process_quote(quote_id, dp_amount)
 
         return response

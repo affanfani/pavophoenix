@@ -41,4 +41,6 @@ async def process_quote(
 ):
     quote_service = QuoteService(db, quote_uid)
 
-    return await quote_service.process(quote_uid)
+    await quote_service.process(quote_uid)
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

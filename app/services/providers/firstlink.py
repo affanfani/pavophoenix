@@ -123,7 +123,7 @@ class FirstLinkService(ProviderContract):
         application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
         return f"https://portal.pavoinsure.com/insured/dashboard/{application.application_uid}"
     
-    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0, collected_amount: decimal.Decimal = 0):
+    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0):
 
         print(f"ProviderService - Processing quote for FirstLink: {quote_id} ({dp_amount})")
         if not quote_id:
@@ -135,8 +135,8 @@ class FirstLinkService(ProviderContract):
             "Content-Type": "text/plain",
         }
         
-        process_quote_body_data = await self.process_quote_request_body()
-
+        process_quote_body_data = await self.process_quote_request_body(dp_amount)
+        
         print(f"ProviderService - Process Quote Body Data: {process_quote_body_data}")
 
         try:
@@ -521,7 +521,7 @@ class FirstLinkService(ProviderContract):
         
         return QuoteIDDTO(**quote_data)
 
-    async def process_quote_request_body(self):        
+    async def process_quote_request_body(self, dp_amount=0):        
         auth = await self.get_auth_header()
 
         return {
@@ -530,7 +530,7 @@ class FirstLinkService(ProviderContract):
                 "Action": "ProcessQuote",
                 "Data": {
                     "QuoteNumber": self.quote_id,
-                    "AgentDPCollectedAmount": 0,
+                    "AgentDPCollectedAmount": float(dp_amount),
                     "AgentAdditionalPymtsCollectedAmount": 0
                 }
             }
