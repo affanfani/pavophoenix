@@ -886,7 +886,7 @@ class PaymentService:
                         # Handle unexpected data types
                         print(f"Unexpected due_date format: {quote_info["next_due_date"]}")
                 
-                total_monthly_payments -= next_monthly_payment
+                total_monthly_payments = float(total_monthly_payments) - float(next_monthly_payment)
             
             else:
                 # check if the amount is equal to a monthlyPayment in quotes_info
@@ -909,7 +909,7 @@ class PaymentService:
                     
                 for amount in amounts_due:
                     if amount["type"] == "monthly_payment":
-                        amount["amount"] = next_monthly_payment - total_monthly_payments
+                        amount["amount"] = float(next_monthly_payment) - float(total_monthly_payments)
                         break
 
                 total_monthly_payments = 0
