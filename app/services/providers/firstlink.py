@@ -53,6 +53,7 @@ class FirstLinkService(ProviderContract):
         self.finance_application = None
         self.url = os.environ.get("PROVIDERS_FIRSTLINK_URL")
         self.quote_id = None
+        self.intermediary_uid = None
         print("First Link Service Initialized")
 
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
@@ -303,16 +304,42 @@ class FirstLinkService(ProviderContract):
         return xml_body_data
 
     async def get_auth_header(self):
+        intermediary_cred = self.get_credential()
+
+        if intermediary_cred is None:
+            return None
+        
+        print(f"Intermediary Credentials: {intermediary_cred}")
+        
         auth_header_data = {
-            'UserName': self.get_credential('login_name'),
-            'Password': self.get_credential('login_password'),
+            'UserName': intermediary_cred.username,
+            'Password': intermediary_cred.password,
             'PortfolioCode': 900,
             'UserType': 'Entity'
         }
 
         return AuthenticationDTO(**auth_header_data)
 
-    def get_credential(self, credential_name: str):
+    def get_credential(self):
+        print('Get Credential for First Link')
+        print(f"Provider: {self.provider.short_name}")
+        
+        for policy in self.finance_application.policies:
+            intermediary_uid = policy.intermediary.uid
+
+            credentials = (
+                self.db.query(ProviderIntermediary)
+                .filter(
+                    ProviderIntermediary.intermediary_uid == intermediary_uid,
+                    ProviderIntermediary.provider_uid == self.provider.provider_uid
+                    ).first()
+                )
+            
+            return credentials
+            
+        return None   
+        
+        
         print(f"Get Credential for {self.provider.short_name}: {credential_name}")
         
         credential = os.environ.get(

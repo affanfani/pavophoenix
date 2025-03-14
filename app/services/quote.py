@@ -17,6 +17,7 @@ from app.models.application.application_status import ApplicationStatus
 from app.models.application.quote import Quote
 from app.models.provider.provider import Provider
 from app.models.provider.provider_blacklist import ProviderBlacklist
+from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import FinanceApplicationDTO
 
 from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO
@@ -109,10 +110,19 @@ class QuoteService:
                 print(f"Provider {provider.provider_uid} is blacklisted for agency {self.finance_application.agency.uid}")
                 providers.remove(provider)
 
-        # check if intermediary on one of the policies is Diesel
-        # if not, remove provider Firstlink from list
+        # check if intermediary on one of the policies has credentials for First in ProviderIntermediary
+        # if so, only allow FirstLink in the list of providers
+        # if not, remove FirstLink from the list of providers
         for policy in self.finance_application.policies:
-            if policy.intermediary.uid != os.environ.get('DIESEL_INT_UID'):
+            provider_intermediary = self.db.query(ProviderIntermediary).filter(
+                ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
+                ProviderIntermediary.provider_uid == Constants.PROVIDER_FIRSTLINK,
+                ProviderIntermediary.deleted_at.is_(None)
+            ).first()
+
+            if provider_intermediary and provider_intermediary.username and provider_intermediary.password:
+                providers = [provider for provider in providers if provider.short_name == "FIRSTLink"]
+            else:
                 providers = [provider for provider in providers if provider.short_name != "FIRSTLink"]
                
         quotes = []
