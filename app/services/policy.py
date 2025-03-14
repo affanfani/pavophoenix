@@ -82,7 +82,7 @@ class PolicyService:
                     if existing_address:
                         raise exceptions.HTTPException(
                         status_code=400,
-                        detail="Carrer alreay exist at the give address."
+                        detail="Carrier already exist at the give address."
                     )
 
                     else:
