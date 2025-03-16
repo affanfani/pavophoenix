@@ -24,7 +24,7 @@ class Quote(Base):
     number_of_payments = Column(Integer, nullable=True)
     first_payment_due = Column(Date, nullable=True)
     external_identifiers = Column(Text, nullable=True)
-    status = Column(Enum('created', 'selected', 'accepted', 'pendingApproval', 'activated', 'declined', 'error', name='quote_status_enum', create_type=False), default='created')
+    status = Column(Enum('created', 'selected', 'accepted', 'pendingApproval', 'activated', 'declined', 'error', 'submitted', name='quote_status_enum', create_type=False), default='created')
     status_details = Column(Text, nullable=True)
     quote_url = Column(Text, nullable=True)
     verified = Column(Boolean, default=True)

@@ -53,6 +53,7 @@ class FirstLinkService(ProviderContract):
         self.finance_application = None
         self.url = os.environ.get("PROVIDERS_FIRSTLINK_URL")
         self.quote_id = None
+        self.intermediary_uid = None
         print("First Link Service Initialized")
 
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
@@ -123,7 +124,7 @@ class FirstLinkService(ProviderContract):
         application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
         return f"https://portal.pavoinsure.com/insured/dashboard/{application.application_uid}"
     
-    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0, collected_amount: decimal.Decimal = 0):
+    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0):
 
         print(f"ProviderService - Processing quote for FirstLink: {quote_id} ({dp_amount})")
         if not quote_id:
@@ -135,8 +136,8 @@ class FirstLinkService(ProviderContract):
             "Content-Type": "text/plain",
         }
         
-        process_quote_body_data = await self.process_quote_request_body()
-
+        process_quote_body_data = await self.process_quote_request_body(dp_amount)
+        
         print(f"ProviderService - Process Quote Body Data: {process_quote_body_data}")
 
         try:
@@ -303,16 +304,43 @@ class FirstLinkService(ProviderContract):
         return xml_body_data
 
     async def get_auth_header(self):
+        intermediary_cred = self.get_credential()
+
+        if intermediary_cred is None:
+            return None
+        
+        print(f"Intermediary Credentials: {intermediary_cred}")
+        
         auth_header_data = {
-            'UserName': self.get_credential('login_name'),
-            'Password': self.get_credential('login_password'),
+            'UserName': intermediary_cred.username,
+            'Password': intermediary_cred.password,
             'PortfolioCode': 900,
             'UserType': 'Entity'
         }
 
         return AuthenticationDTO(**auth_header_data)
 
-    def get_credential(self, credential_name: str):
+    def get_credential(self):
+        print('Get Credential for First Link')
+        print(f"Provider: {self.provider.short_name}")
+        
+        for policy in self.finance_application.policies:
+            intermediary_uid = policy.intermediary.uid
+
+            credentials = (
+                self.db.query(ProviderIntermediary)
+                .filter(
+                    ProviderIntermediary.intermediary_uid == intermediary_uid,
+                    ProviderIntermediary.provider_uid == self.provider.provider_uid
+                    ).first()
+                )
+            
+            if credentials:
+                return credentials
+            
+        return None   
+        
+        
         print(f"Get Credential for {self.provider.short_name}: {credential_name}")
         
         credential = os.environ.get(
@@ -521,7 +549,7 @@ class FirstLinkService(ProviderContract):
         
         return QuoteIDDTO(**quote_data)
 
-    async def process_quote_request_body(self):        
+    async def process_quote_request_body(self, dp_amount=0):        
         auth = await self.get_auth_header()
 
         return {
@@ -530,7 +558,7 @@ class FirstLinkService(ProviderContract):
                 "Action": "ProcessQuote",
                 "Data": {
                     "QuoteNumber": self.quote_id,
-                    "AgentDPCollectedAmount": 0,
+                    "AgentDPCollectedAmount": float(dp_amount),
                     "AgentAdditionalPymtsCollectedAmount": 0
                 }
             }
