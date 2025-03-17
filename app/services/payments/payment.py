@@ -632,12 +632,7 @@ class PaymentService:
 
         # subtract all paid late fees from the total_monthly_payments
         paid_fees = self.get_late_fees(self.application["id"], paid=True)
-        total_monthly_payments -= Decimal(paid_fees)
-        
-        for amount in amounts_due:
-            if amount["type"] == "monthly_payment":
-                amount["amount"] += Decimal(paid_fees)
-                break
+        total_monthly_payments = float(total_monthly_payments) - float(paid_fees)
 
         total_amount_monthly_payments_past_due = 0
         next_due_date = ""
