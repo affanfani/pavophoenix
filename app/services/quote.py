@@ -113,6 +113,7 @@ class QuoteService:
         # check if intermediary on one of the policies has credentials for First in ProviderIntermediary
         # if so, only allow FirstLink in the list of providers
         # if not, remove FirstLink from the list of providers
+        firstlink_provider = False
         for policy in self.finance_application.policies:
             provider_intermediary = self.db.query(ProviderIntermediary).filter(
                 ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
@@ -121,9 +122,15 @@ class QuoteService:
             ).first()
 
             if provider_intermediary and provider_intermediary.username and provider_intermediary.password:
-                providers = [provider for provider in providers if provider.short_name == "FIRSTLink"]
-            else:
-                providers = [provider for provider in providers if provider.short_name != "FIRSTLink"]
+                firstlink_provider = True
+                break
+        
+        if firstlink_provider:
+            providers = [provider for provider in providers if provider.short_name == "FIRSTLink"]
+        else:
+            providers = [provider for provider in providers if provider.short_name != "FIRSTLink"]
+
+        print(f"Providers: {providers}")
                
         quotes = []
 
