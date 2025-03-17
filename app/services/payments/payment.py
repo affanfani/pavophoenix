@@ -804,6 +804,8 @@ class PaymentService:
 
                     print("Amounts Due: ", amounts_due)
 
+                    total_monthly_payments = round(total_monthly_payments, 2)
+
                 
 
             quote_info = {
