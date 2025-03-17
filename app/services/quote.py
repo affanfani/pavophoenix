@@ -110,25 +110,28 @@ class QuoteService:
                 print(f"Provider {provider.provider_uid} is blacklisted for agency {self.finance_application.agency.uid}")
                 providers.remove(provider)
 
-        # check if intermediary on one of the policies has credentials for First in ProviderIntermediary
-        # if so, only allow FirstLink in the list of providers
-        # if not, remove FirstLink from the list of providers
-        firstlink_provider = False
-        for policy in self.finance_application.policies:
-            provider_intermediary = self.db.query(ProviderIntermediary).filter(
-                ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
-                ProviderIntermediary.provider_uid == Constants.PROVIDER_FIRSTLINK,
-                ProviderIntermediary.deleted_at.is_(None)
-            ).first()
-
-            if provider_intermediary and provider_intermediary.username and provider_intermediary.password:
-                firstlink_provider = True
-                break
         
-        if firstlink_provider:
-            providers = [provider for provider in providers if provider.short_name == "FIRSTLink"]
-        else:
-            providers = [provider for provider in providers if provider.short_name != "FIRSTLink"]
+        firstlink = self.db.query(Provider).filter(Provider.provider_uid == Constants.PROVIDER_FIRSTLINK).first()
+        if firstlink.active == 1:
+            # check if intermediary on one of the policies has credentials for First in ProviderIntermediary
+            # if so, only allow FirstLink in the list of providers
+            # if not, remove FirstLink from the list of providers
+            firstlink_provider = False
+            for policy in self.finance_application.policies:
+                provider_intermediary = self.db.query(ProviderIntermediary).filter(
+                    ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
+                    ProviderIntermediary.provider_uid == Constants.PROVIDER_FIRSTLINK,
+                    ProviderIntermediary.deleted_at.is_(None)
+                ).first()
+
+                if provider_intermediary and provider_intermediary.username and provider_intermediary.password:
+                    firstlink_provider = True
+                    break
+            
+            if firstlink_provider:
+                providers = [provider for provider in providers if provider.short_name == "FIRSTLink"]
+            else:
+                providers = [provider for provider in providers if provider.short_name != "FIRSTLink"]
 
         print(f"Providers: {providers}")
                
