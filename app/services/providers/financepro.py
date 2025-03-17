@@ -340,7 +340,7 @@ class FinanceProService(ProviderContract):
                
             brokerID = accountPolicyID = insurance_company_id = general_agent_id = None      
             for account_policy in account_policies.get("policies"):
-                if account_policy.get("coverageType") == provider_line_of_business.name:
+                if account_policy.get("coverageType").lower() == provider_line_of_business.name.lower():
                     insurance_company_id = account_policy.get("insuranceCompanyID")
                     general_agent_id = account_policy.get("generalAgentID")
                     accountPolicyID = account_policy.get("id")
