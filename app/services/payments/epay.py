@@ -153,15 +153,15 @@ class EPayService:
 
         response = self.make_api_request("POST", "/invoices/payments", body_data, headers=headers)
 
-        print("Response: ", response.json())
-
         is_success = True
+        message = "Invoice receipt pushed successfully"
         if response.status_code != 201:
+            message = response.json()["message"]
             is_success = False
         
         return {
             "success": is_success,
-            "message": response.json()
+            "message": message
         }
     
     async def setup_autopay(self, payment_values):

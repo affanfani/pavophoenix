@@ -607,7 +607,12 @@ class PBSService(ProviderContract):
     def model_to_xml(self, model: BaseModel, root: etree.Element, namespace_prefix=None) -> etree.Element:
         
         for field_name, field_value in model:
-            tag = field_name
+            
+            if field_name == 'E_Mail':
+                tag = "E-Mail"
+            else:
+                tag = field_name
+
             if namespace_prefix and (isinstance(field_value, BaseModel) or isinstance(field_value, list) or field_name == 'Policy_Count'):
                 tag = f"{{TemporaryQuote}}{tag}"
             if isinstance(field_value, BaseModel):

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Response, status, Query
+from fastapi import APIRouter, Depends, Response, status, Query, Request
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
@@ -12,11 +12,12 @@ router = APIRouter()
 @router.post("/")
 async def create_payment(
     payment: PaymentRequestDTO,
+    request: Request,
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["post:payment", "*:api"]))
 ):
     paymentService = await PaymentService.create(db, payment.application_uid)
-    response = await paymentService.make_payment(payment)
+    response = await paymentService.make_payment(payment, request)
 
     return response
 

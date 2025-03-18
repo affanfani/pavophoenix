@@ -4,9 +4,13 @@ import requests
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
 from app.models.provider.provider import Provider
+from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.services.providers.firstlink import FirstLinkService
 from app.utils.constants import Constants
 from app.utils.exceptions import GeneralException
+from datetime import datetime
+
+from app.utils.slack import Slack
 
 
 class FirstLinkPaymentService:
@@ -52,15 +56,16 @@ class FirstLinkPaymentService:
             'Content-Type': 'text/plain'
         }
 
+        timestamp = datetime.now().strftime("%m/%d/%Y %I:%M %p %Z")
         data = {
             "QuoteNumber": payment_values["account_number"],
-            "PaymentAmount": payment_values["amount"],
-            "ProcessingFee": payment_values["payerFee"],
+            "PaymentAmount": payment_values["total_amount"],
+            "ProcessingFee": payment_values["payer_fee"],
             "BankAccountNumber": payment_values["payment"].bank_account.account_number,
             "RoutingNumber": payment_values["payment"].bank_account.routing_number,
             "BankAccountType": "Checking",
-            "CustomerIPAddress": "Unable to Obtain",
-            "CustomerAuthorizationAuditTrail": "This is the audit trail.",
+            "CustomerIPAddress": payment_values["ip_address"],
+            "CustomerAuthorizationAuditTrail": f"Timestamp: {timestamp}. IP Address: {payment_values['ip_address']}. User {payment_values['email_address']} submitted bank payment.",
             "WebsiteSource": "sub2.portal.pavoinsure.com"
         }
 
@@ -76,6 +81,12 @@ class FirstLinkPaymentService:
         return {
             "success": True,
             "transaction_id": response.json()["Data"]["ReferenceNumber"]
+        }
+    
+    async def push_invoice_receipt(self, data):
+        return {
+            "success": True,
+            "message": "No need to push invoice receipt to FIRSTLink"
         }
     
     async def setup_autopay(self, payment_values):
@@ -117,11 +128,13 @@ class FirstLinkPaymentService:
     async def get_transaction_fees(self, provider_short_name = None, amount = 0, is_quote = True):
         print("FirstLinkPaymentService - get_transaction_fees - amount: ", amount)
         print("FirstLinkPaymentService - get_transaction_fees - is_quote: ", is_quote)
-        
-        if is_quote:
+
+        credentials = self.get_credential()
+
+        if is_quote or not credentials:
             return {
                 "achPayerFee": 0,
-                "creditCardPayerFee": float(amount) * float(0.03)
+                "creditCardPayerFee": round(float(amount) * float(0.03), 2)
             }
         else:       
             endpoint = "First/FirstService.svc/CustomerAccountSearch"
@@ -130,8 +143,8 @@ class FirstLinkPaymentService:
             }
             body_data = {
                 "authInfo":{
-                    "UserName": "Diesel",
-                    "Password": "P@ssw0rd",
+                    "UserName": credentials.username,
+                    "Password": credentials.password,
                     "PortfolioCode": "900",
                     "UserType": "Entity"
                 }
@@ -145,15 +158,23 @@ class FirstLinkPaymentService:
             fee = response.json()["AccountInformation"]["EPaymentProcessingFee"]
             return {
                 "achPayerFee": fee,
-                "creditCardPayerFee": float(amount) * float(0.03)
+                "creditCardPayerFee": round(float(amount) * float(0.03), 2)
             }
     
     def get_pbsapi_body_data(self, data, action):
+        credentials = self.get_credential()
+
+        if not credentials:
+            slack_util = Slack()
+            slack_message = f"No credentials found for First Link: {self.application.application_uid}"
+            slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return False
+        
         return {
             "Request": {
                 "Authentication": {
-                    "UserName": os.environ.get("PROVIDERS_FIRSTLINK_LOGIN_NAME"),
-                    "Password": os.environ.get("PROVIDERS_FIRSTLINK_LOGIN_PASSWORD"),
+                    "UserName": credentials.username,
+                    "Password": credentials.password,
                     "PortfolioCode": "900",
                     "UserType": "Entity"
                 },
@@ -162,6 +183,26 @@ class FirstLinkPaymentService:
             }
         }
 
+    def get_credential(self):
+        print('Get Credential for First Link')
+        print(f"Provider: {self.provider.short_name}")
+        
+        for policy in self.application.policies:
+            intermediary_uid = policy.intermediary.uid
+
+            credentials = (
+                self.db.query(ProviderIntermediary)
+                .filter(
+                    ProviderIntermediary.intermediary_uid == intermediary_uid,
+                    ProviderIntermediary.provider_uid == self.provider.provider_uid
+                    ).first()
+                )
+            
+            if credentials:
+                return credentials
+            
+        return None 
+    
     async def process_quote(self, quote_id, dp_amount=0, collected_amount=0):
         
         print(f"PaymentService - Processing quote for FirstLink: {quote_id} ({dp_amount})")
