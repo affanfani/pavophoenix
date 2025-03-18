@@ -1,4 +1,5 @@
 from datetime import datetime
+import decimal
 import json
 import os
 import asyncio
@@ -218,6 +219,11 @@ class FinanceProService(ProviderContract):
         self.finance_application = finance_application
         application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
         return f"{os.environ.get("PORTAL_URL")}insured/dashboard/{application.application_uid}"
+    
+    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0):
+        return {
+            "IsSuccessful": False
+        }
     
     async def process_quote_response(self, response, session):
         # Convert the string to bytes
