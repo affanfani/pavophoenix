@@ -1,5 +1,6 @@
 import ast
 from datetime import datetime
+import decimal
 import os
 import asyncio
 import aiohttp
@@ -186,6 +187,11 @@ class PBSService(ProviderContract):
         except Exception as e:
             slack_message = f"Get Payment URL for quoteID: {quote_id} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+    
+    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0):
+        return {
+            "IsSuccessful": False
+        }
     
     async def process_quote_response(self, response, session):
         # Decode HTML entities
