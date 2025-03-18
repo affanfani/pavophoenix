@@ -258,7 +258,7 @@ class ApplicationService:
 
         email_content = body_data.format(
             insured_name=application.insured.name,
-            agency_logo=agency_logo_html,
+            agency_logo_html=agency_logo_html,
             email_content=finance_options_content,
             broker_email=application.broker_email,
             year=str(datetime.now().year)
