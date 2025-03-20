@@ -27,6 +27,7 @@ from app.utils.exceptions import BadRequestException, InternalException, NotFoun
 from app.utils.strings import generate_uid
 from app.utils.slack import Slack
 from app.services.finance_application import FinanceApplicationService
+from app.models.application.application_payment import ApplicationPayment
 
 class QuoteService:
     
@@ -341,7 +342,7 @@ class QuoteService:
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
 
-    async def accept(self, quote_uid: str, application_status: str):
+    async def accept(self, quote_uid: str, application_status: str, dp_collected: bool):
         # Retrieve Quote
         quote = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
 
@@ -368,6 +369,21 @@ class QuoteService:
         elif application_status == "pendingApproval":
             quote.status = "PendingApproval"
         self.db.commit()
+
+        # condition to call the application payment update
+        if dp_collected:
+            payment_data = {
+                "payment_type": "down_payment",
+                "quote_uid": quote.quote_uid,
+                "application_id": quote.application_id,
+                "payment_method": "other",
+                "fees": float(0.0) if not quote.fee else quote.fee,
+                "payment_amount": quote.due_at_signing
+            }
+            new_payment = ApplicationPayment(**payment_data)
+            self.db.add(new_payment)
+            self.db.commit()
+        
 
         # Update Application Status to quoteAccepted
         if not quote.endorsement_uid:

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
-from app.schemas.payment import PaymentRequestDTO
+from app.schemas.payment import PaymentRequestDTO, AddPaymentRequestDTO
 from app.services.payments.payment import PaymentService
 
 router = APIRouter()
@@ -47,5 +47,18 @@ async def get_payment_information(
     print(f"Custom amount route: {custom_amount}")
     
     response = await paymentService.get_payment_information(custom_amount)
+
+    return response
+
+@router.post("/add_payment")
+@router.post("/add_payment/")
+async def create_manual_payment(
+    payment: AddPaymentRequestDTO,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["post:payment", "*:api"]))
+):
+    
+    paymentService = PaymentService(db)
+    response = await paymentService.add_new_payment(payment)
 
     return response

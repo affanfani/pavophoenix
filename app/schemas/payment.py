@@ -35,6 +35,17 @@ class PaymentRequestDTO(BaseDTO):
     paid_by: Optional[str] = None
     unsubscribe_link: str
     mails_flag: bool
+
+
+class AddPaymentRequestDTO(BaseDTO):
+    application_id:str
+    quote_uid:str
+    payment_type:str
+    payment_method:str
+    payment_amount:int
+    paid_by:str
+    fee:float
+    
     
 # RESPONSE SCHEMAS
 # ===================================================================================================
