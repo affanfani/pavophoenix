@@ -224,16 +224,16 @@ class PaymentService:
         }
         
         payment_data = {
-            "application_id": self.application["id"], ##
-            "endorsement_uid": self.application["quotes"][0]["endorsementUid"] if "endorsementUid" in self.application["quotes"][0] else None, ##
-            "quote_uid": self.application["quotes"][0]["uid"], ##
+            "application_id": self.application["id"], 
+            "endorsement_uid": self.application["quotes"][0]["endorsementUid"] if "endorsementUid" in self.application["quotes"][0] else None, 
+            "quote_uid": self.application["quotes"][0]["uid"], 
             "payment_type": self.payment.payment_type,
             "schedule_id": schedule_id,
             "transaction_id": transaction_id,
-            "payment_method": payment.payment_method.lower(), ## other
+            "payment_method": payment.payment_method.lower(),
             "payment_amount": amount,
             "fees": fee,
-            "paid_by": payment.paid_by ## insured
+            "paid_by": payment.paid_by 
         }
         
         # Checking payment type and according to that sending payments to epay            
@@ -314,9 +314,9 @@ class PaymentService:
                         token_res = payment_response["token"]
                         
                     payment_data["token_id"] = token_res
-                    payment_data["payment_type"] = "monthly_payment" ##
+                    payment_data["payment_type"] = "monthly_payment" 
                     payment_data["transaction_id"] = transaction_id
-                    payment_data["payment_amount"] = paid_amount ## 
+                    payment_data["payment_amount"] = paid_amount 
                     payment_data["fees"] = fee
                     self.add_new_payment(payment_data)
 
