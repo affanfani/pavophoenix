@@ -237,13 +237,18 @@ class ApplicationService:
             agency_logo = await generate_presigned_url(logo_name)
             if agency_logo:
                 break
-        agency_logo = agency_logo if agency_logo else ""
+
+        if agency_logo:
+            agency_logo_html = f'<div class="logo"><img src="{agency_logo}" alt="{application.agency.name}" /></div>'
+        else:
+            agency_logo_html = f'<div>{application.agency.name}</div>'
+        
         finance_options_content = ""
         for quote in quotes:
             due_at_signing = locale.currency(quote.due_at_signing, grouping=True)
             payment_amount = locale.currency(quote.payment_amount, grouping=True)
             card_data = finance_option_card.format(
-                provider_image="https://prod-pavo-email-assets-bucket.s3.amazonaws.com/"+quote.provider.short_name+".png",
+                provider_image="https://prod-pavo-email-assets-bucket.s3.amazonaws.com/"+quote.provider.short_name.lower()+".png",
                 provider_name=quote.provider.name,
                 due_at_signing=due_at_signing,
                 payment_amount=payment_amount,
@@ -253,8 +258,7 @@ class ApplicationService:
 
         email_content = body_data.format(
             insured_name=application.insured.name,
-            agency_logo=agency_logo,
-            agency_name=application.agency.name,
+            agency_logo_html=agency_logo_html,
             email_content=finance_options_content,
             broker_email=application.broker_email,
             year=str(datetime.now().year)

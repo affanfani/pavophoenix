@@ -125,6 +125,7 @@ class PaymentService:
         self.calculated_data = calculated_data
         
         agency_details = {
+            "uid": agency.agency_uid,
             "name": agency.name,
             "email": agency.contact.email,
             "address1": agency.business_address.address1,

@@ -95,9 +95,8 @@ body_data = """
         <p>Check out these Premium Finance options from <span style="font-weight: bold;">{broker_email}</span> at:</p>
       </div><br />
 
-      <div class="logo">
-      <img src="{agency_logo}" alt="{agency_name}" />
-    </div><br />
+      {agency_logo_html}
+      <br />
 
     <p style="margin-left: 10px">Review the details below and contact your broker for more information.</p> 
 
