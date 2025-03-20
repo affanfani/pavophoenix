@@ -262,11 +262,12 @@ class PolicyService:
                     self.intermediary_cache[intermediary_key] = intermediary.uid
 
                 # Add PolicyIntermediary entry
-                intermediary_policy_parameters = {
-                    "policy_uid": policy_uid,
-                    "intermediary_uid": intermediary.uid,
-                    "placement": intermediary.placement,
-                }
+            
+            intermediary_policy_parameters = {
+                "policy_uid": policy_uid,
+                "intermediary_uid": intermediary.uid,
+                "placement": intermediary.placement,
+            }
             intermediary_policy = PolicyIntermediary(**intermediary_policy_parameters)
 
             self.db.add(intermediary_policy)
