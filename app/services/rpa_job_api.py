@@ -171,10 +171,20 @@ class RpaJobApi:
         
         # Map and validate the provided account status
         mapped_status = Status_mapped.get(account_status)
-        debug_message = f"Account Status in FinancePro: {mapped_status}"
+        debug_message = f"Account Status in FinancePro: {account_status}.  Mapped to {mapped_status}"
         logger.debug(debug_message)
         logs.append(debug_message)
 
+        if account_status == "Open":
+            next_payment_due_date = account_details["nextPaymentDueDate"]
+            next_due_date = datetime.strptime(next_payment_due_date, "%m/%d/%Y %I:%M:%S %p") 
+
+            if next_due_date < datetime.now():
+                mapped_status = "latePayment"
+                debug_message = f"New mapped status: {mapped_status}"
+                logger.debug(debug_message)
+                logs.append(debug_message)
+        
         if not mapped_status:
             warning_message = (
             f"Unmapped account status '{account_status}' for AccountNumber '{account_number}', Application ID '{application_id}'."
@@ -209,6 +219,8 @@ class RpaJobApi:
         )
         logger.info(mismatch_message)
         logs.append(mismatch_message)
+
+        self.slack_util.send_message(mismatch_message, "#rpa-job-alert")
 
         # Insert a new application status in the database
         try:
