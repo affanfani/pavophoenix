@@ -177,9 +177,10 @@ class RpaJobApi:
 
         if account_status == "Open":
             next_payment_due_date = account_details["nextPaymentDueDate"]
-            next_due_date = datetime.strptime(next_payment_due_date, "%m/%d/%Y %I:%M:%S %p") 
+            next_due_date = datetime.strptime(next_payment_due_date, "%m/%d/%Y %I:%M:%S %p")
+            curr_amount_due = account_details["accountCalculations"]["totalCurrentAmountDue"]
 
-            if next_due_date < datetime.now():
+            if next_due_date < datetime.now() and curr_amount_due > 0:
                 mapped_status = "latePayment"
                 debug_message = f"New mapped status: {mapped_status}"
                 logger.debug(debug_message)
