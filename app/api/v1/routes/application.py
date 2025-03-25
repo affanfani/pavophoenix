@@ -4,6 +4,7 @@ from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
 from app.schemas.application import SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO
+from app.schemas.insured import UpdateInsuredDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
 from app.services.quote import QuoteService
@@ -145,3 +146,16 @@ async def update_file_status(
 ):
     application_service = ApplicationService(db)
     return application_service.update_application_file_type(file_id, request.file_type)
+
+
+@router.patch("/{insured_uid}")
+async def update_application_details(
+    insured_uid: str,
+    application: ApplicationRequestDTO,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["put:application", "*:api"]))
+):
+    print(application, "application")
+    application_service = ApplicationService(db)
+    
+    return  application_service.update_application_details(insured_uid, application)

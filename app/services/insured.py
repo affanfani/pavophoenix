@@ -9,7 +9,7 @@ from app.models.insured import Insured
 from app.models.address import Address
 from app.models.contact import Contact
 
-from app.schemas.insured import InsuredDTO
+from app.schemas.insured import InsuredDTO, UpdateInsuredDTO
 
 from app.services.address import AddressService
 from app.services.contact import ContactService
@@ -119,8 +119,19 @@ class InsuredService:
             
             return insured
     
-    def update(self, insured_uid: str) -> Insured:
-
+    def update(self, insured_uid: str, data) -> Insured:
+        """
+        Updates the insured record in the database based on the provided insured UID.
+        This method retrieves the insured record along with its related records (business address, 
+        mailing address, risk address, and contact) and checks if any of these records need to be updated. 
+        If changes are detected, the corresponding records are updated or created, and the insured record 
+        is updated accordingly.
+        Args:
+            insured_uid (str): The unique identifier of the insured record to be updated.
+        Returns:
+            Insured: The updated insured record.
+        """
+        print(self.insured,"LLEGO AL UPDATE")
         insured_changed = False
 
         # Retrieve insured record with related records
@@ -150,15 +161,15 @@ class InsuredService:
             address_service = AddressService(self.db)
 
             # Check if business address needs to be updated
-            if address_service.has_changed(self.insured.addresses.business, insured.business_address):
-                business_address = address_service.create(self.insured.addresses.business)
+            if address_service.has_changed(data.insured.addresses.business, insured.business_address):
+                business_address = address_service.create(data.insured.addresses.business)
                 insured.business_address_uid = business_address.address_uid
                 insured_changed = True
 
             # Check if mailing address needs to be updated
-            if self.insured.addresses.mailing is not None:
-                if address_service.has_changed(self.insured.addresses.mailing, insured.mailing_address):
-                    mailing_address = address_service.create(self.insured.addresses.mailing)
+            if data.insured.addresses.mailing is not None:
+                if address_service.has_changed(data.insured.addresses.mailing, insured.mailing_address):
+                    mailing_address = address_service.create(data.insured.addresses.mailing)
                     insured.mailing_address_uid = mailing_address.address_uid
                     insured_changed = True
             else:
@@ -167,9 +178,9 @@ class InsuredService:
                     insured_changed = True
 
             # Check if risk address needs to be updated
-            if not self.insured.addresses.risk_matches_business_address:
-                if address_service.has_changed(self.insured.addresses.risk, insured.risk_address):
-                    risk_address = address_service.create(self.insured.addresses.risk)
+            if not data.insured.addresses.risk_matches_business_address:
+                if address_service.has_changed(data.insured.addresses.risk, insured.risk_address):
+                    risk_address = address_service.create(data.insured.addresses.risk)
                     insured.risk_address_uid = risk_address.address_uid
                     insured_changed = True
             else:
@@ -178,24 +189,24 @@ class InsuredService:
                     insured_changed = True
 
             # Check if contact needs to be updated
-            if ContactService(self.db).has_changed(self.insured.contact, insured.contact):
-                contact_service = ContactService(self.db, self.insured.contact)
+            if ContactService(self.db).has_changed(data.insured.contact, insured.contact):
+                contact_service = ContactService(self.db, data.insured.contact)
                 contact = contact_service.create(Constants.CONTACTTYPE_INSURED)
                 insured.contact_uid = contact.contact_uid
                 insured_changed = True
             
-            if insured.name != self.insured.name:
-                insured.name = self.insured.name
+            if insured.name != data.insured.name:
+                insured.name = data.insured.name
                 insured_changed = True
             
-            if insured.dba != self.insured.dba:
-                insured.dba = self.insured.dba
+            if insured.dba != data.insured.dba:
+                insured.dba = data.insured.dba
                 insured_changed = True
 
             if insured_changed:
                 insured.updated_at = datetime.now(pytz.utc)            
                 self.db.commit()
-            
+            print(insured,"INSURED") 
             return insured
 
     def to_dto(self, insured: Insured) -> InsuredDTO:
