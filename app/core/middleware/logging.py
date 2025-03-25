@@ -66,7 +66,7 @@ class DBLoggerMiddleware(BaseHTTPMiddleware):
             "response_data": response_body,
         }
 
-        if request.url.path not in ["/api/v1/heartbeat/", "/api/v1/heartbeat"]:
+        if request.url.path not in ["/api/v1/heartbeat/", "/api/v1/heartbeat", "/docs"]:
             save_request_to_database(request_data)
             
         # Create a new response to send back to the client
