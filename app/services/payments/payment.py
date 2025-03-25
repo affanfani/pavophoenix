@@ -8,6 +8,7 @@ from sqlalchemy import or_, and_, text
 from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, date
 from dateutil.relativedelta import relativedelta
+from email.utils import parseaddr
 
 from app.models.application.application import Application
 from app.models.application.application_payment import ApplicationPayment
@@ -28,9 +29,12 @@ from app.utils.email import EmailQueue
 from app.utils.exceptions import GeneralException
 from app.utils.constants import Constants
 from app.utils.slack import Slack
-from app.utils.email import EmailQueue
 
 from app.templates.payment_notification import email_body
+
+# Constants for Streetsmart Agency
+STREETSMART_DOMAIN = 'streetsmart.insurance'
+STREETSMART_AGENCY_HELLO_EMAIL = 'hello@streetsmart.insurance'
 
 class PaymentService:
     
@@ -563,6 +567,10 @@ class PaymentService:
         
         # Email Details.
         broker_email = self.application['brokerEmail']
+        _, email_addr = parseaddr(broker_email)
+        domain = email_addr.split('@')[1] if '@' in email_addr else ''
+        if domain.lower() == STREETSMART_DOMAIN:
+            broker_email = STREETSMART_AGENCY_HELLO_EMAIL
         email_subject = f"Payment Received for Application Id : {self.application['id']}"
         email_body = {**payment_values, **payment_data}
 
