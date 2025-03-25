@@ -9,7 +9,7 @@ from app.models.insured import Insured
 from app.models.address import Address
 from app.models.contact import Contact
 
-from app.schemas.insured import InsuredDTO, UpdateInsuredDTO
+from app.schemas.insured import InsuredDTO
 
 from app.services.address import AddressService
 from app.services.contact import ContactService
@@ -121,17 +121,24 @@ class InsuredService:
     
     def update(self, insured_uid: str, data) -> Insured:
         """
-        Updates the insured record in the database based on the provided insured UID.
-        This method retrieves the insured record along with its related records (business address, 
-        mailing address, risk address, and contact) and checks if any of these records need to be updated. 
-        If changes are detected, the corresponding records are updated or created, and the insured record 
-        is updated accordingly.
+        Updates an insured record and its related entities (addresses and contact) in the database.
         Args:
-            insured_uid (str): The unique identifier of the insured record to be updated.
+            insured_uid (str): The unique identifier of the insured to be updated.
+            data: An object containing the updated insured data, including addresses and contact information.
         Returns:
             Insured: The updated insured record.
+        Behavior:
+            - Retrieves the insured record along with its related addresses and contact information.
+            - Checks if the business, mailing, and risk addresses have changed, and updates them if necessary.
+            - Ensures that the mailing and risk addresses match the business address if specified.
+            - Checks if the contact information has changed, and updates it if necessary.
+            - Updates the insured's name and DBA (Doing Business As) if they have changed.
+            - Commits changes to the database if any updates were made.
+            - Updates the `updated_at` timestamp if any changes were applied.
+        Raises:
+            None: This method does not explicitly raise exceptions but relies on the database session to handle errors.
         """
-        print(self.insured,"LLEGO AL UPDATE")
+
         insured_changed = False
 
         # Retrieve insured record with related records
@@ -206,7 +213,6 @@ class InsuredService:
             if insured_changed:
                 insured.updated_at = datetime.now(pytz.utc)            
                 self.db.commit()
-            print(insured,"INSURED") 
             return insured
 
     def to_dto(self, insured: Insured) -> InsuredDTO:
