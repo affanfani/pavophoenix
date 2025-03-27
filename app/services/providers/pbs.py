@@ -416,7 +416,7 @@ class PBSService(ProviderContract):
         else:
             customer_info['Address_Line_1'] = self.finance_application.insured.business_address.address1
 
-        financed_broker_fee = 0
+        broker_fee = 0
         policies = []
         for policy in self.finance_application.policies:
             coverage = self.db.query(ProviderLineOfBusiness).filter(
