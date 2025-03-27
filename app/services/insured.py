@@ -119,12 +119,11 @@ class InsuredService:
             
             return insured
     
-    def update(self, insured_uid: str, data) -> Insured:
+    def update(self, insured_uid: str) -> Insured:
         """
         Updates an insured record and its related entities (addresses and contact) in the database.
         Args:
             insured_uid (str): The unique identifier of the insured to be updated.
-            data: An object containing the updated insured data, including addresses and contact information.
         Returns:
             Insured: The updated insured record.
         Behavior:
@@ -168,15 +167,15 @@ class InsuredService:
             address_service = AddressService(self.db)
 
             # Check if business address needs to be updated
-            if address_service.has_changed(data.insured.addresses.business, insured.business_address):
-                business_address = address_service.create(data.insured.addresses.business)
+            if address_service.has_changed(self.insured.addresses.business, insured.business_address):
+                business_address = address_service.create(self.insured.addresses.business)
                 insured.business_address_uid = business_address.address_uid
                 insured_changed = True
 
             # Check if mailing address needs to be updated
-            if data.insured.addresses.mailing is not None:
-                if address_service.has_changed(data.insured.addresses.mailing, insured.mailing_address):
-                    mailing_address = address_service.create(data.insured.addresses.mailing)
+            if self.insured.addresses.mailing  is not None:
+                if address_service.has_changed(self.insured.addresses.mailing , insured.mailing_address):
+                    mailing_address = address_service.create(self.insured.addresses.mailing )
                     insured.mailing_address_uid = mailing_address.address_uid
                     insured_changed = True
             else:
@@ -185,9 +184,9 @@ class InsuredService:
                     insured_changed = True
 
             # Check if risk address needs to be updated
-            if not data.insured.addresses.risk_matches_business_address:
-                if address_service.has_changed(data.insured.addresses.risk, insured.risk_address):
-                    risk_address = address_service.create(data.insured.addresses.risk)
+            if not self.insured.addresses.risk_matches_business_address:
+                if address_service.has_changed(self.insured.addresses.risk, insured.risk_address):
+                    risk_address = address_service.create(self.insured.addresses.risk)
                     insured.risk_address_uid = risk_address.address_uid
                     insured_changed = True
             else:
@@ -196,18 +195,18 @@ class InsuredService:
                     insured_changed = True
 
             # Check if contact needs to be updated
-            if ContactService(self.db).has_changed(data.insured.contact, insured.contact):
-                contact_service = ContactService(self.db, data.insured.contact)
+            if ContactService(self.db).has_changed(self.insured.contact, insured.contact):
+                contact_service = ContactService(self.db, self.insured.contact)
                 contact = contact_service.create(Constants.CONTACTTYPE_INSURED)
                 insured.contact_uid = contact.contact_uid
                 insured_changed = True
             
-            if insured.name != data.insured.name:
-                insured.name = data.insured.name
+            if insured.name != self.insured.name:
+                insured.name = self.insured.name
                 insured_changed = True
             
-            if insured.dba != data.insured.dba:
-                insured.dba = data.insured.dba
+            if insured.dba != self.insured.dba:
+                insured.dba = self.insured.dba
                 insured_changed = True
 
             if insured_changed:

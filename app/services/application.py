@@ -24,6 +24,7 @@ from app.services.quote import QuoteService
 from app.services.finance_application import FinanceApplicationService
 
 from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, ApplicationFilesListResponseDTO, ApplicationFileRequestDTO, ApplicationFileResponseDTO
+from app.schemas.insured import InsuredDTO
 from app.templates.send_quotes import body_data, finance_option_card
 
 from app.utils.strings import generate_uid
@@ -541,7 +542,7 @@ class ApplicationService:
 
         return "File Updated Successfully"
     
-    def update_application_details(self, insured_uid: str, insured_info: ApplicationRequestDTO):
+    def update_application_details(self, insured_uid: str, insured_info: InsuredDTO):
         """
         Updates the application details for a specific insured individual.
         Args:
@@ -552,9 +553,9 @@ class ApplicationService:
             dict: The response from the insured service after updating the details.
         """
         
-        insured_service = InsuredService(self.db)
+        insured_service = InsuredService(self.db, insured_info)
 
-        insured_service_response = insured_service.update(insured_uid, insured_info)
+        insured_service_response = insured_service.update(insured_uid)
 
         return insured_service_response
 
