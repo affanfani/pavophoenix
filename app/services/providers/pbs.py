@@ -456,8 +456,8 @@ class PBSService(ProviderContract):
                     'Code': carrier.reference,
                 }
             
-            earned_taxes_fees = 0
-            financed_taxes_fees = 0
+            earned_taxes_fees = policy.fees.policy_fee.amount
+            financed_taxes_fees = policy.fees.tax_stamp_fee.amount
 
             return_method = 'Short-Rate' if policy.has_short_rate_terms else 'Pro-Rata'
                 
@@ -486,6 +486,7 @@ class PBSService(ProviderContract):
                     policy_data['Carrier_Region'] = insurance_company['Region']
                     policy_data['Carrier_Postal_Code'] = insurance_company['Postal_Code']
                     policy_data['Carrier_Country'] = insurance_company['Country']
+            policy_data["Carrier_External_ID"] = insurance_company['id']
 
             if policy.policy_number:
                 policy_data['Policy_Number'] = policy.policy_number
@@ -515,7 +516,7 @@ class PBSService(ProviderContract):
 
             
             policies.append(PolicyDTO(**policy_data))
-            financed_broker_fee += policy.fees.broker_fee.amount
+            broker_fee += policy.fees.broker_fee.amount
         
         policy_count = policies.__len__()
         policy_info = {
@@ -523,13 +524,20 @@ class PBSService(ProviderContract):
             "Policy": policies
         }
         
-        terms_info = {
-            "Rate_Chart": "",
-            "Quoting_For_ReferralFeePlan_Name": "",
-            "Agent_ReferralFeePlan_Name": "",
-            "Earned_Broker_Fee": "0",
-            "Financed_Broker_Fee": str(financed_broker_fee)
-        }
+        # Check if we have an reference for the agency
+        provider_agency = self.db.query(ProviderAgency).filter(
+            ProviderAgency.agency_uid == self.finance_application.agency.uid,
+            ProviderAgency.provider_uid == self.provider.provider_uid
+        ).first()
+        
+        if provider_agency and provider_agency.finance_broker_fee_approval:
+            terms_info = {
+                "Financed_Broker_Fee": str(broker_fee)
+            }
+        else:
+            terms_info = {
+                "Earned_Broker_Fee": str(broker_fee)
+            }
         
         quote_info = {
             'CustomerInfo': customer_info,
