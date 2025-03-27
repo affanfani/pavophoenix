@@ -442,6 +442,7 @@ class PBSService(ProviderContract):
                 
                 insurance_company = {
                     'Name': policy.carrier.name,
+                    'id': policy.carrier.uid,
                 }
                 
                 if policy.carrier.address:
