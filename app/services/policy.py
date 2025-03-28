@@ -274,6 +274,17 @@ class PolicyService:
 
                 self.db.add(intermediary_policy)
                 self.db.commit()
+            else:
+                # If the intermediary is already registered, just add it to the policy
+                intermediary_policy_parameters = {
+                    "policy_uid": policy_uid,
+                    "intermediary_uid": intermediary.uid,
+                    "placement": intermediary.placement,
+                }
+                intermediary_policy = PolicyIntermediary(**intermediary_policy_parameters)
+
+                self.db.add(intermediary_policy)
+                self.db.commit()
 
         if self.policy.fees is not None:
             if self.policy.fees.policy_fee is not None:
