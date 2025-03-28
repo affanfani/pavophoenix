@@ -578,9 +578,10 @@ class QuoteService:
             raise NotFoundException("Provider not found or inactive")
         
         # Check if provider is blacklisted for the agency
-        provider_blacklist = self.db.query(ProviderBlacklist).join(Application, ProviderBlacklist.agency_uid == Application.agency_uid).filter(
-        ProviderBlacklist.provider_uid == provider_uid,
-        ProviderBlacklist.deleted_at.is_(None)
+        provider_blacklist = self.db.query(ProviderBlacklist).filter(
+                ProviderBlacklist.provider_uid == provider.provider_uid,
+                ProviderBlacklist.agency_uid == application.agency_uid,
+                ProviderBlacklist.deleted_at.is_(None)
         ).first()
 
         if provider_blacklist:
@@ -593,18 +594,19 @@ class QuoteService:
             Quote.status == "selected"
         ).all()
 
-
+        
         # Check if one of the existing quotes is from the same provider
         existing_provider_quote = next(
             (q for q in existing_quotes if q.provider_uid == provider.provider_uid), 
             None
         )
-        
+
         if existing_provider_quote:
             # Replace the existing quote
             existing_provider_quote.deleted_at = func.now()
             self.db.commit()
         
+
         # Create Finance Application Object
         fa_service = FinanceApplicationService(self.db, application.id)
         finance_application = fa_service.create()
