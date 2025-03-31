@@ -275,6 +275,8 @@ class QuoteService:
 
 
     async def refresh(self, quote_uid: str = None):
+        print(f"Refresh Quote: {quote_uid}")
+        
         try:
             QuoteProvider = aliased(Provider)
             quote = self.db.query(Quote).join(
@@ -293,14 +295,34 @@ class QuoteService:
                 print(f"Skipping refresh for quote {quote_uid} with status {quote.status}")
                 return quote
             
-            if quote.provider.short_name == "FIRSTLink":
-                return quote
+            #if quote.provider.short_name == "FIRSTLink":
+            #    return quote
 
             # create provider service
             provider_service = ProviderService(self.db, quote.provider)
 
             # pull latest quote information from provider
             quote_dto = await provider_service.refresh_quote(quote.quote_id)
+
+            if quote_dto.quote_url:
+                quote_url = quote_dto.quote_url
+            elif quote_dto.pfa_binary:
+                print(f"{time.time()} Quote PFA Binary save")
+                s3 = boto3.client('s3')
+                bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
+                object_key = f'pfa_{quote_uid}.pdf'
+                print(f"{time.time()} Bucket Name: {bucket_name}")
+                print(f"{time.time()} Object Key: {object_key}")
+
+                # Upload the document to S3
+                response = s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote_dto.pfa_binary)
+                print(f"{time.time()} Response File Upload: {response}")
+                
+                quote_url = f'{os.environ.get('FINANCE_AGREEMENTS_URL')}/{object_key}'
+                print(f"{time.time()} Quote URL: {quote_url}")
+            else:
+                print(f"{time.time()} No Quote URL or PFA Binary found")
+                quote_url = None
 
             # Compare existing quote values with those from quote_dto
             has_changes = (
@@ -314,7 +336,7 @@ class QuoteService:
                 quote.number_of_payments != quote_dto.quote_terms.number_of_payments or
                 quote.payment_amount != quote_dto.quote_terms.payment_amount or
                 quote.first_payment_due != quote_dto.quote_terms.first_payment_due or
-                quote.quote_url != quote_dto.quote_url
+                quote.quote_url != quote_url
             )
 
             if has_changes:
@@ -328,7 +350,7 @@ class QuoteService:
                 quote.number_of_payments = quote_dto.quote_terms.number_of_payments
                 quote.payment_amount = quote_dto.quote_terms.payment_amount
                 quote.first_payment_due = quote_dto.quote_terms.first_payment_due
-                quote.quote_url = quote_dto.quote_url
+                quote.quote_url = quote_url
 
                 self.db.commit()
                 print(f"Quote {quote_uid} updated successfully.")
