@@ -69,6 +69,7 @@ class PolicyService:
                     # Check if the address already exists in the database
                     existing_address = (
                         self.db.query(Address.address_uid)
+                        .join(Carrier, Carrier.address_uid == Address.address_uid)
                         .filter(
                             Address.address1 == address.address1,
                             Address.city == address.city,
@@ -189,12 +190,14 @@ class PolicyService:
                     # Check if the address already exists in the database
                     existing_address = (
                         self.db.query(Address.address_uid)
+                        .join(Intermediary, Intermediary.address_uid == Address.address_uid)
                         .filter(
                             Address.address1 == address.address1,
                             Address.city == address.city,
                             Address.state == address.state,
                             Address.zip == address.zip,
                             Address.deleted_at.is_(None),
+                            Intermediary.deleted_at.is_(None)
                         )
                         .first()
                     )
@@ -202,7 +205,7 @@ class PolicyService:
                     if existing_address:
                         raise exceptions.HTTPException(
                         status_code=400,
-                        detail="intermediary alreay exist at the give address."
+                        detail="intermediary already exist at the give address."
                     )
                     else:
                         # Create new intermediary address
@@ -267,10 +270,21 @@ class PolicyService:
                     "intermediary_uid": intermediary.uid,
                     "placement": intermediary.placement,
                 }
-            intermediary_policy = PolicyIntermediary(**intermediary_policy_parameters)
+                intermediary_policy = PolicyIntermediary(**intermediary_policy_parameters)
 
-            self.db.add(intermediary_policy)
-            self.db.commit()
+                self.db.add(intermediary_policy)
+                self.db.commit()
+            else:
+                # If the intermediary is already registered, just add it to the policy
+                intermediary_policy_parameters = {
+                    "policy_uid": policy_uid,
+                    "intermediary_uid": intermediary.uid,
+                    "placement": intermediary.placement,
+                }
+                intermediary_policy = PolicyIntermediary(**intermediary_policy_parameters)
+
+                self.db.add(intermediary_policy)
+                self.db.commit()
 
         if self.policy.fees is not None:
             if self.policy.fees.policy_fee is not None:
