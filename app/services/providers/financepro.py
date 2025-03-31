@@ -43,6 +43,7 @@ from app.services.providers.financepro_api import FinanceProAPI
 from app.utils.constants import Constants
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
+from app.utils.api_log_decorator import log_api_call
 
 class FinanceProService(ProviderContract):
 
@@ -149,6 +150,7 @@ class FinanceProService(ProviderContract):
 
         return FAQuoteDTO(**quote_data)
 
+    @log_api_call(api_name="FinancePro")
     async def create_quote_request(self, body_data, headers):
 
         try:
@@ -176,7 +178,8 @@ class FinanceProService(ProviderContract):
             slack_message = f"Create Quote for provider: {self.provider.short_name} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return None
-        
+
+    @log_api_call(api_name="FinancePro")        
     async def refresh_quote(self, quote_id: str = None) -> FAQuoteDTO:
         if not quote_id:
             raise InternalException("No Quote UID found")
@@ -263,6 +266,7 @@ class FinanceProService(ProviderContract):
 
         return quote_data
     
+    @log_api_call(api_name="FinancePro")        
     async def get_quote_agreement_url(self, quote_id: str) -> str:
         print(f"Get Quote Agreement URL for {self.provider.short_name}")
         # get the Finance Agreement URL

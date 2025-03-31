@@ -3,14 +3,15 @@ import requests
 from fastapi import HTTPException
 from decimal import Decimal
 from app.utils.exceptions import GeneralException
-
+from app.utils.api_log_decorator import log_api_call
 
 class OneIncService:
     
     def __init__(self, application=None, payment=None):
         self.application = application
         self.payment = payment
-        
+    
+    @log_api_call(api_name="OneInc")    
     def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
 
         url = os.environ.get("ONEINC_API_URL") + "/api/" + endpoint
