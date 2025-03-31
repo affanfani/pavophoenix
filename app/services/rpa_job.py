@@ -320,7 +320,7 @@ class RPAJOBS():
 
     async def set_application_voided(self):
         logs = []
-        logger.info("Checking for applications to void after 25 days of creation")
+        logger.info("Checking for applications to void after 35 days of creation")
         
         try:
             # Latest version subquery
