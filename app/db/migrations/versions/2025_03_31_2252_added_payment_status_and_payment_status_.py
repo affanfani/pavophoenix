@@ -13,7 +13,7 @@ from sqlalchemy.dialects import mysql
 
 # revision identifiers, used by Alembic.
 revision: str = 'd58a7c3cd7b6'
-down_revision: Union[str, None] = '9dcf0fe58aaf'
+down_revision: Union[str, None] = '1961ee847307'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
