@@ -66,7 +66,7 @@ async def set_application_voided(
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["post:application_status_voided", "*:api"]))
 ):
-    logger.info("Setting application to voided after 25 days of creation.")
+    logger.info("Setting application to voided after 35 days of creation.")
 
     rpa_application_status_voided = RPAJOBS(db)
     return await rpa_application_status_voided.set_application_voided()
