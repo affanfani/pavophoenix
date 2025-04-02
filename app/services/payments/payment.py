@@ -721,7 +721,8 @@ class PaymentService:
 
             # total_amount_dp_due > 0 and effective date is in the past
             effective_date = datetime.strptime(self.application["policies"][0]["effectiveDate"], "%Y-%m-%d").date()
-            if total_amount_dp_due > 0 and effective_date < datetime.today().date():
+            effective_date_plus_25_days = effective_date + relativedelta(days=25)
+            if total_amount_dp_due > 0 and effective_date_plus_25_days < datetime.today().date():
                 amounts_due.append({
                     "due_date": "due_now",
                     "type": "monthly_payment",
