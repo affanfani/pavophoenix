@@ -277,6 +277,10 @@ class PaymentService:
                             token_res = None
                         else:
                             payment_response = await self.push_payment(payment_values)
+
+                            if not payment_response["success"]:
+                                return payment_response
+                            
                             transaction_id = payment_response["transaction_id"]
                             token_res = payment_response["token"]
                         
@@ -314,6 +318,10 @@ class PaymentService:
                         token_res = None
                     else:
                         payment_response = await self.push_payment(payment_values)
+
+                        if not payment_response["success"]:
+                            return payment_response
+                        
                         transaction_id = payment_response["transaction_id"]
                         token_res = payment_response["token"]
                         
@@ -354,6 +362,10 @@ class PaymentService:
                             token_res = None
                         else:
                             payment_response = await self.push_payment(payment_values)
+
+                            if not payment_response["success"]:
+                                return payment_response
+                            
                             transaction_id = payment_response["transaction_id"]
                             token_res = payment_response["token"]
                         
@@ -382,6 +394,10 @@ class PaymentService:
                     token_res = None
                 else:
                     payment_response = await self.push_payment(payment_values)
+
+                    if not payment_response["success"]:
+                        return payment_response
+                    
                     transaction_id = payment_response["transaction_id"]
                     token_res = payment_response["token"]
                 payment_data["token_id"] = token_res
@@ -458,6 +474,10 @@ class PaymentService:
                             token_res = None
                         else:
                             payment_response = await self.push_payment(payment_values)
+
+                            if not payment_response["success"]:
+                                return payment_response
+                            
                             transaction_id = payment_response["transaction_id"]
                             token_res = payment_response["token"]
                         
@@ -500,6 +520,10 @@ class PaymentService:
                         token_res = None
                     else:
                         payment_response = await self.push_payment(payment_values)
+
+                        if not payment_response["success"]:
+                            return payment_response
+                        
                         transaction_id = payment_response["transaction_id"]
                         token_res = payment_response["token"]
 
