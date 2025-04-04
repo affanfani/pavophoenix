@@ -31,6 +31,7 @@ from app.utils.constants import Constants
 from app.utils.slack import Slack
 
 from app.templates.payment_notification import email_body
+from app.templates.failed_payment_notification import failure_email_template
 
 # Constants for Streetsmart Agency
 STREETSMART_DOMAIN = 'streetsmart.insurance'
@@ -1154,12 +1155,36 @@ class PaymentService:
                 "message": "Payment Processed Successfully."
             }
         else:
+            await self.notify_payment_failure(response["message"])
             return {
                 "success": False,
                 "message": response["message"]
             }
 
-    
+
+    async def notify_payment_failure(self, error_message: str):
+        email_queue = EmailQueue()
+
+       
+        broker_email = self.application.get('brokerEmail', '')
+        _, email_addr = parseaddr(broker_email)
+
+        if email_addr.split('@')[-1].lower() == STREETSMART_DOMAIN:
+            broker_email = STREETSMART_AGENCY_HELLO_EMAIL
+
+        subject = "Urgent: Payment Processing Error for Application"
+        content = failure_email_template.format(error_message=error_message)
+
+        recipients = [broker_email, "hello@pavoinsure.com"]
+
+        for recipient in recipients:
+            email_queue.send_message(
+                recipient=recipient,
+                subject=subject,
+                body=content
+            )
+
+
     async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
         print("Send Payment Details: ", payment_details)
         print("Flag: ", flag)
