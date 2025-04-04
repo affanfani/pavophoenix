@@ -1181,8 +1181,8 @@ class PaymentService:
         # defining the payment date
         payment_date = datetime.utcnow().strftime("%m/%d/%Y")
 
-        agent_name = agent[0] if agent else "Unknown Agent"
-        insured_name = insured[0] if insured else "Unknown Insured"
+        agent_name = agent[0].strip() if agent else "Unknown Agent"
+        insured_name = insured[0].strip() if insured else "Unknown Insured"
 
         subject = f"Urgent: Payment Processing Error for {insured_name} Application"
 

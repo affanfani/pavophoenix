@@ -13,6 +13,15 @@ from app.models.application.application_payment import ApplicationPayment
 from app.utils.email import EmailQueue
 from app.utils.exceptions import GeneralException
 
+EPAY_RESPONSE_ENUM = [
+    "GenericDecline", "Success", "DoNotHonor", "InvalidAccountNumber",
+    "InsufficientFunds", "DeclineCvvFail", "ExceedsApprovalAmountLimit",
+    "NoSuchIssuer", "InvalidPaymentType", "InvalidExpirationDate",
+    "LostOrStolenCard", "ExpiredCard", "HardDuplicateTransaction",
+    "InvalidToken", "InvalidAuthorization", "InvalidRoutingNumber",
+    "SoftDuplicateTransaction", "CachedPaymentDataExpired", "PaymentMethodBlackListed"
+]
+
 class EPayService:
     
     def __init__(self, db: Session, application = None):
@@ -96,7 +105,12 @@ class EPayService:
             
         else:
                 error_response = response.json()
-                message = error_response.get("message", "No error message provided")
+                print (error_response,"The error we are getting")
+                code = error_response.get("paymentResponseCode")
+                if isinstance(code, int) and 0 <= code < len(EPAY_RESPONSE_ENUM):
+                    message = EPAY_RESPONSE_ENUM[code]
+                else:
+                    message = "UnknownError"
 
         
         env = os.environ.get("ENV")
