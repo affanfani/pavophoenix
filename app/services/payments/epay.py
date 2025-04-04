@@ -89,22 +89,15 @@ class EPayService:
         
         print("Pushing Payment ePay: ", body_data)
         response = self.make_api_request("POST", "/transactions", body_data, headers=headers)
-        # response = True
         if response.status_code == 201:
-        # if response:
             is_success = True
             transaction_id = response.headers["Location"].split("/")[-1]
-            message_success = response.json()
-            print(message_success,"the success message")
+           
             
         else:
-            try:
                 error_response = response.json()
-                print (error_response,"the error message")
                 message = error_response.get("message", "No error message provided")
-                print(f"EPay payment failed. Status: {response.status_code}, Error: {message}")
-            except Exception as e:
-                print(f"EPay payment failed. Status: {response.status_code}, Could not parse error JSON. Raw response: {response.text}")
+
         
         env = os.environ.get("ENV")
         if env is None:

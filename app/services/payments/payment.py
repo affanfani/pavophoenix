@@ -177,7 +177,6 @@ class PaymentService:
         )
 
         return payment_history
-    
     async def make_payment(self, payment: PaymentRequestDTO, request: Request):
         
         print("Making Payment: ", payment)
@@ -606,7 +605,6 @@ class PaymentService:
         }
 
         print("Sender Details: ", sender_details)
-
         await self.send_payment_details(sender_details, payment.mails_flag, payment.unsubscribe_link)
         
         return {
@@ -1165,15 +1163,36 @@ class PaymentService:
     async def notify_payment_failure(self, error_message: str):
         email_queue = EmailQueue()
 
-       
         broker_email = self.application.get('brokerEmail', '')
         _, email_addr = parseaddr(broker_email)
 
         if email_addr.split('@')[-1].lower() == STREETSMART_DOMAIN:
             broker_email = STREETSMART_AGENCY_HELLO_EMAIL
 
-        subject = "Urgent: Payment Processing Error for Application"
-        content = failure_email_template.format(error_message=error_message)
+        # Fetch agent name and insured name
+        agent = self.db.query(Agency.name).join(
+            Application, Agency.agency_uid == Application.agency_uid
+        ).filter(Application.id == self.application["id"]).first()
+
+        insured = self.db.query(Insured.name).join(
+            Application, Insured.insured_uid == Application.insured_uid
+        ).filter(Application.id == self.application["id"]).first()
+
+        # defining the payment date
+        payment_date = datetime.utcnow().strftime("%m/%d/%Y")
+
+        agent_name = agent[0] if agent else "Unknown Agent"
+        insured_name = insured[0] if insured else "Unknown Insured"
+
+        subject = f"Urgent: Payment Processing Error for {insured_name} Application"
+
+        content = failure_email_template.format(
+            error_message=error_message,
+            agent_name=agent_name,
+            insured_name=insured_name,
+            payment_date=payment_date
+        )
+
 
         recipients = [broker_email, "hello@pavoinsure.com"]
 
