@@ -99,15 +99,25 @@ class QuoteService:
         
         # check if agency is on the provider's blacklist
         # if so, remove that provider from the list of providers
+        # finance application object we have we have intermediary, carrier and agency uid
+        record_uids_to_check = set()
+        record_uids_to_check.add(self.finance_application.agency.uid)
+
+        for policy in self.finance_application.policies:
+            if policy.carrier:
+                record_uids_to_check.add(policy.carrier.uid)
+            if policy.intermediary:
+                record_uids_to_check.add(policy.intermediary.uid)
+
         for provider in providers:
             provider_blacklist = self.db.query(ProviderBlacklist).filter(
                 ProviderBlacklist.provider_uid == provider.provider_uid,
-                ProviderBlacklist.agency_uid == self.finance_application.agency.uid,
+                ProviderBlacklist.record_uid.in_(record_uids_to_check),
                 ProviderBlacklist.deleted_at.is_(None)
             ).first()
 
             if provider_blacklist:
-                print(f"Provider {provider.provider_uid} is blacklisted for agency {self.finance_application.agency.uid}")
+                print(f"Provider {provider.provider_uid} is blacklisted for {provider_blacklist.base_table} {provider_blacklist.record_uid}")
                 providers.remove(provider)
 
         
@@ -134,7 +144,7 @@ class QuoteService:
                 providers = [provider for provider in providers if provider.short_name != "FIRSTLink"]
 
         print(f"Providers: {providers}")
-               
+            
         quotes = []
 
         if not self.endorsement_uid:
@@ -590,11 +600,3 @@ class QuoteService:
             await application_service.update_status(quote.application_id, 'pendingApproval')
 
         return process_quote
-
-        
-
-
-
-
-
-
