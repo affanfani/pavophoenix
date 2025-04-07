@@ -232,6 +232,8 @@ class PaymentService:
             "endorsement_uid": self.application["quotes"][0]["endorsementUid"] if "endorsementUid" in self.application["quotes"][0] else None,
             "quote_uid": self.application["quotes"][0]["uid"],
             "payment_type": self.payment.payment_type,
+            "payment_status": "Created",
+            "payment_status_date": datetime.now(),
             "schedule_id": schedule_id,
             "transaction_id": transaction_id,
             "payment_method": payment.payment_method.lower(),
@@ -341,7 +343,12 @@ class PaymentService:
                 for quote_info in calculated_data["quotes_info"]:
                     payment_data["endorsement_uid"] = quote_info["endorsementUid"]
                     if quote_info["downPaymentOpen"] > 0:
-                        payment_values["account_number"] = quote_info["quoteNumber"]
+                        if quote_info["accountNumber"]: 
+                                print(f"Check Quote info: {quote_info['accountNumber']}") 
+                                payment_values["account_number"] = quote_info["accountNumber"]  
+                        else:  
+                            payment_values["account_number"] = quote_info["quoteNumber"]
+                            
                         payment_data["quote_uid"] = quote_info["quoteUid"]
                         if quote_info["downPaymentOpen"] >= paid_amount:
                             amount_used = paid_amount
