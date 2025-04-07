@@ -285,6 +285,8 @@ class QuoteService:
 
 
     async def refresh(self, quote_uid: str = None):
+        print(f"Refresh Quote: {quote_uid}")
+        
         try:
             QuoteProvider = aliased(Provider)
             quote = self.db.query(Quote).join(
@@ -303,14 +305,34 @@ class QuoteService:
                 print(f"Skipping refresh for quote {quote_uid} with status {quote.status}")
                 return quote
             
-            if quote.provider.short_name == "FIRSTLink":
-                return quote
+            #if quote.provider.short_name == "FIRSTLink":
+            #    return quote
 
             # create provider service
             provider_service = ProviderService(self.db, quote.provider)
 
             # pull latest quote information from provider
             quote_dto = await provider_service.refresh_quote(quote.quote_id)
+
+            if quote_dto.quote_url:
+                quote_url = quote_dto.quote_url
+            elif quote_dto.pfa_binary:
+                print(f"{time.time()} Quote PFA Binary save")
+                s3 = boto3.client('s3')
+                bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
+                object_key = f'pfa_{quote_uid}.pdf'
+                print(f"{time.time()} Bucket Name: {bucket_name}")
+                print(f"{time.time()} Object Key: {object_key}")
+
+                # Upload the document to S3
+                response = s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote_dto.pfa_binary)
+                print(f"{time.time()} Response File Upload: {response}")
+                
+                quote_url = f'{os.environ.get('FINANCE_AGREEMENTS_URL')}/{object_key}'
+                print(f"{time.time()} Quote URL: {quote_url}")
+            else:
+                print(f"{time.time()} No Quote URL or PFA Binary found")
+                quote_url = None
 
             # Compare existing quote values with those from quote_dto
             has_changes = (
@@ -324,7 +346,7 @@ class QuoteService:
                 quote.number_of_payments != quote_dto.quote_terms.number_of_payments or
                 quote.payment_amount != quote_dto.quote_terms.payment_amount or
                 quote.first_payment_due != quote_dto.quote_terms.first_payment_due or
-                quote.quote_url != quote_dto.quote_url
+                quote.quote_url != quote_url
             )
 
             if has_changes:
@@ -338,7 +360,7 @@ class QuoteService:
                 quote.number_of_payments = quote_dto.quote_terms.number_of_payments
                 quote.payment_amount = quote_dto.quote_terms.payment_amount
                 quote.first_payment_due = quote_dto.quote_terms.first_payment_due
-                quote.quote_url = quote_dto.quote_url
+                quote.quote_url = quote_url
 
                 self.db.commit()
                 print(f"Quote {quote_uid} updated successfully.")
@@ -600,3 +622,67 @@ class QuoteService:
             await application_service.update_status(quote.application_id, 'pendingApproval')
 
         return process_quote
+
+
+    async def quote_specific_finance_provider(self, application_uid: str, provider_uid: str,):
+        # Find the application
+        application = self.db.query(Application).filter(
+            Application.application_uid == application_uid
+        ).first()
+        
+        if not application:
+            raise NotFoundException(f"Application with UID {application_uid} not found")
+        
+        # Find the provider
+        provider_query = self.db.query(Provider).filter(Provider.active == True)
+        provider = provider_query.filter(Provider.provider_uid == provider_uid).first()
+        
+        if not provider:
+            raise NotFoundException("Provider not found or inactive")
+        
+        # Check if provider is blacklisted for the agency
+        provider_blacklist = self.db.query(ProviderBlacklist).filter(
+                ProviderBlacklist.provider_uid == provider.provider_uid,
+                ProviderBlacklist.agency_uid == application.agency_uid,
+                ProviderBlacklist.deleted_at.is_(None)
+        ).first()
+
+        if provider_blacklist:
+            raise BadRequestException(f"Provider {provider.provider_uid} is blacklisted for agency {provider_blacklist.agency_uid}")
+        
+        # Get existing quotes
+        existing_quotes = self.db.query(Quote).filter(
+            Quote.application_id == application.id,
+            Quote.deleted_at.is_(None),
+            Quote.status == "selected"
+        ).all()
+
+        
+        # Check if one of the existing quotes is from the same provider
+        existing_provider_quote = next(
+            (q for q in existing_quotes if q.provider_uid == provider.provider_uid), 
+            None
+        )
+
+        if existing_provider_quote:
+            # Replace the existing quote
+            existing_provider_quote.deleted_at = func.now()
+            self.db.commit()
+        
+
+        # Create Finance Application Object
+        fa_service = FinanceApplicationService(self.db, application.id)
+        finance_application = fa_service.create()
+        self.finance_application = finance_application
+        # Create new quote
+        new_quote = await self.create_quote(provider)
+        print("new_quote", new_quote)
+        
+        if not new_quote:
+            raise InternalException("Failed to create new quote")
+        
+        # Update the status to "selected"
+        self.db.query(Quote).filter(Quote.quote_uid == new_quote.uid).update({"status": "selected"})
+        self.db.commit()
+        
+        return new_quote

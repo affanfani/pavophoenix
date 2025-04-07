@@ -36,6 +36,7 @@ from app.models.provider.provider_line_of_business import ProviderLineOfBusiness
 from app.models.provider.provider_carrier import ProviderCarrier
 from app.models.application.quote import Quote
 
+from app.services.finance_application import FinanceApplicationService
 from app.services.providers.provider_contract import ProviderContract
 
 from app.utils.constants import Constants
@@ -91,10 +92,20 @@ class FirstLinkService(ProviderContract):
             raise InternalException("No Quote UID found")
         
         self.quote_id = int(quote_id)
+
+        # create finance application object
+        quote = self.db.query(Quote).filter(Quote.quote_id == self.quote_id).first()
+        application_id = quote.application_id
+        fa_service = FinanceApplicationService(self.db, application_id)
+        self.finance_application = fa_service.create()
+
         # Pull the latest Quote data from FIRST Link
         headers = {
             "Content-Type": "text/plain",
         }
+
+        print(f"Refresh Quote for {self.provider.short_name} - In FP Service")
+        print(f"Refresh Quote ID: {quote_id}")
         
         quote_body_data = await self.generate_body_data(method='GetQuoteByID')
 
@@ -103,6 +114,7 @@ class FirstLinkService(ProviderContract):
                 async with session.post(self.url, data=quote_body_data, headers=headers) as response:
                     if response.status == 200:
                         response_text = await response.text()
+                        print(f"SUCCESS First: Response Text: {response_text}")
                         quote_data = await self.process_quote_response(response_text, session)
 
                         if quote_data is None:     
@@ -111,6 +123,8 @@ class FirstLinkService(ProviderContract):
                         return FAQuoteDTO(**quote_data)
                     else:
                         response_text = await response.text()
+                        print("--------------------------------------------------")
+                        print(f"FAIL First: Response Text: {response_text}")
                         slack_message = f"Refresh Quote for quoteID: {quote_id} failed with status code {response.status}: {response_text}"
                         self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                         return None

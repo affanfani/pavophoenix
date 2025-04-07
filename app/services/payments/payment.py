@@ -232,6 +232,8 @@ class PaymentService:
             "endorsement_uid": self.application["quotes"][0]["endorsementUid"] if "endorsementUid" in self.application["quotes"][0] else None,
             "quote_uid": self.application["quotes"][0]["uid"],
             "payment_type": self.payment.payment_type,
+            "payment_status": "Created",
+            "payment_status_date": datetime.now(),
             "schedule_id": schedule_id,
             "transaction_id": transaction_id,
             "payment_method": payment.payment_method.lower(),
@@ -277,6 +279,10 @@ class PaymentService:
                             token_res = None
                         else:
                             payment_response = await self.push_payment(payment_values)
+
+                            if not payment_response["success"]:
+                                return payment_response
+                            
                             transaction_id = payment_response["transaction_id"]
                             token_res = payment_response["token"]
                         
@@ -314,6 +320,10 @@ class PaymentService:
                         token_res = None
                     else:
                         payment_response = await self.push_payment(payment_values)
+
+                        if not payment_response["success"]:
+                            return payment_response
+                        
                         transaction_id = payment_response["transaction_id"]
                         token_res = payment_response["token"]
                         
@@ -333,7 +343,12 @@ class PaymentService:
                 for quote_info in calculated_data["quotes_info"]:
                     payment_data["endorsement_uid"] = quote_info["endorsementUid"]
                     if quote_info["downPaymentOpen"] > 0:
-                        payment_values["account_number"] = quote_info["quoteNumber"]
+                        if quote_info["accountNumber"]: 
+                                print(f"Check Quote info: {quote_info['accountNumber']}") 
+                                payment_values["account_number"] = quote_info["accountNumber"]  
+                        else:  
+                            payment_values["account_number"] = quote_info["quoteNumber"]
+                            
                         payment_data["quote_uid"] = quote_info["quoteUid"]
                         if quote_info["downPaymentOpen"] >= paid_amount:
                             amount_used = paid_amount
@@ -354,6 +369,10 @@ class PaymentService:
                             token_res = None
                         else:
                             payment_response = await self.push_payment(payment_values)
+
+                            if not payment_response["success"]:
+                                return payment_response
+                            
                             transaction_id = payment_response["transaction_id"]
                             token_res = payment_response["token"]
                         
@@ -382,6 +401,10 @@ class PaymentService:
                     token_res = None
                 else:
                     payment_response = await self.push_payment(payment_values)
+
+                    if not payment_response["success"]:
+                        return payment_response
+                    
                     transaction_id = payment_response["transaction_id"]
                     token_res = payment_response["token"]
                 payment_data["token_id"] = token_res
@@ -458,6 +481,10 @@ class PaymentService:
                             token_res = None
                         else:
                             payment_response = await self.push_payment(payment_values)
+
+                            if not payment_response["success"]:
+                                return payment_response
+                            
                             transaction_id = payment_response["transaction_id"]
                             token_res = payment_response["token"]
                         
@@ -500,6 +527,10 @@ class PaymentService:
                         token_res = None
                     else:
                         payment_response = await self.push_payment(payment_values)
+
+                        if not payment_response["success"]:
+                            return payment_response
+                        
                         transaction_id = payment_response["transaction_id"]
                         token_res = payment_response["token"]
 
@@ -721,7 +752,8 @@ class PaymentService:
 
             # total_amount_dp_due > 0 and effective date is in the past
             effective_date = datetime.strptime(self.application["policies"][0]["effectiveDate"], "%Y-%m-%d").date()
-            if total_amount_dp_due > 0 and effective_date < datetime.today().date():
+            effective_date_plus_25_days = effective_date + relativedelta(days=25)
+            if total_amount_dp_due > 0 and effective_date_plus_25_days < datetime.today().date():
                 amounts_due.append({
                     "due_date": "due_now",
                     "type": "monthly_payment",
