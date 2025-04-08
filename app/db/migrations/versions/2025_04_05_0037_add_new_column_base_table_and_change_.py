@@ -24,6 +24,7 @@ def upgrade():
 
     # Rename the column 'agency_uid' to 'record_uid'
     op.alter_column('provider_blacklists', 'agency_uid', new_column_name='record_uid', type_=sa.String(length=35), existing_type=sa.String(length=35), nullable=False)
+    op.drop_constraint('fk_probla_agencies_agency_uid', 'provider_blacklists', type_='foreignkey')
 
 
 def downgrade():
