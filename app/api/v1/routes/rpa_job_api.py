@@ -24,3 +24,13 @@ async def rpa_account_job(
     account_details = RpaJobApi(db, body_data.provider_name)
 
     return await account_details.rpa_account_job(body_data.quote_data.account_number)
+
+@router.patch("/payment/status")
+async def rpa_payment_status(
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["patch:payment_status", "*:api"]))
+):
+
+    payment_status = RpaJobApi(db)
+
+    return await payment_status.rpa_payment_status()

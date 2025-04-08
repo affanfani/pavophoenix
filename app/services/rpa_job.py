@@ -320,7 +320,7 @@ class RPAJOBS():
 
     async def set_application_voided(self):
         logs = []
-        logger.info("Checking for applications to void after 25 days of creation")
+        logger.info("Checking for applications to void after 35 days of creation")
         
         try:
             # Latest version subquery
@@ -348,7 +348,10 @@ class RPAJOBS():
                 .subquery()
             )
 
-            # Main query: Find applications that are older than 25 days and still in "created" status
+            # Main query: Find applications that are older than 35 days and still in "created" or "quoteAccepted" status
+            from datetime import timedelta
+            void_date = datetime.today() - timedelta(days=35)
+            
             query = (
                 self.db.query(Application.id, Application.application_uid)
                 .join(
@@ -366,14 +369,14 @@ class RPAJOBS():
                     )
                 )
                 .filter(
-                    Application.created_at <= func.now() - func.interval(25, "DAY"),
-                    latest_status_subquery.c.status == "created",
+                    Application.created_at <= void_date,
+                    latest_status_subquery.c.status.in_(["created", "quoteAccepted"]),
                 )
             )
 
             # Fetch applications to be voided
             applications_to_void = query.all()
-            
+
             if not applications_to_void:
                 no_apps_message = "No applications to void at this time."
                 logger.info(no_apps_message)
