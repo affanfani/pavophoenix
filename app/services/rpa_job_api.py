@@ -3,7 +3,7 @@ import base64
 import requests
 import time
 from sqlalchemy.orm import Session
-from sqlalchemy import update
+from sqlalchemy import update, or_, and_
 from datetime import datetime
 
 from app.models.application.application_status import ApplicationStatus
@@ -33,8 +33,7 @@ class RpaJobApi:
         self.password = os.getenv(f"PROVIDERS_{self.provider_short_name}_password".upper())
         self.importer_key = os.getenv(f"PROVIDERS_{self.provider_short_name}_key".upper())
 
-
-    async def generate_auth_headers(self):
+    async def FinancePro_auth_headers(self):
         credentials = f"{self.username}:{self.password or ''}".encode("utf-8")
         encoded_credentials = base64.b64encode(credentials).decode("utf-8")
 
@@ -50,9 +49,19 @@ class RpaJobApi:
 
         return headers
     
+    async def epay_auth_headers(self):
+        headers = None
+        key = "EPAY_" + self.provider_short_name.upper() + "_KEY"
+        self.impersonationKey = os.environ.get(key)
+        headers = {
+            "impersonationAccountKey": self.impersonationKey
+        }
+        
+        return headers
+    
     async def fetch_account_details(self, account_number):
         try:
-            headers = await self.generate_auth_headers()
+            headers = await self.FinancePro_auth_headers()
             url = f"{self.base_url}{account_number}"
             response = requests.get(url, headers=headers)
             response.raise_for_status()
@@ -170,7 +179,7 @@ class RpaJobApi:
         # get account details from the financepro
         account_details = await self.fetch_account_details(account_number)
 
-        # cuurrent status of account on financepro
+        # current status of account on financepro
         account_status = account_details["curStatusCode"]
         
         # Map and validate the provided account status
@@ -497,3 +506,156 @@ class RpaJobApi:
         logger.info(success_message)
         logs.append(success_message)
         return {"message": True, "details": "Payment status verification completed.", "logs": logs}
+    
+    async def rpa_payment_records(self):
+        logs = []
+        logger.info("Starting application payments verification for e-pay.")
+        logs.append("Starting application payments verification for e-pay.")
+
+        # Map statuses from account to application
+        status_mapped = {
+            "Sale": "Processed",
+            "Reject": "Declined",
+            "Void": "Declined",
+        }
+
+        payment_type_mapped = {
+            "installment": "monthly_payment",
+            "down": "down_payment",
+        }
+
+        payment_method_mapped = {
+            "Visa": "cc",
+            "MasterCard": "cc",
+            "Ach": "ach",
+            "Wire": "wire",
+            "Cheque": "check"
+        }
+
+        try:
+            epay_api = EPayAPI()
+            header = await self.epay_auth_headers()
+            epay_response = epay_api.make_request("GET", "/transactions", headers=header).json()
+            trans_ids = [t["id"] for t in epay_response.get("transactions", []) if "id" in t]
+
+            logs.append(f"Fetched {len(trans_ids)} transaction IDs for verification.")
+            logger.info(f"Fetched {len(trans_ids)} transaction IDs for verification.")
+        except Exception as e:
+            error_msg = f"Failed to fetch transactions: {str(e)}"
+            logger.error(error_msg)
+            logs.append(error_msg)
+            self.slack_util.send_message(error_msg, "#rpa-job-alert")
+            return {"message": False, "details": error_msg, "logs": logs}
+
+        for transaction_id in trans_ids:
+            try:
+                logs.append(f"Fetching transaction details for transaction_id: {transaction_id}")
+                logger.info(f"Fetching transaction details for transaction_id: {transaction_id}")
+
+                response_by_id = epay_api.make_request("GET", f"/transactions/{transaction_id}", headers=header).json()
+
+                epay_transaction = {
+                    "transaction_id": response_by_id.get("id"),
+                    "payment_method": payment_method_mapped.get(response_by_id.get("transactionType")),
+                    "payment_amount": response_by_id.get("amount"),
+                    "fees": response_by_id.get("fee"),
+                    "payment_status": status_mapped.get(response_by_id["events"][0]["eventType"]) if response_by_id.get("events") else response_by_id["events"][0]["eventType"],
+                    "payment_status_date": response_by_id["events"][0]["eventDate"] if response_by_id.get("events") else None,
+                    "payment_type": payment_type_mapped.get(response_by_id["attributeValues"][0]["value"]) if response_by_id.get("attributeValues") else None,
+                }
+                account_number = response_by_id["attributeValues"][1]["value"] if response_by_id.get("attributeValues") and len(response_by_id["attributeValues"]) > 1 else None
+
+                if response_by_id["events"][0]["eventType"] not in status_mapped:
+                    msg = f"Unmapped account status: '{epay_transaction['payment_status']}' for Account Number: '{account_number}' and transaction_id: '{transaction_id}'."
+                    logger.warning(msg)
+                    logs.append(msg)
+                    self.slack_util.send_message(msg, "#rpa-job-alert")
+
+                try:
+                    existing_payment = self.db.query(ApplicationPayment).filter_by(transaction_id=transaction_id).first()
+
+                    if existing_payment:
+                        updates_required = False
+                        for key, new_val in epay_transaction.items():
+                            if getattr(existing_payment, key) != new_val:
+                                setattr(existing_payment, key, new_val)
+                                updates_required = True
+
+                        if updates_required:
+                            self.db.add(existing_payment)
+                            self.db.commit()
+                            self.db.refresh(existing_payment)
+                            update_msg = f"Updated transaction {transaction_id} in the database. {epay_transaction}"
+                            logger.info(update_msg)
+                            logs.append(update_msg)
+
+                    else:
+                        logs.append(f"No existing payment found for transaction_id: {transaction_id}")
+                        logger.info(f"No existing payment found for transaction_id: {transaction_id}")
+
+                        provider_uids = [Constants.PROVIDER_STETSON, Constants.PROVIDER_AGILE, Constants.PROVIDER_CAPITAL]
+
+                        quote_query = self.db.query(Quote.quote_uid, Quote.application_id) \
+                            .join(Provider, Quote.provider_uid == Provider.provider_uid) \
+                            .filter(
+                                or_(
+                                    and_(
+                                        Quote.external_identifiers.like("%AccountNumber%"),
+                                        Quote.external_identifiers.like(f"%{account_number}%")
+                                    ),
+                                    and_(
+                                        ~Quote.external_identifiers.like("%AccountNumber%"),
+                                        Quote.external_identifiers.like("%QuoteNumber%"),
+                                        Quote.external_identifiers.like(f"%{account_number}%")
+                                    )
+                                ),
+                                Provider.provider_uid.in_(provider_uids)
+                            )
+
+                        results = quote_query.all()
+
+                        if results:
+                            new_payments = []
+                            for quote_uid, application_id in results:
+                                logs.append(f"Found matching quote for transaction_id {transaction_id}: {quote_uid}, {application_id}")
+                                logger.info(f"Found matching quote for transaction_id {transaction_id}: {quote_uid}, {application_id}")
+
+                                transaction_data = epay_transaction.copy()
+                                transaction_data["quote_uid"] = quote_uid
+                                transaction_data["application_id"] = application_id
+
+                                new_payments.append(ApplicationPayment(**transaction_data))
+
+                            # Uncomment to persist
+                            self.db.add_all(new_payments)
+                            self.db.commit()
+
+                            logs.append(f"Ready to save new payments for transaction_id: {transaction_id}")
+                            logger.info(f"Ready to save new payments for transaction_id: {transaction_id}")
+                        else:
+                            missing_quote_message = f"Missing quote record for transaction_id: '{transaction_id}' with Account Number or Quote Number: '{account_number}'."
+                            logger.warning(missing_quote_message)
+                            logs.append(missing_quote_message)
+                            self.slack_util.send_message(missing_quote_message, "#rpa-job-alert")
+
+                except Exception as db_error:
+                    db_msg = f"Database error while processing transaction_id {transaction_id}: {str(db_error)}"
+                    logger.error(db_msg)
+                    logs.append(db_msg)
+                    self.slack_util.send_message(db_msg, "#rpa-job-alert")
+
+            except Exception as e:
+                error_msg = f"Error processing transaction_id {transaction_id}: {str(e)}"
+                logger.error(error_msg)
+                logs.append(error_msg)
+                self.slack_util.send_message(error_msg, "#rpa-job-alert")
+
+        success_message = "Application payments verification completed."
+        logger.info(success_message)
+        logs.append(success_message)
+
+        return {
+            "message": True,
+            "details": f"Application payments verification completed for the provider {self.provider_short_name}.",
+            "logs": logs,
+        }
