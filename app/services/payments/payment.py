@@ -31,6 +31,8 @@ from app.utils.constants import Constants
 from app.utils.slack import Slack
 
 from app.templates.payment_notification import email_body
+from app.utils.api_log_decorator import log_api_call
+
 from app.templates.failed_payment_notification import failure_email_template
 
 # Constants for Streetsmart Agency
@@ -177,6 +179,8 @@ class PaymentService:
         )
 
         return payment_history
+    
+    @log_api_call(api_name="Payment")  
     async def make_payment(self, payment: PaymentRequestDTO, request: Request):
         
         print("Making Payment: ", payment)
@@ -1115,6 +1119,7 @@ class PaymentService:
         
         return late_fees
     
+    @log_api_call(api_name="Payment")  
     async def push_payment(self, body_data):
         print("Pushing Payment: ", body_data)
 

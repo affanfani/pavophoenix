@@ -42,6 +42,7 @@ from app.services.providers.provider_contract import ProviderContract
 from app.utils.constants import Constants
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
+from app.utils.api_log_decorator import log_api_call
 
 class FirstLinkService(ProviderContract):
 
@@ -57,6 +58,7 @@ class FirstLinkService(ProviderContract):
         self.intermediary_uid = None
         print("First Link Service Initialized")
 
+    @log_api_call(api_name="FirstLink")
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
         print(f"Create quote for {self.provider.short_name} - In FP Service")
         self.finance_application = finance_application
@@ -86,7 +88,8 @@ class FirstLinkService(ProviderContract):
                     slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
                     self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                     return None
-        
+       
+    @log_api_call(api_name="FirstLink") 
     async def refresh_quote(self, quote_id: str = None) -> FAQuoteDTO:
         if not quote_id:
             raise InternalException("No Quote UID found")
@@ -138,6 +141,7 @@ class FirstLinkService(ProviderContract):
         application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
         return f"https://portal.pavoinsure.com/insured/dashboard/{application.application_uid}"
     
+    @log_api_call(api_name="FirstLink")
     async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0):
 
         print(f"ProviderService - Processing quote for FirstLink: {quote_id} ({dp_amount})")

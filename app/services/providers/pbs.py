@@ -45,6 +45,7 @@ from app.utils.constants import Constants
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
 from app.models.provider.provider_agency import ProviderAgency
+from app.utils.api_log_decorator import log_api_call
 
 class PBSService(ProviderContract):
 
@@ -56,7 +57,8 @@ class PBSService(ProviderContract):
         self.finance_application = None
         self.url = "https://www.pbsnetaccess.com/ExternalServices/WS/Common/AccountServices.svc/Soap"
         self.quote_id = None
-        
+    
+    @log_api_call(api_name="PBS")    
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
         self.finance_application = finance_application
 
@@ -107,7 +109,8 @@ class PBSService(ProviderContract):
                     slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
                     self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                     return None
-                    
+
+    @log_api_call(api_name="PBS")                        
     async def refresh_quote(self, quote_id: str = None) -> FAQuoteDTO:
         if not quote_id:
             raise InternalException("No Quote UID found")
@@ -152,7 +155,8 @@ class PBSService(ProviderContract):
         except Exception as e:
             slack_message = f"Refresh Quote for quoteID: {quote_id} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-    
+
+    @log_api_call(api_name="PBS")    
     async def get_payment_url(self, finance_application: FinanceApplicationDTO, quote_id: str = None) -> str:
         print("Getting Payment URL PBS")
         self.finance_application = finance_application

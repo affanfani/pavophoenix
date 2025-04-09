@@ -29,6 +29,7 @@ from app.utils.constants import Constants
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
 from app.utils.json import custom_serializer
+from app.utils.api_log_decorator import log_api_call
 
 class Easy2QuoteService(ProviderContract):
 
@@ -43,6 +44,7 @@ class Easy2QuoteService(ProviderContract):
         self.quote_id = None
         print("Easy2Quote Service Initialized")
 
+    @log_api_call(api_name="Easy2Quote")
     async def create_quote(self, finance_application: FinanceApplicationDTO) -> FAQuoteDTO:
         print(f"Create quote for {self.provider.short_name} - In Easy2Quote Service")
         
@@ -90,7 +92,8 @@ class Easy2QuoteService(ProviderContract):
         except Exception as e:
             slack_message = f"Create Quote for provider: {self.provider.short_name} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-        
+    
+    @log_api_call(api_name="Easy2Quote")
     async def refresh_quote(self, quote_id: str = None) -> FAQuoteDTO:
         finance_pro_service = FinanceProService(self.db, self.provider)
 

@@ -12,6 +12,8 @@ from app.models.application.application_payment import ApplicationPayment
 
 from app.utils.email import EmailQueue
 from app.utils.exceptions import GeneralException
+from app.utils.api_log_decorator import log_api_call
+
 
 EPAY_RESPONSE_ENUM = [
     "GenericDecline", "Success", "DoNotHonor", "InvalidAccountNumber",
@@ -32,6 +34,7 @@ class EPayService:
         self.payment = None
         self.impersonationKey = None
 
+    @log_api_call(api_name="Epay")
     def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
         
         url = os.environ.get("EPAY_API_URL") + "/api/v1" + endpoint
