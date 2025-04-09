@@ -35,3 +35,4 @@ from app.models.insured import Insured
 from app.models.intermediary import Intermediary
 from app.models.line_of_business import LineOfBusiness
 from app.models.partner import Partner
+from app.models.api_log import APILog
