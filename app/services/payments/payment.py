@@ -1,9 +1,10 @@
 from decimal import Decimal
 import os
 import math
+import json
 from fastapi import Request
 from sqlalchemy.orm import aliased, contains_eager
-from sqlalchemy import or_, and_, text
+from sqlalchemy import or_, and_, text, desc
 
 from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, date
@@ -1221,11 +1222,7 @@ class PaymentService:
 
 
     async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
-        print("Send Payment Details: ", payment_details)
-        print("Flag: ", flag)
-        print("Unsubscribe Link: ", unsubscribe_link)
 
-        import json
         email_queue = EmailQueue()
 
         if flag:
@@ -1233,6 +1230,7 @@ class PaymentService:
             agent = self.db.query(Agency.name).join(Application, Agency.agency_uid == Application.agency_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
             insured = self.db.query(Insured.name).join(Application, Insured.insured_uid == Application.insured_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
             external_identifiers = self.db.query(Quote.external_identifiers).join(Application, Quote.application_id == Application.id).filter(Application.id == payment_details["body"]["application_id"]).first()
+            payment_date = self.db.query(ApplicationPayment.created_at).filter(Application.id == payment_details["body"]["application_id"]).order_by(desc(ApplicationPayment.created_at)).first()
             json_string = external_identifiers[0]
             json_string = json_string.replace("'", '"')
             quote_data = json.loads(json_string)
@@ -1255,10 +1253,11 @@ class PaymentService:
             subject = payment_details["subject"]
             content = email_body.format(
                 agent_name=agent[0],
-                insurd_name=insured[0],
+                insured_name=insured[0],
                 agent_email=payment_details["to"],
                 quote_field = quote_field,
                 quote_value = quote_value,
+                payment_date =  payment_date[0].date(),
                 payment_amount=payment_details['body']["payment_amount"],
                 payment_method=payment_details['body']["payment_method"],
                 payment_type=payment_details['body']["payment_type"],
