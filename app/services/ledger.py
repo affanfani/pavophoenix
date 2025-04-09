@@ -15,6 +15,7 @@ from app.models.agency import Agency
 from app.models.carrier import Carrier
 from app.models.provider.provider import Provider
 from app.models.insured import Insured
+from app.models.application.endorsement import Endorsement
 
 class LedgerService:
     def __init__(self, db: Session):
@@ -34,7 +35,13 @@ class LedgerService:
         # Create aliases for Address
         addr_insured = aliased(Address)
         addr_agency = aliased(Address)
+
+        # get all accepted quotes
+        endorsement_table = self.db.query(Endorsement).all()
         
+        # Creating a dictionary for O(1) lookup
+        endorsement_policy_dict = {item.endorsement_uid: item.created_at for item in endorsement_table}
+
         # Build the query
         query = (
             self.db.query(
@@ -88,6 +95,7 @@ class LedgerService:
                 ).label('pf_installment_payment'),
                 ApplicationPayment.payment_method,
                 Provider.name.label('pf_company'),
+                ApplicationPayment.endorsement_uid.label('endorsement_uid'), 
             
             )
             .join(ApplicationPayment, ApplicationPayment.application_id == Application.id)
@@ -123,5 +131,12 @@ class LedgerService:
 
         keys = results.keys()  # Get column names
         records = [dict(zip(keys, record)) for record in records]
+
+
+        for item in records:
+           item_endorsement= item.get("endorsement_uid")
+           if (item_endorsement):
+               item["effective_date"]=endorsement_policy_dict.get(item_endorsement)
+           
 
         return records

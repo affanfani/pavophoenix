@@ -15,6 +15,15 @@ from app.utils.exceptions import GeneralException
 from app.utils.api_log_decorator import log_api_call
 
 
+EPAY_RESPONSE_ENUM = [
+    "GenericDecline", "Success", "DoNotHonor", "InvalidAccountNumber",
+    "InsufficientFunds", "DeclineCvvFail", "ExceedsApprovalAmountLimit",
+    "NoSuchIssuer", "InvalidPaymentType", "InvalidExpirationDate",
+    "LostOrStolenCard", "ExpiredCard", "HardDuplicateTransaction",
+    "InvalidToken", "InvalidAuthorization", "InvalidRoutingNumber",
+    "SoftDuplicateTransaction", "CachedPaymentDataExpired", "PaymentMethodBlackListed"
+]
+
 class EPayService:
     
     def __init__(self, db: Session, application = None):
@@ -95,8 +104,17 @@ class EPayService:
         if response.status_code == 201:
             is_success = True
             transaction_id = response.headers["Location"].split("/")[-1]
+           
+            
         else:
-            message = response.json()["message"]
+                error_response = response.json()
+                print (error_response,"The error we are getting")
+                code = error_response.get("paymentResponseCode")
+                if isinstance(code, int) and 0 <= code < len(EPAY_RESPONSE_ENUM):
+                    message = EPAY_RESPONSE_ENUM[code]
+                else:
+                    message = "UnknownError"
+
         
         env = os.environ.get("ENV")
         if env is None:
