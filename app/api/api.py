@@ -10,7 +10,9 @@ from .v1.routes import (
     payment,
     provider,
     quote,
-    intermediary,ledger,
+    intermediary,
+    carrier,
+    ledger,
     rpa_job,
     line_of_business,
     rpa_job_api
@@ -33,6 +35,7 @@ router_v1_secured.include_router(payment.router, prefix="/payments", tags=["paym
 router_v1_secured.include_router(provider.router, prefix="/providers", tags=["provider"])
 router_v1_secured.include_router(quote.router, prefix="/quotes", tags=["quote"])
 router_v1_secured.include_router(intermediary.router, prefix="/intermediary", tags=["intermediary"])
+router_v1_secured.include_router(carrier.router, prefix="/carrier", tags=["carrier"])
 router_v1_secured.include_router(ledger.router, prefix="/ledger", tags=["ledger"])
 router_v1_secured.include_router(rpa_job.router, prefix="/rpa", tags=["rpa"])
 router_v1_secured.include_router(line_of_business.router, prefix="/lob", tags=["lob"])
