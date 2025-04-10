@@ -186,6 +186,8 @@ class RpaJobApi:
 
             print(f"Next Payment Due Date: {next_payment_due_date}")
             print("Next Due Date: ", next_due_date)
+            print("Current date: ", datetime.now())
+            print("Current Amount Due: ", curr_amount_due)
 
             if next_due_date < datetime.now() and curr_amount_due > 0:
                 mapped_status = "latePayment"
