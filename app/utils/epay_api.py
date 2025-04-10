@@ -3,7 +3,7 @@ import os
 import requests
 from fastapi import HTTPException
 from app.utils.exceptions import GeneralException
-from app.utils.api_logger import log_api_call
+from app.utils.api_log_decorator import log_api_call
 
 
 class EPayAPI:
