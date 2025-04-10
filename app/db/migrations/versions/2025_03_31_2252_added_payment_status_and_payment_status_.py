@@ -1,7 +1,7 @@
 """Added Payment_status and Payment_status_date in application_payment table
 
 Revision ID: d58a7c3cd7b6
-Revises: 0af6b748271b
+Revises: bec50b63d205
 Create Date: 2025-01-24 22:52:22.718649
 
 """
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import mysql
 
 # revision identifiers, used by Alembic.
 revision: str = 'd58a7c3cd7b6'
-down_revision: Union[str, None] = '1961ee847307'
+down_revision: Union[str, None] = 'bec50b63d205'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
