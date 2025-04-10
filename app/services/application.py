@@ -309,6 +309,8 @@ class ApplicationService:
             "insured_uid": insured_uid,
             "abandoned": False,
             "custom_amount": custom_amount,
+            "created_by": self.application.created_by,
+
         }
         
 
