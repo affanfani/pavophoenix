@@ -20,6 +20,7 @@ class EndorsementDTO(BaseDTO):
 class ApplicationRequestDTO(BaseDTO):
     id: Optional[int] = None
     uid: Optional[str] = None
+    insured_uid: Optional[str] = None
     partner_uid: str
     agency_uid: str
     broker_email: Optional[str] = None
