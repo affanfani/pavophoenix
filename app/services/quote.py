@@ -410,7 +410,8 @@ class QuoteService:
                 "application_id": quote.application_id,
                 "payment_method": "other",
                 "fees": float(0.0) if not quote.fee else quote.fee,
-                "payment_amount": quote.due_at_signing
+                "payment_amount": quote.due_at_signing,
+                "payment_status": "Created"
             }
             new_payment = ApplicationPayment(**payment_data)
             self.db.add(new_payment)
