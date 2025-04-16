@@ -1,6 +1,5 @@
 import os
 import requests
-
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
 from app.models.provider.provider import Provider
@@ -9,8 +8,8 @@ from app.services.providers.firstlink import FirstLinkService
 from app.utils.constants import Constants
 from app.utils.exceptions import GeneralException
 from datetime import datetime
-
 from app.utils.slack import Slack
+from app.utils.api_log_decorator import log_api_call
 
 
 class FirstLinkPaymentService:
@@ -19,12 +18,11 @@ class FirstLinkPaymentService:
         self.db = db
         self.application = application
         self.payment = payment
-        
-    def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
-
+        self.provider = self.db.query(Provider).filter(Provider.provider_uid == Constants.PROVIDER_FIRSTLINK).first()
+    
+    @log_api_call(api_name="FirstLink")
+    async def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
         url = os.environ.get("PROVIDERS_FIRSTLINK_API_BASE_URL") + "/ExternalServices/WS/" + endpoint
-        
-        print("FirstLinkPaymentService - make_api_request - url: ", url)
         
         if method == "POST":
             response = requests.post(url, json=body_data, headers=headers)
@@ -39,16 +37,15 @@ class FirstLinkPaymentService:
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
-        print("FirstLinkPaymentService - make_api_request - response: ", response.json())
-        if ('IsSuccessful' in response.json() and not response.json()["IsSuccessful"]) or response.json()["Errors"]:
-            raise GeneralException(status_code=500, detail=response.json()["Errors"])    
-
+        response_data = response.json()
+        if ('IsSuccessful' in response_data and not response_data["IsSuccessful"]) or response_data.get("Errors"):
+            raise GeneralException(status_code=500, detail=response_data.get("Errors", "Error in FirstLink API"))
+        
         return response
         
     async def make_payment(self, payment_values):
-
         transaction_id = None
-        # we will be handling credit card payments on a widget
+        # We will be handling credit card payments on a widget
         if payment_values["payment_method"] != "ACH":
             return transaction_id
         
@@ -69,18 +66,19 @@ class FirstLinkPaymentService:
             "WebsiteSource": "sub2.portal.pavoinsure.com"
         }
 
-        print("FirstLinkPaymentService - make_payment - data: ", data)
-
         body_data = self.get_pbsapi_body_data(data, "CreateBankPayment")
-
-        print("FirstLinkPaymentService - make_payment - body_data: ", body_data)
         
-        response = self.make_api_request("POST", "Common/AccountServices.svc/REST/PBSAPI", body_data, headers=headers)
-        print("FirstLinkPaymentService - make_payment - response: ", response.json())
+        response = await self.make_api_request(
+            method="POST", 
+            endpoint="Common/AccountServices.svc/REST/PBSAPI", 
+            body_data=body_data, 
+            headers=headers
+        )
+        response_data = response.json()
         
         return {
             "success": True,
-            "transaction_id": response.json()["Data"]["ReferenceNumber"]
+            "transaction_id": response_data["Data"]["ReferenceNumber"]
         }
     
     async def push_invoice_receipt(self, data):
@@ -90,9 +88,8 @@ class FirstLinkPaymentService:
         }
     
     async def setup_autopay(self, payment_values):
-        
         schedule_id = None
-        # we will be handling credit card payments on a widget
+        # We will be handling credit card payments on a widget
         if payment_values["payment_method"] != "ACH":
             return schedule_id
         
@@ -111,7 +108,12 @@ class FirstLinkPaymentService:
         }
         body_data = self.get_pbsapi_body_data(data, "UpdateBillingMethod")
     
-        response = self.make_api_request("POST", "Common/AccountServices.svc/REST/PBSAPI", body_data, headers=headers)
+        await self.make_api_request(
+            method="POST", 
+            endpoint="Common/AccountServices.svc/REST/PBSAPI", 
+            body_data=body_data, 
+            headers=headers
+        )
 
         return schedule_id
 
@@ -126,9 +128,6 @@ class FirstLinkPaymentService:
         return True
 
     async def get_transaction_fees(self, provider_short_name = None, amount = 0, is_quote = True):
-        print("FirstLinkPaymentService - get_transaction_fees - amount: ", amount)
-        print("FirstLinkPaymentService - get_transaction_fees - is_quote: ", is_quote)
-
         credentials = self.get_credential()
 
         if is_quote or not credentials:
@@ -149,13 +148,25 @@ class FirstLinkPaymentService:
                     "UserType": "Entity"
                 }
             }
-            response = self.make_api_request("POST", endpoint, body_data=body_data, headers=headers)
-            account_number = response.json()["Data"][0]["AccountNumber"]
+            response = await self.make_api_request(
+                method="POST", 
+                endpoint=endpoint, 
+                body_data=body_data, 
+                headers=headers
+            )
+            response_data = response.json()
+            account_number = response_data["Data"][0]["AccountNumber"]
             
             endpoint = "First/FirstService.svc/GetCustomerAccountInfo"
             body_data["accountNumber"] = account_number
-            response = self.make_api_request("POST", endpoint, body_data=body_data, headers=headers)
-            fee = response.json()["AccountInformation"]["EPaymentProcessingFee"]
+            response = await self.make_api_request(
+                method="POST", 
+                endpoint=endpoint, 
+                body_data=body_data, 
+                headers=headers
+            )
+            response_data = response.json()
+            fee = response_data["AccountInformation"]["EPaymentProcessingFee"]
             return {
                 "achPayerFee": fee,
                 "creditCardPayerFee": round(float(amount) * float(0.03), 2)
@@ -184,9 +195,6 @@ class FirstLinkPaymentService:
         }
 
     def get_credential(self):
-        print('Get Credential for First Link')
-        print(f"Provider: {self.provider.short_name}")
-        
         for policy in self.application.policies:
             intermediary_uid = policy.intermediary.uid
 
@@ -204,11 +212,7 @@ class FirstLinkPaymentService:
         return None 
     
     async def process_quote(self, quote_id, dp_amount=0, collected_amount=0):
-        
-        print(f"PaymentService - Processing quote for FirstLink: {quote_id} ({dp_amount})")
-        provider = self.db.query(Provider).filter(Provider.provider_uid == Constants.PROVIDER_FIRSTLINK).first()
-        
-        provider_service = FirstLinkService(self.db, provider)
+        provider_service = FirstLinkService(self.db, self.provider)
         await provider_service.process_quote(quote_id, dp_amount, collected_amount)
         
         return True

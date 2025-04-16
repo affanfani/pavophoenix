@@ -38,12 +38,14 @@ from app.models.provider.provider_line_of_business import ProviderLineOfBusiness
 from app.models.provider.provider_carrier import ProviderCarrier
 from app.models.application.quote import Quote
 
+from app.services.finance_application import FinanceApplicationService
 from app.services.providers.provider_contract import ProviderContract
 
 from app.utils.constants import Constants
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
 from app.models.provider.provider_agency import ProviderAgency
+from app.utils.api_log_decorator import log_api_call
 
 class PBSService(ProviderContract):
 
@@ -55,7 +57,8 @@ class PBSService(ProviderContract):
         self.finance_application = None
         self.url = "https://www.pbsnetaccess.com/ExternalServices/WS/Common/AccountServices.svc/Soap"
         self.quote_id = None
-        
+    
+    @log_api_call(api_name="PBS")    
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
         self.finance_application = finance_application
 
@@ -106,27 +109,37 @@ class PBSService(ProviderContract):
                     slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
                     self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                     return None
-                    
+
+    @log_api_call(api_name="PBS")                        
     async def refresh_quote(self, quote_id: str = None) -> FAQuoteDTO:
         if not quote_id:
-            raise InternalException("No Quote ID found")
+            raise InternalException("No Quote UID found")
         
         self.quote_id = int(quote_id)
-        
-        # Pull the latest Quote data from FinancePro
+
+        # create finance application object
+        quote = self.db.query(Quote).filter(Quote.quote_id == self.quote_id).first()
+        application_id = quote.application_id
+        fa_service = FinanceApplicationService(self.db, application_id)
+        self.finance_application = fa_service.create()
+
+        # Pull the latest Quote data from FIRST Link
         headers = {
-            "Content-Type": "text/xml; charset=utf-8",
+            "Content-Type": "text/plain",
         }
+
+        print(f"Refresh Quote for {self.provider.short_name} - In PBS Service")
+        print(f"Refresh Quote ID: {quote_id}")
+        
         quote_body_data = await self.generate_body_data(method='GetQuoteByID')
-        response = requests.post(self.url, data=quote_body_data, headers=headers)
 
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.post(self.url, data=quote_body_data, headers=headers) as response:
                     if response.status == 200:
                         response_text = await response.text()
-                        quote_data = await self.process_quote_response(response_text, session) 
-                        quote_data.pop('external_identifiers')       
+                        print(f"SUCCESS PBS: Response Text: {response_text}")
+                        quote_data = await self.process_quote_response(response_text, session)
 
                         if quote_data is None:     
                             return None
@@ -134,13 +147,16 @@ class PBSService(ProviderContract):
                         return FAQuoteDTO(**quote_data)
                     else:
                         response_text = await response.text()
+                        print("--------------------------------------------------")
+                        print(f"FAIL PBS: Response Text: {response_text}")
                         slack_message = f"Refresh Quote for quoteID: {quote_id} failed with status code {response.status}: {response_text}"
                         self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                         return None
         except Exception as e:
             slack_message = f"Refresh Quote for quoteID: {quote_id} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-    
+
+    @log_api_call(api_name="PBS")    
     async def get_payment_url(self, finance_application: FinanceApplicationDTO, quote_id: str = None) -> str:
         print("Getting Payment URL PBS")
         self.finance_application = finance_application
@@ -416,7 +432,7 @@ class PBSService(ProviderContract):
         else:
             customer_info['Address_Line_1'] = self.finance_application.insured.business_address.address1
 
-        financed_broker_fee = 0
+        broker_fee = 0
         policies = []
         for policy in self.finance_application.policies:
             coverage = self.db.query(ProviderLineOfBusiness).filter(
@@ -442,6 +458,7 @@ class PBSService(ProviderContract):
                 
                 insurance_company = {
                     'Name': policy.carrier.name,
+                    'id': policy.carrier.uid,
                 }
                 
                 if policy.carrier.address:
@@ -456,8 +473,8 @@ class PBSService(ProviderContract):
                     'Code': carrier.reference,
                 }
             
-            earned_taxes_fees = 0
-            financed_taxes_fees = 0
+            earned_taxes_fees = policy.fees.policy_fee.amount
+            financed_taxes_fees = policy.fees.tax_stamp_fee.amount
 
             return_method = 'Short-Rate' if policy.has_short_rate_terms else 'Pro-Rata'
                 
@@ -486,6 +503,7 @@ class PBSService(ProviderContract):
                     policy_data['Carrier_Region'] = insurance_company['Region']
                     policy_data['Carrier_Postal_Code'] = insurance_company['Postal_Code']
                     policy_data['Carrier_Country'] = insurance_company['Country']
+            policy_data["Carrier_External_ID"] = insurance_company['id']
 
             if policy.policy_number:
                 policy_data['Policy_Number'] = policy.policy_number
@@ -515,7 +533,7 @@ class PBSService(ProviderContract):
 
             
             policies.append(PolicyDTO(**policy_data))
-            financed_broker_fee += policy.fees.broker_fee.amount
+            broker_fee += policy.fees.broker_fee.amount
         
         policy_count = policies.__len__()
         policy_info = {
@@ -523,13 +541,20 @@ class PBSService(ProviderContract):
             "Policy": policies
         }
         
-        terms_info = {
-            "Rate_Chart": "",
-            "Quoting_For_ReferralFeePlan_Name": "",
-            "Agent_ReferralFeePlan_Name": "",
-            "Earned_Broker_Fee": "0",
-            "Financed_Broker_Fee": str(financed_broker_fee)
-        }
+        # Check if we have an reference for the agency
+        provider_agency = self.db.query(ProviderAgency).filter(
+            ProviderAgency.agency_uid == self.finance_application.agency.uid,
+            ProviderAgency.provider_uid == self.provider.provider_uid
+        ).first()
+        
+        if provider_agency and provider_agency.finance_broker_fee_approval:
+            terms_info = {
+                "Financed_Broker_Fee": str(broker_fee)
+            }
+        else:
+            terms_info = {
+                "Earned_Broker_Fee": str(broker_fee)
+            }
         
         quote_info = {
             'CustomerInfo': customer_info,

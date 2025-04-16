@@ -12,6 +12,17 @@ from app.models.application.application_payment import ApplicationPayment
 
 from app.utils.email import EmailQueue
 from app.utils.exceptions import GeneralException
+from app.utils.api_log_decorator import log_api_call
+
+
+EPAY_RESPONSE_ENUM = [
+    "GenericDecline", "Success", "DoNotHonor", "InvalidAccountNumber",
+    "InsufficientFunds", "DeclineCvvFail", "ExceedsApprovalAmountLimit",
+    "NoSuchIssuer", "InvalidPaymentType", "InvalidExpirationDate",
+    "LostOrStolenCard", "ExpiredCard", "HardDuplicateTransaction",
+    "InvalidToken", "InvalidAuthorization", "InvalidRoutingNumber",
+    "SoftDuplicateTransaction", "CachedPaymentDataExpired", "PaymentMethodBlackListed"
+]
 
 class EPayService:
     
@@ -23,6 +34,7 @@ class EPayService:
         self.payment = None
         self.impersonationKey = None
 
+    @log_api_call(api_name="Epay")
     def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
         
         url = os.environ.get("EPAY_API_URL") + "/api/v1" + endpoint
@@ -92,8 +104,17 @@ class EPayService:
         if response.status_code == 201:
             is_success = True
             transaction_id = response.headers["Location"].split("/")[-1]
+           
+            
         else:
-            message = response.json()["message"]
+                error_response = response.json()
+                print (error_response,"The error we are getting")
+                code = error_response.get("paymentResponseCode")
+                if isinstance(code, int) and 0 <= code < len(EPAY_RESPONSE_ENUM):
+                    message = EPAY_RESPONSE_ENUM[code]
+                else:
+                    message = "UnknownError"
+
         
         env = os.environ.get("ENV")
         if env is None:

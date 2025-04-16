@@ -99,7 +99,8 @@ class AgencyService:
     def add_to_blacklist(self) -> bool:
         blacklist_agency = ProviderBlacklist(
             provider_uid="prov_2NhNBJHqi9JVYBQirwpTFc0iTNw",
-            agency_uid=self.agency_uid
+            record_uid=self.agency_uid,
+            base_table="agency"
         )
 
         self.db.add(blacklist_agency)

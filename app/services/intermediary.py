@@ -1,6 +1,7 @@
 from app.models.intermediary import Intermediary
+from app.models.address import Address
 from app.schemas.intermediary import IntermediaryDTO
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.inspection import inspect
 from sqlalchemy.future import select
 from typing import List
@@ -22,7 +23,7 @@ class IntermediaryService:
         name = request.name if request.name is not None else ""
 
         # Start building the query
-        query = select(Intermediary)  # Async select
+        query = select(Intermediary).outerjoin(Address).options(selectinload(Intermediary.address))
         query = query.order_by(
             case(
                 (Intermediary.name == "Direct Appointment - No Wholesaler/GA", 0), 
@@ -53,8 +54,16 @@ class IntermediaryService:
         # Convert each result to a dictionary
         def object_to_dict(obj):
             return {
-                c.key: getattr(obj, c.key) for c in inspect(obj).mapper.column_attrs
+                i.key: getattr(obj, i.key) for i in inspect(obj).mapper.column_attrs
             }
 
-        # Map the results to a list of dictionaries
-        return [object_to_dict(intermediary) for intermediary in intermediaries]
+        # Map the results to a list of dictionaries, including address details
+        response = []
+        for intermediary in intermediaries:
+            intermediary_dict = object_to_dict(intermediary)
+            if intermediary.address:
+                intermediary_dict["address"] = object_to_dict(intermediary.address)
+            else:
+                intermediary_dict["address"] = None
+            response.append(intermediary_dict)
+        return response

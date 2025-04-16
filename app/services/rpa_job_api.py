@@ -2,24 +2,28 @@ import os
 import base64
 import requests
 import time
-# from sqlalchemy import and_, func
 from sqlalchemy.orm import Session
+from sqlalchemy import update
 from datetime import datetime
 
 from app.models.application.application_status import ApplicationStatus
-from app.models.application.quote import Quote
 from app.models.application.application_payment_fees import ApplicationPaymentFees
 from app.models.application.fee import Fee
-from app.models.application.fee_type import FEE_TYPE_MAP
+from app.models.application.quote import Quote
+from app.models.application.application_payment import ApplicationPayment
+from app.models.provider.provider import Provider
+
 
 from app.utils.logging import Logger
 from app.utils.slack import Slack
+from app.utils.constants import Constants
+from app.utils.epay_api import EPayAPI
 
 logger = Logger(level=os.environ.get("ENV", "LOCAL"))
 
 
 class RpaJobApi:
-    def __init__(self, db: Session, provider_short_name, log_import= False):
+    def __init__(self, db: Session, provider_short_name = None, log_import = False):
         self.slack_util = Slack()
         self.db = db
         self.log_import = log_import
@@ -180,6 +184,11 @@ class RpaJobApi:
             next_due_date = datetime.strptime(next_payment_due_date, "%m/%d/%Y %I:%M:%S %p")
             curr_amount_due = account_details["accountCalculations"]["totalCurrentAmountDue"]
 
+            print(f"Next Payment Due Date: {next_payment_due_date}")
+            print("Next Due Date: ", next_due_date)
+            print("Current date: ", datetime.now())
+            print("Current Amount Due: ", curr_amount_due)
+
             if next_due_date < datetime.now() and curr_amount_due > 0:
                 mapped_status = "latePayment"
                 debug_message = f"New mapped status: {mapped_status}"
@@ -227,7 +236,8 @@ class RpaJobApi:
         try:
             new_application_status = ApplicationStatus(
                 application_id=application_id,
-                status=mapped_status
+                status=mapped_status,
+                next_status_date = datetime.strptime(account_details["cancellationDate"], "%m/%d/%Y %I:%M:%S %p") if mapped_status == "intentToCancel" and account_details["cancellationDate"] else None
             )
             self.db.add(new_application_status)
             self.db.commit()
@@ -384,3 +394,112 @@ class RpaJobApi:
             logs.append(error_message)
             self.db.rollback()
             return {"message": False, "details": "An error occurred during processing.", "logs": logs}
+
+
+    async def rpa_payment_status(self):
+        logs = []
+        logger.info("Starting payment status verification for transactions.")
+        logs.append("Starting payment status verification for transactions.")
+
+        # Map statuses from account to application
+        status_mapped = {
+            "Sale": "Processed",
+            "Void": "Declined",
+        }
+        
+        # List of provider UIDs
+        provider_uids = [Constants.PROVIDER_STETSON, Constants.PROVIDER_AGILE, Constants.PROVIDER_CAPITAL]
+
+        # Fetch transaction IDs and payment statuses for the specified providers
+        query = (
+            self.db.query(ApplicationPayment.transaction_id, ApplicationPayment.payment_status)
+            .join(Quote, ApplicationPayment.quote_uid == Quote.quote_uid)
+            .join(Provider, Quote.provider_uid == Provider.provider_uid)
+            .filter(Provider.provider_uid.in_(provider_uids))
+        )
+
+        result = self.db.execute(query)
+        transaction_data = result.all()
+
+        # Filter out specific transaction IDs and NULL values
+        excluded_ids = {}
+        transaction_data = [
+            (tid, status) for tid, status in transaction_data
+            if tid and tid not in excluded_ids
+        ]
+
+        if not transaction_data:
+            warning_message = "No transactions found for the specified providers."
+            logger.warning(warning_message)
+            logs.append(warning_message)
+            return {"message": False, "details": "No transactions found.", "logs": logs}
+
+        debug_message = f"Fetched {len(transaction_data)} transactions for payment status verification."
+        logger.info(debug_message)
+        logs.append(debug_message)
+
+        # Fetch payment status for each transaction ID
+        epay_api = EPayAPI()
+        for transaction_id, current_status in transaction_data:
+            endpoint = f"/transactions/{transaction_id}"
+            logger.info(f"Fetching payment status for transaction: {transaction_id}")
+            logs.append(f"Fetching payment status for transaction: {transaction_id}")
+
+            try:
+                # Fetch payment status from the external API
+                response = epay_api.make_request(method="GET", endpoint=endpoint)
+                result = response.json()
+
+                # Extract and process the latest event
+                events = result.get("events", [])
+                if events:
+                    logger.info(f"Events for transaction: {transaction_id}")
+                    logger.info(events)
+                    logs.append(f"Events for transaction: {transaction_id}")
+                    logs.append(events)
+                    latest_event = max(events, key=lambda event: event['eventDate'])
+                    event_status = latest_event["eventType"]
+                    event_date_str = latest_event["eventDate"]
+
+                    # Parse the eventDate string into a datetime object
+                    event_date = datetime.fromisoformat(event_date_str)
+
+                    mapped_status = status_mapped.get(event_status)
+                    debug_message = f"Payment Status in Epay - Event: {event_status} / Mapped: {mapped_status} / Current Status: {current_status}"
+                    logger.info(debug_message)
+                    logs.append(debug_message)
+                    # Update the payment_status and payment_status_date only if they differ
+                    if mapped_status != current_status:
+                        self.db.execute(
+                            update(ApplicationPayment)
+                            .where(ApplicationPayment.transaction_id == transaction_id)
+                            .values(
+                                payment_status=mapped_status,
+                                payment_status_date=event_date,
+                                updated_at=datetime.utcnow()
+                            )
+                        )
+                        self.db.commit()
+
+                        info_message = f"Updated payment status for transaction {transaction_id}: {mapped_status}"
+                        logger.info(info_message)
+                        logs.append(info_message)
+                    else:
+                        no_update_message = f"No update needed for transaction {transaction_id}. Status is already {mapped_status}"
+                        logger.info(no_update_message)
+                        logs.append(no_update_message)
+                else:
+                    debug_message = f"No events found for transaction: {transaction_id}"
+                    logger.info(debug_message)
+                    logs.append(debug_message)
+
+            except Exception as e:
+                error_message = f"Error fetching transaction {transaction_id}: {e}"
+                logger.error(error_message)
+                logs.append(error_message)
+                self.db.rollback()
+
+        success_message = "Payment status verification completed."
+        logger.info(success_message)
+        logs.append(success_message)
+        return {"message": True, "details": "Payment status verification completed.", "logs": logs}

@@ -4,6 +4,7 @@ from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
 from app.schemas.application import SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO
+from app.schemas.insured import InsuredDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
 from app.services.quote import QuoteService
@@ -158,3 +159,28 @@ async def update_file_status(
 ):
     application_service = ApplicationService(db)
     return application_service.update_application_file_type(file_id, request.file_type)
+
+
+@router.patch("/{insured_uid}")
+async def update_application_details(
+    insured_uid: str,
+    application: InsuredDTO,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["put:application", "*:api"]))
+):
+    """
+    Updates the details of an application for a specific insured user.
+    Args:
+        insured_uid (str): The unique identifier of the insured user whose application details are to be updated.
+        application (ApplicationRequestDTO): The data transfer object containing the updated application details.
+        db (Session): The database session dependency.
+        _ (Any): Dependency to enforce required scopes for authorization 
+            (e.g., "put:application" or "*:api").
+    Returns:
+        dict: The updated application details after the operation is completed.
+    Raises:
+        HTTPException: If the update operation fails or the insured user is not found.
+    """
+    application_service = ApplicationService(db)
+    
+    return  application_service.update_application_details(insured_uid, application)

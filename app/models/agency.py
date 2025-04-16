@@ -26,4 +26,4 @@ class Agency(Base):
     # return relationships from other models
     applications = relationship("Application", back_populates="agency")
     provider_agencies = relationship("ProviderAgency", back_populates="agency")
-    provider_blacklists = relationship("ProviderBlacklist", back_populates="agency")
+    # provider_blacklists = relationship("ProviderBlacklist", back_populates="agency")
