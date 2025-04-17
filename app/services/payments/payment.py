@@ -609,6 +609,12 @@ class PaymentService:
             broker_email = STREETSMART_AGENCY_HELLO_EMAIL
         email_subject = f"Payment Received for Application Id : {self.application['id']}"
         email_body = {**payment_values, **payment_data}
+        
+        if "paid_by" not in email_body and hasattr(payment, 'paid_by'):
+            email_body["paid_by"] = payment.paid_by
+        
+        if "paid_by" not in email_body:
+            email_body["paid_by"] = "insured"
 
         sender_details = {
             "to": broker_email,
@@ -617,6 +623,8 @@ class PaymentService:
         }
 
         print("Sender Details: ", sender_details)
+        print(f"Payment made by: {email_body.get('paid_by', 'insured')}")
+
         await self.send_payment_details(sender_details, payment.mails_flag, payment.unsubscribe_link)
         
         return {
@@ -1224,8 +1232,10 @@ class PaymentService:
     async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
 
         email_queue = EmailQueue()
-
-        if flag:
+        
+        is_agent_payment = "paid_by" in payment_details["body"] and payment_details["body"]["paid_by"] == "agent"
+        
+        if flag or is_agent_payment:
             print("Sending mail... ")
             agent = self.db.query(Agency.name).join(Application, Agency.agency_uid == Application.agency_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
             insured = self.db.query(Insured.name).join(Application, Insured.insured_uid == Application.insured_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
@@ -1245,8 +1255,11 @@ class PaymentService:
                 quote_field = "Quote Number"
                 quote_value = quote_data["QuoteNumber"]
 
-
-
+            payment_by = ""
+            if is_agent_payment:
+                payment_by = f"Payment made by agent {agent[0]} on behalf of {insured[0]}"
+            else:
+                payment_by = f"Payment made by {insured[0]}"
 
             # Mail content
             send_to = payment_details["to"]
@@ -1263,7 +1276,7 @@ class PaymentService:
                 payment_type=payment_details['body']["payment_type"],
                 fees=payment_details['body']["fees"],
                 quote_uid=payment_details['body']["quote_uid"],
-                unsubscribe_url=unsubscribe_link
+                unsubscribe_url=unsubscribe_link,
             )
             print({
                 "sender": send_to,
@@ -1271,9 +1284,12 @@ class PaymentService:
                 "agent_name": agent[0],
                 "insured": insured,
                 "insured_name": insured[0],
+                "is_agent_payment": is_agent_payment,
+                "payment_by": payment_by
             })
 
             email_queue.send_message(recipient=send_to, subject=subject, body=content)
 
         else:
+            print("Email not sent: flag is False")
             return None
