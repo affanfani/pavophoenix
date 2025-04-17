@@ -35,6 +35,8 @@ class PaymentRequestDTO(BaseDTO):
     transaction_id : Optional[str] = None
     unsubscribe_link: str
     mails_flag: bool
+
+    
     
 # RESPONSE SCHEMAS
 # ===================================================================================================

@@ -49,3 +49,4 @@ async def get_payment_information(
     response = await paymentService.get_payment_information(custom_amount)
 
     return response
+

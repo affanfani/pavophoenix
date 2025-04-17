@@ -34,6 +34,7 @@ class QuoteDTO(BaseDTO):
 
 class AcceptQuoteDTO(BaseDTO):
     application_status: str
+    dp_collected:bool
 
 class SpecificQuoteData(BaseDTO):
     application_uid: str

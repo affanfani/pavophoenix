@@ -69,6 +69,19 @@ async def patch_application(
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
+@router.patch("/update_status")
+@router.patch("/update_status/")
+async def update_application_status(
+    status_data: PatchApplicationStatusDTO,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["patch:application", "patch:application_status", "*:api"]))
+):
+    application_service = ApplicationService(db)
+    
+    await application_service.update_application_status(status_data.uid, status_data.status)
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
 @router.post("/{application_uid}/endorsement")
 @router.post("/{application_uid}/endorsement/")
 async def post_application(
