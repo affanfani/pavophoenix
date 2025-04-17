@@ -282,6 +282,7 @@ class ApplicationService:
             agency_uid = self.application.agency_uid
             broker_email = self.application.broker_email
             custom_amount = False
+            confirmation_date = self.application.confirmation_date
             version_id = 1
         else:
             application_uid = application.uid
@@ -298,6 +299,7 @@ class ApplicationService:
             agency_uid = previous_application.agency_uid
             custom_amount = previous_application.custom_amount
             broker_email = previous_application.broker_email
+            confirmation_date = self.application.confirmation_date
         
         application_attributes = {
             "application_uid": application_uid,
@@ -308,6 +310,7 @@ class ApplicationService:
             "broker_email": broker_email,
             "insured_uid": insured_uid,
             "abandoned": False,
+            "confirmation_date": confirmation_date,
             "custom_amount": custom_amount,
         }
         
