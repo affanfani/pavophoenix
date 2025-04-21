@@ -467,6 +467,7 @@ class PBSService(ProviderContract):
             else:
                 insurance_company = {
                     'Code': carrier.reference,
+                    'id': policy.carrier.uid,
                 }
             
             earned_taxes_fees = policy.fees.policy_fee.amount
@@ -499,7 +500,7 @@ class PBSService(ProviderContract):
                     policy_data['Carrier_Region'] = insurance_company['Region']
                     policy_data['Carrier_Postal_Code'] = insurance_company['Postal_Code']
                     policy_data['Carrier_Country'] = insurance_company['Country']
-                policy_data["Carrier_External_ID"] = insurance_company['id']
+            policy_data["Carrier_External_ID"] = insurance_company['id']
 
             if policy.policy_number:
                 policy_data['Policy_Number'] = policy.policy_number
