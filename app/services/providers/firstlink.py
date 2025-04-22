@@ -246,6 +246,10 @@ class FirstLinkService(ProviderContract):
         }
         print(f"First Link - Quote Details: {quote_details}")
 
+        # Encode special characters in the XML string quote_other_info
+        quote_other_info = html.escape(quote_other_info)
+        print(f"First Link - Quote Other Info (Encoded): {quote_other_info}")
+        
         first_installment_due_str = self.extract_xml_field_lxml(quote_other_info, "FirstInstallmentDueDate")
         if first_installment_due_str:
             try:
