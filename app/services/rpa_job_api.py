@@ -236,7 +236,8 @@ class RpaJobApi:
         try:
             new_application_status = ApplicationStatus(
                 application_id=application_id,
-                status=mapped_status
+                status=mapped_status,
+                next_status_date = datetime.strptime(account_details["cancellationDate"], "%m/%d/%Y %I:%M:%S %p") if mapped_status == "intentToCancel" and account_details["cancellationDate"] else None
             )
             self.db.add(new_application_status)
             self.db.commit()
