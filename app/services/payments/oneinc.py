@@ -73,6 +73,12 @@ class OneIncService:
             "message": message
         }
     
+    async def push_invoice_receipt(self, data):
+        return {
+            "success": True,
+            "message": "No need to push invoice receipt to One Inc"
+        }
+    
     async def setup_autopay(self, payment_values):
         
         schedule_id = None
@@ -152,7 +158,7 @@ class OneIncService:
     def validate_token(self, token):
         return True
 
-    async def get_transaction_fees(self, provider_short_name = None, amount = 0):
+    async def get_transaction_fees(self, provider_short_name = None, amount = 0, is_quote = True):
         headers = self.get_headers()
         body = {
             "Amount": float(amount)

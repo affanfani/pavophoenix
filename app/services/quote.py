@@ -4,21 +4,25 @@ import time
 import os
 import boto3
 import random
+import json
 
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import func, or_, and_, update
 
 from sqlalchemy.orm import Session
+from datetime import datetime
 
 from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
 from app.models.application.quote import Quote
 from app.models.provider.provider import Provider
 from app.models.provider.provider_blacklist import ProviderBlacklist
+from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import FinanceApplicationDTO
 
 from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO
 from app.services.providers.provider import ProviderService
+from app.utils.constants import Constants
 from app.utils.exceptions import BadRequestException, InternalException, NotFoundException
 from app.utils.strings import generate_uid
 from app.utils.slack import Slack
@@ -75,6 +79,10 @@ class QuoteService:
         print(f"PROVIDERS_INPUT1_USERNAME: {os.environ.get('PROVIDERS_INPUT1_USERNAME')}")
         print(f"PROVIDERS_INPUT1_PASSWORD: {os.environ.get('PROVIDERS_INPUT1_PASSWORD')}")
         print(f"PROVIDERS_INPUT1_PORTFOLIO_CODE: {os.environ.get('PROVIDERS_INPUT1_PORTFOLIO_CODE')}")
+        print(f"PROVIDERS_FIRSTLINK_LOGIN_NAME: {os.environ.get('PROVIDERS_FIRSTLINK_LOGIN_NAME')}")
+        print(f"PROVIDERS_FIRSTLINK_LOGIN_PASSWORD: {os.environ.get('PROVIDERS_FIRSTLINK_LOGIN_PASSWORD')}")
+        print(f"PROVIDERS_FIRSTLINK_PORTFOLIO_CODE: {os.environ.get('PROVIDERS_FIRSTLINK_PORTFOLIO_CODE')}")
+        print(f"DIESEL_INT_UID: {os.environ.get('DIESEL_INT_UID')}")
         
         if self.finance_application is None:
             slack_message = f"Create Quotes: No finance application object found"
@@ -91,17 +99,52 @@ class QuoteService:
         
         # check if agency is on the provider's blacklist
         # if so, remove that provider from the list of providers
+        # finance application object we have we have intermediary, carrier and agency uid
+        record_uids_to_check = set()
+        record_uids_to_check.add(self.finance_application.agency.uid)
+
+        for policy in self.finance_application.policies:
+            if policy.carrier:
+                record_uids_to_check.add(policy.carrier.uid)
+            if policy.intermediary:
+                record_uids_to_check.add(policy.intermediary.uid)
+
         for provider in providers:
             provider_blacklist = self.db.query(ProviderBlacklist).filter(
                 ProviderBlacklist.provider_uid == provider.provider_uid,
-                ProviderBlacklist.agency_uid == self.finance_application.agency.uid,
+                ProviderBlacklist.record_uid.in_(record_uids_to_check),
                 ProviderBlacklist.deleted_at.is_(None)
             ).first()
 
             if provider_blacklist:
-                print(f"Provider {provider.provider_uid} is blacklisted for agency {self.finance_application.agency.uid}")
+                print(f"Provider {provider.provider_uid} is blacklisted for {provider_blacklist.base_table} {provider_blacklist.record_uid}")
                 providers.remove(provider)
-               
+
+        
+        firstlink = self.db.query(Provider).filter(Provider.provider_uid == Constants.PROVIDER_FIRSTLINK).first()
+        if firstlink.active == 1:
+            # check if intermediary on one of the policies has credentials for First in ProviderIntermediary
+            # if so, only allow FirstLink in the list of providers
+            # if not, remove FirstLink from the list of providers
+            firstlink_provider = False
+            for policy in self.finance_application.policies:
+                provider_intermediary = self.db.query(ProviderIntermediary).filter(
+                    ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
+                    ProviderIntermediary.provider_uid == Constants.PROVIDER_FIRSTLINK,
+                    ProviderIntermediary.deleted_at.is_(None)
+                ).first()
+
+                if provider_intermediary and provider_intermediary.username and provider_intermediary.password:
+                    firstlink_provider = True
+                    break
+            
+            if firstlink_provider:
+                providers = [provider for provider in providers if provider.short_name == "FIRSTLink"]
+            else:
+                providers = [provider for provider in providers if provider.short_name != "FIRSTLink"]
+
+        print(f"Providers: {providers}")
+            
         quotes = []
 
         if not self.endorsement_uid:
@@ -242,6 +285,8 @@ class QuoteService:
 
 
     async def refresh(self, quote_uid: str = None):
+        print(f"Refresh Quote: {quote_uid}")
+        
         try:
             QuoteProvider = aliased(Provider)
             quote = self.db.query(Quote).join(
@@ -259,12 +304,35 @@ class QuoteService:
             if quote.status not in ["created", "selected"]:
                 print(f"Skipping refresh for quote {quote_uid} with status {quote.status}")
                 return quote
+            
+            #if quote.provider.short_name == "FIRSTLink":
+            #    return quote
 
             # create provider service
             provider_service = ProviderService(self.db, quote.provider)
 
             # pull latest quote information from provider
             quote_dto = await provider_service.refresh_quote(quote.quote_id)
+
+            if quote_dto.quote_url:
+                quote_url = quote_dto.quote_url
+            elif quote_dto.pfa_binary:
+                print(f"{time.time()} Quote PFA Binary save")
+                s3 = boto3.client('s3')
+                bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
+                object_key = f'pfa_{quote_uid}.pdf'
+                print(f"{time.time()} Bucket Name: {bucket_name}")
+                print(f"{time.time()} Object Key: {object_key}")
+
+                # Upload the document to S3
+                response = s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote_dto.pfa_binary)
+                print(f"{time.time()} Response File Upload: {response}")
+                
+                quote_url = f'{os.environ.get('FINANCE_AGREEMENTS_URL')}/{object_key}'
+                print(f"{time.time()} Quote URL: {quote_url}")
+            else:
+                print(f"{time.time()} No Quote URL or PFA Binary found")
+                quote_url = None
 
             # Compare existing quote values with those from quote_dto
             has_changes = (
@@ -278,7 +346,7 @@ class QuoteService:
                 quote.number_of_payments != quote_dto.quote_terms.number_of_payments or
                 quote.payment_amount != quote_dto.quote_terms.payment_amount or
                 quote.first_payment_due != quote_dto.quote_terms.first_payment_due or
-                quote.quote_url != quote_dto.quote_url
+                quote.quote_url != quote_url
             )
 
             if has_changes:
@@ -292,7 +360,7 @@ class QuoteService:
                 quote.number_of_payments = quote_dto.quote_terms.number_of_payments
                 quote.payment_amount = quote_dto.quote_terms.payment_amount
                 quote.first_payment_due = quote_dto.quote_terms.first_payment_due
-                quote.quote_url = quote_dto.quote_url
+                quote.quote_url = quote_url
 
                 self.db.commit()
                 print(f"Quote {quote_uid} updated successfully.")
@@ -343,9 +411,12 @@ class QuoteService:
         # remove quotes where the url is not a valid url
         valid_quotes = []
         for quote in quotes:
-            # check if quote_url starts with http or https
-            if quote.agreements.unsigned and (quote.agreements.unsigned.url.startswith("http://") or quote.agreements.unsigned.url.startswith("https://")):
-                valid_quotes.append(quote)
+            if quote is None:
+                continue
+            else:
+                # check if quote_url starts with http or https
+                if quote.agreements.unsigned and (quote.agreements.unsigned.url.startswith("http://") or quote.agreements.unsigned.url.startswith("https://")):
+                    valid_quotes.append(quote)
 
         return valid_quotes
     
@@ -379,6 +450,7 @@ class QuoteService:
                 continue
             else:
                 external_identifiers = ast.literal_eval(quote.external_identifiers)
+                print(f"quote_url: {quote.quote_url}")
                 if not quote.quote_url is None:
                     quote_dto = QuoteDTO(
                         uid=quote.quote_uid,
@@ -390,6 +462,7 @@ class QuoteService:
                         ),
                         provider=quote.provider_uid,
                         provider_short_name=quote.provider.short_name,
+                        provider_name=quote.provider.name,
                         quote_id=quote.quote_id,
                         quote_number=external_identifiers.get("QuoteNumber"),
                         account_number=external_identifiers.get("AccountNumber", None),
@@ -504,8 +577,112 @@ class QuoteService:
         new_quote = await self.create_new_quote_for_provider(application_id, provider_short_name)
 
         return new_quote
+    
+    async def process(self, quote_uid: str):
+        QuoteProvider = aliased(Provider)
+        quote = self.db.query(Quote).join(
+            QuoteProvider, Quote.provider_uid == QuoteProvider.provider_uid
+        ).options(
+            contains_eager(Quote.provider, alias=QuoteProvider)
+        ).filter(
+            Quote.quote_uid == quote_uid
+        ).first()
+
+        if not quote:
+            raise Exception(f"Quote with UID {quote_uid} not found.")
+
+        provider_service = ProviderService(self.db, quote.provider)
+        down_payment_sum = sum(payment.payment_amount for payment in quote.application.application_payments if payment.payment_type == 'down_payment')
+        
+        print(f"Down Payment Sum: {down_payment_sum}")
+        print(f"Quote Provider: {quote.provider.short_name}")
+        print(f"Quote Due at Signing: {quote.due_at_signing}")
+        if quote.provider.short_name == 'FIRSTLink':
+            dp_amount = quote.due_at_signing
+        else:
+            dp_amount = 0
+        
+        process_quote = await provider_service.process_quote(quote.quote_id, dp_amount)
+        if process_quote['IsSuccessful'] == True:
+            processed_time = datetime.now().strftime("%d/%m/%Y %H:%M")
+
+            if quote.status_details is None:
+                quote.status_details = json.dumps({"processed_time": processed_time})
+            else:
+                status_details = json.loads(quote.status_details)
+                status_details["processed_time"] = processed_time
+                quote.status_details = json.dumps(status_details)
+            
+            self.db.commit()
+
+        if quote.provider.short_name == 'FIRSTLink':
+            # update application status to pendingApproval
+            from app.services.application import ApplicationService
+            application_service = ApplicationService(self.db)
+            await application_service.update_status(quote.application_id, 'pendingApproval')
+
+        return process_quote
 
 
+    async def quote_specific_finance_provider(self, application_uid: str, provider_uid: str,):
+        # Find the application
+        application = self.db.query(Application).filter(
+            Application.application_uid == application_uid
+        ).first()
+        
+        if not application:
+            raise NotFoundException(f"Application with UID {application_uid} not found")
+        
+        # Find the provider
+        provider_query = self.db.query(Provider).filter(Provider.active == True)
+        provider = provider_query.filter(Provider.provider_uid == provider_uid).first()
+        
+        if not provider:
+            raise NotFoundException("Provider not found or inactive")
+        
+        # Check if provider is blacklisted for the agency
+        provider_blacklist = self.db.query(ProviderBlacklist).filter(
+                ProviderBlacklist.provider_uid == provider.provider_uid,
+                ProviderBlacklist.agency_uid == application.agency_uid,
+                ProviderBlacklist.deleted_at.is_(None)
+        ).first()
 
+        if provider_blacklist:
+            raise BadRequestException(f"Provider {provider.provider_uid} is blacklisted for agency {provider_blacklist.agency_uid}")
+        
+        # Get existing quotes
+        existing_quotes = self.db.query(Quote).filter(
+            Quote.application_id == application.id,
+            Quote.deleted_at.is_(None),
+            Quote.status == "selected"
+        ).all()
 
+        
+        # Check if one of the existing quotes is from the same provider
+        existing_provider_quote = next(
+            (q for q in existing_quotes if q.provider_uid == provider.provider_uid), 
+            None
+        )
 
+        if existing_provider_quote:
+            # Replace the existing quote
+            existing_provider_quote.deleted_at = func.now()
+            self.db.commit()
+        
+
+        # Create Finance Application Object
+        fa_service = FinanceApplicationService(self.db, application.id)
+        finance_application = fa_service.create()
+        self.finance_application = finance_application
+        # Create new quote
+        new_quote = await self.create_quote(provider)
+        print("new_quote", new_quote)
+        
+        if not new_quote:
+            raise InternalException("Failed to create new quote")
+        
+        # Update the status to "selected"
+        self.db.query(Quote).filter(Quote.quote_uid == new_quote.uid).update({"status": "selected"})
+        self.db.commit()
+        
+        return new_quote

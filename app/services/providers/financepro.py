@@ -1,4 +1,5 @@
 from datetime import datetime
+import decimal
 import json
 import os
 import asyncio
@@ -156,12 +157,17 @@ class FinanceProService(ProviderContract):
                     print(f"Response status provider {self.provider.short_name}: {response.status}")
                     if response.status == 200:
                         response_text = await response.text()
-                        print(f"SUCCESS: Response Text: {response_text}")
+                        print(f"SUCCESS {self.provider.short_name}: Response Text: {response_text}")
                         quote_data = await self.process_quote_response(response_text, session)   
                         print(f"Quote Data for {self.provider.short_name}: {quote_data}")        
+                        
+                        if quote_data is None:     
+                            return None
+                        
                         return FAQuoteDTO(**quote_data)
                     else:
                         response_text = await response.text()
+                        print(f"FAIL {self.provider.short_name}: Response Text: {response_text}")
                         slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
                         self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                         return None
@@ -169,6 +175,7 @@ class FinanceProService(ProviderContract):
         except Exception as e:
             slack_message = f"Create Quote for provider: {self.provider.short_name} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return None
         
     async def refresh_quote(self, quote_id: str = None) -> FAQuoteDTO:
         if not quote_id:
@@ -189,7 +196,11 @@ class FinanceProService(ProviderContract):
                     if response.status == 200:
                         response_text = await response.text()
                         quote_data = await self.process_quote_response(response_text, session) 
-                        quote_data.pop('external_identifiers')       
+                        
+                        if quote_data is None:     
+                            return None
+                        
+                        quote_data.pop('external_identifiers')      
 
                         return FAQuoteDTO(**quote_data)
                     else:
@@ -208,6 +219,11 @@ class FinanceProService(ProviderContract):
         self.finance_application = finance_application
         application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
         return f"{os.environ.get("PORTAL_URL")}insured/dashboard/{application.application_uid}"
+    
+    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0):
+        return {
+            "IsSuccessful": False
+        }
     
     async def process_quote_response(self, response, session):
         # Convert the string to bytes
@@ -330,7 +346,7 @@ class FinanceProService(ProviderContract):
                
             brokerID = accountPolicyID = insurance_company_id = general_agent_id = None      
             for account_policy in account_policies.get("policies"):
-                if account_policy.get("coverageType") == provider_line_of_business.name:
+                if account_policy.get("coverageType").lower() == provider_line_of_business.name.lower():
                     insurance_company_id = account_policy.get("insuranceCompanyID")
                     general_agent_id = account_policy.get("generalAgentID")
                     accountPolicyID = account_policy.get("id")

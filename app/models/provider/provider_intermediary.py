@@ -14,6 +14,8 @@ class ProviderIntermediary(Base):
     intermediary_uid = Column(String(35), ForeignKey('intermediaries.intermediary_uid', name='fk_proint_intermediaries_intermediary_uid'), nullable=False, index=True)
     name = Column(String(128), nullable=True)
     reference = Column(Text, nullable=False)
+    username = Column(String(50), nullable=True)
+    password = Column(String(128), nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)

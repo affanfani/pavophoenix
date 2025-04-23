@@ -24,7 +24,7 @@ from app.services.quote import QuoteService
 from app.services.finance_application import FinanceApplicationService
 
 from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, ApplicationFilesListResponseDTO, ApplicationFileRequestDTO, ApplicationFileResponseDTO
-
+from app.schemas.insured import InsuredDTO
 from app.templates.send_quotes import body_data, finance_option_card
 
 from app.utils.strings import generate_uid
@@ -237,13 +237,18 @@ class ApplicationService:
             agency_logo = await generate_presigned_url(logo_name)
             if agency_logo:
                 break
-        agency_logo = agency_logo if agency_logo else ""
+
+        if agency_logo:
+            agency_logo_html = f'<div class="logo"><img src="{agency_logo}" alt="{application.agency.name}" /></div>'
+        else:
+            agency_logo_html = f'<div>{application.agency.name}</div>'
+        
         finance_options_content = ""
         for quote in quotes:
             due_at_signing = locale.currency(quote.due_at_signing, grouping=True)
             payment_amount = locale.currency(quote.payment_amount, grouping=True)
             card_data = finance_option_card.format(
-                provider_image="https://prod-pavo-email-assets-bucket.s3.amazonaws.com/"+quote.provider.short_name+".png",
+                provider_image="https://prod-pavo-email-assets-bucket.s3.amazonaws.com/"+quote.provider.short_name.lower()+".png",
                 provider_name=quote.provider.name,
                 due_at_signing=due_at_signing,
                 payment_amount=payment_amount,
@@ -253,8 +258,7 @@ class ApplicationService:
 
         email_content = body_data.format(
             insured_name=application.insured.name,
-            agency_logo=agency_logo,
-            agency_name=application.agency.name,
+            agency_logo_html=agency_logo_html,
             email_content=finance_options_content,
             broker_email=application.broker_email,
             year=str(datetime.now().year)
@@ -278,6 +282,7 @@ class ApplicationService:
             agency_uid = self.application.agency_uid
             broker_email = self.application.broker_email
             custom_amount = False
+            confirmation_date = self.application.confirmation_date
             version_id = 1
         else:
             application_uid = application.uid
@@ -294,6 +299,7 @@ class ApplicationService:
             agency_uid = previous_application.agency_uid
             custom_amount = previous_application.custom_amount
             broker_email = previous_application.broker_email
+            confirmation_date = self.application.confirmation_date
         
         application_attributes = {
             "application_uid": application_uid,
@@ -304,6 +310,7 @@ class ApplicationService:
             "broker_email": broker_email,
             "insured_uid": insured_uid,
             "abandoned": False,
+            "confirmation_date": confirmation_date,
             "custom_amount": custom_amount,
         }
         
@@ -339,7 +346,7 @@ class ApplicationService:
         fa_service = FinanceApplicationService(self.db, application_id)
         finance_application = fa_service.create()
         
-       # Create Quotes
+        # Create Quotes
         quote_service = QuoteService(self.db, finance_application)
         quotes = await quote_service.create_quotes()
 
@@ -390,6 +397,7 @@ class ApplicationService:
         for quote in quotes:
             print("Quote Status: ", quote.status)
             print("Quote Endorsement: ", quote.endorsement_uid)
+            print("Quote URL: ", quote.quote_url)
             if quote.status == "accepted" and quote.endorsement_uid is None:
                 accepted_quote = quote
             quote_uid = quote.quote_uid
@@ -422,6 +430,7 @@ class ApplicationService:
             "type": application.application_type,
             "partner_uid": application.partner_uid,
             "agency_uid": application.agency_uid,
+            "insured_uid": application.insured_uid,
             "insured": insuredDTO,
             "policies": policiesDTO,
             "quotes": quotesDTO,
@@ -535,3 +544,21 @@ class ApplicationService:
         self.db.commit()
 
         return "File Updated Successfully"
+    
+    def update_application_details(self, insured_uid: str, insured_info: InsuredDTO):
+        """
+        Updates the application details for a specific insured individual.
+        Args:
+            insured_uid (str): The unique identifier of the insured individual.
+            insured_info (ApplicationRequestDTO): An object containing the updated 
+                application details for the insured individual.
+        Returns:
+            dict: The response from the insured service after updating the details.
+        """
+        
+        insured_service = InsuredService(self.db, insured_info)
+
+        insured_service_response = insured_service.update(insured_uid)
+
+        return insured_service_response
+

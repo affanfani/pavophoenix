@@ -1,5 +1,6 @@
 import ast
 from datetime import datetime
+import decimal
 import os
 import asyncio
 import aiohttp
@@ -37,6 +38,7 @@ from app.models.provider.provider_line_of_business import ProviderLineOfBusiness
 from app.models.provider.provider_carrier import ProviderCarrier
 from app.models.application.quote import Quote
 
+from app.services.finance_application import FinanceApplicationService
 from app.services.providers.provider_contract import ProviderContract
 
 from app.utils.constants import Constants
@@ -58,6 +60,17 @@ class PBSService(ProviderContract):
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
         self.finance_application = finance_application
 
+        # In case of Input 1 we cannot allow intermediary Trinity Underwriters, LLC 
+        policies = self.finance_application.policies
+        for policy in policies:
+            if policy.intermediary and policy.intermediary.uid == "int_2mUU5e4KUy58fyUKjvqzfnCG0Fx":
+                print("Intermediary Trinity Underwriters, LLC found for Input 1")
+                return None
+            
+            if policy.carrier and policy.carrier.uid == "car_2oWt8HjrQhTJ20812ZEwKOZAMXI":
+                print("Carrier CIMARRON INSURANCE COMPANY INC not allowed for Input 1")
+                return None
+        
         # Fetch the credentials for the agency
         credentials = await self.get_auth_header()
         
@@ -80,41 +93,59 @@ class PBSService(ProviderContract):
             async with session.post(self.url, data=request_body_data, headers=headers) as response:
                 if response.status == 200:
                     response_text = await response.text()
-                    print(f"SUCCESS: Response Text: {response_text}")
+                    print(f"SUCCESS PBS: Response Text: {response_text}")
                     quote_data = await self.process_quote_response(response_text, session)           
+                    
+                    if quote_data is None:     
+                            return None
+                    
                     return FAQuoteDTO(**quote_data)
                 else:
                     response_text = await response.text()
                     print("--------------------------------------------------")
-                    print(f"FAIL: Response Text: {response_text}")
+                    print(f"FAIL PBS: Response Text: {response_text}")
                     slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
                     self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                     return None
                     
     async def refresh_quote(self, quote_id: str = None) -> FAQuoteDTO:
         if not quote_id:
-            raise InternalException("No Quote ID found")
+            raise InternalException("No Quote UID found")
         
         self.quote_id = int(quote_id)
-        
-        # Pull the latest Quote data from FinancePro
+
+        # create finance application object
+        quote = self.db.query(Quote).filter(Quote.quote_id == self.quote_id).first()
+        application_id = quote.application_id
+        fa_service = FinanceApplicationService(self.db, application_id)
+        self.finance_application = fa_service.create()
+
+        # Pull the latest Quote data from FIRST Link
         headers = {
-            "Content-Type": "text/xml; charset=utf-8",
+            "Content-Type": "text/plain",
         }
+
+        print(f"Refresh Quote for {self.provider.short_name} - In PBS Service")
+        print(f"Refresh Quote ID: {quote_id}")
+        
         quote_body_data = await self.generate_body_data(method='GetQuoteByID')
-        response = requests.post(self.url, data=quote_body_data, headers=headers)
 
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.post(self.url, data=quote_body_data, headers=headers) as response:
                     if response.status == 200:
                         response_text = await response.text()
-                        quote_data = await self.process_quote_response(response_text, session) 
-                        quote_data.pop('external_identifiers')       
+                        print(f"SUCCESS PBS: Response Text: {response_text}")
+                        quote_data = await self.process_quote_response(response_text, session)
 
+                        if quote_data is None:     
+                            return None
+                        
                         return FAQuoteDTO(**quote_data)
                     else:
                         response_text = await response.text()
+                        print("--------------------------------------------------")
+                        print(f"FAIL PBS: Response Text: {response_text}")
                         slack_message = f"Refresh Quote for quoteID: {quote_id} failed with status code {response.status}: {response_text}"
                         self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                         return None
@@ -169,6 +200,11 @@ class PBSService(ProviderContract):
             slack_message = f"Get Payment URL for quoteID: {quote_id} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
     
+    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0):
+        return {
+            "IsSuccessful": False
+        }
+    
     async def process_quote_response(self, response, session):
         # Decode HTML entities
         decoded_response = html.unescape(response)
@@ -180,7 +216,7 @@ class PBSService(ProviderContract):
         else:
             slack_message = f"PBS - Could not find the ImportQuoteResult content in the response."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            raise ValueError("Could not find the ImportQuoteResult content in the response.")
+            return None
         
         # Decode the inner XML entities
         inner_xml = html.unescape(import_quote_result)
@@ -256,9 +292,10 @@ class PBSService(ProviderContract):
         if xml_content_success:
             if xml_content_success.group(1).lower() == "false":
                 isSuccessful = False
+                esignurl_result = None
                 slack_message = f"PBS - ESubmit failed. Response: {decoded_response}"
                 self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-                raise ValueError("ESubmit failed.")
+                #raise ValueError("ESubmit failed.")
 
         # Extract the actual XML content using a regular expression
         xml_content_match = re.search(r'<ESignUrl>(.*)</ESignUrl>', decoded_response, re.DOTALL)
@@ -266,9 +303,10 @@ class PBSService(ProviderContract):
             esignurl_result = xml_content_match.group(1)
         else:
             isSuccessful = False
+            esignurl_result = None
             slack_message = f"PBS - Could not find the ESignUrl content in the response."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            raise ValueError("Could not find the ESignUrl content in the response.")
+            #raise ValueError("Could not find the ESignUrl content in the response.")
         
         print(f"Process ESign URL: {esignurl_result}")
         
@@ -359,10 +397,8 @@ class PBSService(ProviderContract):
     
     async def generate_quote_data(self):
         customer_info = {
-            'Quoting_For': self.finance_application.insured.name,
-            'Name_1': self.finance_application.insured.name,
-            'Address_Line_1': self.finance_application.insured.business_address.address1,
-            'City': self.finance_application.insured.business_address.city,
+            'Quoting_For': self.finance_application.insured.name[:40],
+            'City': self.finance_application.insured.business_address.city[:30],
             'Region': self.finance_application.insured.business_address.state,
             'Postal_Code': self.finance_application.insured.business_address.zip,
             'Address_IsMailing': True,
@@ -378,7 +414,21 @@ class PBSService(ProviderContract):
             'Quote_Profile': 'Commercial',
         }
 
-        financed_broker_fee = 0
+        # check if insured.name is more than 40 characters
+        # if so, add the first 40 characters to Name_1 and the rest, to a max of another 40 characters, to Name_2
+        if len(self.finance_application.insured.name) > 40:
+            customer_info['Name_1'] = self.finance_application.insured.name[:40]
+            customer_info['Name_2'] = self.finance_application.insured.name[40:80]
+        else:
+            customer_info['Name_1'] = self.finance_application.insured.name
+
+        if len(self.finance_application.insured.business_address.address1) > 40:
+            customer_info['Address_Line_1'] = self.finance_application.insured.business_address.address1[:40]
+            customer_info['Address_Line_2'] = self.finance_application.insured.business_address.address1[40:80]
+        else:
+            customer_info['Address_Line_1'] = self.finance_application.insured.business_address.address1
+
+        broker_fee = 0
         policies = []
         for policy in self.finance_application.policies:
             coverage = self.db.query(ProviderLineOfBusiness).filter(
@@ -404,6 +454,7 @@ class PBSService(ProviderContract):
                 
                 insurance_company = {
                     'Name': policy.carrier.name,
+                    'id': policy.carrier.uid,
                 }
                 
                 if policy.carrier.address:
@@ -416,14 +467,11 @@ class PBSService(ProviderContract):
             else:
                 insurance_company = {
                     'Code': carrier.reference,
+                    'id': policy.carrier.uid,
                 }
             
-            #coverage_name = "gl"
-            #insurance_company = "c00003"
-            #ga_code = "G00100"
-
-            earned_taxes_fees = 0
-            financed_taxes_fees = 0
+            earned_taxes_fees = policy.fees.policy_fee.amount
+            financed_taxes_fees = policy.fees.tax_stamp_fee.amount
 
             return_method = 'Short-Rate' if policy.has_short_rate_terms else 'Pro-Rata'
                 
@@ -452,6 +500,7 @@ class PBSService(ProviderContract):
                     policy_data['Carrier_Region'] = insurance_company['Region']
                     policy_data['Carrier_Postal_Code'] = insurance_company['Postal_Code']
                     policy_data['Carrier_Country'] = insurance_company['Country']
+            policy_data["Carrier_External_ID"] = insurance_company['id']
 
             if policy.policy_number:
                 policy_data['Policy_Number'] = policy.policy_number
@@ -481,7 +530,7 @@ class PBSService(ProviderContract):
 
             
             policies.append(PolicyDTO(**policy_data))
-            financed_broker_fee += policy.fees.broker_fee.amount
+            broker_fee += policy.fees.broker_fee.amount
         
         policy_count = policies.__len__()
         policy_info = {
@@ -489,13 +538,20 @@ class PBSService(ProviderContract):
             "Policy": policies
         }
         
-        terms_info = {
-            "Rate_Chart": "",
-            "Quoting_For_ReferralFeePlan_Name": "",
-            "Agent_ReferralFeePlan_Name": "",
-            "Earned_Broker_Fee": "0",
-            "Financed_Broker_Fee": str(financed_broker_fee)
-        }
+        # Check if we have an reference for the agency
+        provider_agency = self.db.query(ProviderAgency).filter(
+            ProviderAgency.agency_uid == self.finance_application.agency.uid,
+            ProviderAgency.provider_uid == self.provider.provider_uid
+        ).first()
+        
+        if provider_agency and provider_agency.finance_broker_fee_approval:
+            terms_info = {
+                "Financed_Broker_Fee": str(broker_fee)
+            }
+        else:
+            terms_info = {
+                "Earned_Broker_Fee": str(broker_fee)
+            }
         
         quote_info = {
             'CustomerInfo': customer_info,
@@ -579,7 +635,12 @@ class PBSService(ProviderContract):
     def model_to_xml(self, model: BaseModel, root: etree.Element, namespace_prefix=None) -> etree.Element:
         
         for field_name, field_value in model:
-            tag = field_name
+            
+            if field_name == 'E_Mail':
+                tag = "E-Mail"
+            else:
+                tag = field_name
+
             if namespace_prefix and (isinstance(field_value, BaseModel) or isinstance(field_value, list) or field_name == 'Policy_Count'):
                 tag = f"{{TemporaryQuote}}{tag}"
             if isinstance(field_value, BaseModel):
