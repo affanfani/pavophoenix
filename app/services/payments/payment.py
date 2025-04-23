@@ -574,6 +574,9 @@ class PaymentService:
                 self.add_new_payment(payment_data)
 
                 if not autopay_response["success"]:
+                    # Send Slack Message for received payment
+                    slack_message = f"There’s been an issue setting up autopay for the following application: {self.application["uid"]}"
+                    self.slack_util.send_message(slack_message, "#portal-payments") 
                     return autopay_response
                 
                 schedule_id = autopay_response["schedule_id"]
@@ -586,7 +589,7 @@ class PaymentService:
         slack_util.send_message(slack_message, "#portal-accepted-quotes")     
         
         if self.payment.payment_type == "down_payment" or self.payment.payment_type == "monthly_down_payment":
-            # get the sum of all application payments where type is down_payemnt
+            # get the sum of all application payments where type is down_payment
             total_down_payment = (
                 self.db.query(ApplicationPayment)
                 .filter(
