@@ -570,9 +570,8 @@ class PaymentService:
 
                 if not autopay_response["success"]:
                     # Send Slack Message for received payment
-                    slack_util = Slack()
                     slack_message = f"There’s been an issue setting up autopay for the following application: {self.application["uid"]}"
-                    slack_util.send_message(slack_message, "#portal-payments") 
+                    self.slack_util.send_message(slack_message, "#portal-payments") 
                     return autopay_response
                 
                 schedule_id = autopay_response["schedule_id"]
