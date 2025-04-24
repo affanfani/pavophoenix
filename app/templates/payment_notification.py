@@ -12,9 +12,11 @@ email_body = """
         body {{
             margin: 0;
             padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
             background-color: #ffffff;
-            -webkit-text-size-adjust: none;
-            text-size-adjust: none;
         }}
         a[x-apple-data-detectors] {{
             color: inherit !important;
