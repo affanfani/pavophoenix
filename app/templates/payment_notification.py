@@ -6,65 +6,65 @@ email_body = """
     <meta content="text/html; charset=utf-8" http-equiv="Content-Type" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <style>
-        * {
+        * {{
             box-sizing: border-box;
-        }
-        body {
+        }}
+        body {{
             margin: 0;
             padding: 0;
             background-color: #ffffff;
             -webkit-text-size-adjust: none;
             text-size-adjust: none;
-        }
-        a[x-apple-data-detectors] {
+        }}
+        a[x-apple-data-detectors] {{
             color: inherit !important;
             text-decoration: inherit !important;
-        }
-        #MessageViewBody a {
+        }}
+        #MessageViewBody a {{
             color: inherit;
             text-decoration: none;
-        }
-        p {
+        }}
+        p {{
             line-height: inherit
-        }
+        }}
         .desktop_hide,
-        .desktop_hide table {
+        .desktop_hide table {{
             mso-hide: all;
             display: none;
             max-height: 0px;
             overflow: hidden;
-        }
-        .image_block img+div {
+        }}
+        .image_block img+div {{
             display: none;
-        }
-        @media (max-width:768px) {
-            .mobile_hide {
+        }}
+        @media (max-width:768px) {{
+            .mobile_hide {{
                 display: none;
-            }
-            .row-content {
+            }}
+            .row-content {{
                 width: 100% !important;
-            }
-            .stack .column {
+            }}
+            .stack .column {{
                 width: 100%;
                 display: block;
-            }
-            .mobile_hide {
+            }}
+            .mobile_hide {{
                 min-height: 0;
                 max-height: 0;
                 max-width: 0;
                 overflow: hidden;
                 font-size: 0px;
-            }
+            }}
             .desktop_hide,
-            .desktop_hide table {
+            .desktop_hide table {{
                 display: table !important;
                 max-height: none !important;
-            }
+            }}
             .row-1 .column-1,
-            .row-3 .column-1 {
+            .row-3 .column-1 {{
                 padding: 30px 20px !important;
-            }
-        }
+            }}
+        }}
     </style>
 </head>
 <body>
