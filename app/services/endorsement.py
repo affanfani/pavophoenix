@@ -33,6 +33,7 @@ from app.schemas.fee import Fee as FeeDTO
 
 from app.templates.send_quotes import body_data, finance_option_card
 
+from app.utils.constants import Constants
 from app.utils.strings import generate_uid
 from app.utils.exceptions import InternalException, NotFoundException
 from app.utils.email import EmailQueue
@@ -151,13 +152,17 @@ class EndorsementService:
             new_endorsement_policy = policy_service.create_endorsement(application_id, endorsement_uid)
             end_policies.append(new_endorsement_policy.dict())
 
-        fa_service = FinanceApplicationService(self.db, application_id)
-        finance_application = fa_service.create()
+        # if provider_uid is First Insurance, quote is none 
+        if accepted_quote.provider_uid == Constants.PROVIDER_FIRSTLINK or accepted_quote.provider_uid == Constants.PROVIDER_INPUT1:
+            quote = None
+        else:
+            fa_service = FinanceApplicationService(self.db, application_id)
+            finance_application = fa_service.create()
 
-        provider = self.db.query(Provider).filter(Provider.provider_uid == accepted_quote.provider_uid).first()
-        
-        quote_service = QuoteService(self.db, finance_application=finance_application, endorsement_uid=endorsement_uid)
-        quote = await quote_service.create_quote(provider)
+            provider = self.db.query(Provider).filter(Provider.provider_uid == accepted_quote.provider_uid).first()
+            
+            quote_service = QuoteService(self.db, finance_application=finance_application, endorsement_uid=endorsement_uid)
+            quote = await quote_service.create_quote(provider)
 
         self.db.commit()
 
