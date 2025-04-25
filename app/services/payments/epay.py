@@ -88,10 +88,10 @@ class EPayService:
             body_data["comments"] = payment_values["notes"]
         
         print("Pushing Payment ePay: ", body_data)
-        response = True# self.make_api_request("POST", "/transactions", body_data, headers=headers)
-        if response:
+        response = self.make_api_request("POST", "/transactions", body_data, headers=headers)
+        if response.status_code == 201:
             is_success = True
-            transaction_id = 85671#response.headers["Location"].split("/")[-1]
+            transaction_id = response.headers["Location"].split("/")[-1]
         else:
             message = response.json()["message"]
         
