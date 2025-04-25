@@ -99,15 +99,25 @@ class QuoteService:
         
         # check if agency is on the provider's blacklist
         # if so, remove that provider from the list of providers
+        # finance application object we have we have intermediary, carrier and agency uid
+        record_uids_to_check = set()
+        record_uids_to_check.add(self.finance_application.agency.uid)
+
+        for policy in self.finance_application.policies:
+            if policy.carrier:
+                record_uids_to_check.add(policy.carrier.uid)
+            if policy.intermediary:
+                record_uids_to_check.add(policy.intermediary.uid)
+
         for provider in providers:
             provider_blacklist = self.db.query(ProviderBlacklist).filter(
                 ProviderBlacklist.provider_uid == provider.provider_uid,
-                ProviderBlacklist.agency_uid == self.finance_application.agency.uid,
+                ProviderBlacklist.record_uid.in_(record_uids_to_check),
                 ProviderBlacklist.deleted_at.is_(None)
             ).first()
 
             if provider_blacklist:
-                print(f"Provider {provider.provider_uid} is blacklisted for agency {self.finance_application.agency.uid}")
+                print(f"Provider {provider.provider_uid} is blacklisted for {provider_blacklist.base_table} {provider_blacklist.record_uid}")
                 providers.remove(provider)
 
         
@@ -134,7 +144,7 @@ class QuoteService:
                 providers = [provider for provider in providers if provider.short_name != "FIRSTLink"]
 
         print(f"Providers: {providers}")
-               
+            
         quotes = []
 
         if not self.endorsement_uid:
@@ -613,10 +623,66 @@ class QuoteService:
 
         return process_quote
 
+
+    async def quote_specific_finance_provider(self, application_uid: str, provider_uid: str,):
+        # Find the application
+        application = self.db.query(Application).filter(
+            Application.application_uid == application_uid
+        ).first()
+        
+        if not application:
+            raise NotFoundException(f"Application with UID {application_uid} not found")
+        
+        # Find the provider
+        provider_query = self.db.query(Provider).filter(Provider.active == True)
+        provider = provider_query.filter(Provider.provider_uid == provider_uid).first()
+        
+        if not provider:
+            raise NotFoundException("Provider not found or inactive")
+        
+        # Check if provider is blacklisted for the agency
+        provider_blacklist = self.db.query(ProviderBlacklist).filter(
+                ProviderBlacklist.provider_uid == provider.provider_uid,
+                ProviderBlacklist.agency_uid == application.agency_uid,
+                ProviderBlacklist.deleted_at.is_(None)
+        ).first()
+
+        if provider_blacklist:
+            raise BadRequestException(f"Provider {provider.provider_uid} is blacklisted for agency {provider_blacklist.agency_uid}")
+        
+        # Get existing quotes
+        existing_quotes = self.db.query(Quote).filter(
+            Quote.application_id == application.id,
+            Quote.deleted_at.is_(None),
+            Quote.status == "selected"
+        ).all()
+
+        
+        # Check if one of the existing quotes is from the same provider
+        existing_provider_quote = next(
+            (q for q in existing_quotes if q.provider_uid == provider.provider_uid), 
+            None
+        )
+
+        if existing_provider_quote:
+            # Replace the existing quote
+            existing_provider_quote.deleted_at = func.now()
+            self.db.commit()
         
 
-
-
-
-
-
+        # Create Finance Application Object
+        fa_service = FinanceApplicationService(self.db, application.id)
+        finance_application = fa_service.create()
+        self.finance_application = finance_application
+        # Create new quote
+        new_quote = await self.create_quote(provider)
+        print("new_quote", new_quote)
+        
+        if not new_quote:
+            raise InternalException("Failed to create new quote")
+        
+        # Update the status to "selected"
+        self.db.query(Quote).filter(Quote.quote_uid == new_quote.uid).update({"status": "selected"})
+        self.db.commit()
+        
+        return new_quote

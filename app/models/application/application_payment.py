@@ -21,10 +21,14 @@ class ApplicationPayment(Base):
         nullable=False,
         server_default='down_payment'
     )
+    payment_status = Column(String(50), nullable=True)
+    payment_status_date = Column(DateTime, nullable=True)
     schedule_id = Column(Integer, nullable=True)
     payment_amount = Column(DECIMAL(10,2), nullable=False)
     fees = Column(DECIMAL(10,2), nullable=False)
     paid_by = Column(String(128), nullable=True)
+    created_by = Column(Integer, nullable=True)
+    updated_by = Column(Integer, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)
