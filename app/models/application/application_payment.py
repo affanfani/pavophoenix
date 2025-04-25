@@ -28,7 +28,7 @@ class ApplicationPayment(Base):
     fees = Column(DECIMAL(10,2), nullable=False)
     paid_by = Column(String(128), nullable=True)
     created_by = Column(Integer, nullable=True)
-    update_by = Column(Integer, nullable=True)
+    updated_by = Column(Integer, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)
