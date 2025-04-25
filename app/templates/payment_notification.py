@@ -154,9 +154,9 @@ email_body = """
                                                         <tbody>
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">
-                                                                    Insurd Name</td>
+                                                                    Insured Name</td>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">
-                                                                    {insurd_name}</td>
+                                                                    {insured_name}</td>
                                                             </tr>
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">
@@ -167,6 +167,12 @@ email_body = """
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">{quote_field}</td>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">{quote_value}</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td style="border: 1px solid #ddd; padding: 8px;">
+                                                                    Payment Date</td>
+                                                                <td style="border: 1px solid #ddd; padding: 8px;">
+                                                                    {payment_date}</td>
                                                             </tr>
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">
