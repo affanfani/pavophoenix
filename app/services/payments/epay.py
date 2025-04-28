@@ -2,6 +2,7 @@ import math
 import os
 import requests
 import base64
+import logging
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -101,7 +102,6 @@ class EPayService:
             env = "local"
         
         if self.application["quotes"][0]["providerShortName"] == "agile":
-            # send email to accounting@agile-pf.com
             if payment_values["payment_type"] == "down":
                 for_payment = f"Quote {payment_values["account_number"]}"
             else:
@@ -111,11 +111,9 @@ class EPayService:
                 print(f"Email sent to Aglie with: New {payment_values["payment_type"]} Payment of {payment_values['total_amount']} has been made for {for_payment}")
             else:
                 try:
-                    email_content = f"New {payment_values["payment_type"]} Payment of {payment_values['total_amount']} has been made for {for_payment}"
-                    email_queue = EmailQueue()
-                    email_queue.send_message("accounting@agile-pf.com", "New Payment through PAVO Insure portal", email_content)
+                    logging.info(f"New PAVO payment recorded for {env.lower()}: {payment_values['payment_type']} Payment of {payment_values['total_amount']} for {for_payment}")
                 except Exception as e:
-                    print(f"Email Error: {e}")
+                    logging.error(f"Payment logging error: {e}")
         
         return {
             "success": is_success,
