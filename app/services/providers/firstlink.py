@@ -194,6 +194,9 @@ class FirstLinkService(ProviderContract):
         wrapped_inner_xml = wrapped_inner_xml.strip()
         wrapped_inner_xml = wrapped_inner_xml.encode('utf-8').decode('utf-8-sig')
 
+        # convert special character & to &amp;
+        wrapped_inner_xml = wrapped_inner_xml.replace("&", "&amp;")
+
         print(f"Wrapped Inner XML Length: {len(wrapped_inner_xml)}")
         print(f"Wrapped Inner XML Content: {wrapped_inner_xml}")
         print(f"Number of <Root> tags: {wrapped_inner_xml.count('<Root>')}")
@@ -246,6 +249,10 @@ class FirstLinkService(ProviderContract):
         }
         print(f"First Link - Quote Details: {quote_details}")
 
+        # Encode special characters in the XML string quote_other_info
+        #quote_other_info = html.escape(quote_other_info)
+        #print(f"First Link - Quote Other Info (Encoded): {quote_other_info}")
+        
         first_installment_due_str = self.extract_xml_field_lxml(quote_other_info, "FirstInstallmentDueDate")
         if first_installment_due_str:
             try:
