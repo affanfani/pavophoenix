@@ -41,10 +41,10 @@ async def rpa_payment_records(
     _=Depends(require_scopes(["patch:payment_records", "*:api"]))
 ):
     # providers for headers
-    proviers: list = ["AGILE", "CAPITAL", "STETSON"]
+    providers: list = ["AGILE", "CAPITAL", "STETSON"]
 
     results = {}
-    for provider in proviers:
+    for provider in providers:
         payment_status = RpaJobApi(db, provider)
         results[provider] = await payment_status.rpa_payment_records()
 
