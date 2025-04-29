@@ -184,7 +184,12 @@ class RpaJobApi:
             next_due_date = datetime.strptime(next_payment_due_date, "%m/%d/%Y %I:%M:%S %p")
             curr_amount_due = account_details["accountCalculations"]["totalCurrentAmountDue"]
 
-            if next_due_date < datetime.now() and curr_amount_due > 0:
+            print(f"Next Payment Due Date: {next_payment_due_date}")
+            print("Next Due Date: ", next_due_date)
+            print("Current date: ", datetime.now())
+            print("Current Amount Due: ", curr_amount_due)
+
+            if next_due_date.date() < datetime.now().date() and curr_amount_due > 0:
                 mapped_status = "latePayment"
                 debug_message = f"New mapped status: {mapped_status}"
                 logger.debug(debug_message)
@@ -231,7 +236,8 @@ class RpaJobApi:
         try:
             new_application_status = ApplicationStatus(
                 application_id=application_id,
-                status=mapped_status
+                status=mapped_status,
+                next_status_date = datetime.strptime(account_details["cancellationDate"], "%m/%d/%Y %I:%M:%S %p") if mapped_status == "intentToCancel" and account_details["cancellationDate"] else None
             )
             self.db.add(new_application_status)
             self.db.commit()

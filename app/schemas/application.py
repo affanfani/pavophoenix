@@ -1,6 +1,7 @@
 from .base import BaseDTO
 from typing import Optional, Literal
 from pydantic import field_validator
+from datetime import datetime
 
 from .insured import InsuredDTO
 from .policy import PolicyDTO, PolicyEndorsementDTO
@@ -19,6 +20,7 @@ class EndorsementDTO(BaseDTO):
 class ApplicationRequestDTO(BaseDTO):
     id: Optional[int] = None
     uid: Optional[str] = None
+    insured_uid: Optional[str] = None
     partner_uid: str
     agency_uid: str
     broker_email: Optional[str] = None
@@ -29,6 +31,7 @@ class ApplicationRequestDTO(BaseDTO):
     carrier_uid: Optional[str] = None
     policies: list[PolicyDTO]
     insured_signature_email: Optional[str] = None
+    confirmation_date: Optional[datetime] = None
     custom_guid: Optional[str] = None
     created_by: Optional[int] = None
     

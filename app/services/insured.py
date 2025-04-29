@@ -120,6 +120,23 @@ class InsuredService:
             return insured
     
     def update(self, insured_uid: str) -> Insured:
+        """
+        Updates an insured record and its related entities (addresses and contact) in the database.
+        Args:
+            insured_uid (str): The unique identifier of the insured to be updated.
+        Returns:
+            Insured: The updated insured record.
+        Behavior:
+            - Retrieves the insured record along with its related addresses and contact information.
+            - Checks if the business, mailing, and risk addresses have changed, and updates them if necessary.
+            - Ensures that the mailing and risk addresses match the business address if specified.
+            - Checks if the contact information has changed, and updates it if necessary.
+            - Updates the insured's name and DBA (Doing Business As) if they have changed.
+            - Commits changes to the database if any updates were made.
+            - Updates the `updated_at` timestamp if any changes were applied.
+        Raises:
+            None: This method does not explicitly raise exceptions but relies on the database session to handle errors.
+        """
 
         insured_changed = False
 
@@ -156,9 +173,9 @@ class InsuredService:
                 insured_changed = True
 
             # Check if mailing address needs to be updated
-            if self.insured.addresses.mailing is not None:
-                if address_service.has_changed(self.insured.addresses.mailing, insured.mailing_address):
-                    mailing_address = address_service.create(self.insured.addresses.mailing)
+            if self.insured.addresses.mailing  is not None:
+                if address_service.has_changed(self.insured.addresses.mailing , insured.mailing_address):
+                    mailing_address = address_service.create(self.insured.addresses.mailing )
                     insured.mailing_address_uid = mailing_address.address_uid
                     insured_changed = True
             else:
@@ -195,7 +212,6 @@ class InsuredService:
             if insured_changed:
                 insured.updated_at = datetime.now(pytz.utc)            
                 self.db.commit()
-            
             return insured
 
     def to_dto(self, insured: Insured) -> InsuredDTO:
