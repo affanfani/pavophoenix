@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
-from app.schemas.application import SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO
+from app.schemas.application import SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest
 from app.schemas.insured import InsuredDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
@@ -184,3 +184,41 @@ async def update_application_details(
     application_service = ApplicationService(db)
     
     return  application_service.update_application_details(insured_uid, application)
+
+@router.post("/notes")
+async def post_application_note(
+    note_data: ApplicationNoteCreateDTO, 
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["post:application_notes", "*:api"]))
+):
+    application_service = ApplicationService(db)
+    
+    # Call service method to create a new note
+    new_note = await application_service.create_application_note(note_data)
+    
+    return new_note
+
+@router.get("/{application_uid}/notes")
+async def get_application_notes(
+    application_uid: str,  
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:application_notes", "*:api"]))
+):
+    application_service = ApplicationService(db)
+    
+    notes = await application_service.get_application_notes(application_uid)
+    
+    return {"notes": notes}
+
+@router.delete("/notes/{note_id}")
+async def delete_application_note(
+    note_id: int,  
+    name_data: DeleteNoteRequest,  
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["delete:application_notes", "*:api"]))
+):
+    application_service = ApplicationService(db)
+    
+    await application_service.delete_application_note(note_id, name_data.name)
+    
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
