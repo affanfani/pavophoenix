@@ -33,6 +33,7 @@ class ApplicationRequestDTO(BaseDTO):
     insured_signature_email: Optional[str] = None
     confirmation_date: Optional[datetime] = None
     custom_guid: Optional[str] = None
+    created_by: Optional[int] = None
     
     @field_validator("insured_signature_email")
     def validate_insured_signature_email(cls, v):

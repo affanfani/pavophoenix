@@ -312,6 +312,8 @@ class ApplicationService:
             "abandoned": False,
             "confirmation_date": confirmation_date,
             "custom_amount": custom_amount,
+            "created_by": self.application.created_by,
+
         }
         
 

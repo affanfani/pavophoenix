@@ -23,6 +23,7 @@ class Application(Base):
     insured_signature_email = Column(String(128), nullable=True)
     broker_email = Column(String(128), nullable=True)
     custom_amount = Column(Boolean, nullable=False, server_default=sql.expression.false())
+    created_by = Column(Integer, nullable=True)
     confirmation_date = Column(DateTime, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
