@@ -81,9 +81,7 @@ class ApplicationService:
     
     async def update_application_status(self, application_uid: str, status: str):
 
-        print(application_uid)
-        application = self.db.query(Application).filter(Application.application_uid == application_uid).first()
-        print(application)
+        application = self.db.query(Application).filter(Application.application_uid == application_uid).order_by(Application.version_id.desc()).first()
         if application:
             application_status = ApplicationStatus(
                 application_id=application.id,
