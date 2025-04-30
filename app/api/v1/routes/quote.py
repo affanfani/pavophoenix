@@ -39,7 +39,7 @@ async def accept_quote(
 ):
     quote_service = QuoteService(db, quote_uid)
     
-    await quote_service.accept(quote_uid, data.application_status)
+    await quote_service.accept(quote_uid, data.application_status,data.dp_collected)
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

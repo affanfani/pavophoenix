@@ -68,6 +68,10 @@ class ApplicationFileRequestDTO(BaseDTO):
 class ApplicationFileUpdateRequestDTO(BaseDTO):
     file_type: str
 
+class UpdateStatusRequestDTO(BaseDTO):
+    applicationUid: str
+    applicationStatus: str    
+
 # RESPONSE SCHEMAS
 # ===================================================================================================
 class ApplicationResponseDTO(ApplicationRequestDTO, BaseDTO):

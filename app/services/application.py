@@ -79,6 +79,19 @@ class ApplicationService:
         self.db.add(application_status)
         self.db.commit()
     
+    async def update_application_status(self, application_uid: str, status: str):
+
+        print(application_uid)
+        application = self.db.query(Application).filter(Application.application_uid == application_uid).first()
+        print(application)
+        if application:
+            application_status = ApplicationStatus(
+                application_id=application.id,
+                status=status
+            )
+            self.db.add(application_status)
+            self.db.commit()
+    
     async def list(self, request) -> ApplicationListResponseDTO:
         
         limit = request.limit if request.limit is not None else 1000
