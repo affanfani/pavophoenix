@@ -548,17 +548,14 @@ class ApplicationService:
         return "File Updated Successfully"
 
     async def create_application_note(self, note_data: ApplicationNoteCreateDTO):
-        # Determine if we should fetch by UID or treat as direct ID
-        print(note_data, "the note data is here")
 
-        # Use the new helper function
         application_id, application_uid_for_email = await self.check_instance(note_data.application_uid)
 
-        # Create a new note
         new_note = ApplicationNote(
             application_id=application_id,
             description=note_data.text,
-            created_by=note_data.name,
+            created_by=note_data.user_id,
+            is_admin= note_data.is_admin,
             created_at=datetime.now(),
         )
 
@@ -606,7 +603,7 @@ class ApplicationService:
         return notes
     
 
-    async def delete_application_note(self, note_id: int, name: str):
+    async def delete_application_note(self, note_id: int, user_id: int):
 
         note = self.db.query(ApplicationNote).filter_by(id=note_id).first()
         
@@ -618,7 +615,7 @@ class ApplicationService:
             raise ValueError("Note not found")
         
         note.deleted_at = datetime.now()  
-        note.deleted_by = name  
+        note.deleted_by = user_id  
         
         self.db.commit()
 

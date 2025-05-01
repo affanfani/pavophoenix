@@ -118,11 +118,13 @@ class SendQuoteRequestDTO(BaseDTO):
 class ApplicationNoteCreateDTO(BaseDTO):
     application_uid: str
     text: str
-    name: str
+    user_id: int
+    name: Optional[str] = None 
+    is_admin: Optional[bool] = None
     agency_name: Optional[str] = None
     deleted_at:  Optional[str] = None
     deleted_by:  Optional[str] = None
 
 
 class DeleteNoteRequest(BaseDTO):
-    name: str
+    user_id: int

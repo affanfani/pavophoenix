@@ -206,6 +206,6 @@ async def delete_application_note(
 ):
     application_service = ApplicationService(db)
     
-    await application_service.delete_application_note(note_id, name_data.name)
+    await application_service.delete_application_note(note_id, name_data.user_id)
     
     return Response(status_code=status.HTTP_204_NO_CONTENT)
