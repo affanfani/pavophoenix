@@ -3,6 +3,7 @@
 
 from app.models import (
     address,
+    audit,
     agency,
     carrier,
     contact,

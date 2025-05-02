@@ -12,6 +12,7 @@ from app.models.application.policy_intermediary import PolicyIntermediary
 from app.models.application.quote import Quote
 from app.models.application.endorsement import Endorsement
 from app.models.application.endorsement_policy_fee import EndorsementPolicyFee
+from app.models.application.application_notes import ApplicationNote
 
 from app.models.logging.partner_requests import PartnerRequest
 from app.models.logging.provider_requests import ProviderRequest

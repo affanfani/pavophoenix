@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
-from app.schemas.application import SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO
+from app.schemas.application import SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest
+from app.schemas.insured import InsuredDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
 from app.services.quote import QuoteService
@@ -65,6 +66,19 @@ async def patch_application(
     application_service = ApplicationService(db)
     
     await application_service.update_status(status_data.uid, status_data.status)
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+@router.patch("/update_status")
+@router.patch("/update_status/")
+async def update_application_status(
+    status_data: PatchApplicationStatusDTO,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["patch:application", "patch:application_status", "*:api"]))
+):
+    application_service = ApplicationService(db)
+
+    await application_service.update_application_status(status_data.uid, status_data.status)
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -145,3 +159,66 @@ async def update_file_status(
 ):
     application_service = ApplicationService(db)
     return application_service.update_application_file_type(file_id, request.file_type)
+
+
+@router.patch("/{insured_uid}")
+async def update_application_details(
+    insured_uid: str,
+    application: InsuredDTO,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["put:application", "*:api"]))
+):
+    """
+    Updates the details of an application for a specific insured user.
+    Args:
+        insured_uid (str): The unique identifier of the insured user whose application details are to be updated.
+        application (ApplicationRequestDTO): The data transfer object containing the updated application details.
+        db (Session): The database session dependency.
+        _ (Any): Dependency to enforce required scopes for authorization 
+            (e.g., "put:application" or "*:api").
+    Returns:
+        dict: The updated application details after the operation is completed.
+    Raises:
+        HTTPException: If the update operation fails or the insured user is not found.
+    """
+    application_service = ApplicationService(db)
+    
+    return  application_service.update_application_details(insured_uid, application)
+
+@router.post("/notes")
+async def post_application_note(
+    note_data: ApplicationNoteCreateDTO, 
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["post:application_notes", "*:api"]))
+):
+    application_service = ApplicationService(db)
+    
+    # Call service method to create a new note
+    new_note = await application_service.create_application_note(note_data)
+    
+    return new_note
+
+@router.get("/{application_uid}/notes")
+async def get_application_notes(
+    application_uid: str,  
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:application_notes", "*:api"]))
+):
+    application_service = ApplicationService(db)
+    
+    notes = await application_service.get_application_notes(application_uid)
+    
+    return {"notes": notes}
+
+@router.delete("/notes/{note_id}")
+async def delete_application_note(
+    note_id: int,  
+    name_data: DeleteNoteRequest,  
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["delete:application_notes", "*:api"]))
+):
+    application_service = ApplicationService(db)
+    
+    await application_service.delete_application_note(note_id, name_data.user_id)
+    
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

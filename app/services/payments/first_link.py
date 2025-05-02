@@ -126,6 +126,8 @@ class FirstLinkPaymentService:
         return True
 
     async def get_transaction_fees(self, provider_short_name = None, amount = 0, is_quote = True):
+        is_quote = True
+        
         print("FirstLinkPaymentService - get_transaction_fees - amount: ", amount)
         print("FirstLinkPaymentService - get_transaction_fees - is_quote: ", is_quote)
 
@@ -185,7 +187,6 @@ class FirstLinkPaymentService:
 
     def get_credential(self):
         print('Get Credential for First Link')
-        print(f"Provider: {self.provider.short_name}")
         
         for policy in self.application.policies:
             intermediary_uid = policy.intermediary.uid
@@ -194,7 +195,7 @@ class FirstLinkPaymentService:
                 self.db.query(ProviderIntermediary)
                 .filter(
                     ProviderIntermediary.intermediary_uid == intermediary_uid,
-                    ProviderIntermediary.provider_uid == self.provider.provider_uid
+                    ProviderIntermediary.provider_uid == Constants.PROVIDER_FIRSTLINK,
                     ).first()
                 )
             

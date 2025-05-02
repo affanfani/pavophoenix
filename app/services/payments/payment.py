@@ -1,9 +1,10 @@
 from decimal import Decimal
 import os
 import math
+import json
 from fastapi import Request
 from sqlalchemy.orm import aliased, contains_eager
-from sqlalchemy import or_, and_, text
+from sqlalchemy import or_, and_, text, desc
 
 from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, date
@@ -232,6 +233,8 @@ class PaymentService:
             "endorsement_uid": self.application["quotes"][0]["endorsementUid"] if "endorsementUid" in self.application["quotes"][0] else None,
             "quote_uid": self.application["quotes"][0]["uid"],
             "payment_type": self.payment.payment_type,
+            "payment_status": "Created",
+            "payment_status_date": datetime.now(),
             "schedule_id": schedule_id,
             "transaction_id": transaction_id,
             "payment_method": payment.payment_method.lower(),
@@ -341,7 +344,12 @@ class PaymentService:
                 for quote_info in calculated_data["quotes_info"]:
                     payment_data["endorsement_uid"] = quote_info["endorsementUid"]
                     if quote_info["downPaymentOpen"] > 0:
-                        payment_values["account_number"] = quote_info["quoteNumber"]
+                        if quote_info["accountNumber"]: 
+                                print(f"Check Quote info: {quote_info['accountNumber']}") 
+                                payment_values["account_number"] = quote_info["accountNumber"]  
+                        else:  
+                            payment_values["account_number"] = quote_info["quoteNumber"]
+                            
                         payment_data["quote_uid"] = quote_info["quoteUid"]
                         if quote_info["downPaymentOpen"] >= paid_amount:
                             amount_used = paid_amount
@@ -742,104 +750,108 @@ class PaymentService:
                         if item["type"] == "down_payment":
                             item["amount"] += total_amount_dp_due
 
-            # total_amount_dp_due > 0 and effective date is in the past
-            effective_date = datetime.strptime(self.application["policies"][0]["effectiveDate"], "%Y-%m-%d").date()
-            effective_date_plus_25_days = effective_date + relativedelta(days=25)
-            if total_amount_dp_due > 0 and effective_date_plus_25_days < datetime.today().date():
-                amounts_due.append({
-                    "due_date": "due_now",
-                    "type": "monthly_payment",
-                    "amount": float(monthly_payment)
-                })
-            else:
-            
-                # sum all payments with payment type monthly_payment
-                if (("endorsementUid" in quote) and quote["status"] == "activated") or ("endorsementUid" not in quote):
-                    
-                    print("Total Monthly Payments: ", total_monthly_payments)
-                    
-                    if total_monthly_payments <= 0 or total_monthly_payments is None:
-                        monthly_payment_count = float(0.0)
-                        monthly_payment_remainder = float(0.0)
+            # sum all payments with payment type monthly_payment
+            if (("endorsementUid" in quote) and quote["status"] == "activated") or ("endorsementUid" not in quote):
+                
+                print("Total Monthly Payments: ", total_monthly_payments)
+                
+                if total_monthly_payments <= 0 or total_monthly_payments is None:
+                    monthly_payment_count = float(0.0)
+                    monthly_payment_remainder = float(0.0)
+                else:
+                    # Calculate the number of monthly payments made
+                    monthly_payment_count = float(total_monthly_payments) // monthly_payment
+                    # Save the remainder of the division
+                    monthly_payment_remainder = float(total_monthly_payments) % monthly_payment
+
+                print("Monthly Payment Count: ", monthly_payment_count)
+                print("Monthly Payment Remainder: ", monthly_payment_remainder)
+
+                number_of_monthly_payments_due = self.calculate_months_payment_due(first_payment_due)
+                number_of_monthly_payments_past_due = self.calculate_months_payment_past_due(number_of_monthly_payments_due, monthly_payment, total_monthly_payments)
+                
+                print("Number of Monthly Payments Due: ", number_of_monthly_payments_due)
+                print("Number of Monthly Payments Past Due: ", number_of_monthly_payments_past_due)
+
+                if monthly_payment < 0:
+                    return_due = number_of_monthly_payments_due * monthly_payment
+
+                    if not any(d["due_date"] == "past_due" for d in amounts_due):
+                        amounts_due.append({
+                            "due_date": "past_due",
+                            "type": "late_payment",
+                            "amount": float(return_due)
+                        })
                     else:
-                        # Calculate the number of monthly payments made
-                        monthly_payment_count = float(total_monthly_payments) // monthly_payment
-                        # Save the remainder of the division
-                        monthly_payment_remainder = float(total_monthly_payments) % monthly_payment
+                        for item in amounts_due:
+                            if item["due_date"] == "past_due":
+                                item["amount"] += float(return_due)  
 
-                    print("Monthly Payment Count: ", monthly_payment_count)
-                    print("Monthly Payment Remainder: ", monthly_payment_remainder)
-
-                    number_of_monthly_payments_due = self.calculate_months_payment_due(first_payment_due)
-                    number_of_monthly_payments_past_due = self.calculate_months_payment_past_due(number_of_monthly_payments_due, monthly_payment, total_monthly_payments)
+                else:
+                    total_due = float(number_of_monthly_payments_due) * monthly_payment
+                    if total_due <= total_monthly_payments:
+                        total_past_due = 0
+                        total_monthly_payments = float(total_monthly_payments) - total_due
+                    else:
+                        total_past_due = total_due - (monthly_payment_count * monthly_payment) - monthly_payment_remainder
+                        total_monthly_payments = float(0.0)
                     
-                    print("Number of Monthly Payments Due: ", number_of_monthly_payments_due)
-                    print("Number of Monthly Payments Past Due: ", number_of_monthly_payments_past_due)
+                    print("Total Due: ", total_due)
+                    print("Total Past Due: ", total_past_due)
 
-                    if monthly_payment < 0:
-                        return_due = number_of_monthly_payments_due * monthly_payment
+                    next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
 
+                    print("Next Due Date: ", next_due_date)
+                    
+                    total_amount_monthly_payments_past_due = number_of_monthly_payments_past_due * monthly_payment
+                    total_amount_monthly_payments_due = (number_of_monthly_payments_due - number_of_monthly_payments_past_due) * monthly_payment
+
+                    print("Total Amount Monthly Payments Past Due: ", total_amount_monthly_payments_past_due)
+                    print("Total Amount Monthly Payments Due: ", total_amount_monthly_payments_due)
+                    
+                    if total_past_due > 0:
                         if not any(d["due_date"] == "past_due" for d in amounts_due):
                             amounts_due.append({
                                 "due_date": "past_due",
                                 "type": "late_payment",
-                                "amount": float(return_due)
+                                "amount": float(total_past_due)
                             })
                         else:
                             for item in amounts_due:
                                 if item["due_date"] == "past_due":
-                                    item["amount"] += float(return_due)  
+                                    item["amount"] += float(total_past_due)   
 
+                    if not any(d["due_date"] == next_due_date for d in amounts_due):
+                        amounts_due.append({
+                            "due_date": next_due_date,
+                            "type": "monthly_payment",
+                            "amount": monthly_payment
+                        })
                     else:
-                        total_due = float(number_of_monthly_payments_due) * monthly_payment
-                        if total_due <= total_monthly_payments:
-                            total_past_due = 0
-                            total_monthly_payments = float(total_monthly_payments) - total_due
-                        else:
-                            total_past_due = total_due - (monthly_payment_count * monthly_payment) - monthly_payment_remainder
-                            total_monthly_payments = float(0.0)
-                        
-                        print("Total Due: ", total_due)
-                        print("Total Past Due: ", total_past_due)
+                        for item in amounts_due:
+                            if item["due_date"] == next_due_date:
+                                item["amount"] += monthly_payment
 
-                        next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
+                print("Amounts Due: ", amounts_due)
 
-                        print("Next Due Date: ", next_due_date)
-                        
-                        total_amount_monthly_payments_past_due = number_of_monthly_payments_past_due * monthly_payment
-                        total_amount_monthly_payments_due = (number_of_monthly_payments_due - number_of_monthly_payments_past_due) * monthly_payment
+                total_monthly_payments = round(total_monthly_payments, 2)
 
-                        print("Total Amount Monthly Payments Past Due: ", total_amount_monthly_payments_past_due)
-                        print("Total Amount Monthly Payments Due: ", total_amount_monthly_payments_due)
-                        
-                        if total_past_due > 0:
-                            if not any(d["due_date"] == "past_due" for d in amounts_due):
-                                amounts_due.append({
-                                    "due_date": "past_due",
-                                    "type": "late_payment",
-                                    "amount": float(total_past_due)
-                                })
-                            else:
-                                for item in amounts_due:
-                                    if item["due_date"] == "past_due":
-                                        item["amount"] += float(total_past_due)   
-
-                        if not any(d["due_date"] == next_due_date for d in amounts_due):
-                            amounts_due.append({
-                                "due_date": next_due_date,
-                                "type": "monthly_payment",
-                                "amount": monthly_payment
-                            })
-                        else:
-                            for item in amounts_due:
-                                if item["due_date"] == next_due_date:
-                                    item["amount"] += monthly_payment
-
-                    print("Amounts Due: ", amounts_due)
-
-                    total_monthly_payments = round(total_monthly_payments, 2)
-
-                
+            # total_amount_dp_due > 0 and effective date is in the past
+            #effective_date = datetime.strptime(self.application["policies"][0]["effectiveDate"], "%Y-%m-%d").date()
+            next_due_date_plus_25_days = next_due_date + relativedelta(days=25)
+            
+            if total_amount_dp_due > 0 and next_due_date_plus_25_days < datetime.today().date():
+                if not any(d["type"] == "monthly_payment" for d in amounts_due):
+                    amounts_due.append({
+                        "due_date": "due_now",
+                        "type": "monthly_payment",
+                        "amount": float(monthly_payment)
+                    })
+                else:
+                    for item in amounts_due:
+                        if item["type"] == "monthly_payment":
+                            item["due_date"] = "due_now"
+                            item["amount"] = float(monthly_payment)
 
             quote_info = {
                 "quoteUid": quote["uid"],
@@ -1205,11 +1217,7 @@ class PaymentService:
 
 
     async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
-        print("Send Payment Details: ", payment_details)
-        print("Flag: ", flag)
-        print("Unsubscribe Link: ", unsubscribe_link)
 
-        import json
         email_queue = EmailQueue()
 
         if flag:
@@ -1217,6 +1225,7 @@ class PaymentService:
             agent = self.db.query(Agency.name).join(Application, Agency.agency_uid == Application.agency_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
             insured = self.db.query(Insured.name).join(Application, Insured.insured_uid == Application.insured_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
             external_identifiers = self.db.query(Quote.external_identifiers).join(Application, Quote.application_id == Application.id).filter(Application.id == payment_details["body"]["application_id"]).first()
+            payment_date = self.db.query(ApplicationPayment.created_at).filter(Application.id == payment_details["body"]["application_id"]).order_by(desc(ApplicationPayment.created_at)).first()
             json_string = external_identifiers[0]
             json_string = json_string.replace("'", '"')
             quote_data = json.loads(json_string)
@@ -1239,10 +1248,11 @@ class PaymentService:
             subject = payment_details["subject"]
             content = email_body.format(
                 agent_name=agent[0],
-                insurd_name=insured[0],
+                insured_name=insured[0],
                 agent_email=payment_details["to"],
                 quote_field = quote_field,
                 quote_value = quote_value,
+                payment_date =  payment_date[0].date(),
                 payment_amount=payment_details['body']["payment_amount"],
                 payment_method=payment_details['body']["payment_method"],
                 payment_type=payment_details['body']["payment_type"],
