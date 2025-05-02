@@ -32,6 +32,7 @@ from app.utils.constants import Constants
 from app.utils.slack import Slack
 
 from app.templates.payment_notification import email_body
+from app.templates.failed_payment_notification import failure_email_template
 
 # Constants for Streetsmart Agency
 STREETSMART_DOMAIN = 'streetsmart.insurance'
@@ -177,7 +178,6 @@ class PaymentService:
         )
 
         return payment_history
-    
     async def make_payment(self, payment: PaymentRequestDTO, request: Request):
         
         print("Making Payment: ", payment)
@@ -612,6 +612,7 @@ class PaymentService:
             "body": email_body
         }
 
+        print("Sender Details: ", sender_details)
         await self.send_payment_details(sender_details, payment.mails_flag, payment.unsubscribe_link)
         
         return {
@@ -1164,12 +1165,57 @@ class PaymentService:
                 "message": "Payment Processed Successfully."
             }
         else:
+            await self.notify_payment_failure(response["message"])
             return {
                 "success": False,
                 "message": response["message"]
             }
 
-    
+
+    async def notify_payment_failure(self, error_message: str):
+        email_queue = EmailQueue()
+
+        broker_email = self.application.get('brokerEmail', '')
+        _, email_addr = parseaddr(broker_email)
+
+        if email_addr.split('@')[-1].lower() == STREETSMART_DOMAIN:
+            broker_email = STREETSMART_AGENCY_HELLO_EMAIL
+
+        # Fetch agent name and insured name
+        agent = self.db.query(Agency.name).join(
+            Application, Agency.agency_uid == Application.agency_uid
+        ).filter(Application.id == self.application["id"]).first()
+
+        insured = self.db.query(Insured.name).join(
+            Application, Insured.insured_uid == Application.insured_uid
+        ).filter(Application.id == self.application["id"]).first()
+
+        # defining the payment date
+        payment_date = datetime.utcnow().strftime("%m/%d/%Y")
+
+        agent_name = agent[0].strip() if agent else "Unknown Agent"
+        insured_name = insured[0].strip() if insured else "Unknown Insured"
+
+        subject = f"Urgent: Payment Processing Error for {insured_name} Application"
+
+        content = failure_email_template.format(
+            error_message=error_message,
+            agent_name=agent_name,
+            insured_name=insured_name,
+            payment_date=payment_date
+        )
+
+
+        recipients = [broker_email, "hello@pavoinsure.com"]
+
+        for recipient in recipients:
+            email_queue.send_message(
+                recipient=recipient,
+                subject=subject,
+                body=content
+            )
+
+
     async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
 
         email_queue = EmailQueue()
