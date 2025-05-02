@@ -44,3 +44,4 @@ class Application(Base):
     quotes = relationship("Quote", back_populates="application")
     endorsements = relationship("Endorsement", back_populates="application")
     application_payment_fees = relationship("ApplicationPaymentFees", back_populates="application")
+    notes = relationship("ApplicationNote", back_populates="application")

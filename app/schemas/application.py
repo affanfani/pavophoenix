@@ -118,3 +118,18 @@ class RenewQuoteRequest(BaseDTO):
         
 class SendQuoteRequestDTO(BaseDTO):
     email: Optional[str] = None
+
+
+class ApplicationNoteCreateDTO(BaseDTO):
+    application_uid: str
+    text: str
+    user_id: int
+    name: Optional[str] = None 
+    is_admin: Optional[bool] = None
+    agency_name: Optional[str] = None
+    deleted_at:  Optional[str] = None
+    deleted_by:  Optional[str] = None
+
+
+class DeleteNoteRequest(BaseDTO):
+    user_id: int
