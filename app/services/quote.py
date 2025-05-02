@@ -386,7 +386,7 @@ class QuoteService:
             self.db.query(Quote)
             .filter(
                 Quote.application_id == quote.application_id,
-                Quote.status == "Accepted",
+                Quote.status == "accepted",
                 Quote.deleted_at.is_(None)
             )
         )
@@ -400,9 +400,9 @@ class QuoteService:
 
         # Mark Quote as accepted
         if application_status == "quoteAccepted":
-            quote.status = "Accepted"
+            quote.status = "accepted"
         elif application_status == "pendingApproval":
-            quote.status = "PendingApproval"
+            quote.status = "accepted"
         self.db.commit()
 
         # condition to call the application payment update
