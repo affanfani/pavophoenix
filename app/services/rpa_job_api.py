@@ -49,7 +49,7 @@ class RpaJobApi:
 
         return headers
     
-    def epay_auth_headers(self):
+    async def epay_auth_headers(self):
         headers = None
         key = "EPAY_" + self.provider_short_name.upper() + "_KEY"
         self.impersonationKey = os.environ.get(key)
@@ -513,7 +513,7 @@ class RpaJobApi:
         logs.append(success_message)
         return {"message": True, "details": "Payment status verification completed.", "logs": logs}
     
-    def rpa_payment_records(self):
+    async def rpa_payment_records(self):
         logs = []
         logger.info("Starting application payments verification for e-pay.")
         logs.append("Starting application payments verification for e-pay.")
@@ -540,10 +540,10 @@ class RpaJobApi:
 
         try:
             epay_api = EPayAPI()
-            header = self.epay_auth_headers()
+            header = await self.epay_auth_headers()
             print("Epay header: ", header)
 
-            epay_response = epay_api.make_request("GET", "/transactions", headers=header)
+            epay_response = await epay_api.make_request("GET", "/transactions", headers=header)
 
             print("Epay response: ", epay_response)
             
@@ -564,7 +564,9 @@ class RpaJobApi:
                 logs.append(f"Fetching transaction details for transaction_id: {transaction_id}")
                 logger.info(f"Fetching transaction details for transaction_id: {transaction_id}")
 
-                response_by_id = epay_api.make_request("GET", f"/transactions/{transaction_id}", headers=header).json()
+                response = await epay_api.make_request("GET", f"/transactions/{transaction_id}", headers=header)
+
+                response_by_id = response.json()
 
                 epay_transaction = {
                     "transaction_id": response_by_id.get("id"),
@@ -637,6 +639,9 @@ class RpaJobApi:
                                 transaction_data["application_id"] = application_id
 
                                 new_payments.append(ApplicationPayment(**transaction_data))
+
+                                added_message = f"Added new payment record for transaction_id {transaction_id}: {quote_uid}, {application_id}"
+                                self.slack_util.send_message(added_message, "#rpa-job-alert")
 
                             # Uncomment to persist
                             self.db.add_all(new_payments)

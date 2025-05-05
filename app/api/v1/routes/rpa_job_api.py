@@ -36,7 +36,7 @@ async def rpa_payment_status(
     return await payment_status.rpa_payment_status()
 
 @router.post("/payment/records")
-def rpa_payment_records(
+async def rpa_payment_records(
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["patch:payment_records", "*:api"]))
 ):
@@ -46,7 +46,7 @@ def rpa_payment_records(
     results = {}
     for provider in providers:
         payment_status = RpaJobApi(db, provider)
-        results[provider] = payment_status.rpa_payment_records()
+        results[provider] = await payment_status.rpa_payment_records()
 
     print("-->", results)
 
