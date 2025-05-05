@@ -40,6 +40,9 @@ class EPayAPI:
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
+        print("EPAYAPI - make_request - status: ", response.status_code)
+        print("EPayAPI - make_request - response: ", response.json())
+        
         if response.status_code not in [200, 201]:
             raise GeneralException(status_code=response.status_code, detail=response.json()["message"])
 

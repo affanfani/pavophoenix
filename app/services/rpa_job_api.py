@@ -49,7 +49,7 @@ class RpaJobApi:
 
         return headers
     
-    async def epay_auth_headers(self):
+    def epay_auth_headers(self):
         headers = None
         key = "EPAY_" + self.provider_short_name.upper() + "_KEY"
         self.impersonationKey = os.environ.get(key)
@@ -513,7 +513,7 @@ class RpaJobApi:
         logs.append(success_message)
         return {"message": True, "details": "Payment status verification completed.", "logs": logs}
     
-    async def rpa_payment_records(self):
+    def rpa_payment_records(self):
         logs = []
         logger.info("Starting application payments verification for e-pay.")
         logs.append("Starting application payments verification for e-pay.")
@@ -540,7 +540,7 @@ class RpaJobApi:
 
         try:
             epay_api = EPayAPI()
-            header = await self.epay_auth_headers()
+            header = self.epay_auth_headers()
             print("Epay header: ", header)
 
             epay_response = epay_api.make_request("GET", "/transactions", headers=header)
