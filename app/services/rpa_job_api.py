@@ -541,8 +541,14 @@ class RpaJobApi:
         try:
             epay_api = EPayAPI()
             header = await self.epay_auth_headers()
-            epay_response = epay_api.make_request("GET", "/transactions", headers=header).json()
-            trans_ids = [t["id"] for t in epay_response.get("transactions", []) if "id" in t]
+            print("Epay header: ", header)
+
+            epay_response = epay_api.make_request("GET", "/transactions", headers=header)
+
+            print("Epay response: ", epay_response)
+            
+            response_data = epay_response.json()
+            trans_ids = [t["id"] for t in response_data.get("transactions", []) if "id" in t]
 
             logs.append(f"Fetched {len(trans_ids)} transaction IDs for verification.")
             logger.info(f"Fetched {len(trans_ids)} transaction IDs for verification.")
