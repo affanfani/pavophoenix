@@ -556,11 +556,14 @@ class PaymentService:
                         "message": token_response["message"]
                     }
                 token = token_response["token"]
+                
                 self.payment_service.validate_token(token)
 
                 payment_values["token"] = token
                 
                 autopay_response = await self.payment_service.setup_autopay(payment_values)
+
+                schedule_id = autopay_response["schedule_id"]
 
                 payment_data["token_id"] = token
                 payment_data["payment_type"] = "recurring_scheduled"
