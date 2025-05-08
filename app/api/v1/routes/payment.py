@@ -49,3 +49,16 @@ async def get_payment_information(
     response = await paymentService.get_payment_information(custom_amount)
 
     return response
+
+@router.get("/{application_uid}/payment_information")
+@router.get("/{application_uid}/payment_information/")
+async def application_payment_information(
+    application_uid: str,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:paymnet", "*:api"]))
+):
+    paymentService = await PaymentService.create(db, application_uid)
+
+    response = await paymentService.application_payment_information()
+
+    return response

@@ -38,3 +38,20 @@ class PaymentRequestDTO(BaseDTO):
     
 # RESPONSE SCHEMAS
 # ===================================================================================================
+
+class QuotePaymentInfoResponseDTO(BaseDTO):
+    quote_uid: str
+    quote_number: str
+    status: str
+    is_endorsement: bool
+    down_payment_amount_due: Optional[float] = None
+    monthly_payment_amount: Optional[float] = None
+
+class PaymentInformationResponseDTO(BaseDTO):
+    application_uid: str
+    account_number: Optional[str] = None
+    amount_due: Optional[float] = None
+    current_amount_due: Optional[float] = None
+    current_amount_due_type: Optional[str] = None
+    due_date: Optional[str] = None
+    quotes: Optional[list[QuotePaymentInfoResponseDTO]] = None
