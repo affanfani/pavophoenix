@@ -1,6 +1,6 @@
 from .base import BaseDTO
 from typing import Optional, Literal
-from pydantic import field_validator
+from pydantic import Field, field_validator, EmailStr
 from datetime import datetime
 
 from .insured import InsuredDTO
@@ -23,26 +23,17 @@ class ApplicationRequestDTO(BaseDTO):
     insured_uid: Optional[str] = None
     partner_uid: str
     agency_uid: str
-    broker_email: Optional[str] = None
+    broker_email: Optional[EmailStr] = Field(..., alias="brokerEmail")
     type: Optional[Literal["Commercial", "Personal"]] = "Commercial"
     is_endorsement: Optional[bool] = None
     is_cancellation: Optional[bool] = None
     insured: InsuredDTO
     carrier_uid: Optional[str] = None
     policies: list[PolicyDTO]
-    insured_signature_email: Optional[str] = None
+    insured_signature_email: Optional[EmailStr] = Field(..., alias="insuredSignatureEmail")
     confirmation_date: Optional[datetime] = None
     custom_guid: Optional[str] = None
     created_by: Optional[int] = None
-    
-    @field_validator("insured_signature_email")
-    def validate_insured_signature_email(cls, v):
-        return check_email(v, "insured_signature_email")
-    
-    @field_validator("broker_email")
-    def validate_broker_email(cls, v):
-        return check_email(v, "broker_email")
-
 
 class PatchApplicationStatusDTO(BaseDTO):
     uid: str
@@ -79,7 +70,7 @@ class ApplicationResponseDTO(ApplicationRequestDTO, BaseDTO):
     endorsements: Optional[list[EndorsementDTO]] = []
     status: Optional[str] = None
     custom_amount: Optional[bool] = False
-    broker_email: Optional[str] = None
+    broker_email: Optional[EmailStr] = None
     payment_url: Optional[str] = None
 
 class EndorsementResponseDTO(EndorsementRequestDTO, BaseDTO):
@@ -101,16 +92,6 @@ class ApplicationFileResponseDTO(BaseDTO):
 class ApplicationFilesListResponseDTO(BaseDTO):
     count: int
     files: list[ApplicationFileResponseDTO]
-
-def check_email(
-        v: str, field_name: str
-    ) -> str:
-        if v is None:
-            return v
-        v = v.lower()
-        if not validate_email(v):
-            raise ValueError("Invalid email address for field {field_name}")
-        return v
 
 class RenewQuoteRequest(BaseDTO):
     provider_short_name: str

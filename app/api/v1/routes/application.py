@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
-from app.schemas.application import SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest
+from app.schemas.application import ApplicationResponseDTO, SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest
 from app.schemas.insured import InsuredDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
@@ -33,8 +33,8 @@ async def get_application(
     
     return await application_service.get(application_uid)
 
-@router.post("")
-@router.post("/")
+@router.post("", response_model=ApplicationResponseDTO)
+@router.post("/", response_model=ApplicationResponseDTO)
 async def post_application(
     application: ApplicationRequestDTO,
     db: Session = Depends(session_scope),
@@ -42,7 +42,8 @@ async def post_application(
 ):
     application_service = ApplicationService(db, application)
     
-    return await application_service.create()
+    result = await application_service.create()
+    return result
 
 @router.put("")
 @router.put("/")

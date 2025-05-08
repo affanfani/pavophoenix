@@ -17,6 +17,7 @@ class BaseDTO(BaseModel):
         use_enum_values = True
         anystr_strip_whitespace = True
         allow_population_by_field_name = True
+        allow_population_by_alias = True
         json_encoders = {
             datetime: lambda v: v.strftime('%Y-%m-%dT%H:%M:%S.%fZ')
         }
