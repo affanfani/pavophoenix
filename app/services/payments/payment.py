@@ -1229,3 +1229,5 @@ class PaymentService:
 
         else:
             return None
+        
+    async def application_payment_information(self):
