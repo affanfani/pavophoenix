@@ -23,14 +23,14 @@ class ApplicationRequestDTO(BaseDTO):
     insured_uid: Optional[str] = None
     partner_uid: str
     agency_uid: str
-    broker_email: Optional[str] = None
+    broker_email: Optional[EmailStr] = Field(..., alias="brokerEmail")
     type: Optional[Literal["Commercial", "Personal"]] = "Commercial"
     is_endorsement: Optional[bool] = None
     is_cancellation: Optional[bool] = None
     insured: InsuredDTO
     carrier_uid: Optional[str] = None
     policies: list[PolicyDTO]
-    insured_signature_email: Optional[str] = None
+    insured_signature_email: Optional[EmailStr] = Field(None, alias="insuredSignatureEmail")
     confirmation_date: Optional[datetime] = None
     custom_guid: Optional[str] = None
     created_by: Optional[int] = None
@@ -70,7 +70,7 @@ class ApplicationResponseDTO(ApplicationRequestDTO, BaseDTO):
     endorsements: Optional[list[EndorsementDTO]] = []
     status: Optional[str] = None
     custom_amount: Optional[bool] = False
-    broker_email: Optional[str] = None
+    broker_email: Optional[EmailStr] = None
     payment_url: Optional[str] = None
 
 class EndorsementResponseDTO(EndorsementRequestDTO, BaseDTO):
