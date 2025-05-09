@@ -627,6 +627,39 @@ class FinanceProService(ProviderContract):
         
         return QuoteIDDTO(**quote_id_data)
     
+    async def get_account_details(self, account_number: str = None):
+        print(f"Get Account Details for {self.provider.short_name}")
+        
+        self.api = FinanceProAPI(self.provider.short_name, account_number)
+        account_details = self.api.get_account_details()
+
+        next_payment_due_date = datetime.strptime(account_details["nextPaymentDueDate"], "%m/%d/%Y %I:%M:%S %p").date()
+
+        return_data = {
+            'quote_id': account_details["quoteID"],
+            'payment_amount': account_details["curPaymentAmount"],
+            'next_payment_due_date': next_payment_due_date,
+            'current_amount_due': account_details["accountCalculations"]["totalCurrentAmountDue"],
+            'late_fee': account_details["accountCalculations"]["lateChargesDue"],
+            'cancellation_fee': account_details["accountCalculations"]["cancelFeesDue"],
+        }
+
+        return return_data
+    
+    async def get_quote_details(self, quote_number: str = None):
+        print(f"Get Quote Details for {self.provider.short_name}")
+        
+        self.api = FinanceProAPI(self.provider.short_name)
+        quote_details = self.api.get_quote_details(quote_number)
+
+        return_data = {
+            'down_payment': quote_details["downPayment"],
+            'payment_amount': quote_details["paymentAmount"],
+            'amount_financed': quote_details["amountFinanced"],
+            'number_of_payments': quote_details["numberOfPayments"],
+        }
+
+        return return_data
     
     # Methods to create the XML data
     # ========================================

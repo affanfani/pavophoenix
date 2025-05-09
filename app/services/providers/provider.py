@@ -114,3 +114,15 @@ class ProviderService:
         response = await self.provider_service.process_quote(quote_id, dp_amount)
 
         return response
+
+    async def get_account_details(self, account_number: str = None):
+        
+        response = await self.provider_service.get_account_details(account_number)
+
+        return response
+    
+    async def get_quote_details(self, quote_number: str = None):
+        
+        response = await self.provider_service.get_quote_details(quote_number)
+
+        return response

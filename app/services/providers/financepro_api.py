@@ -4,14 +4,19 @@ import requests
 
 class FinanceProAPI:
 
-    def __init__(self, provider_short_name, account_number, log_import=False):
+    def __init__(self, provider_short_name, account_number=None, log_import=False):
         self.log_import = log_import
-        self.base_url = f'http://secure.financepro.net/financepro/api/v1/accounts/'
+        self.base_url_v1 = f'http://secure.financepro.net/financepro/api/v1/accounts/'
+        self.base_url_v2 = f'http://secure.financepro.net/financepro/api/v2/quotes'
         self.account_number = account_number
         self.provider_short_name = provider_short_name
         self.username = os.getenv(f"PROVIDERS_{self.provider_short_name}_login_name".upper())
         self.password = os.getenv(f"PROVIDERS_{self.provider_short_name}_password".upper())
         self.importer_key = os.getenv(f"PROVIDERS_{self.provider_short_name}_key".upper())
+
+        print(f"Username: {self.username}")
+        print(f"Password: {self.password}")
+        print(f"Importer Key: {self.importer_key}")
 
     def generate_auth_headers(self):
         
@@ -37,7 +42,7 @@ class FinanceProAPI:
         """
         try:
             headers = self.generate_auth_headers()
-            url = f"{self.base_url}{self.account_number}"
+            url = f"{self.base_url_v1}{self.account_number}"
             
             response = requests.get(url=url, headers=headers)
             response.raise_for_status()
@@ -54,7 +59,7 @@ class FinanceProAPI:
         
     def submit_quote(self, body_data, headers):
         
-        url = f"{self.base_url}{self.account_number}/quotes"
+        url = f"{self.base_url_v1}{self.account_number}/quotes"
         try:
             response = requests.post(url, json=body_data, headers=headers)
             response_data = response.json()
@@ -74,3 +79,39 @@ class FinanceProAPI:
         except requests.RequestException as e:
             print("Request failed:", str(e))
             return {"error": str(e)}
+
+    def get_account_details(self):
+        print("get account details")
+        
+        """
+        get account details from FinancePro API to retrieve required IDs.
+        """
+        try:
+            headers = self.generate_auth_headers()
+            url = f"{self.base_url_v1}{self.account_number}"
+            
+            response = requests.get(url=url, headers=headers)
+            response.raise_for_status()
+            account_data = response.json()
+
+            return account_data
+        except requests.RequestException as e:
+            raise Exception(f"Failed to get account details: {str(e)}")
+        
+    def get_quote_details(self, quote_number):
+        print("get quote details")
+        
+        """
+        get quote details from FinancePro API to retrieve required IDs.
+        """
+        try:
+            headers = self.generate_auth_headers()
+            url = f"{self.base_url_v2}?quoteNumber={quote_number}"
+            
+            response = requests.get(url=url, headers=headers)
+            response.raise_for_status()
+            quote_data = response.json()
+
+            return quote_data
+        except requests.RequestException as e:
+            raise Exception(f"Failed to get quote details: {str(e)}")

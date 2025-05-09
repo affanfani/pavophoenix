@@ -39,19 +39,29 @@ class PaymentRequestDTO(BaseDTO):
 # RESPONSE SCHEMAS
 # ===================================================================================================
 
+class AmountPaymentInDTO(BaseDTO):
+    amount: float
+    ach_fee: Optional[float] = None
+    credit_card_fee: Optional[float] = None
+
 class QuotePaymentInfoResponseDTO(BaseDTO):
     quote_uid: str
     quote_number: str
     status: str
-    is_endorsement: bool
+    is_endorsement: bool = False
+    pfa_url: Optional[str] = None
     down_payment_amount_due: Optional[float] = None
+    down_payment_amount: Optional[float] = None
     monthly_payment_amount: Optional[float] = None
 
 class PaymentInformationResponseDTO(BaseDTO):
     application_uid: str
     account_number: Optional[str] = None
+    quote_uid: Optional[str] = None
     amount_due: Optional[float] = None
-    current_amount_due: Optional[float] = None
+    late_fee: Optional[float] = None
+    cancellation_fee: Optional[float] = None
+    current_amount_due: Optional[AmountPaymentInDTO] = None
     current_amount_due_type: Optional[str] = None
     due_date: Optional[str] = None
     quotes: Optional[list[QuotePaymentInfoResponseDTO]] = None

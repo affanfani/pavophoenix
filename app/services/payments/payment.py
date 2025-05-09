@@ -1,4 +1,5 @@
 from decimal import Decimal
+import json
 import os
 import math
 from fastapi import Request
@@ -23,6 +24,7 @@ from app.services.application import ApplicationService
 from app.services.payments.epay import EPayService
 from app.services.payments.oneinc import OneIncService
 from app.services.payments.first_link import FirstLinkPaymentService
+from app.services.providers.provider import ProviderService
 from app.services.quote import QuoteService
 
 from app.utils.email import EmailQueue
@@ -125,8 +127,20 @@ class PaymentService:
             .first()
         )
 
-        calculated_data = await self.calculate_payment_info(custom_amount=custom_amount)
-        self.calculated_data = calculated_data
+        #calculated_data = await self.calculate_payment_info(custom_amount=custom_amount)
+        #self.calculated_data = calculated_data
+
+        payment_information = await self.application_payment_information()
+
+        payment_history = (
+            self.db.query(ApplicationPayment)
+            .filter(
+                ApplicationPayment.application_id == self.application["id"],
+                ApplicationPayment.deleted_at.is_(None)
+                    )
+            .order_by(ApplicationPayment.created_at.desc())
+            
+        )
         
         agency_details = {
             "uid": agency.agency_uid,
@@ -138,15 +152,6 @@ class PaymentService:
             "zip": agency.business_address.zip
         }
 
-        payment_details = {
-            "amount": calculated_data["amount"],
-            "fees": calculated_data["fees"],
-            "total": calculated_data["total"],
-            "quotes_info": calculated_data["quotes_info"],
-            "amounts_due": calculated_data["amounts_due"],
-            "autopay": calculated_data["autopay"]
-        }
-
         return {
             "application_uid": self.application["uid"],
             "policies": self.application['policies'],
@@ -156,9 +161,8 @@ class PaymentService:
             "provider_name": self.application["quotes"][0]["providerName"],
             "set_payments": False,
             "set_payments_completed": False,
-            "financing_details": calculated_data["financing_details"],
-            "payment_details": payment_details,
-            "payment_histories": calculated_data["payment_history"].filter(
+            "payment_details": payment_information,
+            "payment_histories": payment_history.filter(
                 ApplicationPayment.payment_type!="recurring_scheduled").all(),
             "agency": agency_details,
             "custom_amount": self.application["customAmount"]
@@ -1231,3 +1235,151 @@ class PaymentService:
             return None
         
     async def application_payment_information(self):
+        application_id = self.application["id"]
+        print(f"Application ID: {application_id}")
+
+        payment_history = await self.get_payment_history()
+        
+        quote_service = QuoteService(self.db)
+        quotes = quote_service.get_quotes_by_application_id(application_id)
+
+        provider_service = None
+
+        financing_details = {
+            "down_payment": 0.0,
+            "amount_financed": 0.0,
+            "monthly_payment": 0.0,
+            "number_of_payments": 0
+        }
+
+        payment_details = {
+            "quote_uid": None,
+            "payment_amount": 0.0,
+            "current_amount_due": {},
+            "late_fee": 0.0,
+            "cancellation_fee": 0.0,
+            "next_payment_due_date": None,
+        }
+
+        account_number = None
+        payment_quote_uid = None
+        current_amount_due_type = None
+        next_payment_due_date = None
+        quote_information = []
+
+        if self.application["status"] == "pendingApproval":
+            current_amount_due_type = "pending_approval"
+        else:
+            for quote in quotes:
+                if quote.status == "created" or quote.status == "selected":
+                    break
+                
+                print("Quote UID: ", quote.quote_uid)
+                
+                external_identifiers = quote.external_identifiers
+                if external_identifiers:
+                    external_identifiers = external_identifiers.replace("'", '"')
+                    quote.external_identifiers = json.loads(external_identifiers)
+                else:
+                    quote.external_identifiers = {}
+
+                if "AccountNumber" in quote.external_identifiers:
+                    account_number = quote.external_identifiers["AccountNumber"]
+                
+                
+                if "QuoteNumber" in quote.external_identifiers:
+                    quote_number = quote.external_identifiers["QuoteNumber"]
+                
+                quote_info = {
+                    "quote_uid": quote.quote_uid,
+                    "quote_number": quote_number,
+                    "status": quote.status,
+                    "is_endorsement": True if quote.endorsement_uid else False,
+                    "pfa_url": quote.quote_url,
+                    "down_payment_amount_due": 0,
+                    "monthly_payment_amount": 0
+                }
+
+                if quote.status == "accepted" or (quote.status == "activated" and quote.endorsement_uid):
+                    provider_service = ProviderService(self.db, quote.provider)
+                    quote_details = await provider_service.get_quote_details(quote_number)
+
+                    print("Quote Details: ", quote_details)
+                    
+                    quote_info["monthly_payment_amount"] = float(quote_details["payment_amount"])
+                    quote_info["down_payment_amount"] = float(quote_details["down_payment"])
+
+                    # filter payment history for down payments
+                    down_payment_history = [
+                        payment for payment in payment_history
+                        if payment.payment_type == "down_payment" and payment.quote_uid == quote.quote_uid
+                    ]
+                    down_payment_history = sum(payment.payment_amount for payment in down_payment_history) if down_payment_history else 0
+                    print("Down Payment History: ", down_payment_history)
+                    
+                    if down_payment_history:
+                        quote_info["down_payment_amount_due"] = quote_info["down_payment_amount"] - float(down_payment_history)
+                    else:
+                        quote_info["down_payment_amount_due"] = quote_info["down_payment_amount"]
+                    
+                    if quote_info["down_payment_amount_due"] > 0:
+                        if quote.endorsement_uid:
+                            current_amount_due_type = "endorsement_down_payment"
+                        else:
+                            current_amount_due_type = "down_payment"
+                        payment_details["quote_uid"] = quote.quote_uid
+                        payment_details["current_amount_due"]["amount"] = float(quote_info["down_payment_amount_due"])
+                    else:
+                        current_amount_due_type = "monthly_payment"
+                        
+                    # if this is the original quote, the payment amount is the monthly payment.  
+                    # This can be overwritten if we pull the details from the account if we have an account number
+                    if not quote.endorsement_uid:
+                        payment_details["payment_amount"] = quote_details["payment_amount"]
+                    
+                    quote_information.append(quote_info)
+
+                    if not quote.endorsement_uid:
+                        financing_details["down_payment"] = quote_details["down_payment"]
+                        financing_details["amount_financed"] = quote_details["amount_financed"]
+                        financing_details["monthly_payment"] = quote_details["payment_amount"]
+                        financing_details["number_of_payments"] = quote_details["number_of_payments"]
+
+            if account_number:
+                # Get account details from provider_service
+                account_details = await provider_service.get_account_details(account_number)
+                print("Account Details: ", account_details)
+
+                if account_details:
+                    payment_details["payment_amount"] = account_details["payment_amount"]
+                    payment_details["current_amount_due"]["amount"] = float(account_details["current_amount_due"])
+                    payment_details["late_fee"] = account_details["late_fee"]
+                    payment_details["cancellation_fee"] = account_details["cancellation_fee"]
+
+                    next_payment_due_date = account_details["next_payment_due_date"]
+                    if next_payment_due_date < datetime.today().date():
+                        current_amount_due_type = "late_payment"
+               
+        is_quote = True if account_number else False
+        fees = await self.payment_service.get_transaction_fees(quote.provider.short_name, payment_details["current_amount_due"]["amount"], is_quote=is_quote)
+        
+        print("Fees: ", fees)
+
+        payment_details["current_amount_due"]["ach_fee"] = fees["achPayerFee"]
+        payment_details["current_amount_due"]["credit_card_fee"] = fees["creditCardPayerFee"]
+        
+        payment_information = {
+            "application_uid": self.application["uid"],
+            "account_number": account_number,
+            "quote_uid": payment_details["quote_uid"],
+            "amount_due": payment_details["payment_amount"],
+            "late_fee": payment_details["late_fee"],
+            "cancellation_fee": payment_details["cancellation_fee"],
+            "current_amount_due": payment_details["current_amount_due"],
+            "current_amount_due_type": current_amount_due_type,
+            "due_date": next_payment_due_date,
+            "financing_details": financing_details,
+            "quotes": quote_information
+        }
+
+        return payment_information
