@@ -16,6 +16,7 @@ from app.models.application.application_file import ApplicationFile
 from app.models.contact import Contact
 from app.models.insured import Insured
 from app.models.application.application_notes import ApplicationNote
+from app.models.application.application_disbursements import ApplicationDisbursement
 
 from app.services.endorsement import EndorsementService
 from app.services.insured import InsuredService
@@ -24,7 +25,7 @@ from app.services.providers.provider import ProviderService
 from app.services.quote import QuoteService
 from app.services.finance_application import FinanceApplicationService
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, ApplicationFilesListResponseDTO, ApplicationFileRequestDTO, ApplicationFileResponseDTO,ApplicationNoteCreateDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, ApplicationFilesListResponseDTO, ApplicationFileRequestDTO, ApplicationFileResponseDTO,ApplicationNoteCreateDTO,ApplicationDisbursementCreateDTO
 from app.schemas.insured import InsuredDTO
 from app.templates.send_quotes import body_data, finance_option_card
 from app.templates.application_notes_notification import new_note_email_body
@@ -635,6 +636,63 @@ class ApplicationService:
         
         note.deleted_at = datetime.now()  
         note.deleted_by = user_id  
+        
+        self.db.commit()
+
+
+
+    async def create_application_disbursement(self, disbursement_data: ApplicationDisbursementCreateDTO):
+
+        new_disbursement = ApplicationDisbursement(
+            application_id=disbursement_data.application_uid,
+            amount=disbursement_data.amount,
+            pay_to=disbursement_data.pay_to,
+            payment_date=disbursement_data.payment_sent_on,
+            memo=disbursement_data.memo,
+            notes=disbursement_data.notes,
+            created_by=disbursement_data.user_id,
+            created_at=datetime.now(),
+        )
+
+        self.db.add(new_disbursement)
+        self.db.commit()
+        self.db.refresh(new_disbursement)
+
+        return new_disbursement
+    
+    async def get_application_disbursements(self, application_uid: str):
+
+        if isinstance(application_uid, str) and application_uid.startswith("app_"):
+            application = await self.get(application_uid, with_id=True)
+            if not application:
+                raise ValueError("Application not found")
+            application_id = application["id"]
+        else:
+            try:
+                application_id = int(application_uid)
+            except ValueError:
+                raise ValueError("Invalid application ID format")
+
+        disbursements = self.db.query(ApplicationDisbursement).filter(
+            ApplicationDisbursement.application_id == application_id,
+            ApplicationDisbursement.deleted_at == None
+        ).order_by(ApplicationDisbursement.payment_date.desc()).all()
+
+        return disbursements
+    
+    async def delete_application_disbursements(self, disbursement_id: int, user_id: int):
+
+        disbursements = self.db.query(ApplicationDisbursement).filter_by(id=disbursement_id).first()
+        
+        if not disbursements:
+            raise ValueError("Note not found")
+        
+        # Check if the note has already been deleted
+        if disbursements.deleted_by is not None:
+            raise ValueError("Note not found")
+        
+        disbursements.deleted_at = datetime.now()  
+        disbursements.deleted_by = user_id  
         
         self.db.commit()
 

@@ -7,7 +7,7 @@ class ApplicationNote(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True, nullable=False)
     application_id = Column(Integer, ForeignKey('applications.id'), nullable=False, index=True)
-    description = Column(String, nullable=True)
+    description = Column(String(1024), nullable=True)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     created_by = Column(Integer, nullable=True)
     is_admin = Column(Boolean, nullable=True, server_default="0")

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
-from app.schemas.application import ApplicationResponseDTO, SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest
+from app.schemas.application import ApplicationResponseDTO, SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementCreateDTO
 from app.schemas.insured import InsuredDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
@@ -221,5 +221,44 @@ async def delete_application_note(
     application_service = ApplicationService(db)
     
     await application_service.delete_application_note(note_id, name_data.user_id)
+    
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/disbursement")
+async def post_application_disbursement(
+    disbursement_data: ApplicationDisbursementCreateDTO, 
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["post:application_disbursements", "*:api"]))
+):
+    application_service = ApplicationService(db)
+
+    # Create disbursement (no email or UID validation)
+    new_disbursement = await application_service.create_application_disbursement(disbursement_data)
+    
+    return new_disbursement
+
+@router.get("/{application_uid}/disbursement")
+async def get_application_disbursements(
+    application_uid: str,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:application_disbursements", "*:api"]))
+):
+    application_service = ApplicationService(db)
+
+    disbursements = await application_service.get_application_disbursements(application_uid)
+
+    return  disbursements
+
+@router.delete("/disbursement/{disbursement_id}")
+async def delete_application_note(
+    disbursement_id: int,  
+    name_data: DeleteNoteRequest,  
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["delete:application_notes", "*:api"]))
+):
+    application_service = ApplicationService(db)
+    
+    await application_service.delete_application_disbursements(disbursement_id, name_data.user_id)
     
     return Response(status_code=status.HTTP_204_NO_CONTENT)
