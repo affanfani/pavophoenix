@@ -62,6 +62,8 @@ class PaymentService:
         if not application:
             # Handle the case where the application is not found
             return None
+
+        print(f"Application: {application}")
         
         application_id = application["id"]
         print(f"Application ID: {application_id}")
