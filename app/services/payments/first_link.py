@@ -19,6 +19,8 @@ class FirstLinkPaymentService:
         self.db = db
         self.application = application
         self.payment = payment
+
+        print("FirstLinkPaymentService initialized for application",  self.application.application)
         
     def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
 

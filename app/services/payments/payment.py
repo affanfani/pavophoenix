@@ -653,6 +653,8 @@ class PaymentService:
 
     async def calculate_payment_info(self, make_payment=False, custom_amount=None):
         
+        print("Application: ", self.application)
+        
         payment_history = (
             self.db.query(ApplicationPayment)
             .filter(
