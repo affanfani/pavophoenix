@@ -802,7 +802,7 @@ class PaymentService:
                     print("Total Due: ", total_due)
                     print("Total Past Due: ", total_past_due)
 
-                    next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
+                    next_due_date = first_payment_due + relativedelta(months=monthly_payment_count)
 
                     print("Next Due Date: ", next_due_date)
                     
