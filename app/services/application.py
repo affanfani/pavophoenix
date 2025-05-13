@@ -403,6 +403,7 @@ class ApplicationService:
         if policies is None:
             raise NotFoundException(f"No policies not found for application ID {application.id}")
         policiesDTO = policy_service.to_dto(policies)
+        print(f"Policies: {policiesDTO}")
 
         only_accepted = False
         if not application_status == "created":
