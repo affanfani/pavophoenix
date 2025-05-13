@@ -200,7 +200,9 @@ class FirstLinkPaymentService:
         
         for policy in policies:
             if is_dict:
-                intermediary_uid = policy["intermediary"]["uid"]
+                for intermediary in policy["intermediaries"]:
+                    intermediary_uid = intermediary["uid"]
+                    break
             else:
                 intermediary_uid = policy.intermediary.uid
 
