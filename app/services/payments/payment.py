@@ -117,6 +117,8 @@ class PaymentService:
         
         application_service = ApplicationService(self.db)
         self.application = await application_service.get(self.application["uid"], with_id=True)
+
+        print("Application: ", self.application)
         
         if not self.application:
             return None 
