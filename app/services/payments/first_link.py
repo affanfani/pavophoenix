@@ -132,6 +132,7 @@ class FirstLinkPaymentService:
         
         print("FirstLinkPaymentService - get_transaction_fees - amount: ", amount)
         print("FirstLinkPaymentService - get_transaction_fees - is_quote: ", is_quote)
+        print("FirstLinkPaymentService - application",  self.application)
 
         credentials = self.get_credential()
 
