@@ -18,6 +18,18 @@ async def get_quote(
     
     return await quote_service.refresh(quote_uid)
 
+@router.get("/refresh_accepted/{quote_uid}")
+async def refresh_quote_accepted(
+    quote_uid: str,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:quote", "*:api"]))
+):
+    """Refresh the status of a quote to 'accepted'."""
+    quote_service = QuoteService(db)
+    
+    return await quote_service.refresh_status_accepted(quote_uid)
+
+
 @router.post("/specific/provider")
 @router.post("/specific/provider/")
 async def quote_specific_finance_provider(
