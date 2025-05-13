@@ -191,8 +191,18 @@ class FirstLinkPaymentService:
     def get_credential(self):
         print('Get Credential for First Link')
         
+        is_dict = True
+        if self.application.policies:
+            policies = self.application.policies
+            is_dict = False
+        else:
+            policies = self.application["policies"]
+        
         for policy in self.application.policies:
-            intermediary_uid = policy.intermediary.uid
+            if is_dict:
+                intermediary_uid = policy["intermediary"]["uid"]
+            else:
+                intermediary_uid = policy.intermediary.uid
 
             credentials = (
                 self.db.query(ProviderIntermediary)
