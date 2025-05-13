@@ -194,9 +194,9 @@ class FirstLinkPaymentService:
         is_dict = True
         if "policies" in self.application:
             policies = self.application["policies"]
-            is_dict = False
         else:
-            policies = self.application["policies"]
+            policies = self.application.policies
+            is_dict = False
         
         for policy in policies:
             if is_dict:
