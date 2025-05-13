@@ -642,6 +642,21 @@ class ApplicationService:
 
 
     async def create_application_disbursement(self, disbursement_data: ApplicationDisbursementCreateDTO):
+        """
+        Creates a new disbursement record in the database.
+
+        This function receives disbursement data, creates a new `ApplicationDisbursement` object,
+        adds it to the database, and returns the created disbursement.
+
+        Args:
+            disbursement_data (ApplicationDisbursementCreateDTO): The data for creating the disbursement.
+
+        Returns:
+            new_disbursement (ApplicationDisbursement): The created disbursement record.
+        
+        Raises:
+            Exception: If there is any error during the database transaction.
+        """
 
         new_disbursement = ApplicationDisbursement(
             application_id=disbursement_data.application_uid,
@@ -662,6 +677,23 @@ class ApplicationService:
     
     async def get_application_disbursements(self, application_uid: str):
 
+        """
+        Retrieves all disbursements associated with a given application.
+
+        This function checks whether the provided application UID is in string format (e.g., "app_...") or 
+        integer format, and retrieves the corresponding application ID. It then queries the database for all 
+        non-deleted disbursements associated with the application, ordered by the creation date in descending order.
+
+        Args:
+            application_uid (str): The unique identifier of the application (either as a string or an integer).
+
+        Returns:
+            list: A list of disbursements associated with the application, excluding any deleted disbursements.
+
+        Raises:
+            ValueError: If the application UID is invalid or the application is not found in the database.
+        """
+
         if isinstance(application_uid, str) and application_uid.startswith("app_"):
             application = await self.get(application_uid, with_id=True)
             if not application:
@@ -676,20 +708,33 @@ class ApplicationService:
         disbursements = self.db.query(ApplicationDisbursement).filter(
             ApplicationDisbursement.application_id == application_id,
             ApplicationDisbursement.deleted_at == None
-        ).order_by(ApplicationDisbursement.payment_date.desc()).all()
+        ).order_by(ApplicationDisbursement.created_at.desc()).all()
 
         return disbursements
     
     async def delete_application_disbursements(self, disbursement_id: int, user_id: int):
+        """
+        Soft deletes a disbursement by marking it as deleted with a timestamp and the user ID.
+
+        This function checks if the disbursement exists and if it has already been deleted. If it exists and hasn't been 
+        deleted, it updates the `deleted_at` timestamp and `deleted_by` fields.
+
+        Args:
+            disbursement_id (int): The ID of the disbursement to be deleted.
+            user_id (int): The ID of the user who is deleting the disbursement.
+
+        Raises:
+            ValueError: If the disbursement is not found or has already been deleted.
+        """
 
         disbursements = self.db.query(ApplicationDisbursement).filter_by(id=disbursement_id).first()
         
         if not disbursements:
-            raise ValueError("Note not found")
+            raise ValueError("Disbursement not found")
         
-        # Check if the note has already been deleted
+        # check if disbursement have been deleated already
         if disbursements.deleted_by is not None:
-            raise ValueError("Note not found")
+            raise ValueError("Disbursement not found")
         
         disbursements.deleted_at = datetime.now()  
         disbursements.deleted_by = user_id  
