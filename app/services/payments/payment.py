@@ -903,8 +903,6 @@ class PaymentService:
         print("Amounts Due: ", amounts_due)
         
         next_monthly_payment = sum(quote_info["monthlyPayment"] for quote_info in quotes_info)
-        print("Next Monthly Payment: ", next_monthly_payment)
-        print("Total Monthly Payments: ", total_monthly_payments)
         # round both values to 2 decimal places
         next_monthly_payment = round(next_monthly_payment, 2)
         total_monthly_payments = round(total_monthly_payments, 2)
@@ -963,8 +961,6 @@ class PaymentService:
                     if equal_payment_found:
                         break
                     
-                print("Next Monthly Payment - Else: ", next_monthly_payment)
-                print("Total Monthly Payments - Else: ", total_monthly_payments)
                 for amount in amounts_due:
                     if amount["type"] == "monthly_payment":
                         amount["amount"] = float(next_monthly_payment) - float(total_monthly_payments)
