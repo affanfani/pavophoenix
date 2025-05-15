@@ -21,17 +21,15 @@ async def list_carriers(
 
     return await carrier_service.list(request)
 
-@router.put("/carriers/{carrier_id}/approval")
+@router.put("/{carrier_uid}/approval")
 def update_carrier_approval(
-    carrier_id: int = Path(..., gt=0),
+    carrier_uid: str = Path(...),
     approved: bool = Body(...),
     db: Session = Depends(session_scope),
-    _=Depends(require_scopes(["approve:carriers", "*:api"]))
+    _=Depends(require_scopes(["update:carrier_approval", "*:api"]))
 ):
     carrier_repo = CarrierRepository(db)
     carrier_service = CarrierService(db=db, carrier_repo=carrier_repo)
 
-    success = carrier_service.update_carrier_approval(carrier_id, approved)
-    return {"carrier_id": carrier_id, "approved": approved, "success": success}
-
-
+    success = carrier_service.update_carrier_approval(carrier_uid, approved)
+    return {"carrier_uid": carrier_uid, "approved": approved, "success": success}

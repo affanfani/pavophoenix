@@ -71,6 +71,6 @@ class CarriersService:
             response.append(carrier_dict)
         return response
 
-    def update_carrier_approval(self, carrier_id: int, approved: bool) -> bool:
-        carrier = self.carrier_repo.update_approved(carrier_id, approved)
+    def update_carrier_approval(self, carrier_uid: str, approved: bool) -> bool:
+        carrier = self.carrier_repo.update_approved(carrier_uid, approved)
         return carrier is not None
