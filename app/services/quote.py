@@ -21,7 +21,7 @@ from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.models.application.application_payment import ApplicationPayment
 
 from app.schemas.finance_application import FinanceApplicationDTO
-from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO
+from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO, QuoteDTORefresh
 
 from app.services.providers.provider import ProviderService
 from app.services.finance_application import FinanceApplicationService
@@ -378,8 +378,35 @@ class QuoteService:
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
 
-    async def refresh_status_accepted(self, quote_uid: str ):
-        logger.info(f"Refresh Quote: {quote_uid}")
+    async def refresh_status_accepted(self, quote_uid: str, quote_id: str = None ):
+        """
+        Refreshes the status of a quote with the given UID and updates its details if necessary.
+        This method retrieves a quote from the database, checks its status, and updates its details
+        by fetching the latest information from the associated provider. If the quote has been 
+        accepted and changes are detected in its details, the database is updated accordingly.
+        Args:
+            quote_uid (str): The unique identifier of the quote to refresh.
+            quote_id (str, optional): The identifier of the quote from the provider. Defaults to None.
+        Returns:
+            QuoteDTORefresh: An object containing the updated quote details if successful.
+            bool: False if an error occurs during the refresh process.
+        Raises:
+            Exception: If the quote with the given UID is not found in the database.
+        Logs:
+            - Logs the start of the refresh process with the quote UID.
+            - Logs when no quote is found with the given UID.
+            - Logs when no changes are detected in the quote details.
+            - Logs the successful upload of a PFA binary to S3.
+            - Logs when no Quote URL or PFA Binary is found.
+            - Logs any errors encountered during the refresh process.
+        Notes:
+            - If the quote has a PFA binary, it is uploaded to an S3 bucket, and a URL is generated.
+            - The method uses the ProviderService to fetch the latest quote details from the provider.
+            - Changes in the quote details are detected by comparing the current and fetched values.
+            - If changes are detected, the quote is updated in the database and committed.
+        """
+
+        logger.info(f"Refresh Quote: {quote_uid}", extra={"quote_uid": quote_uid, "quote_id": quote_id})
         
         try:
             QuoteProvider = aliased(Provider)
@@ -400,7 +427,10 @@ class QuoteService:
 
             provider_service = ProviderService(self.db, quote.provider)
 
-            quote_dto = await provider_service.refresh_quote(quote.quote_id)
+            quote_dto = await provider_service.refresh_quote(quote_id)
+
+            if not quote_dto:
+                raise NotFoundException(f"Quote with ID {quote.quote_id} not found.")
 
             if quote_dto.quote_url:
                 quote_url = quote_dto.quote_url
@@ -439,7 +469,6 @@ class QuoteService:
                 quote.quote_url != quote_url
             )
 
-            logger.info ("CHanges", extra={"changes": has_changes})
             if has_changes:
                 quote.quote_id = quote_dto.quote_id
                 quote.apr = quote_dto.quote_terms.effective_apr
@@ -452,38 +481,20 @@ class QuoteService:
                 quote.payment_amount = quote_dto.quote_terms.payment_amount
                 quote.first_payment_due = quote_dto.quote_terms.first_payment_due
                 quote.quote_url = quote_url
-
                 self.db.commit()
             else:
                 logger.warning(
                     "No changes detected for quote. No update performed.",
                     extra={"quote_uid": quote_uid}
                 )
-            logger.info ("informacion quote", extra={"quote": {c.name: getattr(quote, c.name) for c in quote.__table__.columns}})
+ 
+            quote_new = {c.name: getattr(quote, c.name) for c in quote.__table__.columns}
 
-            quote_terms = quote_dto.quote_terms
+            response = QuoteDTORefresh(**quote_new)
 
-            fields_to_check = {
-                "quote_id": quote_dto.quote_id,
-                "apr": quote_terms.effective_apr,
-                "interest_rate": quote_terms.interest_rate,
-                "finance_charge": quote_terms.finance_charge,
-                "fee": quote_terms.fee,
-                "due_at_signing": quote_terms.due_at_signing,
-                "amount_financed": quote_terms.amount_financed,
-                "number_of_payments": quote_terms.number_of_payments,
-                "payment_amount": quote_terms.payment_amount,
-                "first_payment_due": quote_terms.first_payment_due,
-                "quote_url": quote_url,
-            }
+            return response
 
-            changed_fields = {
-                field: new_value
-                for field, new_value in fields_to_check.items()
-                if getattr(quote, field) != new_value
-            }
-
-            return changed_fields
+            # return changed_fields
         except Exception as e:
             slack_message = f"Refresh Quote: Error refreshing {quote_uid} - {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
