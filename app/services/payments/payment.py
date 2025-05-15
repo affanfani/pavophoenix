@@ -905,6 +905,7 @@ class PaymentService:
         next_monthly_payment = sum(quote_info["monthlyPayment"] for quote_info in quotes_info)
         print("Next Monthly Payment: ", next_monthly_payment)
         print("Total Monthly Payments: ", total_monthly_payments)
+        print("Next Monthly Payment: ", next_monthly_payment)
         while total_monthly_payments > 0:
             
             print("Total Monthly Payments in Loop: ", total_monthly_payments)
