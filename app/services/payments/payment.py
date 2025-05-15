@@ -911,6 +911,8 @@ class PaymentService:
         while total_monthly_payments > 0:
             
             print("Total Monthly Payments in Loop: ", total_monthly_payments)
+            print("types:", type(total_monthly_payments), type(next_monthly_payment))
+            print("reprs:", repr(total_monthly_payments), repr(next_monthly_payment))
             if total_monthly_payments >= next_monthly_payment:
                 # add a month to the due date for monthly_payment in amounts_due
                 for amount in amounts_due:
