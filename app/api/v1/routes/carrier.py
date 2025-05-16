@@ -32,4 +32,4 @@ async def update_carrier_approval(
     carrier_service = CarrierService(db=db, carrier_repo=carrier_repo)
 
     success = await carrier_service.update_carrier_approval(carrier_uid, approval_body.approved)
-    return {"carrier_uid": carrier_uid, "approved": approved, "success": success}
+    return {"carrier_uid": carrier_uid, "approved": approval_body.approved, "success": success}

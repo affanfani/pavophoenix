@@ -71,6 +71,6 @@ class CarrierService:
         return response
     
     async def update_carrier_approval(self, carrier_uid: str, approved: int) -> bool:
-        carrier = await self.carrier_repo.update_approved(carrier_uid, approved)
+        carrier = self.carrier_repo.update_approved(carrier_uid, approved)
         return carrier is not None
     
