@@ -2,6 +2,9 @@ from sqlalchemy.orm import Session
 from ..models.carrier import Carrier
 from datetime import datetime
 import pytz
+from typing import Optional
+from sqlalchemy import update
+
 
 class CarrierRepository:
     def __init__(self, db: Session):
@@ -10,11 +13,13 @@ class CarrierRepository:
     def get_by_id(self, carrier_uid: str) -> Carrier:
         return self.db.query(Carrier).filter(Carrier.carrier_uid == carrier_uid).first()
 
-    def update_approved(self, carrier_uid: str, approved: bool) -> Carrier:
-        carrier = self.get_by_id(carrier_uid)
-        if carrier:
-            carrier.approved = approved
-            carrier.updated_at = datetime.now(pytz.utc)  # Si estás manejando timestamps, es útil actualizar esto
-            self.db.commit()
-            self.db.refresh(carrier)
-        return carrier
+    async def update_approved(self, carrier_uid: str, approved: int) -> Optional[Carrier]:
+        stmt = (
+            update(Carrier)
+            .where(Carrier.uid == carrier_uid)
+            .values(approved=approved)
+            .returning(Carrier)
+        )
+        result = await self.db.execute(stmt)
+        await self.db.commit()
+        return result.scalar_one_or_none()

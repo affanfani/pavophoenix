@@ -24,7 +24,7 @@ async def list_carriers(
 @router.put("/{carrier_uid}/approval")
 def update_carrier_approval(
     carrier_uid: str = Path(...),
-    approved: bool = Body(...),
+    approved: int = Body(...),
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["update:carrier_approval", "*:api"]))
 ):
