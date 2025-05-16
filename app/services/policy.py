@@ -405,6 +405,8 @@ class PolicyService:
         policy_dtos = []
         
         for policy in policies:
+            print("policy", policy)
+            print("policy uid", policy.policy_uid)
             intermediaries = []
             if policy.policy_intermediaries is not None:
                 for intermediary in policy.policy_intermediaries:

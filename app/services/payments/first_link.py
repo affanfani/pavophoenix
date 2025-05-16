@@ -19,6 +19,8 @@ class FirstLinkPaymentService:
         self.db = db
         self.application = application
         self.payment = payment
+
+        print("FirstLinkPaymentService initialized for application",  self.application)
         
     def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
 
@@ -130,6 +132,7 @@ class FirstLinkPaymentService:
         
         print("FirstLinkPaymentService - get_transaction_fees - amount: ", amount)
         print("FirstLinkPaymentService - get_transaction_fees - is_quote: ", is_quote)
+        print("FirstLinkPaymentService - application",  self.application)
 
         credentials = self.get_credential()
 
@@ -188,8 +191,20 @@ class FirstLinkPaymentService:
     def get_credential(self):
         print('Get Credential for First Link')
         
-        for policy in self.application.policies:
-            intermediary_uid = policy.intermediary.uid
+        is_dict = True
+        if "policies" in self.application:
+            policies = self.application["policies"]
+        else:
+            policies = self.application.policies
+            is_dict = False
+        
+        for policy in policies:
+            if is_dict:
+                for intermediary in policy["intermediaries"]:
+                    intermediary_uid = intermediary["uid"]
+                    break
+            else:
+                intermediary_uid = policy.intermediary.uid
 
             credentials = (
                 self.db.query(ProviderIntermediary)

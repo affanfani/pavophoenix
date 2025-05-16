@@ -62,6 +62,8 @@ class PaymentService:
         if not application:
             # Handle the case where the application is not found
             return None
+
+        print(f"Application: {application}")
         
         application_id = application["id"]
         print(f"Application ID: {application_id}")
@@ -115,6 +117,8 @@ class PaymentService:
         
         application_service = ApplicationService(self.db)
         self.application = await application_service.get(self.application["uid"], with_id=True)
+
+        print("Application: ", self.application)
         
         if not self.application:
             return None 
@@ -649,6 +653,8 @@ class PaymentService:
 
     async def calculate_payment_info(self, make_payment=False, custom_amount=None):
         
+        print("Application: ", self.application)
+        
         payment_history = (
             self.db.query(ApplicationPayment)
             .filter(
@@ -802,7 +808,7 @@ class PaymentService:
                     print("Total Due: ", total_due)
                     print("Total Past Due: ", total_past_due)
 
-                    next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
+                    next_due_date = first_payment_due + relativedelta(months=monthly_payment_count)
 
                     print("Next Due Date: ", next_due_date)
                     
@@ -843,6 +849,9 @@ class PaymentService:
             #effective_date = datetime.strptime(self.application["policies"][0]["effectiveDate"], "%Y-%m-%d").date()
             next_due_date_plus_25_days = next_due_date + relativedelta(days=25)
             
+            print("Next Due Date + 25 Days: ", next_due_date_plus_25_days)
+            print("Today: ", datetime.today().date())
+            print("Total Amount DP Due: ", total_amount_dp_due)
             if total_amount_dp_due > 0 and next_due_date_plus_25_days < datetime.today().date():
                 if not any(d["type"] == "monthly_payment" for d in amounts_due):
                     amounts_due.append({
@@ -900,9 +909,15 @@ class PaymentService:
         print("Amounts Due: ", amounts_due)
         
         next_monthly_payment = sum(quote_info["monthlyPayment"] for quote_info in quotes_info)
+        # round both values to 2 decimal places
+        next_monthly_payment = round(next_monthly_payment, 2)
+        total_monthly_payments = round(total_monthly_payments, 2)
         while total_monthly_payments > 0:
             
-            if total_monthly_payments >= next_monthly_payment:
+            print("Total Monthly Payments in Loop: ", total_monthly_payments)
+            print("types:", type(total_monthly_payments), type(next_monthly_payment))
+            print("reprs:", repr(total_monthly_payments), repr(next_monthly_payment))
+            if float(total_monthly_payments) >= float(next_monthly_payment):
                 # add a month to the due date for monthly_payment in amounts_due
                 for amount in amounts_due:
                     if amount["type"] == "monthly_payment":
