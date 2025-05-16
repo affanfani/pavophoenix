@@ -16,10 +16,12 @@ class CarrierRepository:
     async def update_approved(self, carrier_uid: str, approved: int) -> Optional[Carrier]:
         stmt = (
             update(Carrier)
-            .where(Carrier.uid == carrier_uid)
+            .where(Carrier.carrier_uid == carrier_uid)
             .values(approved=approved)
-            .returning(Carrier)
         )
-        result = await self.db.execute(stmt)
+        await self.db.execute(stmt)
         await self.db.commit()
-        return result.scalar_one_or_none()
+
+        # Si necesitas devolver el carrier actualizado, haz un SELECT aparte:
+        updated_carrier = await self.db.get(Carrier, carrier_uid)
+        return updated_carrier

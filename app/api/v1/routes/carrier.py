@@ -4,7 +4,7 @@ from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
 from app.services.carrier import CarrierService
-from app.schemas.carrier import CarrierRequestDTO
+from app.schemas.carrier import CarrierRequestDTO, ApprovalBody
 from app.repository.carrier_repository import CarrierRepository
 
 router = APIRouter()
@@ -22,14 +22,14 @@ async def list_carriers(
     return await carrier_service.list(request)
 
 @router.put("/{carrier_uid}/approval")
-def update_carrier_approval(
+async def update_carrier_approval(
     carrier_uid: str = Path(...),
-    approved: int = Body(...),
+    approval_body: ApprovalBody = Body(...),
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["update:carrier_approval", "*:api"]))
 ):
     carrier_repo = CarrierRepository(db)
     carrier_service = CarrierService(db=db, carrier_repo=carrier_repo)
 
-    success = carrier_service.update_carrier_approval(carrier_uid, approved)
+    success = await carrier_service.update_carrier_approval(carrier_uid, approval_body.approved)
     return {"carrier_uid": carrier_uid, "approved": approved, "success": success}

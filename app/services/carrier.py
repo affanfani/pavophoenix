@@ -6,14 +6,16 @@ from sqlalchemy.inspection import inspect
 from sqlalchemy.future import select
 from typing import List
 from sqlalchemy import func, case
+from ..repository.carrier_repository import CarrierRepository
 
 
 class CarrierService:
 
-    def __init__(self, db: Session, carriers: CarriersDTO = None):
+    def __init__(self, db: Session, carrier_repo: CarrierRepository, carriers: CarriersDTO = None):
         # Initialize the service with database session
         self.carriers = carriers
         self.db = db
+        self.carrier_repo = carrier_repo
 
     async def list(self, request) -> List[dict]:
         # Extract request parameters with defaults
@@ -67,3 +69,8 @@ class CarrierService:
                 carrier_dict["address"] = None
             response.append(carrier_dict)
         return response
+    
+    async def update_carrier_approval(self, carrier_uid: str, approved: int) -> bool:
+        carrier = await self.carrier_repo.update_approved(carrier_uid, approved)
+        return carrier is not None
+    
