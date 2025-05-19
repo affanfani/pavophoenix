@@ -6,14 +6,16 @@ from sqlalchemy.inspection import inspect
 from sqlalchemy.future import select
 from typing import List
 from sqlalchemy import func, case
+from ..repository.intermediary_repository import IntermediaryRepository
 
 
 class IntermediaryService:
 
-    def __init__(self, db: Session, intermediary: IntermediaryDTO = None):
+    def __init__(self, db: Session, intermediary_repo: IntermediaryRepository, intermediary: IntermediaryDTO = None):
         # Initialize the service with database session
         self.intermediary = intermediary
         self.db = db
+        self.intermediary_repo = intermediary_repo
 
     async def list(self, request) -> List[dict]:  # Adjust the return type as needed
         # Extract request parameters with defaults
@@ -67,3 +69,7 @@ class IntermediaryService:
                 intermediary_dict["address"] = None
             response.append(intermediary_dict)
         return response
+
+    async def update_intermediary_approval(self, intermediary_uid: str, approved: int) -> bool:
+        Intermediary = self.intermediary_repo.update_approved(intermediary_uid, approved)
+        return Intermediary is not None

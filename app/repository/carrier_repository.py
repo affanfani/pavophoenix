@@ -21,7 +21,6 @@ class CarrierRepository:
         )
         self.db.execute(stmt)
         self.db.commit()
-
-        # Si necesitas devolver el carrier actualizado, haz un SELECT aparte:
+        
         updated_carrier = self.db.get(Carrier, carrier_uid)
         return updated_carrier
