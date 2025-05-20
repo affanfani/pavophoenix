@@ -1,11 +1,13 @@
+from typing import List
+
+from sqlalchemy import func, case
+from sqlalchemy.future import select
+from sqlalchemy.inspection import inspect
+from sqlalchemy.orm import Session, selectinload
+
 from app.models.carrier import Carrier
 from app.models.address import Address
 from app.schemas.carrier import CarriersDTO
-from sqlalchemy.orm import Session, selectinload
-from sqlalchemy.inspection import inspect
-from sqlalchemy.future import select
-from typing import List
-from sqlalchemy import func, case
 from ..repository.carrier_repository import CarrierRepository
 
 
@@ -71,6 +73,19 @@ class CarrierService:
         return response
     
     async def update_carrier_approval(self, carrier_uid: str, approved: int) -> bool:
+        """
+        Update the approval status of a carrier.
+
+        Delegates the update operation to the repository and returns whether the 
+        update was successful.
+
+        Args:
+            carrier_uid (str): The unique identifier of the carrier.
+            approved (int): The approval status to be set (1 for approved, 0 for rejected).
+
+        Returns:
+            bool: True if the carrier was found and updated, False otherwise.
+        """
         carrier = self.carrier_repo.update_approved(carrier_uid, approved)
         return carrier is not None
     

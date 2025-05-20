@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Body, Path, Depends
 from sqlalchemy.orm import Session
+
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
-
-from app.services.carrier import CarrierService
-from app.schemas.carrier import CarrierRequestDTO, ApprovalBody
 from app.repository.carrier_repository import CarrierRepository
+from app.schemas.carrier import CarrierRequestDTO, ApprovalBody
+from app.services.carrier import CarrierService
+
 
 router = APIRouter()
-
 
 @router.get("/list")
 @router.get("/list/")
@@ -28,6 +28,21 @@ async def update_carrier_approval(
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["update:carrier_approval", "*:api"]))
 ):
+    """
+    Update the approval status of an carrier.
+
+    This endpoint allows authorized users to approve or reject an carrier by updating
+    its approval status in the system.
+
+    Args:
+        carrier_uid (str): The unique identifier of the carrier to be updated.
+        approval_body (ApprovalBody): The payload containing the approval status (True or False).
+        db (Session): SQLAlchemy session injected by dependency for database access.
+        _ (Any): Dependency to ensure the required scopes are present.
+
+    Returns:
+        dict: A dictionary containing the carrier UID, the approval status, and the success flag.
+    """
     carrier_repo = CarrierRepository(db)
     carrier_service = CarrierService(db=db, carrier_repo=carrier_repo)
 

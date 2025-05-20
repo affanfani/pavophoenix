@@ -1,13 +1,14 @@
 from fastapi import APIRouter, Body, Path, Depends
 from sqlalchemy.orm import Session
+
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
-from app.services.intermediary import IntermediaryService
-from app.schemas.intermediary import IntermediaryRequestDTO, ApprovalBody
 from app.repository.intermediary_repository import IntermediaryRepository
+from app.schemas.intermediary import IntermediaryRequestDTO, ApprovalBody
+from app.services.intermediary import IntermediaryService
+
 
 router = APIRouter()
-
 
 @router.get("/list")
 @router.get("/list/")
@@ -27,6 +28,21 @@ async def update_intermediary_approval(
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["update:intermediary_approval", "*:api"]))
 ):
+    """
+    Update the approval status of an intermediary.
+
+    This endpoint allows authorized users to approve or reject an intermediary by updating
+    its approval status in the system.
+
+    Args:
+        intermediary_uid (str): The unique identifier of the intermediary to be updated.
+        approval_body (ApprovalBody): The payload containing the approval status (True or False).
+        db (Session): SQLAlchemy session injected by dependency for database access.
+        _ (Any): Dependency to ensure the required scopes are present.
+
+    Returns:
+        dict: A dictionary containing the intermediary UID, the approval status, and the success flag.
+    """
     intermediary_repo = IntermediaryRepository(db)
     intermediary_service = IntermediaryService(db=db, intermediary_repo=intermediary_repo)
 

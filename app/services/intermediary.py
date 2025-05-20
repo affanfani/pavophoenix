@@ -1,11 +1,14 @@
+from typing import List
+
+from sqlalchemy import func, case
+from sqlalchemy.future import select
+from sqlalchemy.inspection import inspect
+from sqlalchemy.orm import Session, selectinload
+
 from app.models.intermediary import Intermediary
 from app.models.address import Address
 from app.schemas.intermediary import IntermediaryDTO
-from sqlalchemy.orm import Session, selectinload
-from sqlalchemy.inspection import inspect
-from sqlalchemy.future import select
-from typing import List
-from sqlalchemy import func, case
+
 from ..repository.intermediary_repository import IntermediaryRepository
 
 
@@ -71,5 +74,18 @@ class IntermediaryService:
         return response
 
     async def update_intermediary_approval(self, intermediary_uid: str, approved: int) -> bool:
+        """
+        Approve or reject an intermediary by updating its approval status.
+
+        This method delegates the update operation to the repository and returns
+        whether the intermediary was successfully updated.
+
+        Args:
+            intermediary_uid (str): The unique identifier of the intermediary.
+            approved (int): The approval status to be set (1 for approved, 0 for rejected).
+
+        Returns:
+            bool: True if the intermediary was found and updated, False otherwise.
+        """
         Intermediary = self.intermediary_repo.update_approved(intermediary_uid, approved)
         return Intermediary is not None
