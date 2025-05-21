@@ -1,5 +1,5 @@
 from app.schemas.address import AddressDTO
-
+from pydantic import BaseModel
 from .base import BaseDTO
 from typing import Optional
 
@@ -19,3 +19,6 @@ class IntermediaryRequestDTO(BaseDTO):
     limit: Optional[int] = 1000
     offset: Optional[int] = 0
     count: Optional[bool] = False
+
+class ApprovalBody(BaseModel):
+    approved: int
