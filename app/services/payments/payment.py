@@ -1254,7 +1254,7 @@ class PaymentService:
 
         payment_details = {
             "quote_uid": None,
-            "payment_amount": 0.0,
+            "amount_due": {},
             "current_amount_due": {},
             "late_fee": 0.0,
             "cancellation_fee": 0.0,
@@ -1335,7 +1335,7 @@ class PaymentService:
                     # if this is the original quote, the payment amount is the monthly payment.  
                     # This can be overwritten if we pull the details from the account if we have an account number
                     if not quote.endorsement_uid:
-                        payment_details["payment_amount"] = quote_details["payment_amount"]
+                        payment_details["amount_due"]["amount"] = quote_details["payment_amount"]
                     
                     quote_information.append(quote_info)
 
@@ -1361,18 +1361,27 @@ class PaymentService:
                         current_amount_due_type = "late_payment"
                
         is_quote = True if account_number else False
+        fees = await self.payment_service.get_transaction_fees(quote.provider.short_name, payment_details["amount_due"]["amount"], is_quote=is_quote)
+        
+        print("Fees: ", fees)
+
+        payment_details["amount_due"]["ach_fee"] = fees["achPayerFee"]
+        payment_details["amount_due"]["credit_card_fee"] = fees["creditCardPayerFee"]
+
         fees = await self.payment_service.get_transaction_fees(quote.provider.short_name, payment_details["current_amount_due"]["amount"], is_quote=is_quote)
         
         print("Fees: ", fees)
 
         payment_details["current_amount_due"]["ach_fee"] = fees["achPayerFee"]
         payment_details["current_amount_due"]["credit_card_fee"] = fees["creditCardPayerFee"]
+
+
         
         payment_information = {
             "application_uid": self.application["uid"],
             "account_number": account_number,
             "quote_uid": payment_details["quote_uid"],
-            "amount_due": payment_details["payment_amount"],
+            "amount_due": payment_details["amount_due"],
             "late_fee": payment_details["late_fee"],
             "cancellation_fee": payment_details["cancellation_fee"],
             "current_amount_due": payment_details["current_amount_due"],
