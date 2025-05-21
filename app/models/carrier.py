@@ -16,8 +16,8 @@ class Carrier(Base):
     state = Column(String(2), nullable=True) # In case we only have city and state but not the full address
     address_uid = Column(String(35), ForeignKey('addresses.address_uid', name='fk_car_addresses_address_uid'), nullable=True)
     contact_uid = Column(String(35), ForeignKey('contacts.contact_uid', name='fk_car_contacts_contact_uid'), nullable=True)
-    created_at = Column(DateTime, server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    created_at = Column(DateTime, server_default=func.now())    
+    updated_at = Column(DateTime, nullable=True)
     deleted_at = Column(DateTime, nullable=True)
     approved = Column(Boolean, default=False)
 

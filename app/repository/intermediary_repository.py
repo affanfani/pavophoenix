@@ -29,7 +29,10 @@ class IntermediaryRepository:
         stmt = (
             update(Intermediary)
             .where(Intermediary.intermediary_uid == intermediary_uid)
-            .values(approved=approved)
+            .values(
+                approved=approved,
+                updated_at=datetime.utcnow()
+            )
         )
         self.db.execute(stmt)
         self.db.commit()

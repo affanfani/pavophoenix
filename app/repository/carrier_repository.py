@@ -32,7 +32,10 @@ class CarrierRepository:
         stmt = (
             update(Carrier)
             .where(Carrier.carrier_uid == carrier_uid)
-            .values(approved=approved)
+            .values(
+                approved=approved,
+                updated_at=datetime.utcnow()
+            )
         )
         self.db.execute(stmt)
         self.db.commit()
