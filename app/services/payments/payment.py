@@ -263,7 +263,7 @@ class PaymentService:
                     print("Quote Info Down Payment Open: ", quote_info["downPaymentOpen"])
                     payment_data["endorsement_uid"] = quote_info["endorsementUid"]
                     if quote_info["downPaymentOpen"] > 0:
-                        payment_values["account_number"] = quote_info["quoteNumber"]
+                        payment_values["account_number"] = quote_info["quoteId"]
                         payment_data["quote_uid"] = quote_info["quoteUid"]
                         if quote_info["downPaymentOpen"] >= paid_amount:
                             amount_used = paid_amount
@@ -352,7 +352,7 @@ class PaymentService:
                                 print(f"Check Quote info: {quote_info['accountNumber']}") 
                                 payment_values["account_number"] = quote_info["accountNumber"]  
                         else:  
-                            payment_values["account_number"] = quote_info["quoteNumber"]
+                            payment_values["account_number"] = quote_info["quoteId"]
                             
                         payment_data["quote_uid"] = quote_info["quoteUid"]
                         if quote_info["downPaymentOpen"] >= paid_amount:
@@ -465,7 +465,7 @@ class PaymentService:
                             if quote_info["downPaymentOpen"] >= paid_amount:
                                 fee = float(down_payment_fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                                 
-                                payment_values["account_number"] = quote_info["quoteNumber"]
+                                payment_values["account_number"] = quote_info["quoteId"]
                                 payment_values["payerFee"] = fee
                                 payment_values["total_amount"] = float(quote_info["downPaymentOpen"]) + fee
 
@@ -869,6 +869,7 @@ class PaymentService:
                 "quoteUid": quote["uid"],
                 "endorsementUid": quote["endorsementUid"] if "endorsementUid" in quote else None,
                 "quoteNumber": quote["quoteNumber"],
+                "quoteId": quote["quoteId"],
                 "accountNumber": quote["accountNumber"] if "accountNumber" in quote else None,
                 "providerShortName": quote["providerShortName"],
                 "downPayment": quote["quoteTerms"]["dueAtSigning"],
