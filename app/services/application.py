@@ -709,7 +709,7 @@ class ApplicationService:
         disbursements = self.db.query(ApplicationDisbursement).filter(
             ApplicationDisbursement.application_id == application_id,
             ApplicationDisbursement.deleted_at == None
-        ).order_by(ApplicationDisbursement.created_at.desc()).all()
+        ).order_by(ApplicationDisbursement.payment_date.desc()).all()
 
         return disbursements
     
