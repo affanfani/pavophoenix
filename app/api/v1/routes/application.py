@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
-from app.schemas.application import ApplicationResponseDTO, SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest
+from app.schemas.application import ApplicationResponseDTO, SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementCreateDTO, DeleteDisbursementRequest
 from app.schemas.insured import InsuredDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
@@ -221,5 +221,96 @@ async def delete_application_note(
     application_service = ApplicationService(db)
     
     await application_service.delete_application_note(note_id, name_data.user_id)
+    
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/disbursement")
+async def post_application_disbursement(
+    disbursement_data: ApplicationDisbursementCreateDTO, 
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["post:application_disbursements", "*:api"]))
+):
+    """
+    Endpoint for creating a new application disbursement.
+
+    This function processes the disbursement data and creates a new disbursement record 
+    for the application associated with the provided data.
+
+    Args:
+        disbursement_data (ApplicationDisbursementCreateDTO): The disbursement data to be created.
+        db (Session): The database session to interact with the database.
+        _ (Any): Dependency for checking user permissions.
+
+    Returns:
+        new_disbursement (ApplicationDisbursement): The created disbursement record.
+
+    Raises:
+        HTTPException: If there are errors while processing the disbursement creation.
+    """
+    application_service = ApplicationService(db)
+
+    # Create disbursement (no email or UID validation)
+    new_disbursement = await application_service.create_application_disbursement(disbursement_data)
+    
+    return new_disbursement
+
+@router.get("/{application_uid}/disbursement")
+async def get_application_disbursements(
+    application_uid: str,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:application_disbursements", "*:api"]))
+):
+    """
+    Endpoint for retrieving all disbursements associated with a specific application.
+
+    This function fetches the list of disbursements related to the provided application UID.
+    The disbursements are ordered by the created date in descending order.
+
+    Args:
+        application_uid (str): The unique identifier of the application whose disbursements are to be fetched.
+        db (Session): The database session dependency to interact with the database.
+        _ (Any): Dependency for checking user permissions (e.g., "get:application_disbursements" or "*:api").
+
+    Returns:
+        disbursements (List[ApplicationDisbursement]): A list of disbursement records related to the application.
+
+    Raises:
+        HTTPException: If the application is not found or if there are any issues during data retrieval.
+    """
+    application_service = ApplicationService(db)
+
+    disbursements = await application_service.get_application_disbursements(application_uid)
+
+    return  disbursements
+
+@router.delete("/disbursement/{disbursement_id}")
+async def delete_application_note(
+    disbursement_id: int,  
+    name_data: DeleteDisbursementRequest,  
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["delete:application_notes", "*:api"]))
+):
+    """
+    Endpoint for deleting a specific application disbursement.
+
+    This function soft deletes a disbursement record from the database, marking it with a deletion timestamp and the 
+    user ID of the person who deleted it.
+
+    Args:
+        disbursement_id (int): The unique identifier of the disbursement to be deleted.
+        name_data (DeleteDisbursementRequest): The request data containing the user ID who is performing the deletion.
+        db (Session): The database session dependency to interact with the database.
+        _ (Any): Dependency for checking user permissions (e.g., "delete:application_notes" or "*:api").
+
+    Returns:
+        Response: A response with a 204 status code indicating successful deletion.
+
+    Raises:
+        HTTPException: If the disbursement is not found or has already been deleted.
+    """
+    application_service = ApplicationService(db)
+    
+    await application_service.delete_application_disbursements(disbursement_id, name_data.user_id)
     
     return Response(status_code=status.HTTP_204_NO_CONTENT)
