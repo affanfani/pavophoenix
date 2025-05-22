@@ -194,19 +194,22 @@ class PaymentService:
         application_service = ApplicationService(self.db)
         self.application = await application_service.get(self.payment.application_uid, with_id=True)
 
-        calculated_data = await self.calculate_payment_info(custom_amount=self.payment.custom_amount, make_payment=True)
-        self.calculated_data = calculated_data
-
-        print("Calculated Data: ", calculated_data)
-
-        calculated_amounts = self.calculate_amounts(self.payment.payment_type, payment.payment_method, custom_amount=self.payment.custom_amount)
-        amount = calculated_amounts["amount"]
-        fee = calculated_amounts["fee"]
-        if self.payment.custom_amount:
-            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], self.payment.custom_amount)
-            fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
+        paid_amount = self.payment.paid_amount if self.payment.paid_amount else 0
+        if paid_amount <= 0:
+            raise GeneralException(status_code=400, detail='Paid amount should be greater than 0')
         
-        total_amount = float(amount) + float(fee)
+
+
+        #calculated_data = await self.calculate_payment_info(custom_amount=self.payment.custom_amount, make_payment=True)
+        #self.calculated_data = calculated_data
+
+        #print("Calculated Data: ", calculated_data)
+
+        #calculated_amounts = self.calculate_amounts(self.payment.payment_type, payment.payment_method, custom_amount=self.payment.custom_amount)
+        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount)
+        fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
+        
+        total_amount = float(paid_amount) + float(fee)
         
         schedule_id = None
         transaction_id = None
@@ -223,7 +226,7 @@ class PaymentService:
             "payment_method": payment.payment_method,
             "account_number": calculated_data["application_quote_number"],
             "postal_code": self.application["insured"]["addresses"]["risk"]["zip"],
-            "amount": float(amount),
+            "amount": float(paid_amount),
             "payer_fee": float(fee),
             "total_amount": float(total_amount),
             "payer": self.application["insured"]["contact"]["name"],
@@ -241,7 +244,7 @@ class PaymentService:
             "schedule_id": schedule_id,
             "transaction_id": transaction_id,
             "payment_method": payment.payment_method.lower(),
-            "payment_amount": amount,
+            "payment_amount": paid_amount,
             "fees": fee,
             "paid_by": payment.paid_by
         }
@@ -1293,6 +1296,7 @@ class PaymentService:
                 quote_info = {
                     "quote_uid": quote.quote_uid,
                     "quote_number": quote_number,
+                    "quote_id": quote.quote_id,
                     "status": quote.status,
                     "is_endorsement": True if quote.endorsement_uid else False,
                     "pfa_url": quote.quote_url,
@@ -1351,7 +1355,7 @@ class PaymentService:
                 print("Account Details: ", account_details)
 
                 if account_details:
-                    payment_details["payment_amount"] = account_details["payment_amount"]
+                    payment_details["amount_due"]["amount"] = account_details["payment_amount"]
                     payment_details["current_amount_due"]["amount"] = float(account_details["current_amount_due"])
                     payment_details["late_fee"] = account_details["late_fee"]
                     payment_details["cancellation_fee"] = account_details["cancellation_fee"]
@@ -1359,7 +1363,7 @@ class PaymentService:
                     next_payment_due_date = account_details["next_payment_due_date"]
                     if next_payment_due_date < datetime.today().date():
                         current_amount_due_type = "late_payment"
-               
+        
         is_quote = True if account_number else False
         fees = await self.payment_service.get_transaction_fees(quote.provider.short_name, payment_details["amount_due"]["amount"], is_quote=is_quote)
         
