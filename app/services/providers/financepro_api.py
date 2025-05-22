@@ -6,7 +6,7 @@ class FinanceProAPI:
 
     def __init__(self, provider_short_name, account_number, log_import=False):
         self.log_import = log_import
-        self.base_url = f'http://secure.financepro.net/financepro/api/v1/accounts/'
+        self.base_url = f'https://secure.financepro.net/financepro/api/v1/accounts/'
         self.account_number = account_number
         self.provider_short_name = provider_short_name
         self.username = os.getenv(f"PROVIDERS_{self.provider_short_name}_login_name".upper())
