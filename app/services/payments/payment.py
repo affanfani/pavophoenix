@@ -752,7 +752,7 @@ class PaymentService:
                     amounts_due.append({
                         "due_date": "due_now",
                         "type": "down_payment",
-                        "amount": total_amount_dp_due,
+                        "amount": float(total_amount_dp_due),
                     })
                 else:
                     for item in amounts_due:
@@ -789,12 +789,12 @@ class PaymentService:
                         amounts_due.append({
                             "due_date": "past_due",
                             "type": "late_payment",
-                            "amount": float(return_due)
+                            "amount": round(float(return_due),2)
                         })
                     else:
                         for item in amounts_due:
                             if item["due_date"] == "past_due":
-                                item["amount"] += float(return_due)  
+                                item["amount"] += round(float(return_due),2)
 
                 else:
                     total_due = float(number_of_monthly_payments_due) * monthly_payment
@@ -823,23 +823,23 @@ class PaymentService:
                             amounts_due.append({
                                 "due_date": "past_due",
                                 "type": "late_payment",
-                                "amount": float(total_past_due)
+                                "amount": round(float(total_past_due),2)
                             })
                         else:
                             for item in amounts_due:
                                 if item["due_date"] == "past_due":
-                                    item["amount"] += float(total_past_due)   
+                                    item["amount"] += round(float(total_past_due),2)
 
                     if not any(d["due_date"] == next_due_date for d in amounts_due):
                         amounts_due.append({
                             "due_date": next_due_date,
                             "type": "monthly_payment",
-                            "amount": monthly_payment
+                            "amount": round(float(monthly_payment),2)
                         })
                     else:
                         for item in amounts_due:
                             if item["due_date"] == next_due_date:
-                                item["amount"] += monthly_payment
+                                item["amount"] += round(float(monthly_payment),2)
 
                 print("Amounts Due: ", amounts_due)
 
@@ -857,13 +857,13 @@ class PaymentService:
                     amounts_due.append({
                         "due_date": "due_now",
                         "type": "monthly_payment",
-                        "amount": float(monthly_payment)
+                        "amount": round(float(monthly_payment),2)
                     })
                 else:
                     for item in amounts_due:
                         if item["type"] == "monthly_payment":
                             item["due_date"] = "due_now"
-                            item["amount"] = float(monthly_payment)
+                            item["amount"] = round(float(monthly_payment),2)
 
             quote_info = {
                 "quoteUid": quote["uid"],
@@ -895,12 +895,12 @@ class PaymentService:
                 amounts_due.append({
                     "due_date": "past_due",
                     "type": "late_payment",
-                    "amount": late_fees
+                    "amount": round(float(late_fees),2)
                 })
             else:
                 for item in amounts_due:
                     if item["type"] == "late_payment":
-                        item["amount"] += late_fees
+                        item["amount"] += round(float(late_fees),2)
 
         # check amounts_due for late_payment type, and if amount is below 0, remove it
         for amount in amounts_due:
@@ -970,7 +970,7 @@ class PaymentService:
                     
                 for amount in amounts_due:
                     if amount["type"] == "monthly_payment":
-                        amount["amount"] = float(next_monthly_payment) - float(total_monthly_payments)
+                        amount["amount"] = round(float(next_monthly_payment) - float(total_monthly_payments),2)
                         break
 
                 total_monthly_payments = 0
