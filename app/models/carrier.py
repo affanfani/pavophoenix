@@ -17,7 +17,6 @@ class Carrier(Base):
     created_at = Column(DateTime, server_default=func.now())    
     updated_at = Column(DateTime, nullable=True)
     deleted_at = Column(DateTime, nullable=True)
-    approved = Column(Boolean, default=False)
 
     # relationships with other models
     address = relationship("Address", back_populates="carriers")
