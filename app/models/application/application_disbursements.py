@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Numeric, func
+from sqlalchemy import DECIMAL, Column, Integer, String, DateTime, ForeignKey, Numeric, func
 from sqlalchemy.orm import relationship
 from app.db.base import Base
 
@@ -8,7 +8,7 @@ class ApplicationDisbursement(Base):
     id = Column(Integer, primary_key=True, autoincrement=True, nullable= False)
     application_id = Column(Integer, ForeignKey("applications.id"), nullable=False, index=True)
 
-    amount = Column(Numeric(scale=2), nullable=False)
+    amount = Column(DECIMAL(10,2), nullable=False)
     payment_date = Column(DateTime, server_default=func.now())
 
     pay_to = Column(String(255), nullable=True)
