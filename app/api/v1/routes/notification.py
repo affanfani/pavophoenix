@@ -1,15 +1,3 @@
-"""
-Router module for handling notification-related API endpoints.
-
-Defines a route to send Slack notifications for specific entry types.
-
-Dependencies:
-    - session_scope: Provides a database session.
-    - require_scopes: Ensures OAuth2 scopes are validated.
-
-Routes:
-    - POST /slack: Sends a formatted message to a Slack channel.
-"""
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
