@@ -9,7 +9,7 @@ from app.utils.slack import Slack
 from app.constants.constants import (SLACK_MESSAGES)
 
 class NotificationRepository:
-     """
+    """
     Repository class for handling notification-related operations.
 
     This class provides methods to manage notifications, such as sending 
