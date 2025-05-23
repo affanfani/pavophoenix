@@ -1,6 +1,6 @@
 from .base import BaseDTO
 from typing import Optional
-from pydantic import BaseModel
+
 from .address import AddressDTO
 
 class CarrierDTO(BaseDTO):
@@ -25,9 +25,3 @@ class CarrierRequestDTO(BaseDTO):
     limit: Optional[int] = 1000
     offset: Optional[int] = 0
     count: Optional[bool] = False
-
-class CarrierApprovalRequestDTO(BaseModel):
-    approved: bool
-
-class ApprovalBody(BaseModel):
-    approved: int
