@@ -13,7 +13,7 @@ class CarriersService:
     def __init__(self, db: Session, carriers: CarriersDTO = None):
         # Initialize the service with database session
         self.carriers = carriers
-        self.db = db        
+        self.db = db
 
     async def list(self, request) -> List[dict]:
         # Extract request parameters with defaults
