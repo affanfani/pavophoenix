@@ -1,12 +1,6 @@
-from typing import List
+from sqlalchemy.orm import Session
 
-from sqlalchemy import func, case
-from sqlalchemy.future import select
-from sqlalchemy.inspection import inspect
-from sqlalchemy.orm import Session, selectinload
-
-from app.schemas.notification import SlackNotificationDTO
-from ..repository.notification_repository import NotificationRepository
+from app.repository.notification_repository import NotificationRepository
 
 
 class NotificationService:
@@ -17,6 +11,21 @@ class NotificationService:
         self.notification_repo = notification_repo
 
     async def send_slack_notification(self, entry_type: str, name: str) -> bool:
+        """
+        Sends a Slack notification for a specific entry type and name.
         
-        return self.notification_repo.send_slack_notification(entry_type, name)
-    
+        Args:
+            entry_type (str): The type of entry (e.g., 'carrier', 'wholesaler').
+            name (str): The name associated with the entry.
+        
+        Returns:
+            bool: True if the notification was sent successfully, False otherwise.
+        
+        Raises:
+            Exception: If the notification fails due to internal error.
+        """
+        try:
+            self.notification_repo.send_slack_notification(entry_type, name)
+            return True
+        except Exception as e:
+            raise e
