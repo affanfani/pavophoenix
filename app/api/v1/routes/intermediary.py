@@ -17,7 +17,8 @@ async def list_intermediaries(
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["list:intermediaries", "*:api"]))
 ):
-    intermediary_service = IntermediaryService(db)
+    intermediary_repo = IntermediaryRepository(db)
+    intermediary_service = IntermediaryService(db, intermediary_repo)
 
     return await intermediary_service.list(request)
 

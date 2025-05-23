@@ -16,8 +16,9 @@ async def list_carriers(
     request: CarrierRequestDTO,
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["list:carriers", "*:api"]))
-):
-    carrier_service = CarrierService(db)
+):    
+    carrier_repo = CarrierRepository(db)
+    carrier_service = CarrierService(db, carrier_repo)
 
     return await carrier_service.list(request)
 
