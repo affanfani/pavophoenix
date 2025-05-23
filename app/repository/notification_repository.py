@@ -1,4 +1,4 @@
-from datetime import datetime
+from fastapi import HTTPException
 from typing import Optional
 import pytz
 
@@ -9,24 +9,59 @@ from app.utils.slack import Slack
 from app.constants.constants import (SLACK_MESSAGES)
 
 class NotificationRepository:
-    
+     """
+    Repository class for handling notification-related operations.
+
+    This class provides methods to manage notifications, such as sending 
+    formatted messages to a Slack channel based on business rules.
+
+    Attributes:
+        slack_util (Slack): Utility instance used to interface with the Slack API.
+        db (Session): SQLAlchemy database session used for database operations.
+    """
+        
     slack_util = Slack()
     
     def __init__(self, db: Session):
+        """
+        Initializes the NotificationRepository with a database session.
+
+        Args:
+            db (Session): SQLAlchemy session for database interactions.
+        """
+        
         self.db = db
 
     def send_slack_notification(self, entry_type: str, name: str) -> bool:
-       
+        """
+        Sends a Slack notification using a message template based on the entry type.
+
+        Args:
+            entry_type (str): The type of entry that triggers the notification. 
+                            Expected values: "carrier", "wholesaler".
+            name (str): The name to be included in the Slack message.
+
+        Returns:
+            bool: True if the message was successfully sent to Slack.
+
+        Raises:
+            HTTPException: 
+                - 400 if the entry_type is invalid.
+                - 500 if the Slack message sending fails due to an unexpected error.
+        """
         try:
             message_template = SLACK_MESSAGES.get(entry_type)
             if not message_template:
-                raise ValueError(f"Invalid entry type '{entry_type}'")
+                raise HTTPException(status_code=400, detail=f"Invalid entry type '{entry_type}'")
 
             message = message_template.format(name=name)
             self.slack_util.send_message(message, SLACK_CHANNEL_NEW_ENTRIES)
             
             return True
-            
+        
+        except HTTPException:
+            raise
+        
         except Exception as e:
-            raise InternalException("The notification could not be sent via Slack.") from e         
+            raise HTTPException(status_code=500, detail="Slack notification failed.")
         
