@@ -27,7 +27,7 @@ class RpaJobApi:
         self.slack_util = Slack()
         self.db = db
         self.log_import = log_import
-        self.base_url = 'http://secure.financepro.net/financepro/api/v1/accounts/'
+        self.base_url = 'https://secure.financepro.net/financepro/api/v1/accounts/'
         self.provider_short_name = provider_short_name
         self.username = os.getenv(f"PROVIDERS_{self.provider_short_name}_login_name".upper())
         self.password = os.getenv(f"PROVIDERS_{self.provider_short_name}_password".upper())
