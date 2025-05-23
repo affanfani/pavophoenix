@@ -1,4 +1,5 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
+from typing import Literal
 
 class SlackNotificationDTO(BaseModel):
     """
@@ -9,5 +10,5 @@ class SlackNotificationDTO(BaseModel):
                           Allowed values: "carrier", "wholesaler".
         name (str): Name associated with the entry.
     """
-    entry_type: str = Field(..., pattern="^(carrier|wholesaler)$")
+    entry_type: Literal["carrier", "wholesaler"]
     name: str
