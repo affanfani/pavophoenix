@@ -1,3 +1,4 @@
+import os
 from fastapi import HTTPException
 from typing import Optional
 import pytz
@@ -30,8 +31,11 @@ class NotificationRepository:
             db (Session): SQLAlchemy session for database interactions.
         """
         
-        self.db = db
-
+        self.db = db        
+        self.slack_channel = os.getenv("SLACK_CHANNEL_NEW_ENTRIES")
+        if not self.slack_channel:
+            print("Warning: SLACK_CHANNEL_NEW_ENTRIES is not set in environment variables.")
+        
     def send_slack_notification(self, entry_type: str, name: str) -> bool:
         """
         Sends a Slack notification using a message template based on the entry type.
@@ -55,7 +59,7 @@ class NotificationRepository:
                 raise HTTPException(status_code=400, detail=f"Invalid entry type '{entry_type}'")
 
             message = message_template.format(name=name)
-            self.slack_util.send_message(message, SLACK_CHANNEL_NEW_ENTRIES)
+            self.slack_util.send_message(message, self.slack_channel)
             
             return True
         
