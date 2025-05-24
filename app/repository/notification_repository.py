@@ -55,17 +55,17 @@ class NotificationRepository:
         """
         try:
             message_template = SLACK_MESSAGES.get(entry_type)
-            if not message_template:
+            if not message_template:                
                 raise HTTPException(status_code=400, detail=f"Invalid entry type '{entry_type}'")
 
-            message = message_template.format(name=name)
-            self.slack_util.send_message(message, self.slack_channel)
+            message = message_template.format(name=name)            
+            self.slack_util.send_message(message, self.slack_channel)            
             
             return True
         
         except HTTPException:
             raise
         
-        except Exception as e:
+        except Exception as e:            
             raise HTTPException(status_code=500, detail="Slack notification failed.")
         
