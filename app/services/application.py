@@ -11,6 +11,7 @@ from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
 from app.models.application.endorsement import Endorsement
 from app.models.application.policy import Policy
+from app.models.line_of_business import LineOfBusiness
 from app.models.application.quote import Quote
 from app.models.application.application_file import ApplicationFile
 from app.models.contact import Contact
@@ -664,7 +665,8 @@ class ApplicationService:
             amount=disbursement_data.amount,
             pay_to=disbursement_data.pay_to,
             payment_date=disbursement_data.payment_sent_on,
-            memo=disbursement_data.memo,
+            policy_uid=disbursement_data.policy_uid,
+            endorsement_uid= disbursement_data.endorsement_uid,
             notes=disbursement_data.notes,
             created_by=disbursement_data.user_id,
             created_at=datetime.now(),
@@ -694,7 +696,6 @@ class ApplicationService:
         Raises:
             ValueError: If the application UID is invalid or the application is not found in the database.
         """
-
         if isinstance(application_uid, str) and application_uid.startswith("app_"):
             application = await self.get(application_uid, with_id=True)
             if not application:
@@ -706,12 +707,28 @@ class ApplicationService:
             except ValueError:
                 raise ValueError("Invalid application ID format")
 
-        disbursements = self.db.query(ApplicationDisbursement).filter(
-            ApplicationDisbursement.application_id == application_id,
-            ApplicationDisbursement.deleted_at == None
-        ).order_by(ApplicationDisbursement.payment_date.desc()).all()
+        query = (
+            self.db.query(ApplicationDisbursement)
+            .outerjoin(Policy, Policy.policy_uid == ApplicationDisbursement.policy_uid)
+            .outerjoin(LineOfBusiness, LineOfBusiness.line_of_business_uid == Policy.line_of_business_uid)
+            .filter(
+                ApplicationDisbursement.application_id == application_id,
+                ApplicationDisbursement.deleted_at == None
+            )
+            .order_by(ApplicationDisbursement.payment_date.desc())
+            .add_columns(LineOfBusiness.name.label("coverage_type"))
+        )
 
-        return disbursements
+        results = query.all()
+
+        # Inject `coverage_type` or default to ""
+        disbursement_list = []
+        for disbursement, coverage_type in results:
+            disbursement_data = disbursement.__dict__.copy()
+            disbursement_data["coverage_type"] = coverage_type or ""
+            disbursement_list.append(disbursement_data)
+
+        return disbursement_list
     
     async def delete_application_disbursements(self, disbursement_id: int, user_id: int):
         """
