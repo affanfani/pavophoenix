@@ -6,6 +6,7 @@ from app.db.database import session_scope
 from app.schemas.notification import (SlackNotificationDTO)
 from app.repository.notification_repository import NotificationRepository
 from app.services.notification_service import NotificationService
+from app.core.log import logger
 
 
 router = APIRouter()
@@ -20,6 +21,8 @@ async def send_slack_notification(
     """
     Sends a notification message to Slack for the specified entry type and name.
     """
+    logger.info("Received Slack notification payload", extra={"payload": payload.model_dump()})
+    
     notification_repo = NotificationRepository(db)
     notification_service = NotificationService(db=db, notification_repo=notification_repo)
 

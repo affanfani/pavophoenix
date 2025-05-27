@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.utils.slack import Slack
 from app.constants.constants import (SLACK_MESSAGES)
+from app.core.log import logger
+
 
 class NotificationRepository:
     """
@@ -34,7 +36,7 @@ class NotificationRepository:
         self.db = db        
         self.slack_channel = os.getenv("SLACK_CHANNEL_NEW_ENTRIES")
         if not self.slack_channel:
-            print("Warning: SLACK_CHANNEL_NEW_ENTRIES is not set in environment variables.")
+            logger.warning("SLACK_CHANNEL_NEW_ENTRIES is not set in environment variables.")s
         
     def send_slack_notification(self, entry_type: str, name: str) -> bool:
         """
@@ -63,7 +65,8 @@ class NotificationRepository:
             
             return True
         
-        except HTTPException:
+        except HTTPException as e:
+            logger.warning("Known error while sending Slack notification", extra={"error": str(e)})
             raise
         
         except Exception as e:            
