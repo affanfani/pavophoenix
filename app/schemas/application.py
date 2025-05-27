@@ -124,6 +124,7 @@ class ApplicationDisbursementCreateDTO(BaseDTO):
     user_id: int
     pay_to: str
     payment_sent_on: datetime
-    memo: Optional[str] = None
+    policy_uid: str
+    endorsement_uid: Optional[str]= None
     notes: Optional[str] = None
 
