@@ -2,6 +2,7 @@ email_wholesaler_template = """
 <!DOCTYPE html>
 <html>
 <head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />  
   <style>
     .email-container {{
       background-color: white;
@@ -32,6 +33,7 @@ email_wholesaler_template = """
       height: auto;
       border: 0;
       width: 80%;
+      max-width: 100%;
       border-radius: 6px;
     }}
     
@@ -64,7 +66,8 @@ email_wholesaler_template = """
         <div class="logo-wrapper">
           <img src="https://prod-pavo-email-assets-bucket.s3.amazonaws.com/pavo_logo_full_green_background.png"
                alt="Pavo Logo"
-               class="logo" />
+               class="logo"
+               style="width: 80%; max-width: 100%; height: auto; border-radius: 6px; display: block; border: 0;" />
         </div>
       </div>
 
