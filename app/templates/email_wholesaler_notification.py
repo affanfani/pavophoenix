@@ -71,9 +71,10 @@ email_wholesaler_template = """
         </div>
       </div>
 
-      <p>Hi Pavo Team,</p>
-      <p>A new wholesaler/GA has been added and is waiting for your approval - {name}.</p>
-      <p>Please review this new wholesaler/GA through Pavo’s Admin Portal.</p>
+      <p>Hi Pavo Team,<br /></p>
+      <p>A new wholesaler/GA has been added and is waiting for your approval.</p>
+      <p><b>{name}</b></br></p>
+      <p>Please review this new wholesaler/GA through Pavo’s Admin Portal.<br /></p>
       <p>Sincerely,<br />
       <div class="signature-logo">
         <img src="https://prod-pavo-email-assets-bucket.s3.amazonaws.com/pavo_logo_full_drop_shadow.png" 
