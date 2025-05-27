@@ -36,7 +36,7 @@ class NotificationRepository:
         self.db = db        
         self.slack_channel = os.getenv("SLACK_CHANNEL_NEW_ENTRIES")
         if not self.slack_channel:
-            logger.warning("SLACK_CHANNEL_NEW_ENTRIES is not set in environment variables.")s
+            logger.warning("SLACK_CHANNEL_NEW_ENTRIES is not set in environment variables.")
         
     def send_slack_notification(self, entry_type: str, name: str) -> bool:
         """
