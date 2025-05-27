@@ -8,8 +8,10 @@ from sqlalchemy.orm import Session
 
 from app.utils.slack import Slack
 from app.utils.email import EmailQueue
-from app.constants.constants import (SLACK_MESSAGES)
+from app.constants.constants import SLACK_MESSAGES, EMAIL_RECIPIENT, EMAIL_SUBJECT
 from app.core.log import logger
+from app.templates.email_carrier_notification import email_carrier_template
+from app.templates.email_wholesaler_notification import email_wholesaler_template
 
 
 class NotificationRepository:
@@ -26,6 +28,11 @@ class NotificationRepository:
         
     slack_util = Slack()
     email_util = EmailQueue()
+    
+    email_templates = {
+        "carrier": email_carrier_template,
+        "wholesaler": email_wholesaler_template,
+    }  
     
     def __init__(self, db: Session):
         """
@@ -59,6 +66,7 @@ class NotificationRepository:
         """
         try:
             message_template = SLACK_MESSAGES.get(entry_type)
+            
             if not message_template:                
                 raise HTTPException(status_code=400, detail=f"Invalid entry type '{entry_type}'")
 
@@ -92,17 +100,27 @@ class NotificationRepository:
                 - 500 if the Email message sending fails due to an unexpected error.
         """
         try:
-            message_template = SLACK_MESSAGES.get(entry_type)
-            if not message_template:                
-                raise HTTPException(status_code=400, detail=f"Invalid entry type '{entry_type}'")
-
-            message = message_template.format(name=name)            
-            self.email_util.send_message(self, recipient, subject, body)
+            template = self.email_templates.get(entry_type)
             
+            if not template:
+                raise HTTPException(status_code=400, detail=f"Invalid entry type '{entry_type}'")
+            
+            message = template.format(name=name)
+            
+            response = self.email_util.send_message(
+                recipient=EMAIL_RECIPIENT,
+                subject=EMAIL_SUBJECT,
+                body=message
+            )
+
+            if not response:
+                logger.error("Email sending failed for entry_type '%s'", entry_type)
+                raise HTTPException(status_code=500, detail="Failed to send email notification")  
+                            
             return True
         
         except HTTPException as e:
-            logger.warning("Known error while sending Email notification", extra={"error": str(e)})
+            logger.warning("Known error while sending email", extra={"error": str(e)})
             raise
         
         except Exception as e:            
