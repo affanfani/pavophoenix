@@ -22,6 +22,7 @@ class BankAccountDTO(BaseDTO):
 
 class PaymentRequestDTO(BaseDTO):
     application_uid: str
+    quote_uid: Optional[str] = None
     payment_type: str
     payment_method: str
     credit_card: Optional[CreditCardDTO] = None
