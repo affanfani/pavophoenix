@@ -7,6 +7,7 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.utils.slack import Slack
+from app.utils.email import EmailQueue
 from app.constants.constants import (SLACK_MESSAGES)
 from app.core.log import logger
 
@@ -24,6 +25,7 @@ class NotificationRepository:
     """
         
     slack_util = Slack()
+    email_util = EmailQueue()
     
     def __init__(self, db: Session):
         """
@@ -72,3 +74,37 @@ class NotificationRepository:
         except Exception as e:            
             raise HTTPException(status_code=500, detail="Slack notification failed.")
         
+    def send_email_notification(self, entry_type: str, name: str) -> bool:
+        """
+        Sends a Email notification using a message template based on the entry type.
+
+        Args:
+            entry_type (str): The type of entry that triggers the notification. 
+                            Expected values: "carrier", "wholesaler".
+            name (str): The name to be included in the Email message.
+
+        Returns:
+            bool: True if the message was successfully sent to Email.
+
+        Raises:
+            HTTPException: 
+                - 400 if the entry_type is invalid.
+                - 500 if the Email message sending fails due to an unexpected error.
+        """
+        try:
+            message_template = SLACK_MESSAGES.get(entry_type)
+            if not message_template:                
+                raise HTTPException(status_code=400, detail=f"Invalid entry type '{entry_type}'")
+
+            message = message_template.format(name=name)            
+            self.email_util.send_message(self, recipient, subject, body)
+            
+            return True
+        
+        except HTTPException as e:
+            logger.warning("Known error while sending Email notification", extra={"error": str(e)})
+            raise
+        
+        except Exception as e:            
+            raise HTTPException(status_code=500, detail="Email notification failed.")
+            

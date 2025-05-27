@@ -33,3 +33,11 @@ class NotificationService:
         Returns True if sent successfully. Otherwise raises HTTPException.
         """
         return self.notification_repo.send_slack_notification(entry_type, name)
+    
+    async def send_email_notification(self, entry_type: str, name: str) -> bool:
+        """
+        Sends a Email notification for a specific entry type and name.
+
+        Returns True if sent successfully. Otherwise raises HTTPException.
+        """
+        return self.notification_repo.send_email_notification(entry_type, name)
