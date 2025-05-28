@@ -24,6 +24,8 @@ class IntermediaryService:
 
         # Start building the query
         query = select(Intermediary).outerjoin(Address).options(selectinload(Intermediary.address))
+        query = query.where(Intermediary.deleted_at.is_(None), Intermediary.approved == 1)
+        
         query = query.order_by(
             case(
                 (Intermediary.name == "Direct Appointment - No Wholesaler/GA", 0), 

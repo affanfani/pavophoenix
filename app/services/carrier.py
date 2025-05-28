@@ -24,6 +24,7 @@ class CarrierService:
 
         # Start building the query
         query = select(Carrier).outerjoin(Address).options(selectinload(Carrier.address))
+        query = query.where(Carrier.deleted_at.is_(None), Carrier.approved == 1)
 
         query = query.order_by(
             case(
