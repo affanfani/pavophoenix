@@ -629,9 +629,21 @@ class FinanceProService(ProviderContract):
     
     async def get_account_details(self, account_number: str = None):
         print(f"Get Account Details for {self.provider.short_name}")
-        
+
         self.api = FinanceProAPI(self.provider.short_name, account_number)
-        account_details = self.api.get_account_details()
+        try:
+            account_details = self.api.get_account_details()
+        except Exception as e:
+            slack_message = f"Get Account Details for provider: {self.provider.short_name} failed with exception: {e}"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return {
+                'quote_id': None,
+                'payment_amount': float(0.0),
+                'next_payment_due_date': datetime.strptime('01/01/1970', "%m/%d/%Y").date(),
+                'current_amount_due': float(0.0),
+                'late_fee': float(0.0),
+                'cancellation_fee': float(0.0),
+            }
 
         next_payment_due_date = datetime.strptime(account_details["nextPaymentDueDate"], "%m/%d/%Y %I:%M:%S %p").date()
 

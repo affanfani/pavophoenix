@@ -17,7 +17,7 @@ class ApplicationPayment(Base):
     transaction_id = Column(Integer, nullable=True)
     payment_method = Column(Enum('cc', 'ach', 'check', 'wire', 'other', name='apppay_payment_method_enum', create_type=False), nullable=False)
     payment_type = Column(
-        Enum('down_payment', 'recurring_scheduled', 'monthly_payment', name='apply_payment_type_enum', create_type=False),
+        Enum('down_payment', 'recurring_scheduled', 'monthly_payment', 'late_payment', name='apply_payment_type_enum', create_type=False),
         nullable=False,
         server_default='down_payment'
     )
