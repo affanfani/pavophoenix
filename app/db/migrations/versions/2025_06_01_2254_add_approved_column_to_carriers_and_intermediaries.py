@@ -18,21 +18,13 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
-from sqlalchemy.dialects import mysql
-from alembic import op
-import sqlalchemy as sa
-
 def upgrade() -> None:
     # Use batch operations for safer column additions
     with op.batch_alter_table('carriers') as batch_op:
-        batch_op.add_column(sa.Column('approved', mysql.TINYINT(display_width=1), nullable=False, server_default=sa.text('0')))
+        batch_op.add_column(sa.Column('approved', sa.Boolean(), nullable=False, server_default=sa.text('0')))
 
     with op.batch_alter_table('intermediaries') as batch_op:
-        batch_op.add_column(sa.Column('approved', mysql.TINYINT(display_width=1), nullable=False, server_default=sa.text('0')))
-
-    # Ensure all existing rows have 'approved' set to 0
-    op.execute("UPDATE carriers SET approved = 0 WHERE approved IS NULL")
-    op.execute("UPDATE intermediaries SET approved = 0 WHERE approved IS NULL")
+        batch_op.add_column(sa.Column('approved', sa.Boolean(), nullable=False, server_default=sa.text('0')))
 
 def downgrade() -> None:
     # Use batch operations for safer column removals
