@@ -1,0 +1,54 @@
+name: Alembic Migration Check
+
+on:
+  pull_request:
+    branches: [main, develop, staging]
+
+jobs:
+  check-migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v2
+
+      - name: Set up Python
+        uses: actions/setup-python@v2
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          echo "Installing dependencies..."
+          pip install alembic
+          pip install -r requirements.txt
+          echo "Dependencies installed successfully."
+
+      - name: Display Alembic version
+        run: alembic --version
+
+      - name: List migration versions
+        run: |
+          echo "Current migration versions:"
+          alembic current
+
+      - name: Check for multiple heads
+        run: |
+          echo "Checking for multiple migration heads..."
+          heads=$(alembic heads)
+          head_count=$(echo "$heads" | wc -l)
+          echo "Number of heads detected: $head_count"
+          if [ "$head_count" -eq 1 ]; then
+            echo "No multiple heads detected. Migration structure is clean."
+          else
+            echo "WARNING: Multiple migration heads detected!"
+            echo "Heads found:"
+            echo "$heads"
+            echo "Please run 'alembic merge heads' to resolve this issue."
+            exit 1
+          fi
+
+      - name: Migration check summary
+        if: always()
+        run: |
+          echo "Alembic migration check completed."
+          echo "Ensure to regularly merge the main branch into feature branches to catch migration conflicts early."
