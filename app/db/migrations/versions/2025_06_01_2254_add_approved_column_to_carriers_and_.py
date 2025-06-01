@@ -18,23 +18,18 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+from sqlalchemy.dialects import mysql
+
 def upgrade() -> None:
-    # Add 'approved' column to carriers table if it doesn't exist
-    op.add_column('carriers', sa.Column('approved', sa.Boolean(), nullable=True))
+    # Add 'approved' column to carriers table
+    op.add_column('carriers', sa.Column('approved', mysql.TINYINT(1), nullable=False, server_default=sa.text('0')))
     
-    # Add 'approved' column to intermediaries table if it doesn't exist
-    op.add_column('intermediaries', sa.Column('approved', sa.Boolean(), nullable=True))
+    # Add 'approved' column to intermediaries table
+    op.add_column('intermediaries', sa.Column('approved', mysql.TINYINT(1), nullable=False, server_default=sa.text('0')))
 
-    # Now alter the columns to make them non-nullable
-    op.alter_column('carriers', 'approved',
-               existing_type=sa.Boolean(),
-               nullable=False,
-               server_default=sa.text('0'))
-
-    op.alter_column('intermediaries', 'approved',
-               existing_type=sa.Boolean(),
-               nullable=False,
-               server_default=sa.text('0'))
+    # Set existing rows to have 'approved' as 0 (false)
+    op.execute("UPDATE carriers SET approved = 0 WHERE approved IS NULL")
+    op.execute("UPDATE intermediaries SET approved = 0 WHERE approved IS NULL")
 
 
 def downgrade() -> None:
