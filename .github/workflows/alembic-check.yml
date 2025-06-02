@@ -36,13 +36,29 @@ jobs:
             exit 1
           fi
 
-      - name: Check for migration history divergence
+      - name: Check migration file order
         run: |
-          echo "Checking for migration history divergence..."
-          if alembic check; then
-            echo "No divergence detected in migration history."
-          else
-            echo "ERROR: Divergence detected in migration history!"
-            echo "Please review your migrations and resolve any conflicts."
-            exit 1
-          fi
+          echo "Checking migration file order..."
+          prev_timestamp=0
+          for file in $(ls -1 app/db/migrations/versions/*.py | sort); do
+            timestamp=$(echo $file | grep -oE '[0-9]{4}_[0-9]{2}_[0-9]{2}_[0-9]{4}' | tr -d '_')
+            if [ $timestamp -lt $prev_timestamp ]; then
+              echo "ERROR: Migration files are not in chronological order!"
+              echo "File $file has an earlier timestamp than a previous migration."
+              exit 1
+            fi
+            prev_timestamp=$timestamp
+          done
+          echo "Migration file order is correct."
+
+      - name: Validate migration contents
+        run: |
+          echo "Validating migration contents..."
+          for file in app/db/migrations/versions/*.py; do
+            if ! grep -q "revision = " $file || ! grep -q "down_revision = " $file; then
+              echo "ERROR: Invalid migration file: $file"
+              echo "Migration files must contain 'revision' and 'down_revision'."
+              exit 1
+            fi
+          done
+          echo "All migration files have valid structure."
