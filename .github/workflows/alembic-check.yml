@@ -55,9 +55,9 @@ jobs:
         run: |
           echo "Validating migration contents..."
           for file in app/db/migrations/versions/*.py; do
-            if ! grep -q "revision = " $file || ! grep -q "down_revision = " $file; then
+            if ! grep -q "revision: str = " $file || ! grep -q "down_revision: Union\[str, None\] = " $file; then
               echo "ERROR: Invalid migration file: $file"
-              echo "Migration files must contain 'revision' and 'down_revision'."
+              echo "Migration files must contain 'revision: str =' and 'down_revision: Union[str, None] ='."
               exit 1
             fi
           done
