@@ -9,54 +9,40 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v3
 
       - name: Set up Python
-        uses: actions/setup-python@v2
+        uses: actions/setup-python@v4
         with:
           python-version: '3.12'
 
-      - name: Cache pip
-        uses: actions/cache@v3
-        with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-
-
       - name: Install dependencies
         run: |
-          echo "Installing dependencies..."
           pip install alembic
           pip install -r requirements.txt
-          echo "Dependencies installed successfully."
-
-      - name: Display Alembic version
-        run: alembic --version
-
-      - name: List migration versions
-        run: |
-          echo "Current migration versions:"
-          alembic current
 
       - name: Check for multiple heads
         run: |
           echo "Checking for multiple migration heads..."
           heads=$(alembic heads)
           head_count=$(echo "$heads" | wc -l)
-          echo "Number of heads detected: $head_count"
           if [ "$head_count" -eq 1 ]; then
             echo "No multiple heads detected. Migration structure is clean."
           else
-            echo "WARNING: Multiple migration heads detected!"
+            echo "ERROR: Multiple migration heads detected!"
             echo "Heads found:"
             echo "$heads"
             echo "Please run 'alembic merge heads' to resolve this issue."
             exit 1
           fi
 
-      - name: Migration check summary
-        if: always()
+      - name: Check for migration history divergence
         run: |
-          echo "Alembic migration check completed."
-          echo "Ensure to regularly merge the main branch into feature branches to catch migration conflicts early."
+          echo "Checking for migration history divergence..."
+          if alembic check; then
+            echo "No divergence detected in migration history."
+          else
+            echo "ERROR: Divergence detected in migration history!"
+            echo "Please review your migrations and resolve any conflicts."
+            exit 1
+          fi
