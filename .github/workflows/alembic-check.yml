@@ -1,0 +1,64 @@
+name: Alembic Migration Check
+
+on:
+  pull_request:
+    branches: [main, develop, staging]
+
+jobs:
+  check-migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          pip install alembic
+          pip install -r requirements.txt
+
+      - name: Check for multiple heads
+        run: |
+          echo "Checking for multiple migration heads..."
+          heads=$(alembic heads)
+          head_count=$(echo "$heads" | wc -l)
+          if [ "$head_count" -eq 1 ]; then
+            echo "No multiple heads detected. Migration structure is clean."
+          else
+            echo "ERROR: Multiple migration heads detected!"
+            echo "Heads found:"
+            echo "$heads"
+            echo "Please run 'alembic merge heads' to resolve this issue."
+            exit 1
+          fi
+
+      - name: Check migration file order
+        run: |
+          echo "Checking migration file order..."
+          prev_timestamp=0
+          for file in $(ls -1 app/db/migrations/versions/*.py | sort); do
+            timestamp=$(echo $file | grep -oE '[0-9]{4}_[0-9]{2}_[0-9]{2}_[0-9]{4}' | tr -d '_')
+            if [ $timestamp -lt $prev_timestamp ]; then
+              echo "ERROR: Migration files are not in chronological order!"
+              echo "File $file has an earlier timestamp than a previous migration."
+              exit 1
+            fi
+            prev_timestamp=$timestamp
+          done
+          echo "Migration file order is correct."
+
+      - name: Validate migration contents
+        run: |
+          echo "Validating migration contents..."
+          for file in app/db/migrations/versions/*.py; do
+            if ! grep -q "revision: str = " $file || ! grep -q "down_revision: Union\[str, None\] = " $file; then
+              echo "ERROR: Invalid migration file: $file"
+              echo "Migration files must contain 'revision: str =' and 'down_revision: Union[str, None] ='."
+              exit 1
+            fi
+          done
+          echo "All migration files have valid structure."
