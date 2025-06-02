@@ -14,6 +14,8 @@ class ApplicationDisbursement(Base):
     pay_to = Column(String(255), nullable=True)
     memo = Column(String(255), nullable=True)
     notes = Column(String(1024), nullable=True)
+    policy_uid = Column(String(255), nullable=False)
+    endorsement_uid = Column(String(255), nullable=True)
 
     created_by = Column(Integer, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
