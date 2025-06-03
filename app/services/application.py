@@ -71,7 +71,18 @@ class ApplicationService:
             insured_signature_email=self.application.insured_signature_email
         ).dict()
     
-    async def update_status(self, application_id: str, status: str):
+    async def update_status(self, application_uid: str, status: str):
+        application = (
+            self.db.query(Application)
+            .filter(Application.application_uid == application_uid, Application.deleted_at.is_(None))
+            .order_by(Application.version_id.desc())
+            .first()
+        )
+        if application is None:
+            raise NotFoundException("Application not found")
+        
+        application_id = application.id
+        
         application_status = ApplicationStatus(
             application_id=application_id,
             status=status

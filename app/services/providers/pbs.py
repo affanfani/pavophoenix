@@ -13,6 +13,7 @@ import re
 import boto3
 
 from concurrent.futures import ThreadPoolExecutor
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Any, Optional
@@ -23,6 +24,7 @@ from lxml.etree import QName
 
 from app.models.address import Address
 from app.models.application.application import Application
+from app.models.application.application_payment import ApplicationPayment
 from app.models.carrier import Carrier
 from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
@@ -55,6 +57,7 @@ class PBSService(ProviderContract):
         self.client_service = None
         self.finance_application = None
         self.url = "https://www.pbsnetaccess.com/ExternalServices/WS/Common/AccountServices.svc/Soap"
+        self.rest_url = "https://www.pbsnetaccess.com/ExternalServices/WS/Common/AccountServices.svc/Rest/PBSAPI"
         self.quote_id = None
         
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
@@ -226,6 +229,15 @@ class PBSService(ProviderContract):
         
         # Extract desired fields
         quote_information = inner_root.find('.//QuoteInformation')
+
+        other_info_element = quote_information.find('OtherInfo')
+
+        if other_info_element is not None:
+            # Serialize child elements to string
+            quote_other_info = ''.join([etree.tostring(child, encoding='unicode') for child in other_info_element])
+        else:
+            quote_other_info = None
+        
         quote_details = {
             'QuoteNumber': quote_information.find('QuoteNumber').text,
             'TotalPaymentAmount': quote_information.find('TotalPaymentAmount').text,
@@ -242,11 +254,22 @@ class PBSService(ProviderContract):
             'QuotingForReferralFeeAmount': quote_information.find('QuotingForReferralFeeAmount').text,
         }
 
+        first_installment_due_str = self.extract_xml_field_lxml(quote_other_info, "FirstInstallmentDueDate")
+        if first_installment_due_str:
+            try:
+                parsed_date = datetime.strptime(first_installment_due_str, "%m/%d/%Y")
+                first_installment_due_formatted = parsed_date.strftime("%Y-%m-%d")
+            except ValueError as ve:
+                first_installment_due_formatted = None
+        else:
+            first_installment_due_formatted = None
+
         quote_terms = {
             'due_at_signing': quote_information.find('DownPayment').text,
             'amount_financed': quote_information.find('AmountFinanced').text,
             'number_of_payments': quote_information.find('NumberOfInstallments').text,
             'payment_amount': quote_information.find('InstallmentAmount').text,
+            'first_payment_due': first_installment_due_formatted,
             'effective_apr': quote_information.find('APR').text,
             'finance_charge': quote_information.find('FinanceCharge').text,
         }
@@ -315,6 +338,66 @@ class PBSService(ProviderContract):
             "ESignURL": esignurl_result
         }
     
+    async def process_quote_info_response(self, response, session):
+        
+        # Decode HTML entities
+        decoded_response = html.unescape(response)
+
+        isSuccessful = True
+        
+        xml_content_success = re.search(r'<IsSuccessful>(.*)</IsSuccessful>', decoded_response, re.DOTALL)
+        if xml_content_success:
+            if xml_content_success.group(1).lower() == "false":
+                isSuccessful = False
+                slack_message = f"PBS - GetQuoteInfo failed. Response: {decoded_response}"
+                self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+        
+        # Extract the actual XML content using a regular expression
+        xml_content_match = re.search(r'<QuoteInformation>(.*)</QuoteInformation>', decoded_response, re.DOTALL)
+        
+        if xml_content_match:
+            quote_result = xml_content_match.group(1)
+        else:
+            isSuccessful = False
+            quote_result = None
+            slack_message = f"PBS - Could not find the GetQuoteInfo content in the response."
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+        
+        return {
+            "Successful": isSuccessful,
+            "QuoteInfo": quote_result
+        }
+    
+    async def process_account_summary_response(self, response, session):
+        
+        # Decode HTML entities
+        decoded_response = html.unescape(response)
+
+        isSuccessful = True
+        
+        xml_content_success = re.search(r'<IsSuccessful>(.*)</IsSuccessful>', decoded_response, re.DOTALL)
+        if xml_content_success:
+            if xml_content_success.group(1).lower() == "false":
+                isSuccessful = False
+                slack_message = f"PBS - GetAccountSummary failed. Response: {decoded_response}"
+                self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+        
+        # Extract the actual XML content using a regular expression
+        xml_content_match = re.search(r'<Account>(.*)</Account>', decoded_response, re.DOTALL)
+        
+        if xml_content_match:
+            account_result = xml_content_match.group(1)
+        else:
+            isSuccessful = False
+            account_result = None
+            slack_message = f"PBS - Could not find the GetAccountSummary content in the response."
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+        
+        return {
+            "Successful": isSuccessful,
+            "AccountSummary": account_result
+        }
+    
     async def generate_body_data(self, method: str = 'QuoteInfo'):
         if method == 'QuoteInfo':
             quote = await self.generate_quote_data()
@@ -357,7 +440,7 @@ class PBSService(ProviderContract):
         print(f"ESubmit XML Body Data: {xml_body_data}")
         
         return xml_body_data
-
+    
     async def get_auth_header(self):
         # check if the agency credentials exist
         agency_cred = self.get_credential()
@@ -393,6 +476,22 @@ class PBSService(ProviderContract):
                 ProviderAgency.provider_uid == self.provider.provider_uid
                 ).first()
             )
+        return credentials
+    
+    def get_credential_by_quote(self, quote: Quote):
+        application = self.db.query(Application).filter(Application.id == quote.application_id).first()
+
+        agency_uid = application.agency_uid if application else None
+        provider_uid = quote.provider_uid if quote else None
+        
+        credentials = (
+            self.db.query(ProviderAgency)
+            .filter(
+                ProviderAgency.agency_uid == agency_uid,
+                ProviderAgency.provider_uid == provider_uid
+                ).first()
+        )
+        
         return credentials
     
     async def generate_quote_data(self):
@@ -591,7 +690,182 @@ class PBSService(ProviderContract):
                 </s:Body>
             </s:Envelope>
         '''
+
+    async def get_account_details(self, account_number: str = None):
+        quote = self.db.query(Quote).filter(Quote.external_identifiers.contains(f"'{account_number}'")).first()
+        
+        if not quote:
+            print(f"No Quote found for Account Number: {account_number}")
+            return None
+
+        agency_cred = self.get_credential_by_quote(quote)
+        
+        headers = {
+            "Content-Type": "text/plain",
+        }
+        
+        request_data = f"""<Request>
+                <Authentication>
+                    <UserName>{agency_cred.username}</UserName>
+                    <Password>{agency_cred.password}</Password>
+                    <PortfolioCode>{os.environ.get(f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper())}</PortfolioCode>
+                    <UserType>Entity</UserType>
+                </Authentication>
+                <Action>GetAccountSummary</Action>
+                <Data>
+                    <AccountNumber>{account_number}</AccountNumber>
+                </Data>
+            </Request>"""  
+        
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.post(self.rest_url, data=request_data, headers=headers) as response:
+                    if response.status == 200:
+                        response_text = await response.text()
+                        print(f"SUCCESS: Response Text: {response_text}")
+                        account_summary_data = await self.process_account_summary_response(response_text, session)
+
+                        if account_summary_data["Successful"]:
+                            account_data = account_summary_data["AccountSummary"]
+                            root = ET.fromstring(f"<Account>{account_data}</Account>")
+                            
+                            current_amount_due = float(root.find('CurrentAmountDue').text)
+                            if current_amount_due == 0:
+                                current_amount_due = float(root.find('InstallmentAmount').text)
+
+                            self.check_payments(root.find('Payments'), quote)
+                            
+                            return_data = {
+                                'quote_id': None,
+                                'payment_amount': float(root.find('InstallmentAmount').text),
+                                'next_payment_due_date': datetime.strptime(root.find('NextDueDate').text, "%m/%d/%Y").date(),
+                                'current_amount_due': current_amount_due,
+                                'late_fee': float(0.0),
+                                'cancellation_fee': float(0.0),
+                            }
+                            
+                            return return_data
+                        else:
+                            return None
+                    else:
+                        response_text = await response.text()
+                        slack_message = f"Get Account Summary for AccountNumber: {account_number} failed with status code {response.status}: {response_text}"
+                        self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                        return None
+        except Exception as e:
+            slack_message = f"Get Account Summary for AccountNumber: {account_number} failed with exception: {e}"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+    
+    async def get_quote_details(self, quote_number: str = None):
+        quote = self.db.query(Quote).filter(Quote.external_identifiers.contains(f"'{quote_number}'")).first()
+        
+        if not quote:
+            print(f"No Quote found for Quote Number: {quote_number}")
+            return None
+
+        agency_cred = self.get_credential_by_quote(quote)
+        
+        headers = {
+            "Content-Type": "text/plain",
+        }
+        
+        request_data = f"""<Request>
+                <Authentication>
+                    <UserName>{agency_cred.username}</UserName>
+                    <Password>{agency_cred.password}</Password>
+                    <PortfolioCode>{os.environ.get(f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper())}</PortfolioCode>
+                    <UserType>Entity</UserType>
+                </Authentication>
+                <Action>GetQuoteInfo</Action>
+                <Data>
+                    <QuoteNumber>{quote_number}</QuoteNumber>
+                    <ReturnPFA>False</ReturnPFA>
+                    <ReturnQuoteInfo>true</ReturnQuoteInfo>
+                </Data>
+            </Request>"""  
+        
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.post(self.rest_url, data=request_data, headers=headers) as response:
+                    if response.status == 200:
+                        response_text = await response.text()
+                        print(f"SUCCESS: Response Text: {response_text}")
+                        quote_info_data = await self.process_quote_info_response(response_text, session)
+
+                        if quote_info_data["Successful"]:
+                            quote_data = quote_info_data["QuoteInfo"]
+                            root = ET.fromstring(f"<QuoteInformation>{quote_data}</QuoteInformation>")
+                            
+                            return_data = {
+                                'down_payment': float(root.find('DownPayment').text),
+                                'payment_amount': float(root.find('InstallmentAmount').text),
+                                'amount_financed': float(root.find('AmountFinanced').text),
+                                'number_of_payments': int(root.find('NumberOfInstallments').text),
+                            }
+                            
+                            return return_data
+                        else:
+                            return None
+                    else:
+                        response_text = await response.text()
+                        slack_message = f"Get Quote Details for quoteID: {quote_number} failed with status code {response.status}: {response_text}"
+                        self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                        return None
+        except Exception as e:
+            slack_message = f"Get Quote Details for quoteID: {quote_number} failed with exception: {e}"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
       
+    def check_payments(self, payments: str, quote: Quote):
+        application_id = quote.application_id
+        quote_uid = quote.quote_uid
+        
+        try:
+            # Parse the payments XML string
+            root = payments
+
+            # Iterate through each Payment element
+            for payment in root.findall('Payment'):
+                date = payment.find('Date').text
+                payment_type = payment.find('Type').text
+                amount = float(payment.find('Amount').text)
+
+                if payment_type == 'Payment':
+                    date_obj = datetime.strptime(date, "%m/%d/%Y")
+
+                    payment_found = self.db.query(ApplicationPayment).filter(
+                        ApplicationPayment.application_id == application_id,
+                        ApplicationPayment.quote_uid == quote_uid,
+                        func.date(ApplicationPayment.created_at) == date_obj.date(),
+                        ApplicationPayment.payment_amount == amount,
+                        ApplicationPayment.deleted_at == None
+                    ). first()
+
+                    if not payment_found:
+                        # Add payment to ApplicationPayments table
+                        application_payment = ApplicationPayment(
+                            application_id=application_id,
+                            quote_uid=quote_uid,
+                            payment_method="other",
+                            payment_type="monthly_payment",
+                            created_at=datetime.strptime(date, "%m/%d/%Y").date(),
+                            payment_amount=amount,
+                            fees=0.0,
+                            payment_status="Processed"
+                        )
+                        self.db.add(application_payment)
+                        self.db.commit()
+
+                        slack_message = f"Input 1 - Payment automatically added for Application ID {application_id} on date {date} for ${amount}"
+                        self.slack_util.send_message(slack_message, "#portal-accepted-quotes")
+                        
+                    else:
+                        print(f"Payment already exists for application {application_id} on Date: {date}, Amount: {amount}")
+
+        except ET.ParseError as e:
+            print(f"Error parsing payments XML: {e}")
+        except Exception as e:
+            print(f"An unexpected error occurred while processing payments: {e}")
+    
     # Methods to create the XML data
     # ========================================
     
@@ -660,3 +934,38 @@ class PBSService(ProviderContract):
                 else:
                     root.set(tag, "")
         return root
+    
+    def extract_xml_field_lxml(self, other_info_xml: str, field_name: str) -> Optional[str]:
+        """
+        Dynamically extracts the value of a specified field from the OtherInfo XML string.
+
+        :param other_info_xml: XML string containing OtherInfo data.
+        :param field_name: The XML tag name to extract the value from.
+        :return: The text content of the specified field, or None if not found.
+        """
+        try:
+            if not other_info_xml:
+                print("Warning: Empty OtherInfo XML string provided.")
+                return None
+
+            wrapped_other_info_xml = f'<OtherInfoInner>{other_info_xml}</OtherInfoInner>'
+            # Parse the OtherInfo XML string
+            root = etree.fromstring(wrapped_other_info_xml.encode('utf-8'))
+            
+            # Use XPath to find the specified field element
+            xpath_expression = f'//{field_name}'
+            elements = root.xpath(xpath_expression)
+
+            if elements and elements[0].text:
+                extracted_value = elements[0].text.strip()
+                return extracted_value
+            else:
+                print(f"Info: Field '{field_name}' not found in OtherInfo XML.")
+                return None
+
+        except etree.XMLSyntaxError as e:
+            print(f"Error: XML Parsing Failed - {e}")
+            return None
+        except Exception as e:
+            print(f"Error: An unexpected error occurred - {e}")
+            return None

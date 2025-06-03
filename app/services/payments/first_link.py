@@ -129,6 +129,11 @@ class FirstLinkPaymentService:
         print("FirstLinkPaymentService - get_transaction_fees - amount: ", amount)
         print("FirstLinkPaymentService - get_transaction_fees - is_quote: ", is_quote)
 
+        return {
+            "achPayerFee": 0,
+            "creditCardPayerFee": round(float(amount) * float(0.03), 2)
+        }
+        
         credentials = self.get_credential()
 
         if is_quote or not credentials:
