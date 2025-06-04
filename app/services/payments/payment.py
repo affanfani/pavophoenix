@@ -1089,6 +1089,7 @@ class PaymentService:
         else:
             for quote in quotes:
                 if quote.status == "created" or quote.status == "selected":
+                    # We only want to process quotes that are accepted or activated
                     break
                 
                 print("Quote UID: ", quote.quote_uid)
@@ -1107,8 +1108,10 @@ class PaymentService:
                     if payment_quote_uid is None:
                         payment_quote_uid = quote.quote_uid
                 
-                if "QuoteNumber" in quote.external_identifiers:
+                elif "QuoteNumber" in quote.external_identifiers:
                     quote_number = quote.external_identifiers["QuoteNumber"]
+                    # Since there is no AccountNumber yet, we can set the payment_quote_uid to the accepted quote
+                    payment_quote_uid = quote.quote_uid
                 
                 quote_info = {
                     "quote_uid": quote.quote_uid,
