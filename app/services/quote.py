@@ -639,10 +639,14 @@ class QuoteService:
             self.db.commit()
 
         if quote.provider.short_name == 'FIRSTLink':
+            application = self.db.query(Application).filter(
+                Application.id == quote.application_id
+            ).first()
+            
             # update application status to pendingApproval
             from app.services.application import ApplicationService
             application_service = ApplicationService(self.db)
-            await application_service.update_status(quote.application_id, 'pendingApproval')
+            await application_service.update_status(application.application_uid, 'pendingApproval')
 
         return process_quote
 
