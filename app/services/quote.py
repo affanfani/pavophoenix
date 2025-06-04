@@ -422,9 +422,13 @@ class QuoteService:
 
         # Update Application Status to quoteAccepted
         if not quote.endorsement_uid:
+            application = self.db.query(Application).filter(
+                Application.id == quote.application_id
+            ).first()
+
             from app.services.application import ApplicationService # Circular import
             application_service = ApplicationService(self.db)
-            await application_service.update_status(quote.application_id, application_status)
+            await application_service.update_status(application.application_uid, application_status)
 
     def remove_quotes_without_fa(self, quotes):
         # remove quotes where the url is not a valid url
