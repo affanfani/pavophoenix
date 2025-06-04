@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, Response, status 
+from fastapi import APIRouter, Depends, Response, status, HTTPException
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 
-from app.schemas.application import ApplicationResponseDTO, SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementCreateDTO, DeleteDisbursementRequest
+from app.schemas.application import ApplicationResponseDTO, SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementDTO, DeleteDisbursementRequest
 from app.schemas.insured import InsuredDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
@@ -256,7 +256,7 @@ async def delete_application_note(
 
 @router.post("/disbursement")
 async def post_application_disbursement(
-    disbursement_data: ApplicationDisbursementCreateDTO, 
+    disbursement_data: ApplicationDisbursementDTO, 
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["post:application_disbursements", "*:api"]))
 ):
@@ -267,7 +267,7 @@ async def post_application_disbursement(
     for the application associated with the provided data.
 
     Args:
-        disbursement_data (ApplicationDisbursementCreateDTO): The disbursement data to be created.
+        disbursement_data (ApplicationDisbursementDTO): The disbursement data to be created.
         db (Session): The database session to interact with the database.
         _ (Any): Dependency for checking user permissions.
 
@@ -312,6 +312,41 @@ async def get_application_disbursements(
     disbursements = await application_service.get_application_disbursements(application_uid)
 
     return  disbursements
+
+@router.put("/disbursement/{disbursement_id}")
+async def update_application_disbursement(
+    disbursement_id: int,
+    disbursement_data: ApplicationDisbursementDTO,  # or a separate Update DTO if needed
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["put:application_disbursements", "*:api"]))
+):
+    """
+    Endpoint to update an existing application disbursement.
+
+    This function updates the disbursement record identified by `disbursement_id`
+    with the provided disbursement data.
+
+    Args:
+        disbursement_id (int): The ID of the disbursement to update.
+        disbursement_data (ApplicationDisbursementDTO): The updated disbursement data.
+        db (Session): Database session.
+        _ (Any): Dependency for checking user permissions.
+
+    Returns:
+        ApplicationDisbursement: The updated disbursement record.
+
+    Raises:
+        HTTPException: If the disbursement with the given ID is not found.
+    """
+    application_service = ApplicationService(db)
+
+    updated_disbursement = await application_service.update_application_disbursement(
+        disbursement_id, disbursement_data
+    )
+    if not updated_disbursement:
+        raise HTTPException(status_code=404, detail="Disbursement not found")
+
+    return updated_disbursement
 
 @router.delete("/disbursement/{disbursement_id}")
 async def delete_application_note(
