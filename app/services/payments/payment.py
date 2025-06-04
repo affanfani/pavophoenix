@@ -2,9 +2,10 @@ from decimal import Decimal
 import json
 import os
 import math
+import json
 from fastapi import Request
 from sqlalchemy.orm import aliased, contains_eager
-from sqlalchemy import or_, and_, text
+from sqlalchemy import or_, and_, text, desc
 
 from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, date
@@ -33,6 +34,7 @@ from app.utils.constants import Constants
 from app.utils.slack import Slack
 
 from app.templates.payment_notification import email_body
+from app.templates.failed_payment_notification import failure_email_template
 
 # Constants for Streetsmart Agency
 STREETSMART_DOMAIN = 'streetsmart.insurance'
@@ -62,6 +64,8 @@ class PaymentService:
         if not application:
             # Handle the case where the application is not found
             return None
+
+        print(f"Application: {application}")
         
         application_id = application["id"]
         print(f"Application ID: {application_id}")
@@ -115,6 +119,8 @@ class PaymentService:
         
         application_service = ApplicationService(self.db)
         self.application = await application_service.get(self.application["uid"], with_id=True)
+
+        print("Application: ", self.application)
         
         if not self.application:
             return None 
@@ -183,7 +189,6 @@ class PaymentService:
         )
 
         return payment_history
-    
     async def make_payment(self, payment: PaymentRequestDTO, request: Request):
         
         print("Making Payment: ", payment)
@@ -321,11 +326,14 @@ class PaymentService:
                         "message": token_response["message"]
                     }
                 token = token_response["token"]
+                
                 self.payment_service.validate_token(token)
 
                 payment_values["token"] = token
                 
                 autopay_response = await self.payment_service.setup_autopay(payment_values)
+
+                schedule_id = autopay_response["schedule_id"]
 
                 payment_data["token_id"] = token
                 payment_data["payment_type"] = "recurring_scheduled"
@@ -394,6 +402,8 @@ class PaymentService:
         self.db.commit()
 
     async def calculate_payment_info(self, make_payment=False, custom_amount=None):
+        
+        print("Application: ", self.application)
         
         payment_history = (
             self.db.query(ApplicationPayment)
@@ -492,7 +502,7 @@ class PaymentService:
                     amounts_due.append({
                         "due_date": "due_now",
                         "type": "down_payment",
-                        "amount": total_amount_dp_due,
+                        "amount": float(total_amount_dp_due),
                     })
                 else:
                     for item in amounts_due:
@@ -529,12 +539,12 @@ class PaymentService:
                         amounts_due.append({
                             "due_date": "past_due",
                             "type": "late_payment",
-                            "amount": float(return_due)
+                            "amount": round(float(return_due),2)
                         })
                     else:
                         for item in amounts_due:
                             if item["due_date"] == "past_due":
-                                item["amount"] += float(return_due)  
+                                item["amount"] += round(float(return_due),2)
 
                 else:
                     total_due = float(number_of_monthly_payments_due) * monthly_payment
@@ -548,7 +558,7 @@ class PaymentService:
                     print("Total Due: ", total_due)
                     print("Total Past Due: ", total_past_due)
 
-                    next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
+                    next_due_date = first_payment_due + relativedelta(months=monthly_payment_count)
 
                     print("Next Due Date: ", next_due_date)
                     
@@ -563,23 +573,23 @@ class PaymentService:
                             amounts_due.append({
                                 "due_date": "past_due",
                                 "type": "late_payment",
-                                "amount": float(total_past_due)
+                                "amount": round(float(total_past_due),2)
                             })
                         else:
                             for item in amounts_due:
                                 if item["due_date"] == "past_due":
-                                    item["amount"] += float(total_past_due)   
+                                    item["amount"] += round(float(total_past_due),2)
 
                     if not any(d["due_date"] == next_due_date for d in amounts_due):
                         amounts_due.append({
                             "due_date": next_due_date,
                             "type": "monthly_payment",
-                            "amount": monthly_payment
+                            "amount": round(float(monthly_payment),2)
                         })
                     else:
                         for item in amounts_due:
                             if item["due_date"] == next_due_date:
-                                item["amount"] += monthly_payment
+                                item["amount"] += round(float(monthly_payment),2)
 
                 print("Amounts Due: ", amounts_due)
 
@@ -589,23 +599,27 @@ class PaymentService:
             #effective_date = datetime.strptime(self.application["policies"][0]["effectiveDate"], "%Y-%m-%d").date()
             next_due_date_plus_25_days = next_due_date + relativedelta(days=25)
             
+            print("Next Due Date + 25 Days: ", next_due_date_plus_25_days)
+            print("Today: ", datetime.today().date())
+            print("Total Amount DP Due: ", total_amount_dp_due)
             if total_amount_dp_due > 0 and next_due_date_plus_25_days < datetime.today().date():
                 if not any(d["type"] == "monthly_payment" for d in amounts_due):
                     amounts_due.append({
                         "due_date": "due_now",
                         "type": "monthly_payment",
-                        "amount": float(monthly_payment)
+                        "amount": round(float(monthly_payment),2)
                     })
                 else:
                     for item in amounts_due:
                         if item["type"] == "monthly_payment":
                             item["due_date"] = "due_now"
-                            item["amount"] = float(monthly_payment)
+                            item["amount"] = round(float(monthly_payment),2)
 
             quote_info = {
                 "quoteUid": quote["uid"],
                 "endorsementUid": quote["endorsementUid"] if "endorsementUid" in quote else None,
                 "quoteNumber": quote["quoteNumber"],
+                "quoteId": quote["quoteId"],
                 "accountNumber": quote["accountNumber"] if "accountNumber" in quote else None,
                 "providerShortName": quote["providerShortName"],
                 "downPayment": quote["quoteTerms"]["dueAtSigning"],
@@ -631,12 +645,12 @@ class PaymentService:
                 amounts_due.append({
                     "due_date": "past_due",
                     "type": "late_payment",
-                    "amount": late_fees
+                    "amount": round(float(late_fees),2)
                 })
             else:
                 for item in amounts_due:
                     if item["type"] == "late_payment":
-                        item["amount"] += late_fees
+                        item["amount"] += round(float(late_fees),2)
 
         # check amounts_due for late_payment type, and if amount is below 0, remove it
         for amount in amounts_due:
@@ -646,9 +660,15 @@ class PaymentService:
         print("Amounts Due: ", amounts_due)
         
         next_monthly_payment = sum(quote_info["monthlyPayment"] for quote_info in quotes_info)
+        # round both values to 2 decimal places
+        next_monthly_payment = round(next_monthly_payment, 2)
+        total_monthly_payments = round(total_monthly_payments, 2)
         while total_monthly_payments > 0:
             
-            if total_monthly_payments >= next_monthly_payment:
+            print("Total Monthly Payments in Loop: ", total_monthly_payments)
+            print("types:", type(total_monthly_payments), type(next_monthly_payment))
+            print("reprs:", repr(total_monthly_payments), repr(next_monthly_payment))
+            if float(total_monthly_payments) >= float(next_monthly_payment):
                 # add a month to the due date for monthly_payment in amounts_due
                 for amount in amounts_due:
                     if amount["type"] == "monthly_payment":
@@ -700,7 +720,7 @@ class PaymentService:
                     
                 for amount in amounts_due:
                     if amount["type"] == "monthly_payment":
-                        amount["amount"] = float(next_monthly_payment) - float(total_monthly_payments)
+                        amount["amount"] = round(float(next_monthly_payment) - float(total_monthly_payments),2)
                         break
 
                 total_monthly_payments = 0
@@ -914,18 +934,59 @@ class PaymentService:
                 "message": "Payment Processed Successfully."
             }
         else:
+            await self.notify_payment_failure(response["message"])
             return {
                 "success": False,
                 "message": response["message"]
             }
 
-    
-    async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
-        print("Send Payment Details: ", payment_details)
-        print("Flag: ", flag)
-        print("Unsubscribe Link: ", unsubscribe_link)
 
-        import json
+    async def notify_payment_failure(self, error_message: str):
+        email_queue = EmailQueue()
+
+        broker_email = self.application.get('brokerEmail', '')
+        _, email_addr = parseaddr(broker_email)
+
+        if email_addr.split('@')[-1].lower() == STREETSMART_DOMAIN:
+            broker_email = STREETSMART_AGENCY_HELLO_EMAIL
+
+        # Fetch agent name and insured name
+        agent = self.db.query(Agency.name).join(
+            Application, Agency.agency_uid == Application.agency_uid
+        ).filter(Application.id == self.application["id"]).first()
+
+        insured = self.db.query(Insured.name).join(
+            Application, Insured.insured_uid == Application.insured_uid
+        ).filter(Application.id == self.application["id"]).first()
+
+        # defining the payment date
+        payment_date = datetime.utcnow().strftime("%m/%d/%Y")
+
+        agent_name = agent[0].strip() if agent else "Unknown Agent"
+        insured_name = insured[0].strip() if insured else "Unknown Insured"
+
+        subject = f"Urgent: Payment Processing Error for {insured_name} Application"
+
+        content = failure_email_template.format(
+            error_message=error_message,
+            agent_name=agent_name,
+            insured_name=insured_name,
+            payment_date=payment_date
+        )
+
+
+        recipients = [broker_email, "hello@pavoinsure.com"]
+
+        for recipient in recipients:
+            email_queue.send_message(
+                recipient=recipient,
+                subject=subject,
+                body=content
+            )
+
+
+    async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
+
         email_queue = EmailQueue()
 
         if flag:
@@ -933,6 +994,7 @@ class PaymentService:
             agent = self.db.query(Agency.name).join(Application, Agency.agency_uid == Application.agency_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
             insured = self.db.query(Insured.name).join(Application, Insured.insured_uid == Application.insured_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
             external_identifiers = self.db.query(Quote.external_identifiers).join(Application, Quote.application_id == Application.id).filter(Application.id == payment_details["body"]["application_id"]).first()
+            payment_date = self.db.query(ApplicationPayment.created_at).filter(Application.id == payment_details["body"]["application_id"]).order_by(desc(ApplicationPayment.created_at)).first()
             json_string = external_identifiers[0]
             json_string = json_string.replace("'", '"')
             quote_data = json.loads(json_string)
@@ -955,10 +1017,11 @@ class PaymentService:
             subject = payment_details["subject"]
             content = email_body.format(
                 agent_name=agent[0],
-                insurd_name=insured[0],
+                insured_name=insured[0],
                 agent_email=payment_details["to"],
                 quote_field = quote_field,
                 quote_value = quote_value,
+                payment_date =  payment_date[0].date(),
                 payment_amount=payment_details['body']["payment_amount"],
                 payment_method=payment_details['body']["payment_method"],
                 payment_type=payment_details['body']["payment_type"],

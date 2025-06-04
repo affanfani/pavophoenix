@@ -1,6 +1,7 @@
 from .base import BaseDTO
 from typing import Optional, Literal
-from pydantic import field_validator
+from pydantic import Field, field_validator, EmailStr
+from datetime import datetime
 
 from .insured import InsuredDTO
 from .policy import PolicyDTO, PolicyEndorsementDTO
@@ -19,6 +20,7 @@ class EndorsementDTO(BaseDTO):
 class ApplicationRequestDTO(BaseDTO):
     id: Optional[int] = None
     uid: Optional[str] = None
+    insured_uid: Optional[str] = None
     partner_uid: str
     agency_uid: str
     broker_email: Optional[str] = None
@@ -29,16 +31,9 @@ class ApplicationRequestDTO(BaseDTO):
     carrier_uid: Optional[str] = None
     policies: list[PolicyDTO]
     insured_signature_email: Optional[str] = None
+    confirmation_date: Optional[datetime] = None
     custom_guid: Optional[str] = None
-    
-    @field_validator("insured_signature_email")
-    def validate_insured_signature_email(cls, v):
-        return check_email(v, "insured_signature_email")
-    
-    @field_validator("broker_email")
-    def validate_broker_email(cls, v):
-        return check_email(v, "broker_email")
-
+    created_by: Optional[int] = None
 
 class PatchApplicationStatusDTO(BaseDTO):
     uid: str
@@ -63,6 +58,10 @@ class ApplicationFileRequestDTO(BaseDTO):
 
 class ApplicationFileUpdateRequestDTO(BaseDTO):
     file_type: str
+
+class UpdateStatusRequestDTO(BaseDTO):
+    applicationUid: str
+    applicationStatus: str    
 
 # RESPONSE SCHEMAS
 # ===================================================================================================
@@ -94,19 +93,38 @@ class ApplicationFilesListResponseDTO(BaseDTO):
     count: int
     files: list[ApplicationFileResponseDTO]
 
-def check_email(
-        v: str, field_name: str
-    ) -> str:
-        if v is None:
-            return v
-        v = v.lower()
-        if not validate_email(v):
-            raise ValueError("Invalid email address for field {field_name}")
-        return v
-
 class RenewQuoteRequest(BaseDTO):
     provider_short_name: str
     partner_uid: str
         
 class SendQuoteRequestDTO(BaseDTO):
     email: Optional[str] = None
+
+
+class ApplicationNoteCreateDTO(BaseDTO):
+    application_uid: str
+    text: str
+    user_id: int
+    name: Optional[str] = None 
+    is_admin: Optional[bool] = None
+    agency_name: Optional[str] = None
+    deleted_at:  Optional[str] = None
+    deleted_by:  Optional[str] = None
+
+
+class DeleteNoteRequest(BaseDTO):
+    user_id: int
+
+class DeleteDisbursementRequest(BaseDTO):
+    user_id: int
+
+class ApplicationDisbursementCreateDTO(BaseDTO):
+    application_uid: str
+    amount: float
+    user_id: int
+    pay_to: str
+    payment_sent_on: datetime
+    policy_uid: str
+    endorsement_uid: Optional[str]= None
+    notes: Optional[str] = None
+

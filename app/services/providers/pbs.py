@@ -566,6 +566,7 @@ class PBSService(ProviderContract):
             else:
                 insurance_company = {
                     'Code': carrier.reference,
+                    'id': policy.carrier.uid,
                 }
             
             earned_taxes_fees = policy.fees.policy_fee.amount

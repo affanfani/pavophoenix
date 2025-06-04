@@ -1,19 +1,24 @@
+from typing import List
+
+from sqlalchemy import func, case
+from sqlalchemy.future import select
+from sqlalchemy.inspection import inspect
+from sqlalchemy.orm import Session, selectinload
+
 from app.models.intermediary import Intermediary
 from app.models.address import Address
 from app.schemas.intermediary import IntermediaryDTO
-from sqlalchemy.orm import Session, selectinload
-from sqlalchemy.inspection import inspect
-from sqlalchemy.future import select
-from typing import List
-from sqlalchemy import func, case
+
+from ..repository.intermediary_repository import IntermediaryRepository
 
 
 class IntermediaryService:
 
-    def __init__(self, db: Session, intermediary: IntermediaryDTO = None):
+    def __init__(self, db: Session, intermediary_repo: IntermediaryRepository, intermediary: IntermediaryDTO = None):
         # Initialize the service with database session
         self.intermediary = intermediary
         self.db = db
+        self.intermediary_repo = intermediary_repo
 
     async def list(self, request) -> List[dict]:  # Adjust the return type as needed
         # Extract request parameters with defaults
@@ -24,6 +29,8 @@ class IntermediaryService:
 
         # Start building the query
         query = select(Intermediary).outerjoin(Address).options(selectinload(Intermediary.address))
+        query = query.where(Intermediary.deleted_at.is_(None), Intermediary.approved == 1)
+        
         query = query.order_by(
             case(
                 (Intermediary.name == "Direct Appointment - No Wholesaler/GA", 0), 
@@ -67,3 +74,20 @@ class IntermediaryService:
                 intermediary_dict["address"] = None
             response.append(intermediary_dict)
         return response
+
+    async def update_intermediary_approval(self, intermediary_uid: str, approved: int) -> bool:
+        """
+        Approve or reject an intermediary by updating its approval status.
+
+        This method delegates the update operation to the repository and returns
+        whether the intermediary was successfully updated.
+
+        Args:
+            intermediary_uid (str): The unique identifier of the intermediary.
+            approved (int): The approval status to be set (1 for approved, 0 for rejected).
+
+        Returns:
+            bool: True if the intermediary was found and updated, False otherwise.
+        """
+        Intermediary = self.intermediary_repo.update_approved(intermediary_uid, approved)
+        return Intermediary is not None

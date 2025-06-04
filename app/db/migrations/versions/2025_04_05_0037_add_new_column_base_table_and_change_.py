@@ -1,7 +1,7 @@
 """Add new Column 'base table' and change the column name 'agency_uid' to 'record_uid' in provider_blacklist table.
 
 Revision ID: 90acadfff006
-Revises: bec50b63d205
+Revises: 9dcf0fe58aaf
 Create Date: 2025-04-05 00:37:56.109824
 
 """

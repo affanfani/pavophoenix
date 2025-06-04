@@ -1,7 +1,7 @@
 """Added Payment_status and Payment_status_date in application_payment table
 
 Revision ID: 9dcf0fe58aaf
-Revises: 0af6b748271b
+Revises: d58a7c3cd7b6
 Create Date: 2025-01-23 23:07:36.250221
 
 """

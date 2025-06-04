@@ -11,10 +11,13 @@ from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
 from app.models.application.endorsement import Endorsement
 from app.models.application.policy import Policy
+from app.models.line_of_business import LineOfBusiness
 from app.models.application.quote import Quote
 from app.models.application.application_file import ApplicationFile
 from app.models.contact import Contact
 from app.models.insured import Insured
+from app.models.application.application_notes import ApplicationNote
+from app.models.application.application_disbursements import ApplicationDisbursement
 
 from app.services.endorsement import EndorsementService
 from app.services.insured import InsuredService
@@ -23,9 +26,10 @@ from app.services.providers.provider import ProviderService
 from app.services.quote import QuoteService
 from app.services.finance_application import FinanceApplicationService
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, ApplicationFilesListResponseDTO, ApplicationFileRequestDTO, ApplicationFileResponseDTO
-
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, ApplicationFilesListResponseDTO, ApplicationFileRequestDTO, ApplicationFileResponseDTO,ApplicationNoteCreateDTO,ApplicationDisbursementCreateDTO
+from app.schemas.insured import InsuredDTO
 from app.templates.send_quotes import body_data, finance_option_card
+from app.templates.application_notes_notification import new_note_email_body
 
 from app.utils.strings import generate_uid
 from app.utils.exceptions import NotFoundException
@@ -89,6 +93,23 @@ class ApplicationService:
         )
         self.db.add(application_status)
         self.db.commit()
+    
+    async def update_application_status(self, application_uid: str, status: str):
+
+        application = (
+            self.db.query(Application)
+            .filter(
+                Application.application_uid == application_uid,
+                Application.deleted_at.is_(None))
+            .order_by(Application.version_id.desc()).first()
+        )
+        if application:
+            application_status = ApplicationStatus(
+                application_id=application.id,
+                status=status
+            )
+            self.db.add(application_status)
+            self.db.commit()
     
     async def list(self, request) -> ApplicationListResponseDTO:
         
@@ -293,6 +314,7 @@ class ApplicationService:
             agency_uid = self.application.agency_uid
             broker_email = self.application.broker_email
             custom_amount = False
+            confirmation_date = self.application.confirmation_date
             version_id = 1
         else:
             application_uid = application.uid
@@ -309,6 +331,7 @@ class ApplicationService:
             agency_uid = previous_application.agency_uid
             custom_amount = previous_application.custom_amount
             broker_email = previous_application.broker_email
+            confirmation_date = self.application.confirmation_date
         
         application_attributes = {
             "application_uid": application_uid,
@@ -319,7 +342,10 @@ class ApplicationService:
             "broker_email": broker_email,
             "insured_uid": insured_uid,
             "abandoned": False,
+            "confirmation_date": confirmation_date,
             "custom_amount": custom_amount,
+            "created_by": self.application.created_by,
+
         }
         
 
@@ -390,6 +416,7 @@ class ApplicationService:
         if policies is None:
             raise NotFoundException(f"No policies not found for application ID {application.id}")
         policiesDTO = policy_service.to_dto(policies)
+        print(f"Policies: {policiesDTO}")
 
         only_accepted = False
         if not application_status == "created":
@@ -438,6 +465,7 @@ class ApplicationService:
             "type": application.application_type,
             "partner_uid": application.partner_uid,
             "agency_uid": application.agency_uid,
+            "insured_uid": application.insured_uid,
             "insured": insuredDTO,
             "policies": policiesDTO,
             "quotes": quotesDTO,
@@ -551,3 +579,234 @@ class ApplicationService:
         self.db.commit()
 
         return "File Updated Successfully"
+
+    async def create_application_note(self, note_data: ApplicationNoteCreateDTO):
+
+        application_id, application_uid_for_email = await self.check_instance(note_data.application_uid)
+
+        new_note = ApplicationNote(
+            application_id=application_id,
+            description=note_data.text,
+            created_by=note_data.user_id,
+            is_admin= note_data.is_admin,
+            created_at=datetime.now(),
+        )
+
+        self.db.add(new_note)
+        self.db.commit()
+
+
+        if isinstance(note_data.application_uid, str) and note_data.application_uid.startswith("app_"):
+            email_content = new_note_email_body.format(
+                agent_name=note_data.name,
+                agency_name=note_data.agency_name,
+                application_uid=application_uid_for_email,
+                note_description=note_data.text,
+            )
+
+            email_queue = EmailQueue()
+            email_queue.send_message(
+                "hello@pavoinsure.com",
+                "New Note Created Regarding Application",
+                email_content
+            )
+        return new_note
+
+    async def get_application_notes(self, application_uid: str):
+        print(application_uid, "the application uid")
+
+        # Checking about application_uid from the admin_portal or prtal
+        if isinstance(application_uid, str) and application_uid.startswith("app_"):
+            application = await self.get(application_uid, with_id=True)
+            if not application:
+                raise ValueError("Application not found")
+            application_id = application["id"]
+        else:
+            try:
+                application_id = int(application_uid)
+            except ValueError:
+                raise ValueError("Invalid application ID format")
+
+        # Fetch notes
+        notes = self.db.query(ApplicationNote).filter(
+            ApplicationNote.application_id == application_id,
+            ApplicationNote.deleted_at == None
+        ).order_by(ApplicationNote.created_at.desc()).all()
+
+        return notes
+    
+
+    async def delete_application_note(self, note_id: int, user_id: int):
+
+        note = self.db.query(ApplicationNote).filter_by(id=note_id).first()
+        
+        if not note:
+            raise ValueError("Note not found")
+        
+        # Check if the note has already been deleted
+        if note.deleted_by is not None:
+            raise ValueError("Note not found")
+        
+        note.deleted_at = datetime.now()  
+        note.deleted_by = user_id  
+        
+        self.db.commit()
+
+
+
+    async def create_application_disbursement(self, disbursement_data: ApplicationDisbursementCreateDTO):
+        """
+        Creates a new disbursement record in the database.
+
+        This function receives disbursement data, creates a new `ApplicationDisbursement` object,
+        adds it to the database, and returns the created disbursement.
+
+        Args:
+            disbursement_data (ApplicationDisbursementCreateDTO): The data for creating the disbursement.
+
+        Returns:
+            new_disbursement (ApplicationDisbursement): The created disbursement record.
+        
+        Raises:
+            Exception: If there is any error during the database transaction.
+        """
+
+        new_disbursement = ApplicationDisbursement(
+            application_id=disbursement_data.application_uid,
+            amount=disbursement_data.amount,
+            pay_to=disbursement_data.pay_to,
+            payment_date=disbursement_data.payment_sent_on,
+            policy_uid=disbursement_data.policy_uid,
+            endorsement_uid= disbursement_data.endorsement_uid,
+            notes=disbursement_data.notes,
+            created_by=disbursement_data.user_id,
+            created_at=datetime.now(),
+        )
+
+        self.db.add(new_disbursement)
+        self.db.commit()
+        self.db.refresh(new_disbursement)
+
+        return new_disbursement
+    
+    async def get_application_disbursements(self, application_uid: str):
+
+        """
+        Retrieves all disbursements associated with a given application.
+
+        This function checks whether the provided application UID is in string format (e.g., "app_...") or 
+        integer format, and retrieves the corresponding application ID. It then queries the database for all 
+        non-deleted disbursements associated with the application, ordered by the creation date in descending order.
+
+        Args:
+            application_uid (str): The unique identifier of the application (either as a string or an integer).
+
+        Returns:
+            list: A list of disbursements associated with the application, excluding any deleted disbursements.
+
+        Raises:
+            ValueError: If the application UID is invalid or the application is not found in the database.
+        """
+        if isinstance(application_uid, str) and application_uid.startswith("app_"):
+            application = await self.get(application_uid, with_id=True)
+            if not application:
+                raise ValueError("Application not found")
+            application_id = application["id"]
+        else:
+            try:
+                application_id = int(application_uid)
+            except ValueError:
+                raise ValueError("Invalid application ID format")
+
+        query = (
+            self.db.query(ApplicationDisbursement)
+            .outerjoin(Policy, Policy.policy_uid == ApplicationDisbursement.policy_uid)
+            .outerjoin(LineOfBusiness, LineOfBusiness.line_of_business_uid == Policy.line_of_business_uid)
+            .filter(
+                ApplicationDisbursement.application_id == application_id,
+                ApplicationDisbursement.deleted_at == None
+            )
+            .order_by(ApplicationDisbursement.payment_date.desc())
+            .add_columns(LineOfBusiness.name.label("coverage_type"))
+        )
+
+        results = query.all()
+
+        # Inject `coverage_type` or default to ""
+        disbursement_list = []
+        for disbursement, coverage_type in results:
+            disbursement_data = disbursement.__dict__.copy()
+            disbursement_data["coverage_type"] = coverage_type or ""
+            disbursement_list.append(disbursement_data)
+
+        return disbursement_list
+    
+    async def delete_application_disbursements(self, disbursement_id: int, user_id: int):
+        """
+        Soft deletes a disbursement by marking it as deleted with a timestamp and the user ID.
+
+        This function checks if the disbursement exists and if it has already been deleted. If it exists and hasn't been 
+        deleted, it updates the `deleted_at` timestamp and `deleted_by` fields.
+
+        Args:
+            disbursement_id (int): The ID of the disbursement to be deleted.
+            user_id (int): The ID of the user who is deleting the disbursement.
+
+        Raises:
+            ValueError: If the disbursement is not found or has already been deleted.
+        """
+
+        disbursements = self.db.query(ApplicationDisbursement).filter_by(id=disbursement_id).first()
+        
+        if not disbursements:
+            raise ValueError("Disbursement not found")
+        
+        # check if disbursement have been deleated already
+        if disbursements.deleted_by is not None:
+            raise ValueError("Disbursement not found")
+        
+        disbursements.deleted_at = datetime.now()  
+        disbursements.deleted_by = user_id  
+        
+        self.db.commit()
+
+    
+    def update_application_details(self, insured_uid: str, insured_info: InsuredDTO):
+        """
+        Updates the application details for a specific insured individual.
+        Args:
+            insured_uid (str): The unique identifier of the insured individual.
+            insured_info (ApplicationRequestDTO): An object containing the updated 
+                application details for the insured individual.
+        Returns:
+            dict: The response from the insured service after updating the details.
+        """
+        
+        insured_service = InsuredService(self.db, insured_info)
+
+        insured_service_response = insured_service.update(insured_uid)
+
+        return insured_service_response
+
+    async def check_instance(self, application_uid_or_id: str) -> tuple[int, str]:
+        """
+        Given an application UID or ID, validate it, fetch the application,
+        and return (application_id, application_uid).
+        Raises ValueError if not found or invalid.
+        """
+        if isinstance(application_uid_or_id, str) and application_uid_or_id.startswith("app_"):
+            application = await self.get(application_uid_or_id, with_id=True)
+            if not application:
+                raise ValueError("Application not found")
+            application_id = application["id"]
+        else:
+            try:
+                application_id = int(application_uid_or_id)
+            except ValueError:
+                raise ValueError("Invalid application ID format")
+
+        application = self.db.query(Application).filter_by(id=application_id).first()
+        if not application:
+            raise ValueError("Application not found")
+
+        return application_id, application.application_uid

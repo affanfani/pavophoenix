@@ -2,6 +2,7 @@ import math
 import os
 import requests
 import base64
+import logging
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -12,6 +13,15 @@ from app.models.application.application_payment import ApplicationPayment
 
 from app.utils.email import EmailQueue
 from app.utils.exceptions import GeneralException
+
+EPAY_RESPONSE_ENUM = [
+    "GenericDecline", "Success", "DoNotHonor", "InvalidAccountNumber",
+    "InsufficientFunds", "DeclineCvvFail", "ExceedsApprovalAmountLimit",
+    "NoSuchIssuer", "InvalidPaymentType", "InvalidExpirationDate",
+    "LostOrStolenCard", "ExpiredCard", "HardDuplicateTransaction",
+    "InvalidToken", "InvalidAuthorization", "InvalidRoutingNumber",
+    "SoftDuplicateTransaction", "CachedPaymentDataExpired", "PaymentMethodBlackListed"
+]
 
 class EPayService:
     
@@ -92,8 +102,17 @@ class EPayService:
         if response.status_code == 201:
             is_success = True
             transaction_id = response.headers["Location"].split("/")[-1]
+           
+            
         else:
-            message = response.json()["message"]
+                error_response = response.json()
+                print (error_response,"The error we are getting")
+                code = error_response.get("paymentResponseCode")
+                if isinstance(code, int) and 0 <= code < len(EPAY_RESPONSE_ENUM):
+                    message = EPAY_RESPONSE_ENUM[code]
+                else:
+                    message = "UnknownError"
+
         
         env = os.environ.get("ENV")
         if env is None:
@@ -101,7 +120,6 @@ class EPayService:
             env = "local"
         
         if self.application["quotes"][0]["providerShortName"] == "agile":
-            # send email to accounting@agile-pf.com
             if payment_values["payment_type"] == "down":
                 for_payment = f"Quote {payment_values["account_number"]}"
             else:
@@ -111,11 +129,9 @@ class EPayService:
                 print(f"Email sent to Aglie with: New {payment_values["payment_type"]} Payment of {payment_values['total_amount']} has been made for {for_payment}")
             else:
                 try:
-                    email_content = f"New {payment_values["payment_type"]} Payment of {payment_values['total_amount']} has been made for {for_payment}"
-                    email_queue = EmailQueue()
-                    email_queue.send_message("accounting@agile-pf.com", "New Payment through PAVO Insure portal", email_content)
+                    logging.info(f"New PAVO payment recorded for {env.lower()}: {payment_values['payment_type']} Payment of {payment_values['total_amount']} for {for_payment}")
                 except Exception as e:
-                    print(f"Email Error: {e}")
+                    logging.error(f"Payment logging error: {e}")
         
         return {
             "success": is_success,
@@ -173,7 +189,7 @@ class EPayService:
 
         attribute_values = {
             "paymentType": payment_values["payment_type"],
-            "AccountNumber": payment_values["account_number"],
+            "accountNumber": payment_values["account_number"],
             "postalCode": payment_values["postal_code"],
         }
         

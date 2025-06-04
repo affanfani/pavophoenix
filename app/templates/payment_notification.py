@@ -12,11 +12,9 @@ email_body = """
         body {{
             margin: 0;
             padding: 0;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
             background-color: #ffffff;
+            -webkit-text-size-adjust: none;
+            text-size-adjust: none;
         }}
         a[x-apple-data-detectors] {{
             color: inherit !important;
@@ -69,11 +67,11 @@ email_body = """
         }}
     </style>
 </head>
-<body style="background-color: #ffffff; margin: 0; padding: 0; -webkit-text-size-adjust: none; text-size-adjust: none;">
-    <!-- Centering Table -->
+<body>
+    <!-- Main Container -->
     <table border="0" cellpadding="0" cellspacing="0" class="nl-container" role="presentation"
-        style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #ffffff; width: 100%; height: 100vh; max-width: 795px; margin: 0 auto;"
-        width="100%" height="100%">
+        style="mso-table-lspace: 0pt; mso-table-rspace: 0pt; background-color: #ffffff; width: 100%; max-width: 795px; margin: 0 auto;"
+        width="100%">
         <tbody>
             <tr>
                 <td align="center">
@@ -154,9 +152,9 @@ email_body = """
                                                         <tbody>
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">
-                                                                    Insurd Name</td>
+                                                                    Insured Name</td>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">
-                                                                    {insurd_name}</td>
+                                                                    {insured_name}</td>
                                                             </tr>
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">
@@ -167,6 +165,12 @@ email_body = """
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">{quote_field}</td>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">{quote_value}</td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td style="border: 1px solid #ddd; padding: 8px;">
+                                                                    Payment Date</td>
+                                                                <td style="border: 1px solid #ddd; padding: 8px;">
+                                                                    {payment_date}</td>
                                                             </tr>
                                                             <tr>
                                                                 <td style="border: 1px solid #ddd; padding: 8px;">
