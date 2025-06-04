@@ -1167,7 +1167,7 @@ class PaymentService:
                         payment_details["current_amount_due"]["amount"] = float(dp_amount_due)
                     elif self.application["status"] == "quoteAccepted":
                         payment_quote_uid = quote.quote_uid
-                        current_amount_due_type = "down_payment"
+                        current_amount_due_type = "need_signature"
                     else:
                         current_amount_due_type = "monthly_payment"
                         
