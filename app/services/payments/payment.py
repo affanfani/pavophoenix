@@ -1108,10 +1108,8 @@ class PaymentService:
                     if payment_quote_uid is None:
                         payment_quote_uid = quote.quote_uid
                 
-                elif "QuoteNumber" in quote.external_identifiers:
+                if "QuoteNumber" in quote.external_identifiers:
                     quote_number = quote.external_identifiers["QuoteNumber"]
-                    # Since there is no AccountNumber yet, we can set the payment_quote_uid to the accepted quote
-                    payment_quote_uid = quote.quote_uid
                 
                 quote_info = {
                     "quote_uid": quote.quote_uid,
@@ -1140,13 +1138,9 @@ class PaymentService:
                         payment for payment in payment_history
                         if payment.payment_type == "down_payment" and payment.quote_uid == quote.quote_uid
                     ]
-                    down_payment_history = sum(payment.payment_amount for payment in down_payment_history) if down_payment_history else 0
-                    print("Down Payment History: ", down_payment_history)
+                    down_payments_made = sum(payment.payment_amount for payment in down_payment_history) if down_payment_history else 0
                     
-                    if down_payment_history:
-                        quote_info["down_payment_amount_due"] = quote_info["down_payment_amount"] - float(down_payment_history)
-                    else:
-                        quote_info["down_payment_amount_due"] = quote_info["down_payment_amount"]
+                    quote_info["down_payment_amount_due"] = quote_info["down_payment_amount"] - float(down_payments_made)
                     
                     if quote_info["down_payment_amount_due"] > 0:
                         
@@ -1171,6 +1165,9 @@ class PaymentService:
                         payment_quote_uid = quote.quote_uid
                         payment_details["quote_uid"] = quote.quote_uid
                         payment_details["current_amount_due"]["amount"] = float(dp_amount_due)
+                    elif self.application["status"] == "quoteAccepted":
+                        payment_quote_uid = quote.quote_uid
+                        current_amount_due_type = "down_payment"
                     else:
                         current_amount_due_type = "monthly_payment"
                         
