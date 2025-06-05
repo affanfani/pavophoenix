@@ -314,3 +314,13 @@ async def delete_application_note(
     await application_service.delete_application_disbursements(disbursement_id, name_data.user_id)
     
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+@router.get("/{applicationuid}")
+async def get_application_uid(
+    applicationuid: str,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:application", "*:api"]))
+):
+    application_service = ApplicationService(db)
+    
+    return await application_service.get_application_uid(applicationuid)
