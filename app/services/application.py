@@ -35,7 +35,7 @@ from app.utils.strings import generate_uid
 from app.utils.exceptions import NotFoundException
 from app.utils.email import EmailQueue
 from app.utils.aws import generate_presigned_url
-from app.repository.application_repository import ApplicationRepository
+from app.repository.application_repository import ApplicationRepository        
 
 
 class ApplicationService:
@@ -43,7 +43,7 @@ class ApplicationService:
     def __init__(self, db: Session, application: ApplicationRequestDTO = None):
         self.db = db
         self.application = application
-        self.application_repo = ApplicationRepository
+        self.application_repo = ApplicationRepository(db)
 
     async def get(self, application_uid: str, with_id=False) -> ApplicationResponseDTO:
         application = (
@@ -803,7 +803,9 @@ class ApplicationService:
 
         return application_id, application.application_uid
     
-async def get_application_uid(self, applicationuid: str):
-    application = self.application_repo.get_application_uid(applicationuid)
-    return application
+    async def get_application_uid(self, application_uid: str):
+        application = await self.application_repo.get_application_uid(application_uid)
+        return application
+    
+    
     

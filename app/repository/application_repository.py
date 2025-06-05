@@ -1,11 +1,14 @@
+import os
 from datetime import datetime
 from typing import Optional
+from fastapi import HTTPException
 
 import pytz
-from sqlalchemy import update
+from sqlalchemy import update, text
 from sqlalchemy.orm import Session
 
 from ..models.application.application import Application
+from app.models.accepted_quotes import AcceptedQuote
 from app.schemas.application import (
     AdminAddressIdDTO,
     AdminInsuredIdDTO,   
@@ -21,14 +24,37 @@ from app.schemas.application import (
     AdminPaymentIdDTO,
     AdminApplicationDTO, 
 )
-import app.utils.aws
+from app.utils.aws import generate_presigned_url
+from app.core.log import logger       
 
 
 class ApplicationRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    async def get_application_uid(self, applicationuid: str) -> AdminApplicationDTO:
+
+    async def get_last_version_application_id(self, application_uid: str) -> Optional[dict]:
+        query_last_version: str = """
+            SELECT id, application_uid, version_id 
+            FROM applications
+            WHERE application_uid = :application_uid
+            ORDER BY created_at DESC
+            LIMIT 1;    
+        """
+        result = self.db.execute(
+            text(query_last_version), {"application_uid": application_uid}
+        )
+        row = result.mappings().first()
+
+        return dict(row) if row else None
+    
+            
+    async def get_application_uid(self, application_uid: str) -> AdminApplicationDTO:
+        last_version = await self.get_last_version_application_id(application_uid)
+        if last_version:
+            application_id = last_version["id"]
+            version = last_version["version_id"]
+            
         # Query to get application, policy, and insured details
         query_applications: str = """
             WITH latest_status AS (
@@ -129,13 +155,13 @@ class ApplicationRepository:
             LEFT JOIN 
                 fee_types ft ON f.fee_type_id = ft.id AND ft.deleted_at IS NULL
             WHERE 
-                a.application_uid = :application_uid
+                a.id = :application_id
                 AND a.deleted_at IS NULL
                 AND EXISTS (SELECT 1 FROM application_statuses WHERE application_uid = a.application_uid)
         """
 
         result = self.db.execute(
-            text(query_applications), {"application_uid": applicationuid}
+            text(query_applications), {"application_id": application_id}
         )
         applications = result.mappings().fetchall()
 
@@ -145,8 +171,6 @@ class ApplicationRepository:
         # Query to get quote details
         query_quote: str = """
             SELECT
-                a.id, 
-                a.application_uid, 
                 qt.quote_uid,
                 qt.quote_id,
                 qt.external_identifiers,
@@ -168,12 +192,12 @@ class ApplicationRepository:
             LEFT JOIN 
                 providers p ON qt.provider_uid = p.provider_uid AND p.deleted_at IS NULL
             WHERE 
-                a.application_uid = :application_uid 
+                qt.application_id = :application_id
                 AND qt.deleted_at IS NULL
         """
 
         quote_result = self.db.execute(
-            text(query_quote), {"application_uid": applicationuid}
+            text(query_quote), {"application_id": application_id}
         )
         quotes_data = quote_result.mappings().fetchall()
 
@@ -204,12 +228,9 @@ class ApplicationRepository:
             presigned_url = None
             file_dto = None
 
-        # get all the file uploaded
-        url = "/applications/" + applications[0].application_uid + "/files"
-
-        response = self.api.make_request("GET", url)
-        if response.status_code == 200:
-            files_data = response.json()
+        try:
+            # get all the file uploaded        
+            files_data = await self.get_application_files(application_id)        
 
             # Append all files from the response to file_list
             for file in files_data["files"]:
@@ -221,7 +242,8 @@ class ApplicationRepository:
                     url=await generate_presigned_url(file["name"]),
                 )
                 file_list.append(file_dto)
-
+        except Exception as e:
+            logger.error(f"Error getting application files: {e}")
 
         policies = []
         quotes = []
@@ -354,7 +376,145 @@ class ApplicationRepository:
             status_updated_at=applications[0].status_updated_at,
         )
 
-        return response_dto
+        return response_dto    
     
-    
+    async def get_application_files(self, application_id: str):
+        """
+        Get all files for an application.
+        
+        Parameters:
+        - application_uid: The UID of the application
+        
+        Returns:
+        - A list of files associated with the application
+        
+        Raises:
+        - HTTPException: If there's an error getting the files
+        """ 
+        # First, get the application ID from the application UID
+        query = """
+        SELECT id FROM applications
+        WHERE id = :id
+        """
+        
+        result = self.db.execute(text(query), {"id": application_id})
+        application = result.fetchone()
+        
+        if not application:
+            raise HTTPException(status_code=404, detail="Application not found")
+        
+        application_id = application[0]
+        
+        # Get all files for the application
+        query = """
+        SELECT * FROM application_files
+        WHERE application_id = :application_id
+        """
+        
+        result = self.db.execute(text(query), {"application_id": application_id})
+        files = result.mappings().fetchall()
+        
+        # Generate presigned URLs for each file
+        file_list = []
+        for file in files:
+            presigned_url = await generate_presigned_url(file.name)
+            
+            file_dto = {
+                "id": file.id,
+                "name": file.name,
+                "type": file.type,
+                "createdAt": file.created_at,
+                "url": presigned_url
+            }
+            
+            file_list.append(file_dto)
+        
+        return {"files": file_list}
 
+    def get_endorsements_by_application_id(self, application_id: int) -> list[AdminEndorsementIdDTO]:
+        query = """ 
+            SELECT
+                e.endorsement_uid,
+                ep.id AS endorsement_policy_id, 
+                ep.policy_uid,
+                ep.effective_date,
+                ep.premium,
+                ep.created_at AS endorsement_created_at,
+                ep.updated_at AS endorsement_updated_at,
+                f.amount AS fee_amount,
+                ft.name AS fee_type_name,
+                -- From policies
+                p.expiration_date,
+                p.minimum_earned_percent,
+                p.days_to_cancel,
+                p.auditable_policy,
+                p.has_filings,
+                p.has_short_rate_terms,
+                p.carrier_uid,
+                p.line_of_business_uid,
+                -- From carriers
+                c.name AS carrier_name,
+                -- From lines_of_business
+                lob.name AS line_of_business_name,
+                -- From intermediaries via policy_intermediaries
+                i.name AS intermediary_name,
+                ap.payment_amount AS down_payment
+            FROM endorsements e
+            LEFT JOIN endorsement_policies ep ON e.endorsement_uid = ep.endorsement_uid AND ep.deleted_at IS NULL
+            LEFT JOIN endorsement_policy_fees epf ON ep.id = epf.endorsement_policy_id AND epf.deleted_at IS NULL
+            LEFT JOIN fees f ON epf.fee_id = f.id AND f.deleted_at IS NULL
+            LEFT JOIN fee_types ft ON f.fee_type_id = ft.id AND ft.deleted_at IS NULL
+            -- Join with policies
+            LEFT JOIN policies p ON ep.policy_uid = p.policy_uid AND p.deleted_at IS NULL
+            -- Join with carriers
+            LEFT JOIN carriers c ON p.carrier_uid = c.carrier_uid AND c.deleted_at IS NULL
+            -- Join with line_of_business
+            LEFT JOIN lines_of_business lob ON p.line_of_business_uid = lob.line_of_business_uid AND lob.deleted_at IS NULL
+            -- Join with policy_intermediaries and intermediaries
+            LEFT JOIN policy_intermediaries pi ON p.policy_uid = pi.policy_uid AND pi.deleted_at IS NULL
+            LEFT JOIN application_payments ap ON e.endorsement_uid = ap.endorsement_uid AND ap.deleted_at IS NULL
+            LEFT JOIN intermediaries i ON pi.intermediary_uid = i.intermediary_uid AND i.deleted_at IS NULL
+            WHERE
+                e.application_id = :application_id
+                AND e.deleted_at IS NULL
+        """
+
+        result = self.db.execute(text(query), {"application_id": application_id})
+        rows = result.mappings().fetchall()
+
+        endorsements = []
+        endorsement_map = {}
+
+        for row in rows:
+            uid = row.endorsement_uid
+            if uid not in endorsement_map:
+                endorsement = AdminEndorsementIdDTO(
+                    endorsement_uid=uid,
+                    policy_uid=row.policy_uid,
+                    effective_date=row.effective_date,
+                    premium=row.premium,
+                    created_at=row.endorsement_created_at,
+                    updated_at=row.endorsement_updated_at,
+                    expiration_date=row.expiration_date,
+                    minimum_earned_percent=row.minimum_earned_percent,
+                    days_to_cancel=row.days_to_cancel,
+                    auditable_policy=row.auditable_policy,
+                    has_filings=row.has_filings,
+                    has_short_rate_terms=row.has_short_rate_terms,
+                    carrier_name=row.carrier_name,
+                    line_of_business_name=row.line_of_business_name,
+                    intermediary_name=row.intermediary_name,
+                    fees=[],
+                    down_payment=row.down_payment,
+                )
+                endorsement_map[uid] = endorsement
+                endorsements.append(endorsement)
+
+            if row.fee_amount is not None and row.fee_type_name is not None:
+                fee_dto = AdminFeeDTO(
+                    fee_type_name=row.fee_type_name,
+                    fee_amount=row.fee_amount,
+                )
+                endorsement_map[uid].fees.append(fee_dto)
+
+        return endorsements

@@ -22,6 +22,16 @@ async def list_applications(
     
     return await application_service.list(request)
 
+@router.get("/details/{application_uid}")
+async def get_application_uid(
+    application_uid: str,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:application_uid", "*:api"]))
+):
+    application_service = ApplicationService(db)
+    
+    return await application_service.get_application_uid(application_uid)
+
 @router.get("/{application_uid}")
 @router.get("/{application_uid}/")
 async def get_application(
@@ -315,12 +325,3 @@ async def delete_application_note(
     
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-@router.get("/{applicationuid}")
-async def get_application_uid(
-    applicationuid: str,
-    db: Session = Depends(session_scope),
-    _=Depends(require_scopes(["get:application", "*:api"]))
-):
-    application_service = ApplicationService(db)
-    
-    return await application_service.get_application_uid(applicationuid)
