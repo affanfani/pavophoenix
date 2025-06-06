@@ -1,5 +1,7 @@
 import locale
 from datetime import datetime
+import re
+from urllib.parse import urlparse, parse_qs
 
 from sqlalchemy.orm import aliased, contains_eager, joinedload
 from sqlalchemy import func, or_, and_
@@ -31,12 +33,13 @@ from app.schemas.insured import InsuredDTO
 from app.templates.send_quotes import body_data, finance_option_card
 from app.templates.application_notes_notification import new_note_email_body
 
-from app.utils.strings import generate_uid
+from app.utils.constants import Constants
 from app.utils.exceptions import NotFoundException
 from app.utils.email import EmailQueue
 from app.utils.aws import generate_presigned_url
 from app.repository.application_repository import ApplicationRepository        
 
+from app.utils.strings import generate_uid
 
 class ApplicationService:
     
@@ -44,6 +47,53 @@ class ApplicationService:
         self.db = db
         self.application = application
         self.application_repo = ApplicationRepository(db)
+    
+    def extract_s3_object_key_from_url(self, url: str) -> str:
+        """
+        Extract S3 object key from either a presigned URL or a regular S3 URL.
+        Returns the object key that can be used to generate fresh presigned URLs.
+        """
+        if not url:
+            return url
+            
+        # If it's already just an object key (no protocol), return as is
+        if not url.startswith(('http://', 'https://')):
+            return url
+            
+        try:
+            parsed_url = urlparse(url)
+            
+            # Handle s3.amazonaws.com URLs
+            if 's3.amazonaws.com' in parsed_url.netloc:
+                # URL format: https://bucket-name.s3.amazonaws.com/object-key
+                # or https://s3.amazonaws.com/bucket-name/object-key
+                path = parsed_url.path.lstrip('/')
+                if parsed_url.netloc.startswith('s3.amazonaws.com'):
+                    # Format: https://s3.amazonaws.com/bucket-name/object-key
+                    parts = path.split('/', 1)
+                    return parts[1] if len(parts) > 1 else path
+                else:
+                    # Format: https://bucket-name.s3.amazonaws.com/object-key
+                    return path
+            
+            # Handle s3 regional URLs
+            elif '.s3.' in parsed_url.netloc:
+                # URL format: https://bucket-name.s3.region.amazonaws.com/object-key
+                path = parsed_url.path.lstrip('/')
+                return path
+                
+            # Handle presigned URLs - extract the object key from the path
+            elif parsed_url.path:
+                # Remove leading slash and any bucket name if present
+                path = parsed_url.path.lstrip('/')
+                return path
+                
+        except Exception as e:
+            print(f"Error extracting S3 object key from URL {url}: {e}")
+            # If extraction fails, return the original URL
+            return url
+            
+        return url
 
     async def get(self, application_uid: str, with_id=False) -> ApplicationResponseDTO:
         application = (
@@ -498,7 +548,7 @@ class ApplicationService:
 
         return {status.application_id: status for status in latest_statuses}
     
-    def get_files(self, application_uid: str):
+    async def get_files(self, application_uid: str):
         
         application = (
             self.db.query(Application).filter(Application.application_uid == application_uid).options(
@@ -509,12 +559,14 @@ class ApplicationService:
         if application:
             files = application.application_files
             for file in files:
+                # Generate fresh presigned URL from stored S3 object key
+                fresh_url = await generate_presigned_url(file.url) if file.url else None
                 files_response.append({
                     "id": file.id,
                     "application_id": file.application_id,
                     "name": file.name,
                     "type": file.type,
-                    "url": file.url,
+                    "url": fresh_url,  # Return freshly generated presigned URL
                     "created_at": file.created_at.isoformat()
                 })
         return ApplicationFilesListResponseDTO(
@@ -522,29 +574,35 @@ class ApplicationService:
             files=files_response
         )
         
-    def save_file(self, file_data: ApplicationFileRequestDTO):
+    async def save_file(self, file_data: ApplicationFileRequestDTO):
 
         application = self.db.query(Application).filter(Application.application_uid == file_data.application_uid).first()
 
         if not application:
             raise NotFoundException(f"No application found for application uid {file_data.application_uid}")
         
+        # Extract S3 object key from the provided URL (which might be a presigned URL)
+        s3_object_key = self.extract_s3_object_key_from_url(file_data.url)
+        
         data = {
             "application_id": application.id,
             "name": file_data.name,
             "type": file_data.type,
-            "url": file_data.url
+            "url": s3_object_key  # Store only the S3 object key, not the full presigned URL
         }
         file = ApplicationFile(**data)
         self.db.add(file)
         self.db.commit()
+
+        # Generate fresh presigned URL for the response
+        fresh_url = await generate_presigned_url(s3_object_key) if s3_object_key else None
 
         file_response = {
             "id": file.id,
             "application_id": file.application_id,
             "name": file.name,
             "type": file.type,
-            "url": file.url,
+            "url": fresh_url,  # Return freshly generated presigned URL
             "created_at": file.created_at.isoformat()
         }
 
