@@ -132,7 +132,7 @@ async def get_application_files(
 ):
     application_service = ApplicationService(db)
 
-    return application_service.get_files(application_uid=application_uid)
+    return await application_service.get_files(application_uid=application_uid)
 
 @router.post("/files")
 async def save_application_files(
@@ -141,7 +141,7 @@ async def save_application_files(
 ):
     application_service = ApplicationService(db)
 
-    return application_service.save_file(file_data=file)
+    return await application_service.save_file(file_data=file)
     
 @router.delete("/files/{file_id}")
 async def delete_application_file(
