@@ -34,6 +34,20 @@ class ApplicationRepository:
 
 
     async def get_last_version_application_id(self, application_uid: str) -> Optional[dict]:
+        """
+        Retrieves the latest version record for a given application UID.
+
+        Args:
+            application_uid (str): The unique identifier of the application.
+
+        Returns:
+            Optional[dict]: A dictionary containing the fields `id`, `application_uid`, and `version_id` 
+                            of the latest version of the application if found; otherwise, None.
+
+        Notes:
+            - The query orders the records by `created_at` in descending order to get the most recent entry.
+            - This method assumes `created_at` is a timestamp column in the `applications` table.
+        """
         query_last_version: str = """
             SELECT id, application_uid, version_id 
             FROM applications
@@ -50,6 +64,38 @@ class ApplicationRepository:
     
             
     async def get_application_uid(self, application_uid: str) -> AdminApplicationDTO:
+        """
+        Retrieves detailed information about an application by its UID, including its latest version,
+        associated policies, quotes, files, endorsements, insured details, and status.
+
+        Args:
+            application_uid (str): The unique identifier of the application to retrieve.
+
+        Returns:
+            AdminApplicationDTO: A data transfer object containing comprehensive details of the application,
+                                including metadata, insured info, policies, quotes, uploaded files, endorsements,
+                                and current application status.
+
+        Raises:
+            HTTPException: 
+                - 404 if no application matching the provided UID is found.
+                - 500 for other unexpected errors during database or external calls.
+
+        Details:
+            - Fetches the latest version of the application using the application UID.
+            - Retrieves application, policy, insured, agency, carrier, intermediary, and fee details.
+            - Retrieves quotes and their associated providers.
+            - Retrieves signed finance agreements (accepted quotes) and other application files with presigned URLs.
+            - Aggregates policies and their associated fees.
+            - Aggregates quotes related to the application.
+            - Retrieves endorsements related to the application.
+            - Constructs nested DTOs to organize and return all gathered data.
+
+        Notes:
+            - Uses SQL queries with multiple joins and common table expressions (CTEs) to fetch related data.
+            - Generates presigned URLs asynchronously for files to allow secure access.
+            - Relies on other service methods such as `get_application_files`, `get_endorsements_by_application_id`, and `generate_presigned_url`.
+        """        
         last_version = await self.get_last_version_application_id(application_uid)
         if last_version:
             application_id = last_version["id"]
@@ -432,6 +478,29 @@ class ApplicationRepository:
         return {"files": file_list}
 
     def get_endorsements_by_application_id(self, application_id: int) -> list[AdminEndorsementIdDTO]:
+        """
+        Retrieves a list of endorsements related to a specific application by its ID,
+        including associated policies, fees, carriers, lines of business, intermediaries, 
+        and payment details.
+
+        Args:
+            application_id (int): The database ID of the application for which endorsements are fetched.
+
+        Returns:
+            list[AdminEndorsementIdDTO]: A list of endorsement DTOs containing detailed information about each endorsement,
+                                        including nested fees and related policy metadata.
+
+        Details:
+            - Uses a SQL query joining multiple tables such as endorsements, endorsement_policies, fees, policies,
+            carriers, lines_of_business, intermediaries, and application_payments to gather comprehensive data.
+            - Aggregates fee information related to each endorsement policy.
+            - Avoids duplication by mapping endorsement UIDs and appending fees accordingly.
+            - Returns an empty list if no endorsements exist for the given application.
+
+        Notes:
+            - Assumes all joined tables exclude logically deleted records (`deleted_at IS NULL`).
+            - Maps database rows into structured AdminEndorsementIdDTO objects with nested AdminFeeDTO lists.
+        """
         query = """ 
             SELECT
                 e.endorsement_uid,

@@ -804,6 +804,19 @@ class ApplicationService:
         return application_id, application.application_uid
     
     async def get_application_uid(self, application_uid: str):
+        """
+        Retrieve application data by its unique identifier.
+
+        Args:
+            application_uid (str): The unique ID of the application to fetch.
+
+        Returns:
+            dict | None: A dictionary containing application details if found,
+                        otherwise None.
+
+        Raises:
+            Exception: Propagates exceptions raised during data retrieval.
+        """
         application = await self.application_repo.get_application_uid(application_uid)
         return application
     
