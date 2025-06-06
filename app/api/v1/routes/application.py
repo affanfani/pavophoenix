@@ -22,6 +22,35 @@ async def list_applications(
     
     return await application_service.list(request)
 
+@router.get("/details/{application_uid}")
+async def get_application_uid(
+    application_uid: str,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:application_uid", "*:api"]))
+):
+    """
+    Retrieve application details by UID.
+
+    This endpoint fetches detailed information for a specific application 
+    by calling the corresponding service function. It requires an access 
+    token with the `get:application_uid` scope or a wildcard (`*:api`).
+
+    Args:
+        application_uid (str): Unique identifier of the application to retrieve.
+        db (Session): SQLAlchemy database session dependency.
+        _ (Any): Dependency for OAuth2 scope-based access control.
+
+    Returns:
+        JSONResponse: A JSON object containing the application details.
+
+    Raises:
+        HTTPException: If the user is unauthorized or there is an error during 
+                       the API call to Phoenix or database access.
+    """
+    application_service = ApplicationService(db)
+    
+    return await application_service.get_application_uid(application_uid)
+
 @router.get("/{application_uid}")
 @router.get("/{application_uid}/")
 async def get_application(
@@ -349,3 +378,4 @@ async def delete_application_note(
     await application_service.delete_application_disbursements(disbursement_id, name_data.user_id)
     
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
