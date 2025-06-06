@@ -41,6 +41,8 @@ from app.repository.application_repository import ApplicationRepository
 
 from app.utils.strings import generate_uid
 
+from app.core.log import logger
+
 class ApplicationService:
     
     def __init__(self, db: Session, application: ApplicationRequestDTO = None):
@@ -89,7 +91,7 @@ class ApplicationService:
                 return path
                 
         except Exception as e:
-            print(f"Error extracting S3 object key from URL {url}: {e}")
+            logger.error(f"Error extracting S3 object key from URL {url}: {e}")
             # If extraction fails, return the original URL
             return url
             
@@ -427,7 +429,7 @@ class ApplicationService:
         quotes = await quote_service.create_quotes()
 
         if not quotes:
-            print(f"Quotes could not be created for application {application_id}")
+            logger.info(f"Quotes could not be created for application {application_id}")
             quotes = []
 
         return {
@@ -458,23 +460,23 @@ class ApplicationService:
         if policies is None:
             raise NotFoundException(f"No policies not found for application ID {application.id}")
         policiesDTO = policy_service.to_dto(policies)
-        print(f"Policies: {policiesDTO}")
+        logger.info(f"Policies: {policiesDTO}")
 
         only_accepted = False
         if not application_status == "created":
             only_accepted = True
 
-        print(f"Only accepted: {only_accepted}")
+        logger.info(f"Only accepted: {only_accepted}")
         quote_service = QuoteService(self.db)
         quotes = quote_service.get_quotes_by_application_id(application.id)
-        print(f"Quotes: {quotes}")
+        logger.info(f"Quotes: {quotes}")
     
         payment_url = None
         accepted_quote = None
         for quote in quotes:
-            print("Quote Status: ", quote.status)
-            print("Quote Endorsement: ", quote.endorsement_uid)
-            print("Quote URL: ", quote.quote_url)
+            logger.info("Quote Status: ", quote.status)
+            logger.info("Quote Endorsement: ", quote.endorsement_uid)
+            logger.info("Quote URL: ", quote.quote_url)
             if quote.status == "accepted" and quote.endorsement_uid is None:
                 accepted_quote = quote
             quote_uid = quote.quote_uid
@@ -488,8 +490,8 @@ class ApplicationService:
             fa_service = FinanceApplicationService(self.db, application.id)
             finance_application = fa_service.create()
 
-            print("Accepted Quote: ", accepted_quote.quote_id)
-            print("Quote Provider: ", accepted_quote.provider.provider_uid)
+            logger.info("Accepted Quote: ", accepted_quote.quote_id)
+            logger.info("Quote Provider: ", accepted_quote.provider.provider_uid)
             # define the payment URL
             provider_service = ProviderService(self.db, accepted_quote.provider)
             payment_url = await provider_service.get_payment_url(finance_application, accepted_quote.quote_id)
