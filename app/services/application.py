@@ -52,11 +52,8 @@ class ApplicationService:
         Extract S3 object key from either a presigned URL or a regular S3 URL.
         Returns the object key that can be used to generate fresh presigned URLs.
         """
-        if not url:
-            return url
-            
-        # If it's already just an object key (no protocol), return as is
-        if not url.startswith(('http://', 'https://')):
+        # Simplified validation: return early if not a URL
+        if not url or not url.startswith(("http://", "https://")):
             return url
             
         try:
@@ -548,18 +545,27 @@ class ApplicationService:
         return {status.application_id: status for status in latest_statuses}
     
     async def get_files(self, application_uid: str):
-        
+        """
+        Retrieve all files for an application with fresh presigned URLs.
+        """
         application = (
             self.db.query(Application).filter(Application.application_uid == application_uid).options(
                 joinedload(Application.application_files)
             ).first()
         )
+        
+        if not application:
+            raise NotFoundException(f"Application not found for UID: {application_uid}")
+        
         files_response = []
-        if application:
-            files = application.application_files
-            for file in files:
+        for file in application.application_files or []:
+            try:
                 # Generate fresh presigned URL from stored S3 object key
                 fresh_url = await generate_presigned_url(file.url) if file.url else None
+                
+                if not fresh_url and file.url:
+                    logger.warning(f"Failed to generate presigned URL for file {file.id} with key: {file.url}")
+                
                 files_response.append({
                     "id": file.id,
                     "application_id": file.application_id,
@@ -568,44 +574,72 @@ class ApplicationService:
                     "url": fresh_url,  # Return freshly generated presigned URL
                     "created_at": file.created_at.isoformat()
                 })
+            except Exception as e:
+                logger.error(f"Error processing file {file.id}: {e}")
+                # Include file without URL rather than failing completely
+                files_response.append({
+                    "id": file.id,
+                    "application_id": file.application_id,
+                    "name": file.name,
+                    "type": file.type,
+                    "url": None,
+                    "created_at": file.created_at.isoformat()
+                })
+        
         return ApplicationFilesListResponseDTO(
             count=len(files_response),
             files=files_response
         )
         
     async def save_file(self, file_data: ApplicationFileRequestDTO):
-
+        """
+        Save a file record for an application with dynamic URL generation.
+        
+        Extracts S3 object key from the provided URL and stores only the key,
+        then generates a fresh presigned URL for the response.
+        """
         application = self.db.query(Application).filter(Application.application_uid == file_data.application_uid).first()
 
         if not application:
-            raise NotFoundException(f"No application found for application uid {file_data.application_uid}")
+            raise NotFoundException(f"Application not found for UID: {file_data.application_uid}")
         
         # Extract S3 object key from the provided URL (which might be a presigned URL)
         s3_object_key = self.extract_s3_object_key_from_url(file_data.url)
         
-        data = {
-            "application_id": application.id,
-            "name": file_data.name,
-            "type": file_data.type,
-            "url": s3_object_key  # Store only the S3 object key, not the full presigned URL
-        }
-        file = ApplicationFile(**data)
-        self.db.add(file)
-        self.db.commit()
+        if not s3_object_key:
+            logger.warning(f"Empty S3 object key extracted from URL: {file_data.url}")
+        
+        try:
+            # Create and save the file record
+            file = ApplicationFile(
+                application_id=application.id,
+                name=file_data.name,
+                type=file_data.type,
+                url=s3_object_key  # Store only the S3 object key, not the full presigned URL
+            )
+            self.db.add(file)
+            self.db.commit()
+            self.db.refresh(file)  # Refresh to get generated fields like created_at
 
-        # Generate fresh presigned URL for the response
-        fresh_url = await generate_presigned_url(s3_object_key) if s3_object_key else None
+            # Generate fresh presigned URL for the response
+            fresh_url = await generate_presigned_url(s3_object_key) if s3_object_key else None
+            
+            if not fresh_url and s3_object_key:
+                logger.warning(f"Failed to generate presigned URL for saved file {file.id} with key: {s3_object_key}")
 
-        file_response = {
-            "id": file.id,
-            "application_id": file.application_id,
-            "name": file.name,
-            "type": file.type,
-            "url": fresh_url,  # Return freshly generated presigned URL
-            "created_at": file.created_at.isoformat()
-        }
-
-        return ApplicationFileResponseDTO(**file_response)
+            return ApplicationFileResponseDTO(
+                id=file.id,
+                application_id=file.application_id,
+                name=file.name,
+                type=file.type,
+                url=fresh_url,  # Return freshly generated presigned URL
+                created_at=file.created_at.isoformat()
+            )
+            
+        except Exception as e:
+            self.db.rollback()
+            logger.error(f"Error saving file for application {file_data.application_uid}: {e}")
+            raise
 
     def delete_file(self, file_id: int):
 
