@@ -46,7 +46,23 @@ class CarrierRepository:
         return updated_carrier
     
     def active_inactive_carriers(self, request) -> List[dict]:
-        # Extract request parameters with defaults
+        """
+        Retrieves a list of active or inactive carriers from the database, with optional filters and pagination.
+
+        This method builds and executes a SQLAlchemy query to fetch carriers based on the provided parameters.
+        It also supports filtering by name, counting total results, and loading related address information.
+
+        Args:
+            request: CarrierRequestDTO containing filter and pagination parameters:
+                - limit (int): Maximum number of records to return.
+                - offset (int): Number of records to skip.
+                - count (bool): If True, return only the count of matching records.
+                - name (str): Optional name filter for carrier names.
+
+        Returns:
+            List[dict] or dict: A list of carrier dictionaries (with nested address info if available),
+            or a dictionary with a "count" key if the count flag is set.
+        """        
         limit = request.limit if request.limit is not None else 1000
         offset = request.offset if request.offset is not None else 0
         count = request.count if request.count is not None else False
