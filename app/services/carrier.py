@@ -90,3 +90,8 @@ class CarrierService:
         carrier = self.carrier_repo.update_approved(carrier_uid, approved)
         return carrier is not None
     
+    async def active_inactive_carriers(self, request) -> List[dict]:
+        
+        carriers = self.carrier_repo.active_inactive_carriers(request)
+        return carriers
+    

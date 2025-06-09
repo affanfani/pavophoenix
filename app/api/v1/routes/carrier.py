@@ -22,6 +22,17 @@ async def list_carriers(
 
     return await carrier_service.list(request)
 
+@router.post("/activeinactivecarriers")
+async def active_inactive_carriers(
+    request: CarrierRequestDTO,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["active_inactive_carriers:carriers", "*:api"]))
+):    
+    carrier_repo = CarrierRepository(db)
+    carrier_service = CarrierService(db, carrier_repo)
+
+    return await carrier_service.active_inactive_carriers(request)
+
 @router.put("/{carrier_uid}/approval")
 async def update_carrier_approval(
     carrier_uid: str = Path(...),
