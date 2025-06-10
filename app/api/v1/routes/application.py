@@ -432,4 +432,12 @@ async def get_file_presigned_url(
             detail=f"File not found in storage: {file.url}"
         )
     
-    return {"url": presigned_url}
+    # Return both URL and file metadata for better UX
+    return {
+        "url": presigned_url,
+        "file_name": file.name,
+        "file_type": file.type,
+        "content_type": file.content_type if hasattr(file, 'content_type') else None,
+        "size": file.size if hasattr(file, 'size') else None,
+        "created_at": file.created_at.isoformat() if file.created_at else None
+    }
