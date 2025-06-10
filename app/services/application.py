@@ -1,7 +1,7 @@
 import locale
 from datetime import datetime
 import re
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote
 
 from sqlalchemy.orm import aliased, contains_eager, joinedload
 from sqlalchemy import func, or_, and_
@@ -49,12 +49,16 @@ class ApplicationService:
     
     def extract_s3_object_key_from_url(self, url: str) -> str:
         """
-        Extract S3 object key from either a presigned URL or a regular S3 URL.
+        Extract S3 object key from either a presigned URL, a regular S3 URL, or a filename.
         Returns the object key that can be used to generate fresh presigned URLs.
         """
-        # If it's already just an object key (no protocol), return as is
-        if not url or not url.startswith(('http://', 'https://')):
-            return url
+        if not url:
+            return None
+            
+        # If it's already just a filename or path (no protocol), return as is
+        if not url.startswith(('http://', 'https://')):
+            # Replace URL-encoded characters (like %20 for spaces)
+            return unquote(url)
             
         try:
             parsed_url = urlparse(url)
@@ -67,22 +71,22 @@ class ApplicationService:
                 if parsed_url.netloc.startswith('s3.amazonaws.com'):
                     # Format: https://s3.amazonaws.com/bucket-name/object-key
                     parts = path.split('/', 1)
-                    return parts[1] if len(parts) > 1 else path
+                    return unquote(parts[1] if len(parts) > 1 else path)
                 else:
                     # Format: https://bucket-name.s3.amazonaws.com/object-key
-                    return path
+                    return unquote(path)
             
             # Handle s3 regional URLs
             elif '.s3.' in parsed_url.netloc:
                 # URL format: https://bucket-name.s3.region.amazonaws.com/object-key
                 path = parsed_url.path.lstrip('/')
-                return path
+                return unquote(path)
                 
             # Handle presigned URLs - extract the object key from the path
             elif parsed_url.path:
                 # Remove leading slash and any bucket name if present
                 path = parsed_url.path.lstrip('/')
-                return path
+                return unquote(path)
                 
         except Exception as e:
             logger.error(f"Error extracting S3 object key from URL {url}: {e}")
@@ -570,6 +574,17 @@ class ApplicationService:
             files=files_response
         )
         
+    def get_file_by_id(self, file_id: int) -> ApplicationFile:
+        """
+        Get a single file by ID, including its application relationship
+        """
+        return (
+            self.db.query(ApplicationFile)
+            .filter(ApplicationFile.id == file_id)
+            .options(joinedload(ApplicationFile.application))
+            .first()
+        )
+
     async def save_file(self, file_data: ApplicationFileRequestDTO):
         """
         Save file metadata to the database. The actual file should be uploaded to S3 separately.
