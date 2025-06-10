@@ -378,127 +378,131 @@ class QuoteService:
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
 
-    async def refresh_status_accepted(self, quote_uid: str, quote_id: str = None ):
-        """
-        Refreshes the status of a quote with the given UID and updates its details if necessary.
-        This method retrieves a quote from the database, checks its status, and updates its details
-        by fetching the latest information from the associated provider. If the quote has been 
-        accepted and changes are detected in its details, the database is updated accordingly.
-        Args:
-            quote_uid (str): The unique identifier of the quote to refresh.
-            quote_id (str, optional): The identifier of the quote from the provider. Defaults to None.
-        Returns:
-            QuoteDTORefresh: An object containing the updated quote details if successful.
-            bool: False if an error occurs during the refresh process.
-        Raises:
-            Exception: If the quote with the given UID is not found in the database.
-        Logs:
-            - Logs the start of the refresh process with the quote UID.
-            - Logs when no quote is found with the given UID.
-            - Logs when no changes are detected in the quote details.
-            - Logs the successful upload of a PFA binary to S3.
-            - Logs when no Quote URL or PFA Binary is found.
-            - Logs any errors encountered during the refresh process.
-        Notes:
-            - If the quote has a PFA binary, it is uploaded to an S3 bucket, and a URL is generated.
-            - The method uses the ProviderService to fetch the latest quote details from the provider.
-            - Changes in the quote details are detected by comparing the current and fetched values.
-            - If changes are detected, the quote is updated in the database and committed.
-        """
+    async def refresh_status_accepted(self, quote_uid: str, quote_id: str = None):
+        logger.info("Refresh Quote", extra={"quote_uid": quote_uid, "quote_id": quote_id})
 
-        logger.info(f"Refresh Quote: {quote_uid}", extra={"quote_uid": quote_uid, "quote_id": quote_id})
-        
-        QuoteProvider = aliased(Provider)
-        quote = self.db.query(Quote).join(
-            QuoteProvider, Quote.provider_uid == QuoteProvider.provider_uid
-        ).options(
-            contains_eager(Quote.provider, alias=QuoteProvider)
-        ).filter(
-            Quote.quote_uid == quote_uid
-        ).first()
-
-        if not quote :
-            raise Exception(f"Quote with UID {quote_uid} not found.")
-
-        if quote.status not in ["accepted"]:
-            raise Exception(f"Quote status is not 'accepted'. Current status: {quote.status}")
-        
+        quote = self._get_quote_with_provider(quote_uid)
+        self._validate_quote_status(quote)
 
         provider_service = ProviderService(self.db, quote.provider)
-
         quote_dto = await provider_service.refresh_quote(quote_id)
-  
 
         if not quote_dto:
-            logger.error(
-                "No quote data returned from provider service",
-                extra={"quote_uid": quote_uid}
-            )
+            logger.error("No quote data returned", extra={"quote_uid": quote_uid})
             raise NotFoundException(f"Quote with ID {quote.quote_id} not found.")
 
-        if quote_dto.quote_url:
-            quote_url = quote_dto.quote_url
-        elif quote_dto.pfa_binary:
-            s3 = boto3.client('s3')
-            bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
-            object_key = f'pfa_{quote_uid}.pdf'
+        quote_url = self._get_or_generate_quote_url(quote_uid, quote_dto)
 
-            # Upload the document to S3
-            response = s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote_dto.pfa_binary)
-
-            logger.info(
-                "Quote PFA Binary save",
-                extra={"response": response}
-            )
-            
-            quote_url = f'{os.environ.get('FINANCE_AGREEMENTS_URL')}/{object_key}'
-        else:
-            logger.info(
-                "No Quote URL or PFA Binary found",
-                extra={"quote_uid": quote_uid}
-            )
-            quote_url = None
-
-        
-
-        has_changes = (
-            quote.quote_id != quote_dto.quote_id or
-            quote.apr != quote_dto.quote_terms.effective_apr or
-            quote.interest_rate != quote_dto.quote_terms.interest_rate or
-            quote.finance_charge != quote_dto.quote_terms.finance_charge or
-            quote.fee != quote_dto.quote_terms.fee or
-            quote.due_at_signing != quote_dto.quote_terms.due_at_signing or
-            quote.amount_financed != quote_dto.quote_terms.amount_financed or
-            quote.number_of_payments != quote_dto.quote_terms.number_of_payments or
-            quote.payment_amount != quote_dto.quote_terms.payment_amount or
-            quote.first_payment_due != quote_dto.quote_terms.first_payment_due or
-            quote.quote_url != quote_url
-        )
-
-        if has_changes:
-            quote.quote_id = quote_dto.quote_id
-            quote.apr = quote_dto.quote_terms.effective_apr
-            quote.interest_rate = quote_dto.quote_terms.interest_rate
-            quote.finance_charge = quote_dto.quote_terms.finance_charge
-            quote.fee = quote_dto.quote_terms.fee
-            quote.due_at_signing = quote_dto.quote_terms.due_at_signing
-            quote.amount_financed = quote_dto.quote_terms.amount_financed
-            quote.number_of_payments = quote_dto.quote_terms.number_of_payments
-            quote.payment_amount = quote_dto.quote_terms.payment_amount
-            quote.first_payment_due = quote_dto.quote_terms.first_payment_due
-            quote.quote_url = quote_url
+        if self._has_changes(quote, quote_dto, quote_url):
+            self._apply_changes(quote, quote_dto, quote_url)
             self.db.commit()
         else:
-            logger.warning(
-                "No changes detected for quote. No update performed.",
-                extra={"quote_uid": quote_uid}
-            )
+            logger.warning("No changes detected", extra={"quote_uid": quote_uid})
 
-        quote_new = {c.name: getattr(quote, c.name) for c in quote.__table__.columns}
+        return QuoteDTORefresh(**{c.name: getattr(quote, c.name) for c in quote.__table__.columns})
 
-        response = QuoteDTORefresh(**quote_new)
 
-        return response
+    def _get_quote_with_provider(self, quote_uid: str):
+        """
+        Retrieve a Quote object with its associated Provider.
+        :param quote_uid: The unique identifier for the quote.
+        :return: The Quote object with its Provider.
+        :raises Exception: If the quote with the given UID is not found.
+        """
+        QuoteProvider = aliased(Provider)
+        quote = (
+            self.db.query(Quote)
+            .join(QuoteProvider, Quote.provider_uid == QuoteProvider.provider_uid)
+            .options(contains_eager(Quote.provider, alias=QuoteProvider))
+            .filter(Quote.quote_uid == quote_uid)
+            .first()
+        )
+        if not quote:
+            raise Exception(f"Quote with UID {quote_uid} not found.")
+        return quote
+
+
+    def _validate_quote_status(self, quote):
+        """
+        Validate that the quote status is 'accepted'.
+        :param quote: The Quote object to validate.
+        :raises Exception: If the quote status is not 'accepted'.
+        """
+        if quote.status != "accepted":
+            raise Exception(f"Quote status is not 'accepted'. Current status: {quote.status}")
+
+
+    def _get_or_generate_quote_url(self, quote_uid: str, quote_dto) -> str | None:
+        """
+        Get the quote URL from the DTO or generate it if a PFA binary is present.
+        :param quote_uid: The unique identifier for the quote.
+        :param quote_dto: The QuoteDTO object containing the quote data.
+        :return: The quote URL if available, otherwise None.
+        """
+        if quote_dto.quote_url:
+            return quote_dto.quote_url
+
+        if quote_dto.pfa_binary:
+            s3 = boto3.client("s3")
+            bucket = os.environ["FINANCE_AGREEMENTS_BUCKET"]
+            key = f"pfa_{quote_uid}.pdf"
+
+            response = s3.put_object(Bucket=bucket, Key=key, Body=quote_dto.pfa_binary)
+            logger.info("Quote PFA Binary saved", extra={"response": response})
+
+            return f"{os.environ['FINANCE_AGREEMENTS_URL']}/{key}"
+
+        logger.info("No Quote URL or PFA Binary found", extra={"quote_uid": quote_uid})
+        return None
+
+
+    def _has_changes(self, quote, dto, url) -> bool:
+        """
+        Check if there are changes between the existing quote and the new DTO.
+        This method compares the existing quote's attributes with those in the DTO
+        and the generated or existing URL.
+        :param quote: The existing Quote object.
+        :param dto: The QuoteDTO object containing the new values.
+        :param url: The URL to compare against the existing quote's URL.
+        :return: True if there are changes, False otherwise.
+        """
+        qt = dto.quote_terms
+        return any([
+            quote.quote_id != dto.quote_id,
+            quote.apr != qt.effective_apr,
+            quote.interest_rate != qt.interest_rate,
+            quote.finance_charge != qt.finance_charge,
+            quote.fee != qt.fee,
+            quote.due_at_signing != qt.due_at_signing,
+            quote.amount_financed != qt.amount_financed,
+            quote.number_of_payments != qt.number_of_payments,
+            quote.payment_amount != qt.payment_amount,
+            quote.first_payment_due != qt.first_payment_due,
+            quote.quote_url != url,
+        ])
+
+
+    def _apply_changes(self, quote, dto, url):
+        """
+        Apply changes from the DTO to the Quote object.
+        This method updates the Quote object with the values from the DTO
+        and the generated or existing URL.
+        :param quote: The Quote object to update.
+        :param dto: The QuoteDTO object containing the new values.
+        :param url: The URL to set for the quote.
+        """
+        qt = dto.quote_terms
+        quote.quote_id = dto.quote_id
+        quote.apr = qt.effective_apr
+        quote.interest_rate = qt.interest_rate
+        quote.finance_charge = qt.finance_charge
+        quote.fee = qt.fee
+        quote.due_at_signing = qt.due_at_signing
+        quote.amount_financed = qt.amount_financed
+        quote.number_of_payments = qt.number_of_payments
+        quote.payment_amount = qt.payment_amount
+        quote.first_payment_due = qt.first_payment_due
+        quote.quote_url = url
 
 
     async def accept(self, quote_uid: str, application_status: str, dp_collected: bool):
