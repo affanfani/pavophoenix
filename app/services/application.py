@@ -52,44 +52,36 @@ class ApplicationService:
     
     def extract_s3_object_key_from_url(self, url: str) -> str:
         """
-        Extract S3 object key from either a presigned URL, a regular S3 URL, or a filename.
-        Returns the object key that can be used to generate fresh presigned URLs.
+        Extract S3 object key from URL or return original string.
+        If input is empty or not a URL, return as is.
         """
-        if not url.startswith(("http://", "https://")):
+        if not url or not url.startswith(("http://", "https://")):
             return url
             
         try:
             parsed_url = urlparse(url)
+            path = parsed_url.path.lstrip('/')
             
             # Handle s3.amazonaws.com URLs
             if 's3.amazonaws.com' in parsed_url.netloc:
-                # URL format: https://bucket-name.s3.amazonaws.com/object-key
-                # or https://s3.amazonaws.com/bucket-name/object-key
-                path = parsed_url.path.lstrip('/')
+                # Format: https://s3.amazonaws.com/bucket-name/object-key
                 if parsed_url.netloc.startswith('s3.amazonaws.com'):
-                    # Format: https://s3.amazonaws.com/bucket-name/object-key
                     parts = path.split('/', 1)
-                    return unquote(parts[1] if len(parts) > 1 else path)
-                else:
-                    # Format: https://bucket-name.s3.amazonaws.com/object-key
-                    return unquote(path)
+                    return parts[1] if len(parts) > 1 else path
+                # Format: https://bucket-name.s3.amazonaws.com/object-key
+                return path
             
             # Handle s3 regional URLs
             elif '.s3.' in parsed_url.netloc:
                 # URL format: https://bucket-name.s3.region.amazonaws.com/object-key
-                path = parsed_url.path.lstrip('/')
-                return unquote(path)
+                return path
                 
             # Handle presigned URLs - extract the object key from the path
             elif parsed_url.path:
-                # Remove leading slash and any bucket name if present
-                path = parsed_url.path.lstrip('/')
-                return unquote(path)
+                return path
                 
         except Exception as e:
             logger.error(f"Error extracting S3 object key from URL {url}: {e}")
-            # If extraction fails, return the original URL
-            return url
             
         return url
 
