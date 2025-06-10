@@ -535,6 +535,7 @@ class QuoteService:
                 "quote_uid": quote.quote_uid,
                 "application_id": quote.application_id,
                 "payment_method": "other",
+                "payment_status": "Agency collected",
                 "fees": float(0.0) if not quote.fee else quote.fee,
                 "payment_amount": quote.due_at_signing
             }

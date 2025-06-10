@@ -189,7 +189,7 @@ class EPayService:
 
         attribute_values = {
             "paymentType": payment_values["payment_type"],
-            "AccountNumber": payment_values["account_number"],
+            "accountNumber": payment_values["account_number"],
             "postalCode": payment_values["postal_code"],
         }
         

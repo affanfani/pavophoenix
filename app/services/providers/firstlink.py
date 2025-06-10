@@ -356,7 +356,7 @@ class FirstLinkService(ProviderContract):
                     ).first()
                 )
             
-            if credentials:
+            if credentials.username and credentials.password:
                 return credentials
             
         return None   

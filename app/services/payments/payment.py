@@ -62,6 +62,8 @@ class PaymentService:
         if not application:
             # Handle the case where the application is not found
             return None
+
+        print(f"Application: {application}")
         
         application_id = application["id"]
         print(f"Application ID: {application_id}")
@@ -115,6 +117,8 @@ class PaymentService:
         
         application_service = ApplicationService(self.db)
         self.application = await application_service.get(self.application["uid"], with_id=True)
+
+        print("Application: ", self.application)
         
         if not self.application:
             return None 
@@ -259,7 +263,7 @@ class PaymentService:
                     print("Quote Info Down Payment Open: ", quote_info["downPaymentOpen"])
                     payment_data["endorsement_uid"] = quote_info["endorsementUid"]
                     if quote_info["downPaymentOpen"] > 0:
-                        payment_values["account_number"] = quote_info["quoteNumber"]
+                        payment_values["account_number"] = quote_info["quoteId"]
                         payment_data["quote_uid"] = quote_info["quoteUid"]
                         if quote_info["downPaymentOpen"] >= paid_amount:
                             amount_used = paid_amount
@@ -348,7 +352,7 @@ class PaymentService:
                                 print(f"Check Quote info: {quote_info['accountNumber']}") 
                                 payment_values["account_number"] = quote_info["accountNumber"]  
                         else:  
-                            payment_values["account_number"] = quote_info["quoteNumber"]
+                            payment_values["account_number"] = quote_info["quoteId"]
                             
                         payment_data["quote_uid"] = quote_info["quoteUid"]
                         if quote_info["downPaymentOpen"] >= paid_amount:
@@ -461,7 +465,7 @@ class PaymentService:
                             if quote_info["downPaymentOpen"] >= paid_amount:
                                 fee = float(down_payment_fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
                                 
-                                payment_values["account_number"] = quote_info["quoteNumber"]
+                                payment_values["account_number"] = quote_info["quoteId"]
                                 payment_values["payerFee"] = fee
                                 payment_values["total_amount"] = float(quote_info["downPaymentOpen"]) + fee
 
@@ -556,11 +560,14 @@ class PaymentService:
                         "message": token_response["message"]
                     }
                 token = token_response["token"]
+                
                 self.payment_service.validate_token(token)
 
                 payment_values["token"] = token
                 
                 autopay_response = await self.payment_service.setup_autopay(payment_values)
+
+                schedule_id = autopay_response["schedule_id"]
 
                 payment_data["token_id"] = token
                 payment_data["payment_type"] = "recurring_scheduled"
@@ -645,6 +652,8 @@ class PaymentService:
         self.db.commit()
 
     async def calculate_payment_info(self, make_payment=False, custom_amount=None):
+        
+        print("Application: ", self.application)
         
         payment_history = (
             self.db.query(ApplicationPayment)
@@ -743,7 +752,7 @@ class PaymentService:
                     amounts_due.append({
                         "due_date": "due_now",
                         "type": "down_payment",
-                        "amount": total_amount_dp_due,
+                        "amount": float(total_amount_dp_due),
                     })
                 else:
                     for item in amounts_due:
@@ -780,12 +789,12 @@ class PaymentService:
                         amounts_due.append({
                             "due_date": "past_due",
                             "type": "late_payment",
-                            "amount": float(return_due)
+                            "amount": round(float(return_due),2)
                         })
                     else:
                         for item in amounts_due:
                             if item["due_date"] == "past_due":
-                                item["amount"] += float(return_due)  
+                                item["amount"] += round(float(return_due),2)
 
                 else:
                     total_due = float(number_of_monthly_payments_due) * monthly_payment
@@ -799,7 +808,7 @@ class PaymentService:
                     print("Total Due: ", total_due)
                     print("Total Past Due: ", total_past_due)
 
-                    next_due_date = first_payment_due + relativedelta(months=number_of_monthly_payments_due)
+                    next_due_date = first_payment_due + relativedelta(months=monthly_payment_count)
 
                     print("Next Due Date: ", next_due_date)
                     
@@ -814,23 +823,23 @@ class PaymentService:
                             amounts_due.append({
                                 "due_date": "past_due",
                                 "type": "late_payment",
-                                "amount": float(total_past_due)
+                                "amount": round(float(total_past_due),2)
                             })
                         else:
                             for item in amounts_due:
                                 if item["due_date"] == "past_due":
-                                    item["amount"] += float(total_past_due)   
+                                    item["amount"] += round(float(total_past_due),2)
 
                     if not any(d["due_date"] == next_due_date for d in amounts_due):
                         amounts_due.append({
                             "due_date": next_due_date,
                             "type": "monthly_payment",
-                            "amount": monthly_payment
+                            "amount": round(float(monthly_payment),2)
                         })
                     else:
                         for item in amounts_due:
                             if item["due_date"] == next_due_date:
-                                item["amount"] += monthly_payment
+                                item["amount"] += round(float(monthly_payment),2)
 
                 print("Amounts Due: ", amounts_due)
 
@@ -840,23 +849,27 @@ class PaymentService:
             #effective_date = datetime.strptime(self.application["policies"][0]["effectiveDate"], "%Y-%m-%d").date()
             next_due_date_plus_25_days = next_due_date + relativedelta(days=25)
             
+            print("Next Due Date + 25 Days: ", next_due_date_plus_25_days)
+            print("Today: ", datetime.today().date())
+            print("Total Amount DP Due: ", total_amount_dp_due)
             if total_amount_dp_due > 0 and next_due_date_plus_25_days < datetime.today().date():
                 if not any(d["type"] == "monthly_payment" for d in amounts_due):
                     amounts_due.append({
                         "due_date": "due_now",
                         "type": "monthly_payment",
-                        "amount": float(monthly_payment)
+                        "amount": round(float(monthly_payment),2)
                     })
                 else:
                     for item in amounts_due:
                         if item["type"] == "monthly_payment":
                             item["due_date"] = "due_now"
-                            item["amount"] = float(monthly_payment)
+                            item["amount"] = round(float(monthly_payment),2)
 
             quote_info = {
                 "quoteUid": quote["uid"],
                 "endorsementUid": quote["endorsementUid"] if "endorsementUid" in quote else None,
                 "quoteNumber": quote["quoteNumber"],
+                "quoteId": quote["quoteId"],
                 "accountNumber": quote["accountNumber"] if "accountNumber" in quote else None,
                 "providerShortName": quote["providerShortName"],
                 "downPayment": quote["quoteTerms"]["dueAtSigning"],
@@ -882,12 +895,12 @@ class PaymentService:
                 amounts_due.append({
                     "due_date": "past_due",
                     "type": "late_payment",
-                    "amount": late_fees
+                    "amount": round(float(late_fees),2)
                 })
             else:
                 for item in amounts_due:
                     if item["type"] == "late_payment":
-                        item["amount"] += late_fees
+                        item["amount"] += round(float(late_fees),2)
 
         # check amounts_due for late_payment type, and if amount is below 0, remove it
         for amount in amounts_due:
@@ -897,9 +910,15 @@ class PaymentService:
         print("Amounts Due: ", amounts_due)
         
         next_monthly_payment = sum(quote_info["monthlyPayment"] for quote_info in quotes_info)
+        # round both values to 2 decimal places
+        next_monthly_payment = round(next_monthly_payment, 2)
+        total_monthly_payments = round(total_monthly_payments, 2)
         while total_monthly_payments > 0:
             
-            if total_monthly_payments >= next_monthly_payment:
+            print("Total Monthly Payments in Loop: ", total_monthly_payments)
+            print("types:", type(total_monthly_payments), type(next_monthly_payment))
+            print("reprs:", repr(total_monthly_payments), repr(next_monthly_payment))
+            if float(total_monthly_payments) >= float(next_monthly_payment):
                 # add a month to the due date for monthly_payment in amounts_due
                 for amount in amounts_due:
                     if amount["type"] == "monthly_payment":
@@ -951,7 +970,7 @@ class PaymentService:
                     
                 for amount in amounts_due:
                     if amount["type"] == "monthly_payment":
-                        amount["amount"] = float(next_monthly_payment) - float(total_monthly_payments)
+                        amount["amount"] = round(float(next_monthly_payment) - float(total_monthly_payments),2)
                         break
 
                 total_monthly_payments = 0

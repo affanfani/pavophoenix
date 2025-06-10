@@ -11,11 +11,13 @@ from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
 from app.models.application.endorsement import Endorsement
 from app.models.application.policy import Policy
+from app.models.line_of_business import LineOfBusiness
 from app.models.application.quote import Quote
 from app.models.application.application_file import ApplicationFile
 from app.models.contact import Contact
 from app.models.insured import Insured
 from app.models.application.application_notes import ApplicationNote
+from app.models.application.application_disbursements import ApplicationDisbursement
 
 from app.services.endorsement import EndorsementService
 from app.services.insured import InsuredService
@@ -24,7 +26,7 @@ from app.services.providers.provider import ProviderService
 from app.services.quote import QuoteService
 from app.services.finance_application import FinanceApplicationService
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, ApplicationFilesListResponseDTO, ApplicationFileRequestDTO, ApplicationFileResponseDTO,ApplicationNoteCreateDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, ApplicationFilesListResponseDTO, ApplicationFileRequestDTO, ApplicationFileResponseDTO,ApplicationNoteCreateDTO,ApplicationDisbursementCreateDTO
 from app.schemas.insured import InsuredDTO
 from app.templates.send_quotes import body_data, finance_option_card
 from app.templates.application_notes_notification import new_note_email_body
@@ -33,12 +35,15 @@ from app.utils.strings import generate_uid
 from app.utils.exceptions import NotFoundException
 from app.utils.email import EmailQueue
 from app.utils.aws import generate_presigned_url
+from app.repository.application_repository import ApplicationRepository        
+
 
 class ApplicationService:
     
     def __init__(self, db: Session, application: ApplicationRequestDTO = None):
         self.db = db
         self.application = application
+        self.application_repo = ApplicationRepository(db)
 
     async def get(self, application_uid: str, with_id=False) -> ApplicationResponseDTO:
         application = (
@@ -403,6 +408,7 @@ class ApplicationService:
         if policies is None:
             raise NotFoundException(f"No policies not found for application ID {application.id}")
         policiesDTO = policy_service.to_dto(policies)
+        print(f"Policies: {policiesDTO}")
 
         only_accepted = False
         if not application_status == "created":
@@ -638,6 +644,124 @@ class ApplicationService:
         
         self.db.commit()
 
+
+
+    async def create_application_disbursement(self, disbursement_data: ApplicationDisbursementCreateDTO):
+        """
+        Creates a new disbursement record in the database.
+
+        This function receives disbursement data, creates a new `ApplicationDisbursement` object,
+        adds it to the database, and returns the created disbursement.
+
+        Args:
+            disbursement_data (ApplicationDisbursementCreateDTO): The data for creating the disbursement.
+
+        Returns:
+            new_disbursement (ApplicationDisbursement): The created disbursement record.
+        
+        Raises:
+            Exception: If there is any error during the database transaction.
+        """
+
+        new_disbursement = ApplicationDisbursement(
+            application_id=disbursement_data.application_uid,
+            amount=disbursement_data.amount,
+            pay_to=disbursement_data.pay_to,
+            payment_date=disbursement_data.payment_sent_on,
+            policy_uid=disbursement_data.policy_uid,
+            endorsement_uid= disbursement_data.endorsement_uid,
+            notes=disbursement_data.notes,
+            created_by=disbursement_data.user_id,
+            created_at=datetime.now(),
+        )
+
+        self.db.add(new_disbursement)
+        self.db.commit()
+        self.db.refresh(new_disbursement)
+
+        return new_disbursement
+    
+    async def get_application_disbursements(self, application_uid: str):
+
+        """
+        Retrieves all disbursements associated with a given application.
+
+        This function checks whether the provided application UID is in string format (e.g., "app_...") or 
+        integer format, and retrieves the corresponding application ID. It then queries the database for all 
+        non-deleted disbursements associated with the application, ordered by the creation date in descending order.
+
+        Args:
+            application_uid (str): The unique identifier of the application (either as a string or an integer).
+
+        Returns:
+            list: A list of disbursements associated with the application, excluding any deleted disbursements.
+
+        Raises:
+            ValueError: If the application UID is invalid or the application is not found in the database.
+        """
+        if isinstance(application_uid, str) and application_uid.startswith("app_"):
+            application = await self.get(application_uid, with_id=True)
+            if not application:
+                raise ValueError("Application not found")
+            application_id = application["id"]
+        else:
+            try:
+                application_id = int(application_uid)
+            except ValueError:
+                raise ValueError("Invalid application ID format")
+
+        query = (
+            self.db.query(ApplicationDisbursement)
+            .outerjoin(Policy, Policy.policy_uid == ApplicationDisbursement.policy_uid)
+            .outerjoin(LineOfBusiness, LineOfBusiness.line_of_business_uid == Policy.line_of_business_uid)
+            .filter(
+                ApplicationDisbursement.application_id == application_id,
+                ApplicationDisbursement.deleted_at == None
+            )
+            .order_by(ApplicationDisbursement.payment_date.desc())
+            .add_columns(LineOfBusiness.name.label("coverage_type"))
+        )
+
+        results = query.all()
+
+        # Inject `coverage_type` or default to ""
+        disbursement_list = []
+        for disbursement, coverage_type in results:
+            disbursement_data = disbursement.__dict__.copy()
+            disbursement_data["coverage_type"] = coverage_type or ""
+            disbursement_list.append(disbursement_data)
+
+        return disbursement_list
+    
+    async def delete_application_disbursements(self, disbursement_id: int, user_id: int):
+        """
+        Soft deletes a disbursement by marking it as deleted with a timestamp and the user ID.
+
+        This function checks if the disbursement exists and if it has already been deleted. If it exists and hasn't been 
+        deleted, it updates the `deleted_at` timestamp and `deleted_by` fields.
+
+        Args:
+            disbursement_id (int): The ID of the disbursement to be deleted.
+            user_id (int): The ID of the user who is deleting the disbursement.
+
+        Raises:
+            ValueError: If the disbursement is not found or has already been deleted.
+        """
+
+        disbursements = self.db.query(ApplicationDisbursement).filter_by(id=disbursement_id).first()
+        
+        if not disbursements:
+            raise ValueError("Disbursement not found")
+        
+        # check if disbursement have been deleated already
+        if disbursements.deleted_by is not None:
+            raise ValueError("Disbursement not found")
+        
+        disbursements.deleted_at = datetime.now()  
+        disbursements.deleted_by = user_id  
+        
+        self.db.commit()
+
     
     def update_application_details(self, insured_uid: str, insured_info: InsuredDTO):
         """
@@ -678,3 +802,23 @@ class ApplicationService:
             raise ValueError("Application not found")
 
         return application_id, application.application_uid
+    
+    async def get_application_uid(self, application_uid: str):
+        """
+        Retrieve application data by its unique identifier.
+
+        Args:
+            application_uid (str): The unique ID of the application to fetch.
+
+        Returns:
+            dict | None: A dictionary containing application details if found,
+                        otherwise None.
+
+        Raises:
+            Exception: Propagates exceptions raised during data retrieval.
+        """
+        application = await self.application_repo.get_application_uid(application_uid)
+        return application
+    
+    
+    
