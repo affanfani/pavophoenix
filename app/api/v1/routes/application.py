@@ -368,8 +368,8 @@ async def get_file_presigned_url(
     _=Depends(require_scopes(["get:application", "*:api"]))
 ):
     """
-    Generate a presigned URL for viewing a specific file.
-    This endpoint should be called when the user clicks the view button.
+    Generate a AWS S3 presigned URL for viewing a specific file.
+    This endpoint should be called when the user clicks the view button in portal-web
     """
     if not application_uid or application_uid == "null":
         raise HTTPException(
@@ -391,7 +391,7 @@ async def get_file_presigned_url(
     if str(file.application.application_uid) != application_uid:
         raise HTTPException(
             status_code=403,
-            detail="File does not belong to this application"
+            detail=f"File does not belong to this application: {file.application.application_uid} != {application_uid}"
         )
     
     # Generate presigned URL
@@ -399,7 +399,7 @@ async def get_file_presigned_url(
     if not presigned_url:
         raise HTTPException(
             status_code=404,
-            detail="File not found in storage"
+            detail=f"File not found in storage: {file.url}"
         )
     
     return {"url": presigned_url}
