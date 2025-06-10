@@ -408,97 +408,98 @@ class QuoteService:
 
         logger.info(f"Refresh Quote: {quote_uid}", extra={"quote_uid": quote_uid, "quote_id": quote_id})
         
-        try:
-            QuoteProvider = aliased(Provider)
-            quote = self.db.query(Quote).join(
-                QuoteProvider, Quote.provider_uid == QuoteProvider.provider_uid
-            ).options(
-                contains_eager(Quote.provider, alias=QuoteProvider)
-            ).filter(
-                Quote.quote_uid == quote_uid
-            ).first()
+        QuoteProvider = aliased(Provider)
+        quote = self.db.query(Quote).join(
+            QuoteProvider, Quote.provider_uid == QuoteProvider.provider_uid
+        ).options(
+            contains_eager(Quote.provider, alias=QuoteProvider)
+        ).filter(
+            Quote.quote_uid == quote_uid
+        ).first()
 
-            if not quote:
-                raise Exception(f"Quote with UID {quote_uid} not found.")
+        if not quote :
+            raise Exception(f"Quote with UID {quote_uid} not found.")
 
-            if quote.status not in ["accepted"]:
-                return quote
+        if quote.status not in ["accepted"]:
+            raise Exception(f"Quote status is not 'accepted'. Current status: {quote.status}")
+        
+
+        provider_service = ProviderService(self.db, quote.provider)
+
+        quote_dto = await provider_service.refresh_quote(quote_id)
+  
+
+        if not quote_dto:
+            logger.error(
+                "No quote data returned from provider service",
+                extra={"quote_uid": quote_uid}
+            )
+            raise NotFoundException(f"Quote with ID {quote.quote_id} not found.")
+
+        if quote_dto.quote_url:
+            quote_url = quote_dto.quote_url
+        elif quote_dto.pfa_binary:
+            s3 = boto3.client('s3')
+            bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
+            object_key = f'pfa_{quote_uid}.pdf'
+
+            # Upload the document to S3
+            response = s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote_dto.pfa_binary)
+
+            logger.info(
+                "Quote PFA Binary save",
+                extra={"response": response}
+            )
             
+            quote_url = f'{os.environ.get('FINANCE_AGREEMENTS_URL')}/{object_key}'
+        else:
+            logger.info(
+                "No Quote URL or PFA Binary found",
+                extra={"quote_uid": quote_uid}
+            )
+            quote_url = None
 
-            provider_service = ProviderService(self.db, quote.provider)
+        
 
-            quote_dto = await provider_service.refresh_quote(quote_id)
+        has_changes = (
+            quote.quote_id != quote_dto.quote_id or
+            quote.apr != quote_dto.quote_terms.effective_apr or
+            quote.interest_rate != quote_dto.quote_terms.interest_rate or
+            quote.finance_charge != quote_dto.quote_terms.finance_charge or
+            quote.fee != quote_dto.quote_terms.fee or
+            quote.due_at_signing != quote_dto.quote_terms.due_at_signing or
+            quote.amount_financed != quote_dto.quote_terms.amount_financed or
+            quote.number_of_payments != quote_dto.quote_terms.number_of_payments or
+            quote.payment_amount != quote_dto.quote_terms.payment_amount or
+            quote.first_payment_due != quote_dto.quote_terms.first_payment_due or
+            quote.quote_url != quote_url
+        )
 
-            if not quote_dto:
-                raise NotFoundException(f"Quote with ID {quote.quote_id} not found.")
-
-            if quote_dto.quote_url:
-                quote_url = quote_dto.quote_url
-            elif quote_dto.pfa_binary:
-                s3 = boto3.client('s3')
-                bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
-                object_key = f'pfa_{quote_uid}.pdf'
-
-                # Upload the document to S3
-                response = s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote_dto.pfa_binary)
-
-                logger.info(
-                    "Quote PFA Binary save",
-                    extra={"response": response}
-                )
-                
-                quote_url = f'{os.environ.get('FINANCE_AGREEMENTS_URL')}/{object_key}'
-            else:
-                logger.info(
-                    "No Quote URL or PFA Binary found",
-                    extra={"quote_uid": quote_uid}
-                )
-                quote_url = None
-
-            has_changes = (
-                quote.quote_id != quote_dto.quote_id or
-                quote.apr != quote_dto.quote_terms.effective_apr or
-                quote.interest_rate != quote_dto.quote_terms.interest_rate or
-                quote.finance_charge != quote_dto.quote_terms.finance_charge or
-                quote.fee != quote_dto.quote_terms.fee or
-                quote.due_at_signing != quote_dto.quote_terms.due_at_signing or
-                quote.amount_financed != quote_dto.quote_terms.amount_financed or
-                quote.number_of_payments != quote_dto.quote_terms.number_of_payments or
-                quote.payment_amount != quote_dto.quote_terms.payment_amount or
-                quote.first_payment_due != quote_dto.quote_terms.first_payment_due or
-                quote.quote_url != quote_url
+        if has_changes:
+            quote.quote_id = quote_dto.quote_id
+            quote.apr = quote_dto.quote_terms.effective_apr
+            quote.interest_rate = quote_dto.quote_terms.interest_rate
+            quote.finance_charge = quote_dto.quote_terms.finance_charge
+            quote.fee = quote_dto.quote_terms.fee
+            quote.due_at_signing = quote_dto.quote_terms.due_at_signing
+            quote.amount_financed = quote_dto.quote_terms.amount_financed
+            quote.number_of_payments = quote_dto.quote_terms.number_of_payments
+            quote.payment_amount = quote_dto.quote_terms.payment_amount
+            quote.first_payment_due = quote_dto.quote_terms.first_payment_due
+            quote.quote_url = quote_url
+            self.db.commit()
+        else:
+            logger.warning(
+                "No changes detected for quote. No update performed.",
+                extra={"quote_uid": quote_uid}
             )
 
-            if has_changes:
-                quote.quote_id = quote_dto.quote_id
-                quote.apr = quote_dto.quote_terms.effective_apr
-                quote.interest_rate = quote_dto.quote_terms.interest_rate
-                quote.finance_charge = quote_dto.quote_terms.finance_charge
-                quote.fee = quote_dto.quote_terms.fee
-                quote.due_at_signing = quote_dto.quote_terms.due_at_signing
-                quote.amount_financed = quote_dto.quote_terms.amount_financed
-                quote.number_of_payments = quote_dto.quote_terms.number_of_payments
-                quote.payment_amount = quote_dto.quote_terms.payment_amount
-                quote.first_payment_due = quote_dto.quote_terms.first_payment_due
-                quote.quote_url = quote_url
-                self.db.commit()
-            else:
-                logger.warning(
-                    "No changes detected for quote. No update performed.",
-                    extra={"quote_uid": quote_uid}
-                )
- 
-            quote_new = {c.name: getattr(quote, c.name) for c in quote.__table__.columns}
+        quote_new = {c.name: getattr(quote, c.name) for c in quote.__table__.columns}
 
-            response = QuoteDTORefresh(**quote_new)
+        response = QuoteDTORefresh(**quote_new)
 
-            return response
+        return response
 
-            # return changed_fields
-        except Exception as e:
-            slack_message = f"Refresh Quote: Error refreshing {quote_uid} - {e}"
-            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            return False
 
     async def accept(self, quote_uid: str, application_status: str, dp_collected: bool):
         # Retrieve Quote
