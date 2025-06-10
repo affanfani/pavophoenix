@@ -2,8 +2,9 @@ from fastapi import APIRouter, Depends, Response, status, HTTPException
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
+from app.utils.aws import generate_presigned_url
 
-from app.schemas.application import ApplicationResponseDTO, SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementDTO, DeleteDisbursementRequest
+from app.schemas.application import ApplicationResponseDTO, SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementDTO, DeleteDisbursementRequest, ApplicationFilesListResponseDTO
 from app.schemas.insured import InsuredDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
@@ -53,13 +54,20 @@ async def get_application_uid(
 
 @router.get("/{application_uid}")
 @router.get("/{application_uid}/")
+@router.get("/{application_uid}")
 async def get_application(
     application_uid: str,
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["get:application", "*:api"]))
 ):
+    """Get application details"""
+    if not application_uid or application_uid == "null":
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid application ID. Application ID cannot be null."
+        )
+        
     application_service = ApplicationService(db)
-    
     return await application_service.get(application_uid)
 
 @router.post("", response_model=ApplicationResponseDTO)
@@ -159,9 +167,12 @@ async def get_application_files(
     application_uid: str,
     db: Session = Depends(session_scope)
 ):
+    """Get files associated with an application"""
+    if not application_uid or application_uid == "null":
+        return ApplicationFilesListResponseDTO(count=0, files=[])
+        
     application_service = ApplicationService(db)
-
-    return application_service.get_files(application_uid=application_uid)
+    return await application_service.get_files(application_uid=application_uid)
 
 @router.post("/files")
 async def save_application_files(
@@ -170,7 +181,7 @@ async def save_application_files(
 ):
     application_service = ApplicationService(db)
 
-    return application_service.save_file(file_data=file)
+    return await application_service.save_file(file_data=file)
     
 @router.delete("/files/{file_id}")
 async def delete_application_file(
@@ -379,3 +390,54 @@ async def delete_application_note(
     
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
+@router.get("/{application_uid}/files/{file_id}/presigned-url")
+async def get_file_presigned_url(
+    application_uid: str,
+    file_id: int,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:application", "*:api"]))
+):
+    """
+    Generate a AWS S3 presigned URL for viewing a specific file.
+    This endpoint should be called when the user clicks the view button in portal-web
+    """
+    if not application_uid or application_uid == "null":
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid application ID"
+        )
+
+    application_service = ApplicationService(db)
+    
+    # Get the file from database
+    file = application_service.get_file_by_id(file_id)
+    if not file:
+        raise HTTPException(
+            status_code=404,
+            detail="File not found"
+        )
+        
+    # Verify file belongs to the application
+    if str(file.application.application_uid) != application_uid:
+        raise HTTPException(
+            status_code=403,
+            detail=f"File does not belong to this application: {file.application.application_uid} != {application_uid}"
+        )
+    
+    # Generate presigned URL
+    presigned_url = await generate_presigned_url(file.url)
+    if not presigned_url:
+        raise HTTPException(
+            status_code=404,
+            detail=f"File not found in storage: {file.url}"
+        )
+    
+    # Return both URL and file metadata for better UX
+    return {
+        "url": presigned_url,
+        "file_name": file.name,
+        "file_type": file.type,
+        "content_type": file.content_type if hasattr(file, 'content_type') else None,
+        "size": file.size if hasattr(file, 'size') else None,
+        "created_at": file.created_at.isoformat() if file.created_at else None
+    }

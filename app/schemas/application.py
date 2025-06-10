@@ -86,7 +86,7 @@ class ApplicationFileResponseDTO(BaseDTO):
     application_id: int
     name: str
     type: str
-    url: str
+    url: Optional[str] = None
     created_at: str
 
 
