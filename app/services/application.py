@@ -55,13 +55,8 @@ class ApplicationService:
         Extract S3 object key from either a presigned URL, a regular S3 URL, or a filename.
         Returns the object key that can be used to generate fresh presigned URLs.
         """
-        if not url:
-            return None
-            
-        # If it's already just a filename or path (no protocol), return as is
-        if not url.startswith(('http://', 'https://')):
-            # Replace URL-encoded characters (like %20 for spaces)
-            return unquote(url)
+        if not url.startswith(("http://", "https://")):
+            return url
             
         try:
             parsed_url = urlparse(url)
