@@ -574,7 +574,15 @@ class ApplicationService:
         )
         
     async def save_file(self, file_data: ApplicationFileRequestDTO):
-
+        """
+        Save file metadata to the database. The actual file should be uploaded to S3 separately.
+        
+        Args:
+            file_data: The file metadata including application_uid, name, type, and url
+            
+        Returns:
+            ApplicationFileResponseDTO: The saved file metadata with a presigned URL if available
+        """
         application = self.db.query(Application).filter(Application.application_uid == file_data.application_uid).first()
 
         if not application:
@@ -593,15 +601,20 @@ class ApplicationService:
         self.db.add(file)
         self.db.commit()
 
-        # Generate fresh presigned URL for the response
-        fresh_url = await generate_presigned_url(s3_object_key) if s3_object_key else None
+        # Try to generate a presigned URL, but don't fail if the file doesn't exist yet
+        fresh_url = None
+        try:
+            if s3_object_key:
+                fresh_url = await generate_presigned_url(s3_object_key)
+        except Exception as e:
+            logger.warning(f"Could not generate presigned URL for {s3_object_key}: {str(e)}")
 
         file_response = {
             "id": file.id,
             "application_id": file.application_id,
             "name": file.name,
             "type": file.type,
-            "url": fresh_url,  # Return freshly generated presigned URL
+            "url": fresh_url,  # This might be None if file doesn't exist in S3 yet
             "created_at": file.created_at.isoformat()
         }
 
