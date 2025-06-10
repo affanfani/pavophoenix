@@ -38,14 +38,15 @@ from app.utils.exceptions import NotFoundException
 from app.utils.email import EmailQueue
 from app.utils.aws import generate_presigned_url
 from app.utils.strings import generate_uid
-
 from app.core.log import logger
+from app.repository.application_repository import ApplicationRepository
 
 class ApplicationService:
     
     def __init__(self, db: Session, application: ApplicationRequestDTO = None):
         self.db = db
         self.application = application
+        self.application_repo = ApplicationRepository(db)
     
     def extract_s3_object_key_from_url(self, url: str) -> str:
         """
@@ -914,3 +915,20 @@ class ApplicationService:
             raise ValueError("Application not found")
 
         return application_id, application.application_uid
+
+    async def get_application_uid(self, application_uid: str):
+        """
+        Retrieve application data by its unique identifier.
+
+        Args:
+            application_uid (str): The unique ID of the application to fetch.
+
+        Returns:
+            dict | None: A dictionary containing application details if found,
+                        otherwise None.
+
+        Raises:
+            Exception: Propagates exceptions raised during data retrieval.
+        """
+        application = await self.application_repo.get_application_uid(application_uid)
+        return application
