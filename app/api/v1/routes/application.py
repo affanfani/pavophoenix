@@ -2,8 +2,9 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
+from app.utils.aws import generate_presigned_url
 
-from app.schemas.application import ApplicationResponseDTO, SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementCreateDTO, DeleteDisbursementRequest
+from app.schemas.application import ApplicationResponseDTO, SendQuoteRequestDTO , ApplicationRequestDTO, EndorsementRequestDTO, ApplicationListRequestDTO, PatchApplicationStatusDTO, RenewQuoteRequest, ApplicationFileRequestDTO, ApplicationFileUpdateRequestDTO,ApplicationNoteCreateDTO,DeleteNoteRequest,ApplicationDisbursementDTO, DeleteDisbursementRequest, ApplicationFilesListResponseDTO
 from app.schemas.insured import InsuredDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
@@ -53,13 +54,20 @@ async def get_application_uid(
 
 @router.get("/{application_uid}")
 @router.get("/{application_uid}/")
+@router.get("/{application_uid}")
 async def get_application(
     application_uid: str,
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["get:application", "*:api"]))
 ):
+    """Get application details"""
+    if not application_uid or application_uid == "null":
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid application ID. Application ID cannot be null."
+        )
+        
     application_service = ApplicationService(db)
-    
     return await application_service.get(application_uid)
 
 @router.post("", response_model=ApplicationResponseDTO)
@@ -159,8 +167,11 @@ async def get_application_files(
     application_uid: str,
     db: Session = Depends(session_scope)
 ):
+    """Get files associated with an application"""
+    if not application_uid or application_uid == "null":
+        return ApplicationFilesListResponseDTO(count=0, files=[])
+        
     application_service = ApplicationService(db)
-
     return await application_service.get_files(application_uid=application_uid)
 
 @router.post("/files")
@@ -344,3 +355,46 @@ async def delete_application_note(
     
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
+@router.get("/{application_uid}/files/{file_id}/presigned-url")
+async def get_file_presigned_url(
+    application_uid: str,
+    file_id: int,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:application", "*:api"]))
+):
+    """
+    Generate a presigned URL for viewing a specific file.
+    This endpoint should be called when the user clicks the view button.
+    """
+    if not application_uid or application_uid == "null":
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid application ID"
+        )
+
+    application_service = ApplicationService(db)
+    
+    # Get the file from database
+    file = application_service.get_file_by_id(file_id)
+    if not file:
+        raise HTTPException(
+            status_code=404,
+            detail="File not found"
+        )
+        
+    # Verify file belongs to the application
+    if str(file.application.application_uid) != application_uid:
+        raise HTTPException(
+            status_code=403,
+            detail="File does not belong to this application"
+        )
+    
+    # Generate presigned URL
+    presigned_url = await generate_presigned_url(file.url)
+    if not presigned_url:
+        raise HTTPException(
+            status_code=404,
+            detail="File not found in storage"
+        )
+    
+    return {"url": presigned_url}
