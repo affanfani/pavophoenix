@@ -379,6 +379,13 @@ class QuoteService:
             return False
 
     async def refresh_status_accepted(self, quote_uid: str, quote_id: str = None):
+        """
+        Refresh the status of a quote to 'accepted'.
+        :param quote_uid: The unique identifier for the quote.
+        :param quote_id: The ID of the quote to refresh.
+        :return: QuoteDTORefresh object with updated quote information.
+        :raises NotFoundException: If the quote with the given UID is not found.
+        """
         logger.info("Refresh Quote", extra={"quote_uid": quote_uid, "quote_id": quote_id})
 
         quote = self._get_quote_with_provider(quote_uid)
