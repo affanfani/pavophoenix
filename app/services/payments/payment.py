@@ -757,7 +757,7 @@ class PaymentService:
                 else:
                     for item in amounts_due:
                         if item["type"] == "down_payment":
-                            item["amount"] += total_amount_dp_due
+                            item["amount"] += float(total_amount_dp_due)
 
             # sum all payments with payment type monthly_payment
             if (("endorsementUid" in quote) and quote["status"] == "activated") or ("endorsementUid" not in quote):
