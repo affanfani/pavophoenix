@@ -23,7 +23,7 @@ async def refresh_quote_accepted(
     quote_uid: str,
     quote_info: ApplicationDTORefreshQuote ,
     db: Session = Depends(session_scope),
-    _=Depends(require_scopes(["get:quote", "*:api"]))
+    _=Depends(require_scopes(["post:refresh_quote_accepted", "*:api"]))
 ):
     """Refresh the status of a quote to 'accepted'."""
     quote_service = QuoteService(db)
