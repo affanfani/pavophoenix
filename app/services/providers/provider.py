@@ -15,6 +15,8 @@ from app.services.providers.pbs import PBSService
 from app.utils.constants import Constants
 from app.utils.slack import Slack
 
+from app.core.log import logger
+
 class ProviderService:
     
     slack_util = Slack()
@@ -27,9 +29,22 @@ class ProviderService:
             return None
         self.provider = provider
         self.provider_service = self.initialize_provider_service() if provider else None
-        print(f"ProviderService initialized for {self.provider.short_name}")
+        
+        logger.info("ProviderService initialized", extra={"provider_short_name": self.provider.short_name} )
 
     def initialize_provider_service(self):
+        """
+        Initializes the appropriate provider service based on the provider's UID.
+
+        Args:
+            None
+
+        Returns:
+            ProviderService: An instance of the appropriate provider service class.
+
+        Raises:
+            None
+        """
         
         # EASY2QUOTE
         # ================================================
@@ -56,11 +71,21 @@ class ProviderService:
         if self.provider.provider_uid == Constants.PROVIDER_FIRSTLINK:
             return FirstLinkService(self.db, self.provider)
         
-    
     async def create_quote(self, finance_application: FinanceApplicationDTO = None, endorsement_uid=None):
-        
-        print(f"ProviderService.create_quote: {self.provider.short_name}")
-        
+        """
+        Creates a quote for the given finance application using the provider service.
+
+        Args:
+            finance_application (FinanceApplicationDTO): The finance application for which to create a quote.
+            endorsement_uid (str, optional): The UID of the endorsement if applicable.
+
+        Returns:
+            ProviderService: An instance of the appropriate provider service class.
+
+        Raises:
+            None
+        """
+
         if not finance_application:
             slack_message = f"Create Quote for provider {self.provider.short_name}: No Finance Application passed in"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
@@ -71,7 +96,19 @@ class ProviderService:
         return response
     
     async def refresh_quote(self, quote_id: str = None):
-        
+        """
+        Pulls the latest quote details from the provider for the given quote ID.
+
+        Args:
+            quote_id (str): The ID of the quote to refresh.
+
+        Returns:
+            FAQuoteDTO: The refreshed quote details.
+
+        Raises:
+            None
+        """
+
         if not quote_id:
             slack_message = f"Refresh Quote: No QuoteID passed in"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
@@ -79,21 +116,25 @@ class ProviderService:
         
         response = await self.provider_service.refresh_quote(quote_id)
         return response
-
-    async def get_finance_agreement(self, quote_id: str = None) -> str:
-        
-        if not quote_id:
-            slack_message = f"Get Finance Agreement: No QuoteID passed in"
-            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            return False
-        
-        response = await self.provider_service.get_finance_agreement(quote_id)
-
-        return response
     
     async def get_payment_url(self, finance_application: FinanceApplicationDTO, quote_id: str = None) -> str:
-        
-        print(f"Get Payment URL provider for {self.provider.short_name}")
+        """
+        Retrieves the payment URL for the given quote ID using the provider service.
+        This URL is used for the insured to make payments related to their finance application.
+
+        This could be either be the PAVO payment URL or the provider's payment URL, dependin gon the provider.
+
+        Args:
+            finance_application (FinanceApplicationDTO): The finance application for which to get the payment URL.
+            quote_id (str): The ID of the quote to refresh.
+
+        Returns:
+            str: The payment URL for the quote.
+
+        Raises:
+            None
+        """
+
         if not quote_id:
             slack_message = f"Get Payment URL: No QuoteID passed in"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
@@ -101,11 +142,25 @@ class ProviderService:
         
         response = await self.provider_service.get_payment_url(finance_application, quote_id)
 
-        print(f"Payment URL: {response}")
-
         return response
 
-    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0, dp_collected: bool = False):
+    async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0, collected_amount: decimal.Decimal = 0):
+        """
+        Processes the quote for the given quote ID using the provider service.
+        This will send a processing request to the provider to initiate the activation of the quote.
+
+        Args:
+            quote_id (str): The ID of the quote to process.
+            dp_amount (decimal.Decimal, optional): The down payment amount to be processed. Defaults to 0.
+            collected_amount (decimal.Decimal, optional): The amount collected. Defaults to 0.
+
+        Returns:
+            dict: The response from the provider service after processing the quote.
+
+        Raises:
+            None
+        """
+        
         if not quote_id:
             slack_message = f"Refresh Quote: No QuoteID passed in"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
@@ -116,13 +171,39 @@ class ProviderService:
         return response
 
     async def get_account_details(self, account_number: str = None):
+        """
+        Pull the account details for a given account number from the provider service.
+        This will contain details such as the account balance, payment history, and other relevant information.
+
+        Args:
+            account_number (str): The account number for which to retrieve details.
+
+        Returns:
+            dict: The account details for the specified account number.
+
+        Raises:
+            None
+        """
         
         response = await self.provider_service.get_account_details(account_number)
 
         return response
     
     async def get_quote_details(self, quote_number: str = None):
-        
+        """
+        Pull the quote details for a given quote number from the provider service.
+        This will contain details such as the quote amount, terms, and other relevant information.
+
+        Args:
+            quote_number (str): The quote number for which to retrieve details.
+
+        Returns:
+            dict: The quote details for the specified quote number.
+
+        Raises:
+            None
+        """
+
         response = await self.provider_service.get_quote_details(quote_number)
 
         return response

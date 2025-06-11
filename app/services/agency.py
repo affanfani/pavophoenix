@@ -106,3 +106,11 @@ class AgencyService:
         self.db.add(blacklist_agency)
 
         return True
+    
+    def can_finance_broker_fee(self, agency_uid) -> bool:
+        """
+        Checks if the agency can finance broker fees.
+        """
+        agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
+        
+        return agency.can_finance_broker_fee if self.agency else False

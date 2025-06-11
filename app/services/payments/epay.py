@@ -14,6 +14,8 @@ from app.models.application.application_payment import ApplicationPayment
 from app.utils.email import EmailQueue
 from app.utils.exceptions import GeneralException
 
+from app.core.log import logger
+
 EPAY_RESPONSE_ENUM = [
     "GenericDecline", "Success", "DoNotHonor", "InvalidAccountNumber",
     "InsufficientFunds", "DeclineCvvFail", "ExceedsApprovalAmountLimit",
@@ -34,9 +36,23 @@ class EPayService:
         self.impersonationKey = None
 
     def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
-        
+        """
+        Makes an API request to the EPay service.
+
+        Args:
+            method (str): The HTTP method to use for the request (e.g., "POST", "GET", "PATCH", "DELETE").
+            endpoint (str): The specific endpoint to which the request will be sent.
+            body_data (dict, optional): The data to be sent in the body of the request. Defaults to None.
+            headers (dict, optional): The headers to include in the request. Defaults to None.
+
+        Returns:
+            response: The response object from the API request, which contains the status code and JSON data.
+
+        Raises:
+            HTTPException: If the HTTP method is invalid or if the request fails.
+        """
+
         url = os.environ.get("EPAY_API_URL") + "/api/v1" + endpoint
-        print("URL: ", url)
         
         username = os.environ.get("EPAY_API_KEY")
         password = os.environ.get("EPAY_API_SECRET")
@@ -65,12 +81,42 @@ class EPayService:
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
-        print("Response: ", response)
-        print("Status Code: ", response.status_code)
+        logger.debug(
+            "EPay API Request",
+            extra={
+                "method": method,
+                "url": url,
+                "headers": self.headers,
+                "body_data": body_data,
+                "status_code": response.status_code,
+                "response": response
+            }
+        )
+        
         return response
     
     async def make_payment(self, payment_values):
-        
+        """
+        Processes a payment using the EPay service.
+
+        Args:
+            payment_values (dict): A dictionary containing the payment details, including:
+                - payment_type (str): The type of payment ("down", "installment").
+                - account_number (str): The account number associated with the payment.
+                - postal_code (str): The postal code associated with the payment.
+                - payer (str): The name of the payer.
+                - total_amount (float): The total amount to be paid.
+                - payer_fee (float): The fee to be paid by the payer.
+                - token (str): The token ID for the payment.
+                - notes (str, optional): Additional notes for the payment.
+
+        Returns:
+            dict: A dictionary containing the success status, transaction ID, and message of the operation.
+
+        Raises:
+            None
+        """
+
         transaction_id = None
         is_success = False
         message = ""
@@ -97,41 +143,22 @@ class EPayService:
         if "notes" in payment_values:
             body_data["comments"] = payment_values["notes"]
         
-        print("Pushing Payment ePay: ", body_data)
+        logger.debug("EPay Payment Request", extra={"body_data": body_data})
+
         response = self.make_api_request("POST", "/transactions", body_data, headers=headers)
         if response.status_code == 201:
             is_success = True
             transaction_id = response.headers["Location"].split("/")[-1]
-           
-            
         else:
                 error_response = response.json()
-                print (error_response,"The error we are getting")
+                logger.error("EPay Payment Error",extra={"status_code": response.status_code,"error_response": error_response})
+                
                 code = error_response.get("paymentResponseCode")
+                
                 if isinstance(code, int) and 0 <= code < len(EPAY_RESPONSE_ENUM):
                     message = EPAY_RESPONSE_ENUM[code]
                 else:
                     message = "UnknownError"
-
-        
-        env = os.environ.get("ENV")
-        if env is None:
-            print("Warning: ENV variable not set. Assuming default value LOCAL.")
-            env = "local"
-        
-        if self.application["quotes"][0]["providerShortName"] == "agile":
-            if payment_values["payment_type"] == "down":
-                for_payment = f"Quote {payment_values["account_number"]}"
-            else:
-                for_payment = f"Account {payment_values["account_number"]}"
-            
-            if env.lower() in ["local", "dev"]:
-                print(f"Email sent to Aglie with: New {payment_values["payment_type"]} Payment of {payment_values['total_amount']} has been made for {for_payment}")
-            else:
-                try:
-                    logging.info(f"New PAVO payment recorded for {env.lower()}: {payment_values['payment_type']} Payment of {payment_values['total_amount']} for {for_payment}")
-                except Exception as e:
-                    logging.error(f"Payment logging error: {e}")
         
         return {
             "success": is_success,
@@ -140,6 +167,29 @@ class EPayService:
         }
     
     async def push_invoice_receipt(self, data):
+        """
+        Pushes an invoice receipt to the EPay service.
+
+        This method is used to send payment details to the EPay service after a payment has been made. 
+        It will trigger pushing the payment to FinancePro, which will process the payment immediately and update the amount due on the account.
+
+        Args:
+            data (dict): A dictionary containing the payment details, including:
+                - transaction_id (str): The ID of the transaction.
+                - payer (str): The name of the payer.
+                - emailAddress (str): The email address of the payer.
+                - accountNumber (str): The account number associated with the payment.
+                - paidAmount (float): The amount that has been paid.
+                - paymentType (str): The type of payment (e.g., "down", "installment").
+                - postalCode (str): The postal code associated with the payment.
+
+        Returns:
+            dict: A dictionary containing the success status and message of the operation.
+
+        Raises:
+            None
+        """
+
         headers = self.get_headers(self.application["quotes"][0]["providerShortName"])
         
         body_data = {
@@ -164,9 +214,6 @@ class EPayService:
             }
         }
 
-        print("Pushing Payment: ", body_data)
-        print("Headers: ", headers)
-
         response = self.make_api_request("POST", "/invoices/payments", body_data, headers=headers)
 
         is_success = True
@@ -181,6 +228,22 @@ class EPayService:
         }
     
     async def setup_autopay(self, payment_values):
+        """
+        Sets up autopay for the application using the EPay service.
+
+        Args:
+            payment_values (dict): A dictionary containing the payment details, including:
+                - payment_type (str): The type of payment ("down", "installment").
+                - account_number (str): The account number associated with the payment.
+                - postal_code (str): The postal code associated with the payment.
+                - token (str): The token ID for the payment.
+
+        Returns:
+            dict: A dictionary containing the success status, schedule ID, and message of the operation.
+
+        Raises:
+            None
+        """
         
         schedule_id = None
         is_success = False
@@ -202,10 +265,8 @@ class EPayService:
         
         response = self.make_api_request("POST", "/autoPay", body_data, headers=headers)
         if response.status_code == 201:
-            # Getting the schedule_id 
             is_success = True
             schedule_id = response.headers.get("Location").split('/')[-1]
-            print("Schedule ID: ", schedule_id)
         else:
             message = response.json()["message"]
 
@@ -216,6 +277,19 @@ class EPayService:
         }
 
     def create_token(self, payment, body_data = None):
+        """
+        Creates a payment token using the EPay service.
+
+        Args:
+            payment (ApplicationPayment): An instance of ApplicationPayment containing the payment details.
+            body_data (dict, optional): A dictionary containing additional data for the token creation. Defaults to None.
+
+        Returns:
+            dict: A dictionary containing the success status, token, and message of the operation.
+
+        Raises:
+            None
+        """
         
         token = None
         is_success = False
@@ -261,6 +335,19 @@ class EPayService:
 
     
     def validate_token(self, token):
+        """
+        Validates a payment token using the EPay service.
+
+        Args:
+            token (str): The token ID to be validated.
+
+        Returns:
+            bool: True if the token is valid, False otherwise.
+
+        Raises:
+            GeneralException: If the API request fails or the token is invalid.
+        """
+        
         headers = self.get_headers(self.application["quotes"][0]["providerShortName"])
         
         response = self.make_api_request("GET", f"/tokens/{token}", headers=headers)
@@ -270,6 +357,21 @@ class EPayService:
         return True
 
     async def get_transaction_fees(self, provider_short_name, amount, is_quote = True):
+        """
+        Retrieves transaction fees for a given amount from the EPay service.
+
+        Args:
+            provider_short_name (str): The short name of the payment provider.
+            amount (float): The amount for which to retrieve transaction fees.
+            is_quote (bool, optional): Whether the request is for a quote. Defaults to True.
+
+        Returns:
+            dict: A dictionary containing the transaction fees and other related information.
+
+        Raises:
+            None
+        """
+        
         headers = self.get_headers(provider_short_name)
         
         url = f"/transactionFees?amount={amount}"
@@ -283,6 +385,24 @@ class EPayService:
         return response.json()
     
     def get_headers(self, provider_short_name):
+        """
+        Retrieves the headers required for making API requests to the EPay service.
+
+        To make API requests to the EPay service, this method retrieves the impersonation account key from environment variables based on the provided payment provider's short name.
+        With this impersonation key, we can accept payments on behalf of the Finance Company, who are the ones that provide us with this impersonation key.
+
+        Without the impersonation key, payments would not be processed correctly.  They would not fail, but also not end up crediting the Finance Company account.
+
+        Args:
+            provider_short_name (str): The short name of the payment provider.
+
+        Returns:
+            dict: A dictionary containing the headers for the API request, including the impersonation account key if available.
+
+        Raises:
+            None
+        """
+        
         headers = None
         
         if self.impersonationKey is None:
@@ -295,25 +415,3 @@ class EPayService:
             }
         
         return headers
-    
-    def calculate_months_payment_due(self, first_payment_due):
-        today = datetime.today().date()
-        effective_date = first_payment_due - relativedelta(months=1)
-        
-        # Calculate the difference
-        delta = relativedelta(today, effective_date)
-        months_passed = delta.years * 12 + delta.months
-        
-        return months_passed
-    
-    def calculate_months_payment_past_due(self, total_payments_due, monthly_payment, total_payments_made):
-        total_amount_due = total_payments_due * monthly_payment
-        total_amount_left = total_amount_due - (total_payments_made if total_payments_made else 0)
-        total_number_of_payments_left = total_amount_left / monthly_payment
-        
-        return math.ceil(total_number_of_payments_left)
-        
-    def add_new_payment(self, payment_data):
-        new_payment = ApplicationPayment(**payment_data)
-        self.db.add(new_payment)
-        self.db.commit()

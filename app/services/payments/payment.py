@@ -235,6 +235,20 @@ class PaymentService:
         }
     
     async def get_payment_history(self):
+        """
+        This method retrieves the payment history for the application.
+        Records for Autopay (recurring_scheduled) are not included in the payment history.
+
+        Args:
+            None
+
+        Returns:
+            A list of ApplicationPayment objects representing the payment history for the application.
+
+        Raises:
+            None
+        """
+        
         payment_history = (
             self.db.query(ApplicationPayment)
             .filter(

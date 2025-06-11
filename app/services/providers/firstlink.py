@@ -1,9 +1,6 @@
 from datetime import datetime
-import logging
 import os
-import asyncio
 import aiohttp
-import requests
 import decimal
 import time
 import html
@@ -16,7 +13,6 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Any, Optional
 from lxml import etree
-from lxml.etree import QName
 
 from app.models.application.application import Application
 from app.models.application.application_payment import ApplicationPayment
@@ -44,7 +40,6 @@ from app.models.application.quote import Quote
 from app.services.finance_application import FinanceApplicationService
 from app.services.providers.provider_contract import ProviderContract
 
-from app.utils.constants import Constants
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
 
@@ -252,8 +247,7 @@ class FirstLinkService(ProviderContract):
             'AgentReferralFeeAmount': quote_information.find('AgentReferralFeeAmount').text,
             'QuotingForReferralFeeAmount': quote_information.find('QuotingForReferralFeeAmount').text,
         }
-        print(f"First Link - Quote Details: {quote_details}")
-
+        
         # Encode special characters in the XML string quote_other_info
         #quote_other_info = html.escape(quote_other_info)
         #print(f"First Link - Quote Other Info (Encoded): {quote_other_info}")
