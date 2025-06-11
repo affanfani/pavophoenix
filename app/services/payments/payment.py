@@ -988,6 +988,7 @@ class PaymentService:
                 for item in amounts_due:
                     if item["type"] == "monthly_payment":
                         item["amount"] = item["amount"] - abs(float(late_fees))
+                        break
         
         is_quote = True
         if application_account_number:
