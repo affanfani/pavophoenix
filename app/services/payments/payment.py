@@ -890,6 +890,7 @@ class PaymentService:
         
         # check if there are late fees
         late_fees = self.get_late_fees(self.application["id"])
+        
         if late_fees > 0:
             if not any(d["type"] == "late_payment" for d in amounts_due):
                 amounts_due.append({
@@ -981,6 +982,12 @@ class PaymentService:
         #    if amount["type"] == "monthly_payment":
         #        amount["amount"] += Decimal(paid_fees)
         #       break
+        
+        if late_fees < 0:
+            if any(d["type"] == "monthly_payment" for d in amounts_due):
+                for item in amounts_due:
+                    if item["type"] == "monthly_payment":
+                        item["amount"] = round(float(monthly_payment),2) - abs(float(late_fees))
         
         is_quote = True
         if application_account_number:
