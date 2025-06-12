@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Optional, List
 
 import pytz
-from sqlalchemy import update, select, func, case
+from sqlalchemy import update, select, func, case, text, bindparam
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.inspection import inspect
 
@@ -62,55 +62,68 @@ class CarrierRepository:
         Returns:
             List[dict] or dict: A list of carrier dictionaries (with nested address info if available),
             or a dictionary with a "count" key if the count flag is set.
-        """        
+        """
+        if isinstance(request.policy_uids, str):
+            policy_uids = [request.policy_uids]
+        elif isinstance(request.policy_uids, list):
+            policy_uids = request.policy_uids
+        else:            
+            policy_uids = []
+            
         limit = request.limit if request.limit is not None else 1000
         offset = request.offset if request.offset is not None else 0
         count = request.count if request.count is not None else False
         name = request.name if request.name is not None else ""
-
-        # Start building the query
-        query = select(Carrier).outerjoin(Address).options(selectinload(Carrier.address))
-        query = query.where(Carrier.deleted_at.is_(None))
-
-        query = query.order_by(
-            case(
-                (Carrier.name == "Not Found", 1),
-                else_=2
-            ),
-            Carrier.name 
-        )
-
-        # Filtering by name if a name is provided
+        
+        if not policy_uids:
+            return []
+        base_where = """
+            WHERE (c.deleted_at IS NULL AND (c.approved = 1 OR (c.approved = 0 AND p.policy_uid IN :policy_uids AND p.deleted_at IS NULL)))
+            """
+        
         if name:
-            query = query.where(Carrier.name.like(f"%{name}%"))
-
+            base_where += " AND c.name LIKE :name"
+        
+        params = {
+            "policy_uids": policy_uids,
+            "limit": limit,
+            "offset": offset,
+        }    
+        
+        if name:
+            params["name"] = f"%{name}%"
+            
         if count:
-            # Execute the count query asynchronously
-            total_count = self.db.scalar(
-                query.order_by(None).with_only_columns([func.count()])
+            count_sql = f"""
+            SELECT COUNT(DISTINCT c.carrier_uid) 
+            FROM carriers c
+            LEFT JOIN policies p ON TRIM(c.carrier_uid) = TRIM(p.carrier_uid)
+            {base_where}
+            """
+            total_count_result = self.db.execute(
+                text(count_sql).bindparams(bindparam("policy_uids", expanding=True)),
+                params
             )
+            total_count = total_count_result.scalar()
             return {"count": total_count}
+        
+        query_sql = f"""
+            SELECT c.carrier_uid, c.name, c.approved, 
+            GROUP_CONCAT(p.policy_uid) AS policies
+            FROM carriers c
+            LEFT JOIN policies p ON TRIM(c.carrier_uid) = TRIM(p.carrier_uid)
+            {base_where} 
+            GROUP BY c.carrier_uid, c.name, c.approved 
+            ORDER BY
+                CASE WHEN c.name = 'Not Found' THEN 1 ELSE 2 END,
+                c.name                
+            LIMIT :limit OFFSET :offset
+            """
 
-        # Apply pagination
-        query = query.offset(offset).limit(limit)
-
-        # Execute the query and fetch results
-        result = self.db.execute(query)
-        carriers = result.scalars().all()
-
-        # Convert each result to a dictionary
-        def object_to_dict(obj):
-            return {
-                c.key: getattr(obj, c.key) for c in inspect(obj).mapper.column_attrs
-            }
-
-        # Map the results to a list of dictionaries, including address details
-        response = []
-        for carrier in carriers:
-            carrier_dict = object_to_dict(carrier)
-            if carrier.address:
-                carrier_dict["address"] = object_to_dict(carrier.address)
-            else:
-                carrier_dict["address"] = None
-            response.append(carrier_dict)
-        return response
+        result = self.db.execute(
+            text(query_sql).bindparams(bindparam("policy_uids", expanding=True)),
+            params
+        )
+        rows = result.fetchall()
+        columns = result.keys()
+        return [dict(zip(columns, row)) for row in rows]        
