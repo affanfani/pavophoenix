@@ -285,7 +285,7 @@ class ApplicationRepository:
                     name=file["name"],
                     file_type=file["type"],
                     created_at=file["createdAt"],
-                    url=await generate_presigned_url(file["name"]),
+                    url=await generate_presigned_url(file["name"], created_at=file["createdAt"]),
                 )
                 file_list.append(file_dto)
         except Exception as e:
@@ -463,7 +463,7 @@ class ApplicationRepository:
         # Generate presigned URLs for each file
         file_list = []
         for file in files:
-            presigned_url = await generate_presigned_url(file.name)
+            presigned_url = await generate_presigned_url(file.name, created_at=file.created_at)
             
             file_dto = {
                 "id": file.id,
