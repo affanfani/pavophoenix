@@ -17,26 +17,7 @@ if not BUCKET_NAME:
     logger.warning("AWS_ACCESS_S3_BUCKET environment variable is not set. Using default bucket.")
 
 s3 = boto3.client('s3', region_name=AWS_REGION)
-
-def extract_date_from_filename(filename: str) -> str:
-    """Extract date from the filename based on quote ID pattern"""
-    # Quote IDs contain creation timestamp encoded in them
-    # Format: qt_2yNJm4AwATDRUxosd42t86PMDvC
-    # The timestamp is encoded in the ID after qt_
-    try:
-        if '_qt_' in filename or filename.startswith('qt_'):
-            # Extract the quote ID part
-            match = re.search(r'qt_([a-zA-Z0-9]+)', filename)
-            if match:
-                quote_id = match.group(1)
-                # The first few characters of the ID encode the timestamp
-                # Convert this to a date - implementation depends on your ID generation logic
-                # For now, using current date as fallback
-                today = datetime.now()
-                return f"{today.year}/{today.month:02d}/{today.day:02d}"
-    except Exception as e:
-        logger.error(f"Error extracting date from filename {filename}: {e}")
-    return None
+logger.info("Init AWS S3 boto3 client")
 
 def list_s3_objects(prefix: str, max_keys: int = 100):
     """List objects in S3 with given prefix"""
