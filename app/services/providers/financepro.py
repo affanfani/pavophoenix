@@ -284,7 +284,7 @@ class FinanceProService(ProviderContract):
         Retrieves the payment URL for the given quote ID.
         This URL is used for the insured to make payments related to their finance application.
 
-        This could be either be the PAVO payment URL or the provider's payment URL, dependin gon the provider.
+        In case of Finance Pro, we will return the PAVO payment url
 
         Args:
             finance_application (FinanceApplicationDTO): The finance application for which to get the payment URL.
@@ -297,7 +297,6 @@ class FinanceProService(ProviderContract):
         self.finance_application = finance_application
         application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
         
-        # For FinancePro integrations, the payment URL is always the PAVO payment URL
         return f"{os.environ.get("PORTAL_URL")}insured/dashboard/{application.application_uid}"
     
     async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0):

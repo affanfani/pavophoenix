@@ -79,7 +79,7 @@ async def update_application_status(
 ):
     application_service = ApplicationService(db)
 
-    await application_service.update_application_status(status_data.uid, status_data.status)
+    await application_service.update_status(status_data.uid, status_data.status)
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -109,16 +109,16 @@ async def post_application(
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
-@router.post("/{application_id}/renew-quote")
-@router.post("/{application_id}/renew-quote/")
+@router.post("/{application_uid}/renew-quote")
+@router.post("/{application_uid}/renew-quote/")
 async def refresh_quote_for_provider(
-    application_id: str,
+    application_uid: str,
     request: RenewQuoteRequest,
     db: Session = Depends(session_scope)
 ):
     quote_service = QuoteService(db)
     
-    new_quote = await quote_service.refresh_provider_quote(application_id, request.provider_short_name)
+    new_quote = await quote_service.renew_provider_quote(application_uid, request.provider_short_name)
     
     if not new_quote:
         return {"message": "No details found for this provider in the application."}

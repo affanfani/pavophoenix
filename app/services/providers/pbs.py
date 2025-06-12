@@ -116,6 +116,7 @@ class PBSService(ProviderContract):
         Raises:
             InternalException: If no quote ID is provided.
         """
+        return None
         
         if not quote_id:
             raise InternalException("No Quote UID found")
@@ -277,8 +278,10 @@ class PBSService(ProviderContract):
                 parsed_date = datetime.strptime(first_installment_due_str, "%m/%d/%Y")
                 first_installment_due_formatted = parsed_date.strftime("%Y-%m-%d")
             except ValueError as ve:
+                logger.error(f"Date Parsing Error: {ve}", extra={"FirstInstallmentDueDate": first_installment_due_str})
                 first_installment_due_formatted = None
         else:
+            logger.warning("FirstInstallmentDueDate element is empty or missing.")
             first_installment_due_formatted = None
 
         quote_terms = {
@@ -663,11 +666,9 @@ class PBSService(ProviderContract):
                 if provider_intermediary:
                     policy_data['GA_Code'] = provider_intermediary['SearchCode']
                 else:
-                    intermediary_data = policy.intermediary
-                    
                     policy_data['GA_Name'] = provider_intermediary['Name']
                     
-                    if intermediary_data.address:
+                    if policy.intermediary.address:
                         policy_data['GA_Address'] = provider_intermediary['Address1']
                         policy_data['GA_City'] = provider_intermediary['City']
                         policy_data['GA_Regioin'] = provider_intermediary['State']
@@ -822,7 +823,7 @@ class PBSService(ProviderContract):
                         
                     else:
                         response_text = await response.text()
-                        logger.info("FAIL PBS Account Details", extra={"response_text": response_text})
+                        logger.error("FAIL PBS Account Details", extra={"response_text": response_text})
 
                         slack_message = f"Get Account Summary for AccountNumber: {account_number} failed with status code {response.status}: {response_text}"
                         self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
@@ -898,7 +899,7 @@ class PBSService(ProviderContract):
                             return None
                     else:
                         response_text = await response.text()
-                        logger.info("FAIL PBS Quote Details", extra={"response_text": response_text})
+                        logger.error("FAIL PBS Quote Details", extra={"response_text": response_text})
 
                         slack_message = f"Get Quote Details for quoteID: {quote_number} failed with status code {response.status}: {response_text}"
                         self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))

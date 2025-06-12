@@ -7,6 +7,15 @@ from sqlalchemy.orm import relationship
 from app.db.base import Base
 
 class ApplicationPayment(Base):
+    """
+    This model represents the payments made for an application.
+    There are differentt types of payments:
+    - Down Payment: Initial payment made at the time of application.
+    - Monthly Payment: Recurring payments made monthly.
+    - Late Payment: Payments made after the due date.
+    - Recurring Scheduled Payment: Indication that autopay has been setup for this application.
+    """
+    
     __tablename__ = "application_payments"
 
     id = Column(Integer, primary_key=True, autoincrement=True)

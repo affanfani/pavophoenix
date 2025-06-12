@@ -31,6 +31,7 @@ from app.utils.exceptions import BadRequestException, InternalException, NotFoun
 from app.utils.strings import generate_uid
 from app.utils.slack import Slack
 
+from app.core.log import logger
 
 class QuoteService:
     
@@ -42,6 +43,25 @@ class QuoteService:
         self.endorsement_uid = endorsement_uid
 
     def get_quotes_by_application_id(self, application_id: str) -> list:
+        """
+        Retrieves quotes for a given application ID. The first quote returned should be the one where endorsement_uid is None.
+
+        When no quote has been accepted by the Agent yet (application status "created"), we only return quotes with status "selected".
+        In other cases, we return quotes with status "accepted" or "activated".
+
+        The quotes are ordered by creation date in ascending order, so the first quote in the list is the one with the earliest creation date.
+        That means as soon as the original quote has been accepted by the Agent, it will always be the first quote in the list.
+
+        Args:
+            application_id (str): The ID of the application for which to retrieve quotes.
+
+        Returns:
+            list: A list of Quote objects associated with the specified application ID, ordered by creation date.
+        
+        Raises:
+            None.
+        """
+        
         application_status = (
             self.db.query(ApplicationStatus)
             .filter(
@@ -49,11 +69,7 @@ class QuoteService:
             )
             .order_by(ApplicationStatus.created_at.desc())
             .first()
-        )
-        if application_status.status == "created":
-            quote_status = "selected"
-        else:
-            quote_status = ["accepted", "activated"]        
+        )    
         
         # get quotes where first quote should be the one where endorsement_uid is None
         quotes_query = self.db.query(Quote).filter(
@@ -61,33 +77,39 @@ class QuoteService:
             Quote.deleted_at.is_(None)
         )
 
-        if isinstance(quote_status, list):
+        if application_status.status == "created":
+            quote_status = "selected"
             quotes_query = quotes_query.filter(Quote.status.in_(quote_status))
         else:
-            quotes_query = quotes_query.filter(Quote.status == quote_status)
+            quote_status = ["accepted", "activated"]   
+            quotes_query = quotes_query.filter(Quote.status == quote_status) 
         
         quotes = quotes_query.order_by(Quote.created_at.asc()).all()
         
         return quotes
     
     async def create_quotes(self):
-        print(f"PROVIDERS_STETSON_KEY: {os.environ.get('PROVIDERS_STETSON_KEY')}")
-        print(f"PROVIDERS_STETSON_LOGIN_NAME: {os.environ.get('PROVIDERS_STETSON_LOGIN_NAME')}")
-        print(f"PROVIDERS_STETSON_LOGIN_PASSWORD: {os.environ.get('PROVIDERS_STETSON_LOGIN_PASSWORD')}")
-        print(f"PROVIDERS_CAPITAL_KEY: {os.environ.get('PROVIDERS_CAPITAL_KEY')}")
-        print(f"PROVIDERS_CAPITAL_LOGIN_NAME: {os.environ.get('PROVIDERS_CAPITAL_LOGIN_NAME')}")
-        print(f"PROVIDERS_CAPITAL_LOGIN_PASSWORD: {os.environ.get('PROVIDERS_CAPITAL_LOGIN_PASSWORD')}")
-        print(f"PROVIDERS_AGILE_KEY: {os.environ.get('PROVIDERS_AGILE_KEY')}")
-        print(f"PROVIDERS_AGILE_LOGIN_NAME: {os.environ.get('PROVIDERS_AGILE_LOGIN_NAME')}")
-        print(f"PROVIDERS_AGILE_LOGIN_PASSWORD: {os.environ.get('PROVIDERS_AGILE_LOGIN_PASSWORD')}")
-        print(f"PROVIDERS_INPUT1_USERNAME: {os.environ.get('PROVIDERS_INPUT1_USERNAME')}")
-        print(f"PROVIDERS_INPUT1_PASSWORD: {os.environ.get('PROVIDERS_INPUT1_PASSWORD')}")
-        print(f"PROVIDERS_INPUT1_PORTFOLIO_CODE: {os.environ.get('PROVIDERS_INPUT1_PORTFOLIO_CODE')}")
-        print(f"PROVIDERS_FIRSTLINK_LOGIN_NAME: {os.environ.get('PROVIDERS_FIRSTLINK_LOGIN_NAME')}")
-        print(f"PROVIDERS_FIRSTLINK_LOGIN_PASSWORD: {os.environ.get('PROVIDERS_FIRSTLINK_LOGIN_PASSWORD')}")
-        print(f"PROVIDERS_FIRSTLINK_PORTFOLIO_CODE: {os.environ.get('PROVIDERS_FIRSTLINK_PORTFOLIO_CODE')}")
-        print(f"DIESEL_INT_UID: {os.environ.get('DIESEL_INT_UID')}")
+        """
+        Creates quotes for the finance application. 
+        This method retrieves all active providers, 
+        checks if agency, carrier or intermediary is blacklisted by any provider, 
+        and then creates quotes for each provider that is not blacklisted.
+
+        If the finance application has existing quotes and the replace_existing_quotes flag is set to True,
+        it will remove existing quotes by setting their deleted_at field to the current datetime.
+
+        Args:
+            None.
+
+        Returns:
+            list: A list of QuoteDTO objects representing the created quotes.
         
+        Raises:
+            None.
+        """
+        
+        logger.info(f"Create Quotes for Finance Application: {self.finance_application}")
+
         if self.finance_application is None:
             slack_message = f"Create Quotes: No finance application object found"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
@@ -101,9 +123,8 @@ class QuoteService:
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
         
-        # check if agency is on the provider's blacklist
-        # if so, remove that provider from the list of providers
-        # finance application object we have we have intermediary, carrier and agency uid
+        # Check the providder blacklist for the agency, carrier and intermediary
+        # And remove providers from the list if any of them is blacklisted
         record_uids_to_check = set()
         record_uids_to_check.add(self.finance_application.agency.uid)
 
@@ -121,15 +142,17 @@ class QuoteService:
             ).first()
 
             if provider_blacklist:
-                print(f"Provider {provider.provider_uid} is blacklisted for {provider_blacklist.base_table} {provider_blacklist.record_uid}")
+                logger.info(f"Provider {provider.provider_uid} is blacklisted for {provider_blacklist.base_table} {provider_blacklist.record_uid}")
                 providers.remove(provider)
 
         
+        # If FIRSTlink is active, we need to do some checks because FIRST insurance does not want to be listed together with other providers.
+        # So, we check if the intermediary on one of the policies has credentials for First in ProviderIntermediary
+        # If so, only allow FirstLink in the list of providers
+        # If not, remove FirstLink from the list of providers
+        # That way we have, or only a quote for FIRST, or no quote for FIRSTLink at all.
         firstlink = self.db.query(Provider).filter(Provider.provider_uid == Constants.PROVIDER_FIRSTLINK).first()
         if firstlink.active == 1:
-            # check if intermediary on one of the policies has credentials for First in ProviderIntermediary
-            # if so, only allow FirstLink in the list of providers
-            # if not, remove FirstLink from the list of providers
             firstlink_provider = False
             for policy in self.finance_application.policies:
                 provider_intermediary = self.db.query(ProviderIntermediary).filter(
@@ -147,75 +170,89 @@ class QuoteService:
             else:
                 providers = [provider for provider in providers if provider.short_name != "FIRSTLink"]
 
-        print(f"Providers: {providers}")
+        logger.info(f"Providers after blacklist check: {len(providers)} active providers found")
             
         quotes = []
 
-        if not self.endorsement_uid:
-            #try:
-            application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
-            application_uid = application.application_uid
-            application_alias = aliased(Application)
-            if self.finance_application.replace_existing_quotes:
-                # Remove existing quotes by setting deleted_at to current datetime
-                self.db.execute(
-                    update(Quote)
-                    .where(Quote.application_id == application_alias.id)
-                    .where(application_alias.application_uid == application_uid)
-                    .values(deleted_at=func.now())
-                    .execution_options(synchronize_session="fetch")
-                )
-                self.db.commit()
-            else:
-                # Pull latest information from existing quotes
-                existing_quotes = (
-                    self.db.query(Quote)
-                    .join(application_alias, Quote.application_id == application_alias.id)
-                    .filter(application_alias.application_uid == application_uid)
-                    .filter(Quote.deleted_at.is_(None))
-                    .all()
-                )
-                if existing_quotes:
-                    tasks = [self.refresh_quote(existing_quote) for existing_quote in existing_quotes]
-                    refreshed_quotes = await asyncio.gather(*tasks)
-                    quotes.extend(refreshed_quotes)
-                    
-                # remove provider from providers
-                providers = [provider for provider in self.providers if provider.uid not in [quote['provider_uid'] for quote in quotes]]
+        try:
+            if not self.endorsement_uid:
+                application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
+                application_uid = application.application_uid
+                application_alias = aliased(Application)
+                
+                if self.finance_application.replace_existing_quotes:
+                    # Remove existing quotes by setting deleted_at to current datetime
+                    self.db.execute(
+                        update(Quote)
+                        .where(Quote.application_id == application_alias.id)
+                        .where(application_alias.application_uid == application_uid)
+                        .values(deleted_at=func.now())
+                        .execution_options(synchronize_session="fetch")
+                    )
+                    self.db.commit()
+                else:
+                    # Pull latest information from existing quotes
+                    existing_quotes = (
+                        self.db.query(Quote)
+                        .join(application_alias, Quote.application_id == application_alias.id)
+                        .filter(application_alias.application_uid == application_uid)
+                        .filter(Quote.deleted_at.is_(None))
+                        .all()
+                    )
+                    if existing_quotes:
+                        tasks = [self.refresh_quote(existing_quote) for existing_quote in existing_quotes]
+                        refreshed_quotes = await asyncio.gather(*tasks)
+                        quotes.extend(refreshed_quotes)
+                        
+                    # Remove provider from providers.
+                    # This is to ensure that we do not create a new quote for a provider that already has a quote
+                    providers = [provider for provider in self.providers if provider.uid not in [quote['provider_uid'] for quote in quotes]]
 
-        tasks = [self.create_quote(provider) for provider in providers]
-        new_quotes = await asyncio.gather(*tasks)
-        quotes.extend(new_quotes)
+            # Create quotes for each provider still in the list
+            tasks = [self.create_quote(provider) for provider in providers]
+            new_quotes = await asyncio.gather(*tasks)
+            quotes.extend(new_quotes)
 
-        for quote in quotes:
-            print(f"{time.time()} Quote: {quote}")
-            # if quote is None, remove it from the list
-            if quote is None:
-                quotes.remove(quote)
+            for quote in quotes:
+                # if quote is None, remove it from the list
+                # this means that the quote was not created successfully
+                if quote is None:
+                    quotes.remove(quote)
 
-        quotes = self.remove_quotes_without_fa(quotes)
-        
-        return self.reduce_nbr_of_quotes(quotes, 3)
+            quotes = self.remove_quotes_without_fa(quotes)
+            
+            return self.reduce_nbr_of_quotes(quotes, None) # we are currently not limiting the number of quotes, so we pass None
 
-        #except Exception as e:
-        #    slack_message = f"Create Quotes: Error creating quotes for {self.finance_application} - {e}"
-        #    self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-        #    return False
+        except Exception as e:
+            slack_message = f"Create Quotes: Error creating quotes for {self.finance_application} - {e}"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            
+            return []
 
     async def create_quote(self, provider: Provider):
+        """
+        Creates a quote for a given provider.
+
+        Args:
+            provider (Provider): The provider for which to create the quote.
+
+        Returns:
+            QuoteDTO: A QuoteDTO object containing the details of the created quote, or None if the quote could not be created.
+        
+        Raises:
+            None.
+        """
+        
         # create provider service
         provider_service = ProviderService(self.db, provider=provider)
 
-        print(f"{time.time()} Create Quote for Provider: {provider.short_name}")
-        print("provider_service: ", provider_service)
-
-        # create quote
+        logger.info(f"Create Quote for Provider: {provider.short_name}")
+        
+        # create quote through the service for the provider
         quote_dto = await provider_service.create_quote(self.finance_application, endorsement_uid=self.endorsement_uid)
 
         if hasattr(quote_dto, "quote_id") and quote_dto.quote_id != "0":
-            print(f"Quote Create: {quote_dto}")
             # New quote information
-            #try:
             quote_uid = generate_uid("qt")
             quote_data = {
                 "quote_uid": quote_uid,
@@ -234,25 +271,8 @@ class QuoteService:
                 "status": "created",
                 "endorsement_uid": self.endorsement_uid
             }
-            if quote_dto.quote_url:
-                quote_url = quote_dto.quote_url
-            elif quote_dto.pfa_binary:
-                print(f"{time.time()} Quote PFA Binary save")
-                s3 = boto3.client('s3')
-                bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
-                object_key = f'pfa_{quote_uid}.pdf'
-                print(f"{time.time()} Bucket Name: {bucket_name}")
-                print(f"{time.time()} Object Key: {object_key}")
 
-                # Upload the document to S3
-                response = s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote_dto.pfa_binary)
-                print(f"{time.time()} Response File Upload: {response}")
-                
-                quote_url = f'{os.environ.get('FINANCE_AGREEMENTS_URL')}/{object_key}'
-                print(f"{time.time()} Quote URL: {quote_url}")
-            else:
-                print(f"{time.time()} No Quote URL or PFA Binary found")
-                quote_url = None
+            quote_url = self.process_quote_url(quote_dto)
 
             quote_data["quote_url"] = quote_url
 
@@ -289,7 +309,18 @@ class QuoteService:
 
 
     async def refresh(self, quote_uid: str = None):
-        print(f"Refresh Quote: {quote_uid}")
+        """
+        Pulls the latest quote details for the given quote uid.
+
+        Args:
+            quote_uid (str): The unique identifier of the quote to refresh.
+
+        Returns:
+            Quote: The updated Quote object with the latest details from the provider.
+
+        Raises:
+            Exception: If the quote with the given UID is not found or if there is an error during the refresh process.
+        """
         
         try:
             QuoteProvider = aliased(Provider)
@@ -306,7 +337,7 @@ class QuoteService:
 
             # Only refresh if the status is "created" or "selected"
             if quote.status not in ["created", "selected"]:
-                print(f"Skipping refresh for quote {quote_uid} with status {quote.status}")
+                logger.info(f"Skipping refresh for quote {quote_uid} with status {quote.status}")
                 return quote
             
             #if quote.provider.short_name == "FIRSTLink":
@@ -318,25 +349,7 @@ class QuoteService:
             # pull latest quote information from provider
             quote_dto = await provider_service.refresh_quote(quote.quote_id)
 
-            if quote_dto.quote_url:
-                quote_url = quote_dto.quote_url
-            elif quote_dto.pfa_binary:
-                print(f"{time.time()} Quote PFA Binary save")
-                s3 = boto3.client('s3')
-                bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
-                object_key = f'pfa_{quote_uid}.pdf'
-                print(f"{time.time()} Bucket Name: {bucket_name}")
-                print(f"{time.time()} Object Key: {object_key}")
-
-                # Upload the document to S3
-                response = s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote_dto.pfa_binary)
-                print(f"{time.time()} Response File Upload: {response}")
-                
-                quote_url = f'{os.environ.get('FINANCE_AGREEMENTS_URL')}/{object_key}'
-                print(f"{time.time()} Quote URL: {quote_url}")
-            else:
-                print(f"{time.time()} No Quote URL or PFA Binary found")
-                quote_url = None
+            quote_url = self.process_quote_url(quote_dto)
 
             # Compare existing quote values with those from quote_dto
             has_changes = (
@@ -367,17 +380,64 @@ class QuoteService:
                 quote.quote_url = quote_url
 
                 self.db.commit()
-                print(f"Quote {quote_uid} updated successfully.")
-            else:
-                print(f"No changes detected for quote {quote_uid}. No update performed.")
+                logger.info(f"Quote {quote_uid} updated with new details from provider {quote.provider.short_name}")
 
             return quote
+        
         except Exception as e:
             slack_message = f"Refresh Quote: Error refreshing {quote_uid} - {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
 
+    def process_quote_url(self, quote: QuoteDTO):
+        """
+        Processes the quote URL for a given quote.
+        
+        If the quote URL is not None, it returns the URL.
+        If the quote URL is None, it checks if the quote has a PFA binary and uploads it to S3.
+        If the upload is successful, it returns the S3 URL.
+        If neither is available, it returns None.
+
+        Args:
+            quote (Quote): The Quote object containing the quote details.
+
+        Returns:
+            str: The processed quote URL or None if no valid URL is available.
+
+        Raises:
+            None.
+        """
+        
+        if quote.quote_url:
+            return quote.quote_url
+        elif quote.pfa_binary:
+            s3 = boto3.client('s3')
+            bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
+            object_key = f'pfa_{quote.quote_uid}.pdf'
+            
+            # Upload the document to S3
+            response = s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote.pfa_binary)
+            
+            return f'{os.environ.get("FINANCE_AGREEMENTS_URL")}/{object_key}'
+        
+        return None
+    
     async def accept(self, quote_uid: str, application_status: str, dp_collected: bool):
+        """
+        Accepts a quote and updates the application status accordingly.
+
+        Args:
+            quote_uid (str): The unique identifier of the quote to accept.
+            application_status (str): The new status to set for the application after accepting the quote.
+            dp_collected (bool): Indicates whether the down payment has been collected.
+
+        Returns:
+            Quote: The updated Quote object with the latest details from the provider.
+
+        Raises:
+            Exception: If the quote with the given UID is not found or if there is an error during the refresh process.
+        """
+        
         # Retrieve Quote
         quote = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
 
@@ -399,13 +459,12 @@ class QuoteService:
             raise BadRequestException(detail="Application already has an accepted quote")
 
         # Mark Quote as accepted
-        if application_status == "quoteAccepted":
-            quote.status = "accepted"
-        elif application_status == "pendingApproval":
-            quote.status = "accepted"
+        quote.status = "accepted"
         self.db.commit()
 
-        # condition to call the application payment update
+
+        # If dp_collected is True, we will add a payment record for the down payment,
+        # as the Agent has indicated they already collected the down payment.
         if dp_collected:
             payment_data = {
                 "payment_type": "down_payment",
@@ -421,6 +480,8 @@ class QuoteService:
             self.db.commit()
 
         # Update Application Status to quoteAccepted
+        # This should only be done if the quote is not an endorsement quote,
+        # Since accepting an endorsement quote does not change the application status
         if not quote.endorsement_uid:
             application = self.db.query(Application).filter(
                 Application.id == quote.application_id
@@ -431,6 +492,19 @@ class QuoteService:
             await application_service.update_status(application.application_uid, application_status)
 
     def remove_quotes_without_fa(self, quotes):
+        """
+        Removes quotes that do not have a valid URL or agreements from the list of quotes.
+
+        Args:
+            quotes (list): A list of Quote objects to filter.
+
+        Returns:
+            list: A filtered list of Quote objects that have valid URLs and agreements.
+
+        Raises:
+            None.
+        """
+        
         # remove quotes where the url is not a valid url
         valid_quotes = []
         for quote in quotes:
@@ -443,24 +517,34 @@ class QuoteService:
 
         return valid_quotes
     
-    def reduce_nbr_of_quotes(self, quotes, max_quotes):
-        print(f"{time.time()} Number of Quotes: {len(quotes)}")
-        print(f"{time.time()} Max Quotes: {max_quotes}")
-        
+    def reduce_nbr_of_quotes(self, quotes, max_quotes=None):
         """
-        if len(quotes) > max_quotes:
-            # Sort ramdomly
-            random.shuffle(quotes)
+        Reduces the number of quotes to a maximum specified by max_quotes.
 
-            quotes = quotes[:max_quotes]
+        Args:
+            quotes (list): A list of Quote objects to filter.
+            max_quotes (int): The maximum number of quotes to return.
+
+        Returns:
+            list: A filtered list of Quote objects, limited to the specified maximum number.
+
+        Raises:
+            None.
         """
-            
+        
+        if max_quotes is None:
+            logger.info("No max_quotes specified, returning all quotes")
+        else:
+            logger.info(f"Reducing number of quotes from {len(quotes)} to {max_quotes}")
+            if len(quotes) > max_quotes:
+                # Sort ramdomly
+                random.shuffle(quotes)
+                quotes = quotes[:max_quotes]
+                    
         for quote in quotes:
-            print(f"{time.time()} Quote in reduce: {quote}")
             if quote:
                 self.db.query(Quote).filter(Quote.quote_uid == quote.uid).update({"status": "selected"})
                 self.db.commit()
-
 
         return quotes
     
@@ -468,12 +552,10 @@ class QuoteService:
         quote_dtos = []
 
         for quote in quotes:
-            print(f"Quote status: {quote.status}")
             if only_accepted and (quote.status != "accepted" and quote.status != "activated"):
                 continue
             else:
                 external_identifiers = ast.literal_eval(quote.external_identifiers)
-                print(f"quote_url: {quote.quote_url}")
                 if not quote.quote_url is None:
                     quote_dto = QuoteDTO(
                         uid=quote.quote_uid,
@@ -502,7 +584,49 @@ class QuoteService:
         
         return quote_dtos
 
+    async def renew_provider_quote(self, application_uid: str, provider_short_name: str):
+        """
+        Generates a new quote for the specified provider and application.
+        This method first deletes any existing quote for the provider in the application,
+        then creates a new quote using the provider's service.
+
+        This does NOT create a new version of the application.
+
+        Args:
+            application_uid (str): The unique identifier of the application for which to create the quote.
+            provider_short_name (str): The short name of the provider for which to create the quote.
+
+        Returns:
+            QuoteDTO: A QuoteDTO object containing the details of the newly created quote.
+
+        Raises:
+            None.
+        """
+
+        try:
+            self.delete_existing_quote(application_uid, provider_short_name)
+            new_quote = await self.create_new_quote_for_provider(application_uid, provider_short_name)
+        except Exception as e:
+            logger.error(f"Error renewing quote for provider {provider_short_name} in application {application_uid}: {e}")
+            return None
+
+        return new_quote
+    
     def delete_existing_quote(self, application_uid: str, provider_short_name: str):
+        """
+        Deletes an existing quote for the specified provider and application.
+
+        Args:
+            application_uid (str): The unique identifier of the application for which to create the quote.
+            provider_short_name (str): The short name of the provider for which to create the quote.
+
+        Returns:
+            None.
+
+        Raises:
+            None.
+        """
+
         provider = self.db.query(Provider).filter(Provider.short_name == provider_short_name).first()
 
         if not provider:
@@ -522,25 +646,39 @@ class QuoteService:
         ).first()
 
         if not quote:
-            print(f"No existing quote found for provider {provider_short_name} in application {application_uid}")
+            logger.info(f"No existing quote found for provider {provider_short_name} in application {application_uid}")
             return
 
         quote.deleted_at = func.now()
         self.db.commit()
 
-        print(f"Deleted quote with UID {quote.quote_uid} for provider {provider_short_name} in application {application_uid}")
+        logger.info(f"Deleted quote with UID {quote.quote_uid} for provider {provider_short_name} in application {application_uid}")
 
+    async def create_new_quote_for_provider(self, application_uid: str, provider_short_name: str):
+        """
+        Creates a quote for a given provider and application.
 
-    async def create_new_quote_for_provider(self, application_id: str, provider_short_name: str):
+        Args:
+            application_uid (str): The unique identifier of the application for which to create the quote.
+            provider_short_name (str): The short name of the provider for which to create the quote.
+
+        Returns:
+            QuoteDTO: A QuoteDTO object containing the details of the newly created quote.
+        
+        Raises:
+            NotFoundException: If the provider or application is not found.
+            Exception: If there is an error creating the quote.
+        """
+        
         provider = self.db.query(Provider).filter(Provider.short_name == provider_short_name).first()
 
         if not provider:
             raise NotFoundException(f"Provider with short name {provider_short_name} not found.")
 
-        application = self.db.query(Application).filter(Application.application_uid == application_id).first()
+        application = self.db.query(Application).filter(Application.application_uid == application_uid).first()
 
         if not application:
-            raise NotFoundException(f"Application with ID {application_id} not found.")
+            raise NotFoundException(f"Application with UID {application_uid} not found.")
 
         existing_quotes = self.db.query(Quote).filter(
             Quote.application_id == application.id,
@@ -550,58 +688,43 @@ class QuoteService:
         current_quote = next((q for q in existing_quotes if q.provider_uid == provider.provider_uid), None)
 
         if current_quote:
-            print(f"Existing quote found for provider {provider_short_name} with status {current_quote.status}")
-            current_quote_status = current_quote.status
-
-            finance_application_service = FinanceApplicationService(self.db, application.id)
-            finance_application = finance_application_service.create()
-
-            if not finance_application:
-                raise Exception(f"No Finance Application found for application ID: {application_id}")
-
-            quote_service = QuoteService(self.db, finance_application=finance_application)
-            new_quote = await quote_service.create_quote(provider)
-
-            if new_quote:
-                self.db.query(Quote).filter(Quote.quote_uid == new_quote.uid).update({"status": current_quote_status})
-                self.db.commit()
-                print(f"New quote created for provider {provider_short_name} with status matching existing quote")
-                return new_quote
-            else:
-                raise Exception(f"Failed to create new quote for provider {provider_short_name}")
-
+            logger.debug(f"Existing quote found for provider {provider_short_name} with UID {current_quote.quote_uid}")
+            new_quote_status = current_quote.status
         else:
-            selected_quotes_count = sum(1 for q in existing_quotes if q.status == 'selected')
+            new_quote_status = 'selected'
 
-            if selected_quotes_count >= 3:
-                new_quote_status = 'created'
-            else:
-                new_quote_status = 'selected'
+        finance_application_service = FinanceApplicationService(self.db, application.id)
+        finance_application = finance_application_service.create()
 
-            finance_application_service = FinanceApplicationService(self.db, application.id)
-            finance_application = finance_application_service.create()
+        if not finance_application:
+            raise Exception(f"No Finance Application found for application UID: {application_uid}")
 
-            if not finance_application:
-                raise Exception(f"No Finance Application found for application ID: {application_id}")
+        quote_service = QuoteService(self.db, finance_application=finance_application)
+        new_quote = await quote_service.create_quote(provider)
 
-            quote_service = QuoteService(self.db, finance_application=finance_application)
-            new_quote = await quote_service.create_quote(provider)
-
-            if new_quote:
-                self.db.query(Quote).filter(Quote.quote_uid == new_quote.uid).update({"status": new_quote_status})
-                self.db.commit()
-                print(f"New quote created for provider {provider_short_name} with status {new_quote_status}")
-                return new_quote
-            else:
-                raise Exception(f"Failed to create new quote for provider {provider_short_name}")
-
-    async def refresh_provider_quote(self, application_id: str, provider_short_name: str):
-        self.delete_existing_quote(application_id, provider_short_name)
-        new_quote = await self.create_new_quote_for_provider(application_id, provider_short_name)
-
-        return new_quote
+        if new_quote:
+            self.db.query(Quote).filter(Quote.quote_uid == new_quote.uid).update({"status": new_quote_status})
+            self.db.commit()
+            logger.info(f"New quote created for provider {provider_short_name} with UID {new_quote.uid} and status {new_quote_status}")
+            return new_quote
+        else:
+            raise Exception(f"Failed to create new quote for provider {provider_short_name}")
     
     async def process(self, quote_uid: str):
+        """
+        Processes the quote for the given quote UID using the provider service.
+        This will send a processing request to the provider to initiate the activation of the quote.
+
+        Args:
+            quote_uid (str): The unique identifier of the quote to process.
+
+        Returns:
+            dict: The response after processing the quote, which may include details such as the processing status and any relevant information from the provider.
+
+        Raises:
+            None.
+        """
+        
         QuoteProvider = aliased(Provider)
         quote = self.db.query(Quote).join(
             QuoteProvider, Quote.provider_uid == QuoteProvider.provider_uid
@@ -612,20 +735,15 @@ class QuoteService:
         ).first()
 
         if not quote:
-            raise Exception(f"Quote with UID {quote_uid} not found.")
+            logger.error(f"Quote with UID {quote_uid} not found.")
+            slack_message = f"Process Quote: Quote with UID {quote_uid} not found."
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+
+            return None
 
         provider_service = ProviderService(self.db, quote.provider)
-        down_payment_sum = sum(payment.payment_amount for payment in quote.application.application_payments if payment.payment_type == 'down_payment')
+        process_quote = await provider_service.process_quote(quote.quote_id, quote.due_at_signing)
         
-        print(f"Down Payment Sum: {down_payment_sum}")
-        print(f"Quote Provider: {quote.provider.short_name}")
-        print(f"Quote Due at Signing: {quote.due_at_signing}")
-        if quote.provider.short_name == 'FIRSTLink':
-            dp_amount = quote.due_at_signing
-        else:
-            dp_amount = 0
-        
-        process_quote = await provider_service.process_quote(quote.quote_id, dp_amount)
         if process_quote['IsSuccessful'] == True:
             processed_time = datetime.now().strftime("%d/%m/%Y %H:%M")
 
@@ -637,8 +755,7 @@ class QuoteService:
                 quote.status_details = json.dumps(status_details)
             
             self.db.commit()
-
-        if quote.provider.short_name == 'FIRSTLink':
+        
             application = self.db.query(Application).filter(
                 Application.id == quote.application_id
             ).first()
@@ -649,67 +766,3 @@ class QuoteService:
             await application_service.update_status(application.application_uid, 'pendingApproval')
 
         return process_quote
-
-
-    async def quote_specific_finance_provider(self, application_uid: str, provider_uid: str,):
-        # Find the application
-        application = self.db.query(Application).filter(
-            Application.application_uid == application_uid
-        ).first()
-        
-        if not application:
-            raise NotFoundException(f"Application with UID {application_uid} not found")
-        
-        # Find the provider
-        provider_query = self.db.query(Provider).filter(Provider.active == True)
-        provider = provider_query.filter(Provider.provider_uid == provider_uid).first()
-        
-        if not provider:
-            raise NotFoundException("Provider not found or inactive")
-        
-        # Check if provider is blacklisted for the agency
-        provider_blacklist = self.db.query(ProviderBlacklist).filter(
-                ProviderBlacklist.provider_uid == provider.provider_uid,
-                ProviderBlacklist.agency_uid == application.agency_uid,
-                ProviderBlacklist.deleted_at.is_(None)
-        ).first()
-
-        if provider_blacklist:
-            raise BadRequestException(f"Provider {provider.provider_uid} is blacklisted for agency {provider_blacklist.agency_uid}")
-        
-        # Get existing quotes
-        existing_quotes = self.db.query(Quote).filter(
-            Quote.application_id == application.id,
-            Quote.deleted_at.is_(None),
-            Quote.status == "selected"
-        ).all()
-
-        
-        # Check if one of the existing quotes is from the same provider
-        existing_provider_quote = next(
-            (q for q in existing_quotes if q.provider_uid == provider.provider_uid), 
-            None
-        )
-
-        if existing_provider_quote:
-            # Replace the existing quote
-            existing_provider_quote.deleted_at = func.now()
-            self.db.commit()
-        
-
-        # Create Finance Application Object
-        fa_service = FinanceApplicationService(self.db, application.id)
-        finance_application = fa_service.create()
-        self.finance_application = finance_application
-        # Create new quote
-        new_quote = await self.create_quote(provider)
-        print("new_quote", new_quote)
-        
-        if not new_quote:
-            raise InternalException("Failed to create new quote")
-        
-        # Update the status to "selected"
-        self.db.query(Quote).filter(Quote.quote_uid == new_quote.uid).update({"status": "selected"})
-        self.db.commit()
-        
-        return new_quote
