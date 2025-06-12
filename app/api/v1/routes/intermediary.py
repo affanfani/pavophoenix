@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 from app.repository.intermediary_repository import IntermediaryRepository
-from app.schemas.intermediary import IntermediaryRequestDTO, ApprovalBody
+from app.schemas.intermediary import IntermediaryRequestDTO, ApprovalBody, IntermediariersEditRequestDTO
 from app.services.intermediary import IntermediaryService
 
 
@@ -24,7 +24,7 @@ async def list_intermediaries(
 
 @router.post("/activeinactiveintermediaries")
 async def active_inactive_intermediaries(
-    request: IntermediaryRequestDTO,
+    request: IntermediariersEditRequestDTO,
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["active_inactive_intermediaries:intermediaries", "*:api"]))
 ):  
@@ -39,7 +39,7 @@ async def active_inactive_intermediaries(
         - "*:api"
 
     Args:
-        request (IntermediaryRequestDTO): DTO containing filtering options like limit, offset, name, and count.
+        request (IntermediariersEditRequestDTO): DTO containing filtering options like limit, offset, name, and count.
         db (Session): Database session dependency.
         _ : Security dependency ensuring the caller has appropriate scopes.
 
