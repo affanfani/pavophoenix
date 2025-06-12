@@ -2,6 +2,10 @@ import decimal
 
 from .base import BaseDTO
 from typing import Optional, Literal
+from datetime import datetime, date
+from decimal import Decimal
+
+
 
 class QuoteAgreementUrlDTO(BaseDTO):
     url: str
@@ -39,3 +43,30 @@ class AcceptQuoteDTO(BaseDTO):
 class SpecificQuoteData(BaseDTO):
     application_uid: str
     provider_uid: str
+
+class QuoteDTORefresh(BaseDTO):
+    quote_uid: str
+    application_id: int
+    provider_uid: str
+    quote_id: str
+    endorsement_uid: Optional[str] = None
+    apr: Optional[Decimal] = None
+    interest_rate: Optional[Decimal] = None
+    finance_charge: Optional[Decimal] = None
+    fee: Optional[Decimal] = None
+    due_at_signing: Optional[Decimal] = None
+    amount_financed: Optional[Decimal] = None
+    payment_amount: Optional[Decimal] = None
+    number_of_payments: Optional[int] = None
+    first_payment_due: Optional[date] = None
+    external_identifiers: Optional[str] = None
+    status: Optional[str] = None
+    status_details: Optional[str] = None
+    quote_url: str
+    verified: bool
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+    deleted_at: Optional[datetime] = None
+
+class ApplicationDTORefreshQuote(BaseDTO):
+    quote_id: Optional[str] = None
