@@ -61,12 +61,8 @@ async def generate_presigned_url(object_name, expiration=604800, created_at=None
     """
     logger.info(f"Attempting to generate presigned URL for object: {object_name}")
     
-    if not BUCKET_NAME:
-        logger.error(f"Cannot generate presigned URL: env AWS_ACCESS_S3_BUCKET is not set. Current value: {BUCKET_NAME}")
-        return None
-        
-    if not object_name:
-        logger.error("Cannot generate presigned URL: object_name is None")
+    if not (BUCKET_NAME and object_name):
+        logger.error(f"Cannot generate presigned URL: bucket_name: {BUCKET_NAME}, object_name: {object_name}")
         return None
 
     try:
@@ -74,29 +70,30 @@ async def generate_presigned_url(object_name, expiration=604800, created_at=None
         object_name = unquote(object_name)
         logger.info(f"Decoded object name: {object_name}")
         
-        # First check if file exists at root level (legacy support)
+        # First check if file exists at root level of the S3 Bucket(legacy support)
         if check_file_exists(BUCKET_NAME, object_name):
             logger.info(f"File found at root level: {object_name}")
             s3_path = object_name
         else:
             # Extract quote ID from filename
-            # Example: FinanceAgreement_qt_2yNyy2cy5Mn8KMWZ6jCT0rDN9dG_signed.pdf
+            # Example Signed PFA : FinanceAgreement_qt_2yNyy2cy5Mn8KMWZ6jCT0rDN9dG_signed.pdf
             match = re.search(r'qt_([a-zA-Z0-9]+)', object_name)
             if not match:
-                logger.warning(f"Could not extract quote ID from object name: {object_name}")
+                logger.error(f"Could not extract quote ID from object name: {object_name}")
                 return None
                 
             quote_id = match.group()
             # Try the new path format with quote_id
             s3_path = f"SIGNED_PFA/{quote_id}/{object_name}"
+            logger.info(f"Constructed S3 path for quote-specific Signed PFA file: {s3_path}")
             
             if not check_file_exists(BUCKET_NAME, s3_path):
-                logger.warning(f"File not found at quote-specific path: {s3_path}")
+                logger.error(f"File not found at quote-specific path: {s3_path}")
                 return None
             
-            logger.info(f"File found at quote-specific path: {s3_path}")
+            logger.info(f"File found at  path: s3://{BUCKET_NAME}/{s3_path}")
 
-        logger.info(f"Generating presigned URL with expiration {expiration} seconds")
+        logger.info(f"Generating S3 presigned URL with expiration {expiration} seconds")
         response = s3.generate_presigned_url('get_object',
                     Params={'Bucket': BUCKET_NAME, 'Key': s3_path},
                     ExpiresIn=expiration
@@ -104,8 +101,7 @@ async def generate_presigned_url(object_name, expiration=604800, created_at=None
         logger.info(f"Successfully generated presigned URL for {s3_path}")
         return response
     except Exception as e:
-        logger.error(f"Error generating presigned URL for {object_name}: {str(e)}")
-        logger.error(f"AWS Region: {AWS_REGION}, Bucket: {BUCKET_NAME}")
+        logger.error(f"Error generating presigned URL for s3://{BUCKET_NAME}/{object_name}: {str(e)}")
         return None
 
 def check_file_exists(bucket_name, object_name):
