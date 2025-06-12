@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 # AWS Configuration with defaults
 AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
-BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET", "dev-pavo-portal-uploads")
+BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
 LOCAL_FILE_PATH = os.environ.get("LOCAL_FILE_PATH", "/tmp/")
 
 if not BUCKET_NAME:
