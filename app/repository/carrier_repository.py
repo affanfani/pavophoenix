@@ -8,6 +8,7 @@ from sqlalchemy.inspection import inspect
 
 from ..models.carrier import Carrier
 from app.models.address import Address
+from app.queries.carrier_queries import active_inactive_base_where, get_count_sql, get_query_sql
 
 
 class CarrierRepository:
@@ -68,38 +69,29 @@ class CarrierRepository:
         elif isinstance(request.policy_uids, list):
             policy_uids = request.policy_uids
         else:            
-            policy_uids = []
+            return []
             
         limit = request.limit if request.limit is not None else 1000
         offset = request.offset if request.offset is not None else 0
         count = request.count if request.count is not None else False
         name = request.name if request.name is not None else ""
         
-        if not policy_uids:
-            return []
-        base_where = """
-            WHERE (c.deleted_at IS NULL AND (c.approved = 1 OR (c.approved = 0 AND p.policy_uid IN :policy_uids AND p.deleted_at IS NULL)))
-            """
+        base_where = active_inactive_base_where       
         
         if name:
             base_where += " AND c.name LIKE :name"
-        
+            
         params = {
             "policy_uids": policy_uids,
             "limit": limit,
             "offset": offset,
-        }    
+        }
         
         if name:
-            params["name"] = f"%{name}%"
+            params["name"] = f"%{name}%"    
             
         if count:
-            count_sql = f"""
-            SELECT COUNT(DISTINCT c.carrier_uid) 
-            FROM carriers c
-            LEFT JOIN policies p ON TRIM(c.carrier_uid) = TRIM(p.carrier_uid)
-            {base_where}
-            """
+            count_sql = get_count_sql().format(base_where=base_where)
             total_count_result = self.db.execute(
                 text(count_sql).bindparams(bindparam("policy_uids", expanding=True)),
                 params
@@ -107,23 +99,12 @@ class CarrierRepository:
             total_count = total_count_result.scalar()
             return {"count": total_count}
         
-        query_sql = f"""
-            SELECT c.carrier_uid, c.name, c.approved, 
-            GROUP_CONCAT(p.policy_uid) AS policies
-            FROM carriers c
-            LEFT JOIN policies p ON TRIM(c.carrier_uid) = TRIM(p.carrier_uid)
-            {base_where} 
-            GROUP BY c.carrier_uid, c.name, c.approved 
-            ORDER BY
-                CASE WHEN c.name = 'Not Found' THEN 1 ELSE 2 END,
-                c.name                
-            LIMIT :limit OFFSET :offset
-            """
-
+        query_sql = get_query_sql().format(base_where=base_where)
         result = self.db.execute(
             text(query_sql).bindparams(bindparam("policy_uids", expanding=True)),
             params
         )
         rows = result.fetchall()
         columns = result.keys()
-        return [dict(zip(columns, row)) for row in rows]        
+        return [dict(zip(columns, row)) for row in rows] 
+        
