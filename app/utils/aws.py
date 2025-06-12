@@ -55,7 +55,7 @@ async def generate_presigned_url(object_name, expiration=604800, created_at=None
     """Generate a presigned URL to share an S3 object
     
     Args:
-        object_name (str): Name of the file in S3
+        object_name (str): Name of the file in S3 (e.g. 'FinanceAgreement_qt_123_signed.pdf')
         expiration (int): URL expiration time in seconds
         created_at (datetime, optional): Creation date of the file from database (deprecated)
     """
@@ -79,33 +79,22 @@ async def generate_presigned_url(object_name, expiration=604800, created_at=None
             logger.info(f"File found at root level: {object_name}")
             s3_path = object_name
         else:
-            s3_path = None
-            
-            # Extract application ID from filename if it matches the pattern
+            # Extract quote ID from filename
             # Example: FinanceAgreement_qt_2yNyy2cy5Mn8KMWZ6jCT0rDN9dG_signed.pdf
             match = re.search(r'qt_([a-zA-Z0-9]+)', object_name)
-            if match:
-                quote_id = match.group(1)
-                # Try the new path format with application ID
-                test_path = f"SIGNED_PFA/app_{quote_id}/{object_name}"
-                if check_file_exists(BUCKET_NAME, test_path):
-                    s3_path = test_path
-                    logger.info(f"File found at application-specific path: {s3_path}")
-            
-            # If still not found, then do a limited list operation as last resort
-            if not s3_path:
-                logger.info("File not found in application path, performing limited list operation")
-                signed_pfa_objects = list_s3_objects(f'SIGNED_PFA/', max_keys=100)
-                
-                for obj in signed_pfa_objects:
-                    if obj['Key'].endswith(object_name):
-                        s3_path = obj['Key']
-                        logger.info(f"File found in SIGNED_PFA directory: {s3_path}")
-                        break
-            
-            if not s3_path:
-                logger.warning(f"File not found in any location: {object_name}")
+            if not match:
+                logger.warning(f"Could not extract quote ID from object name: {object_name}")
                 return None
+                
+            quote_id = match.group()
+            # Try the new path format with quote_id
+            s3_path = f"SIGNED_PFA/{quote_id}/{object_name}"
+            
+            if not check_file_exists(BUCKET_NAME, s3_path):
+                logger.warning(f"File not found at quote-specific path: {s3_path}")
+                return None
+            
+            logger.info(f"File found at quote-specific path: {s3_path}")
 
         logger.info(f"Generating presigned URL with expiration {expiration} seconds")
         response = s3.generate_presigned_url('get_object',
