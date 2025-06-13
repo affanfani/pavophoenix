@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 from app.repository.carrier_repository import CarrierRepository
-from app.schemas.carrier import CarrierRequestDTO, ApprovalBody
+from app.schemas.carrier import CarrierRequestDTO, ApprovalBody, CarriersEditRequestDTO
 from app.services.carrier import CarrierService
 
 
@@ -24,7 +24,7 @@ async def list_carriers(
 
 @router.post("/activeinactivecarriers")
 async def active_inactive_carriers(
-    request: CarrierRequestDTO,
+    request: CarriersEditRequestDTO,
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["active_inactive_carriers:carriers", "*:api"]))
 ):   
@@ -39,7 +39,7 @@ async def active_inactive_carriers(
         - "*:api"
 
     Args:
-        request (CarrierRequestDTO): DTO containing filtering options like limit, offset, name, and count.
+        request (CarriersEditRequestDTO): DTO containing filtering options like limit, offset, name, and count.
         db (Session): Database session dependency.
         _ : Security dependency ensuring the caller has appropriate scopes.
 
