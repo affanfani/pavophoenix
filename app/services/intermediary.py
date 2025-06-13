@@ -91,3 +91,20 @@ class IntermediaryService:
         """
         Intermediary = self.intermediary_repo.update_approved(intermediary_uid, approved)
         return Intermediary is not None
+    
+    async def active_inactive_intermediaries(self, request) -> List[dict]:
+        """
+        Calls the repository layer to retrieve a list of active and inactive intermediaries.
+
+        This service method delegates the request to the carrier repository and returns the result.
+        It is typically used to abstract the business logic and serve as a bridge between the API
+        route handler and the data access layer.
+
+        Args:
+            request: IntermediaryRequestDTO containing filter criteria such as limit, offset, name, and count.
+
+        Returns:
+            List[dict]: A list of intermediaries represented as dictionaries, including any relevant fields.
+        """
+        intermediaries = self.intermediary_repo.active_inactive_intermediaries(request)
+        return intermediaries
