@@ -27,7 +27,7 @@ from app.services.providers.provider import ProviderService
 from app.services.finance_application import FinanceApplicationService
 
 from app.utils.constants import Constants
-from app.utils.exceptions import BadRequestException, InternalException, NotFoundException
+from app.utils.exceptions import BadRequestException, GeneralException, InternalException, NotFoundException
 from app.utils.strings import generate_uid
 from app.utils.slack import Slack
 
@@ -79,10 +79,10 @@ class QuoteService:
 
         if application_status.status == "created":
             quote_status = "selected"
-            quotes_query = quotes_query.filter(Quote.status.in_(quote_status))
+            quotes_query = quotes_query.filter(Quote.status == quote_status) 
         else:
             quote_status = ["accepted", "activated"]   
-            quotes_query = quotes_query.filter(Quote.status == quote_status) 
+            quotes_query = quotes_query.filter(Quote.status.in_(quote_status))    
         
         quotes = quotes_query.order_by(Quote.created_at.asc()).all()
         
@@ -333,7 +333,7 @@ class QuoteService:
             ).first()
 
             if not quote:
-                raise Exception(f"Quote with UID {quote_uid} not found.")
+                raise GeneralException(f"Quote with UID {quote_uid} not found.")
 
             # Only refresh if the status is "created" or "selected"
             if quote.status not in ["created", "selected"]:
@@ -416,7 +416,7 @@ class QuoteService:
             object_key = f'pfa_{quote.quote_uid}.pdf'
             
             # Upload the document to S3
-            response = s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote.pfa_binary)
+            s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote.pfa_binary)
             
             return f'{os.environ.get("FINANCE_AGREEMENTS_URL")}/{object_key}'
         
@@ -630,14 +630,14 @@ class QuoteService:
         provider = self.db.query(Provider).filter(Provider.short_name == provider_short_name).first()
 
         if not provider:
-            raise Exception(f"No provider found with short name {provider_short_name}")
+            raise GeneralException(f"No provider found with short name {provider_short_name}")
 
         application = self.db.query(Application).filter(
             Application.application_uid == application_uid
         ).first()
 
         if not application:
-            raise Exception(f"No application found with UID {application_uid}")
+            raise GeneralException(f"No application found with UID {application_uid}")
 
         quote = self.db.query(Quote).filter(
             Quote.application_id == application.id,  
@@ -667,7 +667,7 @@ class QuoteService:
         
         Raises:
             NotFoundException: If the provider or application is not found.
-            Exception: If there is an error creating the quote.
+            GeneralException: If there is an error creating the quote.
         """
         
         provider = self.db.query(Provider).filter(Provider.short_name == provider_short_name).first()
@@ -697,7 +697,7 @@ class QuoteService:
         finance_application = finance_application_service.create()
 
         if not finance_application:
-            raise Exception(f"No Finance Application found for application UID: {application_uid}")
+            raise GeneralException(f"No Finance Application found for application UID: {application_uid}")
 
         quote_service = QuoteService(self.db, finance_application=finance_application)
         new_quote = await quote_service.create_quote(provider)
@@ -708,7 +708,7 @@ class QuoteService:
             logger.info(f"New quote created for provider {provider_short_name} with UID {new_quote.uid} and status {new_quote_status}")
             return new_quote
         else:
-            raise Exception(f"Failed to create new quote for provider {provider_short_name}")
+            raise GeneralException(f"Failed to create new quote for provider {provider_short_name}")
     
     async def process(self, quote_uid: str):
         """

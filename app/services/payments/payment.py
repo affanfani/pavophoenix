@@ -367,11 +367,9 @@ class PaymentService:
             
             if self.payment.payment_type == "down_payment" or self.payment.payment_type == "down_payment_plus" or self.payment.payment_type == "endorsement_down_payment":
                 endorsment_uid = None
-                is_endorsement = False
                 for quotes in payment_info["quotes"]:
                     if quotes["quote_uid"] == self.payment.quote_uid:
                         quote_id = quotes["quote_id"]
-                        is_endorsement = quotes["is_endorsement"]
                         endorsment_uid = quotes["endorsement_uid"]
                         down_payment_amount = quotes["down_payment_amount_due"]
                         monthly_payment_amount = quotes["monthly_payment_amount"]
@@ -725,7 +723,307 @@ class PaymentService:
         else:
             return None
         
+    
     async def application_payment_information(self):
+        """
+        This method collects the payment information for the application.
+        It retrieves all the necessary detail to successfully show payment data to the user, as well as to process payments.
+
+        Args:
+            None
+
+        Returns:
+            A dictionary containing the payment information for the application, including:
+            - application_uid:          The unique identifier of the application.
+            - account_number:           The account number associated with the application.
+            - quote_uid:                The unique identifier of the quote for which the payment is being made.
+            - payment_active:           A boolean indicating if the payment functionality for this Financing Provider is active.
+            - amount_due:               Dict with the monthly amount due and processing fees, for this application.
+            - late_fee:                 The late fee amount for the application.
+            - cancellation_fee:         The cancellation fee amount for the application.
+            - current_amount_due:       Dict with the current amount due and processing fees, for this application.
+            - current_amount_due_type:  The payment type for the current amount due, which can be one of the following:
+                - down_payment:             This is the initial payment made towards the application.
+                - down_payment_plus:        This is the initial payment made towards the application, plus the first monthly payment.  
+                                            This will happen in case the down payment is made less than 5 days before the first payment due date.
+                - endorsement_down_payment: This is the down payment made for an endorsement.
+                - late_payment:             This is a late payment made towards the monthly installments of the application.
+                - monthly_payment:           This is a payment towards the monthly installments of the application.
+            - due_date:                 The due date for the amount due.
+            - financing_details:        A dictionary containing financing details such as down payment, amount financed, monthly payment, and number of payments.
+            - quotes:                   A list of quotes associated with the application, including details such as quote_uid, quote_number, status, pfa_url, down_payment_amount_due, monthly_payment_amount, ...
+
+        Raises:
+            None
+        """
+        
+        application_id, payment_history, quotes = await self.app_pay_info_fetch_payment_context()
+
+        # pending approval early return
+        if self.application["status"] == "pendingApproval":
+            return self.app_pay_info_pending_approval_response()
+
+        financing_details, payment_details = self.app_pay_info_init_structures()
+        
+        account_number = None
+        current_amount_due_type = None
+        provider_short_name = None
+        quote_information = []
+
+        # process each quote
+        for quote in quotes:
+            if quote.status not in ("accepted", "activated"):
+                continue
+
+            provider_short_name = quote.provider.short_name
+            provider_service = ProviderService(self.db, quote.provider)
+            quote_info, account_number, current_amount_due_type = await self.app_pay_info_process_quote(
+                quote, payment_history, payment_details
+            )
+            financing_details.update(quote_info["financing"])
+            payment_details["quote_uid"] = quote_info["quote_uid"]
+            quote_information.append(quote_info["summary"])
+
+        # account-level fallback if needed
+        if account_number and payment_details["current_amount_due"]["amount"] == 0.0:
+            acct = await provider_service.get_account_details(account_number)
+            if acct:
+                payment_details.update({
+                    "quote_uid": payment_details["quote_uid"],
+                    "amount_due": {
+                        "amount": acct["payment_amount"],
+                        "ach_fee": payment_details["amount_due"]["ach_fee"],
+                        "credit_card_fee": payment_details["amount_due"]["credit_card_fee"]
+                    },
+                    "current_amount_due": {
+                        "amount": acct["current_amount_due"],
+                        "ach_fee": payment_details["current_amount_due"]["ach_fee"],
+                        "credit_card_fee": payment_details["current_amount_due"]["credit_card_fee"]
+                    },
+                    "late_fee": acct["late_fee"],
+                    "cancellation_fee": acct["cancellation_fee"],
+                    "next_payment_due_date": acct["next_payment_due_date"]
+                })
+                if acct["next_payment_due_date"] < datetime.today().date():
+                    current_amount_due_type = "late_payment"
+
+        return self.app_pay_info_assemble_response(
+            account_number,
+            payment_details,
+            financing_details,
+            quote_information,
+            current_amount_due_type,
+            provider_short_name
+        )
+    
+    async def app_pay_info_fetch_payment_context(self):
+        """
+        This method fetches the payment context for the payment information.
+        
+        Args:
+            None
+
+        Returns:
+            A tuple containing:
+            - application_id:          The unique identifier of the application.
+            - payment_history:         A list of ApplicationPayment objects representing the payment history for the application.
+            - quotes:                  A list of Quote objects associated with the application.
+
+        Raises:
+            None
+        """
+        
+        application_id = self.application["id"]
+        payment_history = await self.get_payment_history()
+        quotes = QuoteService(self.db).get_quotes_by_application_id(application_id)
+        
+        return application_id, payment_history, quotes
+    
+    def app_pay_info_init_structures(self):
+        """
+        This method initializes the structures for financing details and payment details.
+        
+        Args:
+            None
+
+        Returns:
+            A tuple containing:
+            - financing_details: A dictionary containing financing details such as down payment, amount financed, monthly payment, and number of payments.
+            - payment_details:   A dictionary containing payment details such as quote_uid, amount_due, current_amount_due, late_fee, cancellation_fee, and next_payment_due_date.
+
+        Raises:
+            None
+        """
+        
+        return (
+            {
+                "down_payment": 0.0,
+                "amount_financed": 0.0,
+                "monthly_payment": 0.0,
+                "number_of_payments": 0
+            },
+            {
+                "quote_uid": None,
+                "amount_due":    {"amount": 0.0, "ach_fee": 0.0, "credit_card_fee": 0.0},
+                "current_amount_due": {"amount": 0.0, "ach_fee": 0.0, "credit_card_fee": 0.0},
+                "late_fee": 0.0,
+                "cancellation_fee": 0.0,
+                "next_payment_due_date": None
+            }
+        )
+    
+    def app_pay_info_pending_approval_response(self):
+        """
+        This method prepares the response for the payment information when the application is in 'pendingApproval' status.
+        
+        Args:
+            None
+
+        Returns:
+            A dictionary containing the payment information for the application:
+
+        Raises:
+            None
+        """
+        
+        return {
+            "application_uid": self.application["uid"],
+            "account_number": None,
+            "quote_uid": None,
+            "payment_active": False,
+            "amount_due": {"amount": 0.0, "ach_fee": 0.0, "credit_card_fee": 0.0},
+            "late_fee": 0.0,
+            "cancellation_fee": 0.0,
+            "current_amount_due": {"amount": 0.0, "ach_fee": 0.0, "credit_card_fee": 0.0},
+            "current_amount_due_type": "pending_approval",
+            "due_date": None,
+            "financing_details": {
+                "down_payment": 0.0,
+                "amount_financed": 0.0,
+                "monthly_payment": 0.0,
+                "number_of_payments": 0
+            },
+            "quotes": []
+        }
+    
+    async def app_pay_info_process_quote(self, quote, payment_history, payment_details):
+        """
+        This method processes a quote to collect payment information.
+        
+        Args:
+            quote (Quote): The quote object containing the details of the quote.
+            payment_history (list): A list of ApplicationPayment objects representing the payment history for the application.
+            payment_details (dict): A dictionary to store the payment details for the application.
+
+        Returns:
+            A tuple containing:
+            - A dictionary with the quote summary, financing details, and quote_uid.
+            - account_number: The account number associated with the quote.
+            - due_type: The type of the current amount due, which can be one of the following:
+
+        Raises:
+            None
+        """
+        
+        # parse identifiers
+        identifiers = quote.external_identifiers or "{}"
+        identifiers = identifiers.replace("'", '"')
+        quote.external_identifiers = json.loads(identifiers)
+
+        # extract account number
+        acct_num = quote.external_identifiers.get("AccountNumber")
+        # determine quote uid
+        quote_uid = quote.quote_uid
+
+        quote_num = quote.external_identifiers.get("QuoteNumber")
+
+        # fetch quote details
+        provider_service = ProviderService(self.db, quote.provider)
+        details = await provider_service.get_quote_details(quote_num)
+
+        # calculate down due
+        down_due = details["down_payment"] - float(sum(
+            p.payment_amount
+            for p in payment_history
+            if p.payment_type == "down_payment" and p.quote_uid == quote_uid
+        ))
+        
+        # determine due type
+        if down_due > 0:
+            due_type = "down_payment_plus" if (
+                quote.first_payment_due and
+                quote.first_payment_due - relativedelta(days=5) < datetime.today().date()
+            ) else ("endorsement_down_payment" if quote.endorsement_uid else "down_payment")
+            
+            payment_details["current_amount_due"]["amount"] = float(down_due)
+        
+        elif self.application["status"] == "quoteAccepted":
+            due_type = "need_signature"
+        
+        else:
+            due_type = "monthly_payment"
+            payment_details["amount_due"]["amount"] = details["payment_amount"]
+
+        # update financing summary
+        financing = {
+            "down_payment": details["down_payment"],
+            "amount_financed": details["amount_financed"],
+            "monthly_payment": details["payment_amount"],
+            "number_of_payments": details["number_of_payments"]
+        }
+
+        # collect quote summary
+        summary = {
+            "quote_uid": quote_uid,
+            "quote_number": quote_num,
+            "quote_id": quote.quote_id,
+            "status": quote.status,
+            "is_endorsement": bool(quote.endorsement_uid),
+            "endorsement_uid": quote.endorsement_uid,
+            "pfa_url": quote.quote_url,
+            "down_payment_amount_due": float(down_due),
+            "monthly_payment_amount": float(details["payment_amount"])
+        }
+
+        return {"summary": summary, "financing": financing, "quote_uid": quote_uid}, acct_num, due_type
+    
+    def app_pay_info_assemble_response(self, account_number, payment_details, financing_details, quote_information, current_amount_due_type, provider_short_name):
+        """
+        This method prepares the response for the payment information for the application.
+        
+        Args:
+            account_number (str): The account number associated with the application.
+            payment_details (dict): A dictionary containing the payment details for the application.
+            financing_details (dict): A dictionary containing the financing details for the application.
+            quote_information (list): A list of dictionaries containing the quote information for the application.
+            current_amount_due_type (str): The type of the current amount due, which can be one of the following:
+            provider_short_name (str): The short name of the provider for which the payment is being processed.
+
+        Returns:
+            dict: A dictionary containing the payment information for the application, including:
+
+        Raises:
+            None
+        """
+        
+        payment_active = provider_short_name not in ("input1", "FIRSTLink")
+        
+        return {
+            "application_uid": self.application["uid"],
+            "account_number": account_number,
+            "quote_uid": payment_details["quote_uid"],
+            "payment_active": payment_active,
+            "amount_due": payment_details["amount_due"],
+            "late_fee": payment_details["late_fee"],
+            "cancellation_fee": payment_details["cancellation_fee"],
+            "current_amount_due": payment_details["current_amount_due"],
+            "current_amount_due_type": current_amount_due_type,
+            "due_date": payment_details["next_payment_due_date"],
+            "financing_details": financing_details,
+            "quotes": quote_information
+        }
+    
+    async def application_payment_information_tmp(self):
         """
         This method collects the payment information for the application.
         It retrieves all the necessary detail to successfully show payment data to the user, as well as to process payments.

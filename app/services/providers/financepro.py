@@ -41,7 +41,7 @@ from app.services.providers.provider_contract import ProviderContract
 from app.services.providers.financepro_api import FinanceProAPI
 
 from app.utils.constants import Constants
-from app.utils.exceptions import InternalException
+from app.utils.exceptions import GeneralException, InternalException
 from app.utils.slack import Slack
 
 from app.core.log import logger
@@ -656,7 +656,7 @@ class FinanceProService(ProviderContract):
         )
 
         if not endorsement:
-            raise Exception(f"Endorsement with UID {self.endorsement_uid} not found.")
+            raise GeneralException(f"Endorsement with UID {self.endorsement_uid} not found.")
 
         endorsement_policies = (
             self.db.query(EndorsementPolicy)
@@ -704,7 +704,7 @@ class FinanceProService(ProviderContract):
                     break
             
             if not (insurance_company_id and general_agent_id and accountPolicyID):
-                raise Exception(f"Insurance Company ID or General Agent ID not found for Policy UID {endorsement_policy.policy_uid}")
+                raise GeneralException(f"Insurance Company ID or General Agent ID not found for Policy UID {endorsement_policy.policy_uid}")
             
             policies.append({
                 "policyType": "Endorsement",

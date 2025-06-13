@@ -3,6 +3,7 @@ import base64
 import requests
 
 from app.core.log import logger
+from app.utils.exceptions import GeneralException
 
 class FinanceProAPI:
     """
@@ -11,8 +12,8 @@ class FinanceProAPI:
     
     def __init__(self, provider_short_name, account_number=None, log_import=False):
         self.log_import = log_import
-        self.base_url_v1 = f'https://secure.financepro.net/financepro/api/v1/accounts/'
-        self.base_url_v2 = f'https://secure.financepro.net/financepro/api/v2/quotes'
+        self.base_url_v1 = "https://secure.financepro.net/financepro/api/v1/accounts/"
+        self.base_url_v2 = "https://secure.financepro.net/financepro/api/v2/quotes"
         self.account_number = account_number
         self.provider_short_name = provider_short_name
         self.username = os.getenv(f"PROVIDERS_{self.provider_short_name}_login_name".upper())
@@ -75,7 +76,7 @@ class FinanceProAPI:
                 "policies": policies
             }
         except requests.RequestException as e:
-            raise Exception(f"Failed to fetch account details: {str(e)}")
+            raise GeneralException(f"Failed to fetch account details: {str(e)}")
         
     def submit_quote(self, body_data, headers):
         """
@@ -134,7 +135,7 @@ class FinanceProAPI:
 
             return account_data
         except requests.RequestException as e:
-            raise Exception(f"Failed to get account details: {str(e)}")
+            raise GeneralException(f"Failed to get account details: {str(e)}")
         
     def get_quote_details(self, quote_number):
         """
@@ -149,7 +150,7 @@ class FinanceProAPI:
         Raises:
             Exception: If the request to the FinancePro API fails or if there is an issue with the response.
         """
-        
+
         try:
             headers = self.generate_auth_headers()
             url = f"{self.base_url_v2}?quoteNumber={quote_number}"
@@ -160,4 +161,4 @@ class FinanceProAPI:
 
             return quote_data
         except requests.RequestException as e:
-            raise Exception(f"Failed to get quote details: {str(e)}")
+            raise GeneralException(f"Failed to get quote details: {str(e)}")

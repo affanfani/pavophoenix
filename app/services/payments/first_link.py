@@ -20,9 +20,13 @@ class FirstLinkPaymentService:
     def __init__(self, db: Session, application=None, payment=None):
         self.db = db
         self.application = application
+        if "uid" in self.application:
+            self.application_uid = self.application["uid"]
+        else:
+            self.application_uid = self.application.uid if self.application else None
         self.payment = payment
 
-        logger.info("Initializing FirstLinkPaymentService for application", extra={"application_uid": self.application.application_uid if self.application else "N/A"})
+        logger.info("Initializing FirstLinkPaymentService for application", extra={"application_uid": self.application_uid if self.application else "N/A"})
         
     def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
         """
@@ -176,13 +180,6 @@ class FirstLinkPaymentService:
         # We override the is_quote parameter to True for FirstLink, because we only do quote payments right now.
         is_quote = True
         
-        # Until we have the ability to make ACH payments, we will return a fixed fee for credit card payments.
-        return {
-            "achPayerFee": 0,
-            "creditCardPayerFee": round(float(amount) * float(0.03), 2)
-        }
-        
-        # This code is still here because it is working and will be used in the future when we have the ability to make ACH payments.
         credentials = self.get_credential()
 
         if is_quote or not credentials:
@@ -233,7 +230,7 @@ class FirstLinkPaymentService:
 
         if not credentials:
             slack_util = Slack()
-            slack_message = f"No credentials found for First Link: {self.application.application_uid}"
+            slack_message = f"No credentials found for First Link: {self.application_uid}"
             slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
         

@@ -339,12 +339,12 @@ class PBSService(ProviderContract):
         
         decoded_response = html.unescape(response)
 
-        isSuccessful = True
+        is_successful = True
         
         xml_content_success = re.search(r'<IsSuccessful>(.*)</IsSuccessful>', decoded_response, re.DOTALL)
         if xml_content_success:
             if xml_content_success.group(1).lower() == "false":
-                isSuccessful = False
+                is_successful = False
                 esignurl_result = None
         
                 slack_message = f"PBS - ESubmit failed. Response: {decoded_response}"
@@ -355,14 +355,14 @@ class PBSService(ProviderContract):
         if xml_content_match:
             esignurl_result = xml_content_match.group(1)
         else:
-            isSuccessful = False
+            is_successful = False
             esignurl_result = None
         
             slack_message = f"PBS - Could not find the ESignUrl content in the response."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
         
         return {
-            "Successful": isSuccessful,
+            "Successful": is_successful,
             "ESignURL": esignurl_result
         }
     
@@ -385,12 +385,12 @@ class PBSService(ProviderContract):
         # Decode HTML entities
         decoded_response = html.unescape(response)
 
-        isSuccessful = True
+        is_successful = True
         
         xml_content_success = re.search(r'<IsSuccessful>(.*)</IsSuccessful>', decoded_response, re.DOTALL)
         if xml_content_success:
             if xml_content_success.group(1).lower() == "false":
-                isSuccessful = False
+                is_successful = False
                 slack_message = f"PBS - {method} failed. Response: {decoded_response}"
                 self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
         
@@ -403,14 +403,14 @@ class PBSService(ProviderContract):
         if xml_content_match:
             data_result = xml_content_match.group(1)
         else:
-            isSuccessful = False
+            is_successful = False
             data_result = None
             
             slack_message = f"PBS - Could not find the {method} content in the response."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
         
         return {
-            "Successful": isSuccessful,
+            "Successful": is_successful,
             "Data": data_result
         }
     
@@ -715,7 +715,7 @@ class PBSService(ProviderContract):
             'Data': quote_data
         }
 
-        logger.debug(f"Quote Data PBS", extra={"quote_data":quote_data})
+        logger.debug("Quote Data PBS", extra={"quote_data":quote_data})
         
         return PBSRequestDTO(**pbs_data)
 

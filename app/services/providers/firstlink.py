@@ -51,7 +51,7 @@ class FirstLinkService(ProviderContract):
     slack_util = Slack()
     
     def __init__(self, db: Session, provider: Provider = None):
-        logger.info(f"Initializing FirstLink Service", extra={"start_time": time.time()})
+        logger.info("Initializing FirstLink Service", extra={"start_time": time.time()})
         
         super().__init__(db, provider)
         self.client_service = None
@@ -202,7 +202,7 @@ class FirstLinkService(ProviderContract):
             InternalException: If no quote ID is provided.
         """
 
-        logger.info(f"Processing quote for FirstLink", extra={"quote_id": quote_id, "dp_amount": dp_amount})
+        logger.info("Processing quote for FirstLink", extra={"quote_id": quote_id, "dp_amount": dp_amount})
         if not quote_id:
             raise InternalException("No Quote UID found")
         
@@ -334,7 +334,7 @@ class FirstLinkService(ProviderContract):
             }
         }
 
-        logger.debug(f"First Link - Quote Data", extra={"quote_data": quote_data})
+        logger.debug("First Link - Quote Data", extra={"quote_data": quote_data})
         
         # Extract the PFA field
         pfa_element = inner_root.find('.//PFA')
@@ -622,7 +622,7 @@ class FirstLinkService(ProviderContract):
             'Data': quote_data
         }
 
-        logger.debug(f"Quote Data First Link", extra={"quofirstlink_datate_data":firstlink_data})
+        logger.debug("Quote Data First Link", extra={"quofirstlink_datate_data":firstlink_data})
         
         return FirstLinkRequestDTO(**firstlink_data)
     
@@ -850,13 +850,13 @@ class FirstLinkService(ProviderContract):
         # Decode HTML entities
         decoded_response = html.unescape(response)
 
-        isSuccessful = True
+        is_successful = True
         
         xml_content_success = re.search(r'<IsSuccessful>(.*)</IsSuccessful>', decoded_response, re.DOTALL)
         if xml_content_success:
             if xml_content_success.group(1).lower() == "false":
                 logger.error(f"GetQuoteInfo failed: {decoded_response}")
-                isSuccessful = False
+                is_successful = False
 
                 slack_message = f"FIRST - GetQuoteInfo failed. Response: {decoded_response}"
                 self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
@@ -868,14 +868,14 @@ class FirstLinkService(ProviderContract):
             quote_result = xml_content_match.group(1)
         else:
             logger.error(f"GetQuoteInfo failed: {decoded_response}")
-            isSuccessful = False
+            is_successful = False
             quote_result = None
 
-            slack_message = f"FIRST - Could not find the GetQuoteInfo content in the response."
+            slack_message = "FIRST - Could not find the GetQuoteInfo content in the response."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
         
         return {
-            "Successful": isSuccessful,
+            "Successful": is_successful,
             "QuoteInfo": quote_result
         }
     

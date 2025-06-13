@@ -33,8 +33,8 @@ async def create_payment(
         GeneralException: If the paid amount is less than or equal to zero, or if the transaction ID is not provided for FirstLink Onetime CC payment.
     """
     
-    paymentService = await PaymentService.create(db, payment.application_uid)
-    response = await paymentService.make_payment(payment, request)
+    payment_service = await PaymentService.create(db, payment.application_uid)
+    response = await payment_service.make_payment(payment, request)
 
     return response
 
@@ -59,9 +59,9 @@ async def get_payment_history(
         None
     """
     
-    paymentService = await PaymentService.create(db, application_uid)
+    payment_service = await PaymentService.create(db, application_uid)
 
-    response = await paymentService.get_payment_history()
+    response = await payment_service.get_payment_history()
 
     return response
 
@@ -88,11 +88,11 @@ async def get_payment_information(
         None
     """
     
-    paymentService = await PaymentService.create(db, application_uid)
+    payment_service = await PaymentService.create(db, application_uid)
 
     logger.debug("Retrieving payment information", extra={"application_uid": application_uid, "custom_amount": custom_amount})
     
-    response = await paymentService.get_payment_information(custom_amount)
+    response = await payment_service.get_payment_information(custom_amount)
 
     return response
 
@@ -118,8 +118,8 @@ async def application_payment_information(
         None
     """
     
-    paymentService = await PaymentService.create(db, application_uid)
+    payment_service = await PaymentService.create(db, application_uid)
 
-    response = await paymentService.application_payment_information()
+    response = await payment_service.application_payment_information()
 
     return response
