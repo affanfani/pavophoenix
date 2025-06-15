@@ -33,6 +33,19 @@ RUN echo "[INFO] Installing Python dependencies..." && \
     pip freeze > /app/installed_requirements.txt && \
     echo "[INFO] Requirements freeze completed."
 
-# Add a verification step
+# Add verification steps
 RUN echo "[INFO] Verifying installations..." && \
-    pip check 2>&1 | tee /app/pip_check.log || true
+    pip check 2>&1 | tee /app/pip_check.log || true && \
+    echo "[INFO] Checking if all packages are installed..." && \
+    pip list --format=freeze | cut -d '=' -f1 > /app/installed_packages.txt && \
+    if ! diff -u <(sort /app/installed_packages.txt) <(sort -u requirements.txt | cut -d '=' -f1); then \
+        echo "[ERROR] Not all packages from requirements.txt are installed."; \
+        exit 1; \
+    else \
+        echo "[INFO] All packages from requirements.txt are installed."; \
+    fi && \
+    echo "[INFO] Testing uvicorn..." && \
+    if ! python -c "import uvicorn; print(uvicorn.__version__)"; then \
+        echo "[ERROR] Failed to import uvicorn"; \
+        exit 1; \
+    fi
