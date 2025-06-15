@@ -38,11 +38,16 @@ RUN echo "[INFO] Verifying installations..." && \
     pip check 2>&1 | tee /app/pip_check.log && \
     echo "[INFO] Checking if all required packages are installed..." && \
     pip list --format=freeze | cut -d '=' -f1 > /app/installed_packages.txt && \
-    sort -u requirements.txt | cut -d '=' -f1 > /app/required_packages.txt && \
+    awk -F '[=<>!~]' '{print $1}' requirements.txt | grep -v '^#' | sort -u > /app/required_packages.txt && \
+    MISSING=0 && \
     while read -r package; do \
         if ! grep -q "^$package$" /app/installed_packages.txt; then \
-            echo "[ERROR] Package $package from requirements.txt is not installed."; \
-            exit 1; \
+            echo "[ERROR] Package $package from requirements.txt is not installed." && \
+            MISSING=1; \
         fi \
     done < /app/required_packages.txt && \
+    if [ $MISSING -eq 1 ]; then \
+        echo "[ERROR] Some required packages are missing. Please check the errors above." && \
+        exit 1; \
+    fi && \
     echo "[INFO] All required packages from requirements.txt are installed."
