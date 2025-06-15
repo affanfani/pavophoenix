@@ -33,6 +33,16 @@ RUN echo "[INFO] Installing Python dependencies..." && \
     pip freeze > /app/installed_requirements.txt && \
     echo "[INFO] Requirements freeze completed."
 
-# Add a verification step
+# Add verification steps
 RUN echo "[INFO] Verifying installations..." && \
-    pip check 2>&1 | tee /app/pip_check.log || true
+    pip check 2>&1 | tee /app/pip_check.log && \
+    echo "[INFO] Checking if all required packages are installed..." && \
+    pip list --format=freeze | cut -d '=' -f1 > /app/installed_packages.txt && \
+    sort -u requirements.txt | cut -d '=' -f1 > /app/required_packages.txt && \
+    while read -r package; do \
+        if ! grep -q "^$package$" /app/installed_packages.txt; then \
+            echo "[ERROR] Package $package from requirements.txt is not installed."; \
+            exit 1; \
+        fi \
+    done < /app/required_packages.txt && \
+    echo "[INFO] All required packages from requirements.txt are installed."
