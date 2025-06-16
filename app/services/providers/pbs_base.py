@@ -58,7 +58,6 @@ class PBSBaseService(ProviderContract):
             }
             
         return auth_header_data
-        return AuthenticationDTO (**auth_header_data)
     
     async def generate_body_data(self, method: str = 'SubmitQuote'):
         """

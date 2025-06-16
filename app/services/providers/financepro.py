@@ -107,8 +107,9 @@ class FinanceProService(ProviderContract):
         
         # Regular quote creation (not an endorsement)
         quote_request_body_data = await self.generate_body_data()
-
-        logger.debug(f"Quote Request Body Data for {self.provider.short_name}", extra={"quote_request_body_data", quote_request_body_data})
+        
+        logger.debug(f"Quote Request Body Data for {self.provider.short_name}")
+        logger.debug(quote_request_body_data)
         
         headers = self.get_headers()
 
@@ -131,11 +132,13 @@ class FinanceProService(ProviderContract):
         """
 
         quote_request_body_data = await self.generate_endorsement_body_data()
-        logger.debug(f"Endorsement Quote Request Body Data for {self.provider.short_name}", extra={"quote_request_body_data": quote_request_body_data})
+        logger.debug(f"Endorsement Quote Request Body Data for {self.provider.short_name}")
+        logger.debug(quote_request_body_data)
         
         headers = self.api.generate_auth_headers()
         response = self.api.submit_quote(quote_request_body_data, headers)
-        logger.debug(f"Endorsement Quote Response for {self.provider.short_name}", extra={"response": response})
+        logger.debug(f"Endorsement Quote Response for {self.provider.short_name}")
+        logger.debug(response)
         
         return await self.process_endorsement_quote_response(response)
         
