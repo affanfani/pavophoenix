@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 from app.repository.carrier_repository import CarrierRepository
-from app.schemas.carrier import CarrierRequestDTO, ApprovalBody
+from app.schemas.carrier import CarrierRequestDTO, ApprovalBody, CarriersEditRequestDTO
 from app.services.carrier import CarrierService
 
 
@@ -21,6 +21,35 @@ async def list_carriers(
     carrier_service = CarrierService(db, carrier_repo)
 
     return await carrier_service.list(request)
+
+@router.post("/activeinactivecarriers")
+async def active_inactive_carriers(
+    request: CarriersEditRequestDTO,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["active_inactive_carriers:carriers", "*:api"]))
+):   
+    """
+    Endpoint to retrieve a list of active and inactive carriers based on the provided filters.
+
+    This POST endpoint accepts a request body with filtering parameters, uses a CarrierRepository
+    and CarrierService to process the request, and returns the filtered carrier data.
+
+    Authorization scopes required:
+        - "active_inactive_carriers:carriers" or
+        - "*:api"
+
+    Args:
+        request (CarriersEditRequestDTO): DTO containing filtering options like limit, offset, name, and count.
+        db (Session): Database session dependency.
+        _ : Security dependency ensuring the caller has appropriate scopes.
+
+    Returns:
+        JSON response with the list of carriers matching the filters or related metadata.
+    """ 
+    carrier_repo = CarrierRepository(db)
+    carrier_service = CarrierService(db, carrier_repo)
+
+    return await carrier_service.active_inactive_carriers(request)
 
 @router.put("/{carrier_uid}/approval")
 async def update_carrier_approval(

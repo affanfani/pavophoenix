@@ -90,3 +90,20 @@ class CarrierService:
         carrier = self.carrier_repo.update_approved(carrier_uid, approved)
         return carrier is not None
     
+    async def active_inactive_carriers(self, request) -> List[dict]:
+        """
+        Calls the repository layer to retrieve a list of active and inactive carriers.
+
+        This service method delegates the request to the carrier repository and returns the result.
+        It is typically used to abstract the business logic and serve as a bridge between the API
+        route handler and the data access layer.
+
+        Args:
+            request: CarrierRequestDTO containing filter criteria such as limit, offset, name, and count.
+
+        Returns:
+            List[dict]: A list of carriers represented as dictionaries, including any relevant fields.
+        """
+        carriers = self.carrier_repo.active_inactive_carriers(request)
+        return carriers
+    

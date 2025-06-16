@@ -1,7 +1,7 @@
 from app.schemas.address import AddressDTO
 from pydantic import BaseModel
 from .base import BaseDTO
-from typing import Optional
+from typing import Optional, List
 
 
 class IntermediaryDTO(BaseDTO):
@@ -22,3 +22,11 @@ class IntermediaryRequestDTO(BaseDTO):
 
 class ApprovalBody(BaseModel):
     approved: int
+    
+class IntermediariersEditRequestDTO(BaseDTO):
+    uid: Optional[str] = None
+    name: Optional[str] = None
+    limit: Optional[int] = 1000
+    offset: Optional[int] = 0
+    count: Optional[bool] = False
+    policy_uids: Optional[List[str]] = None      
