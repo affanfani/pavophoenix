@@ -22,8 +22,8 @@ from app.core.log import logger
 
 class PBSBaseService(ProviderContract):
     slack_util = Slack()
-    quote_request_schema: Type[BaseModel] = None
-    quote_action: str = None
+    quote_request_schema: Optional[Type[BaseModel]] = None
+    quote_action: Optional[str] = None
 
     def __init__(self, db: Session, provider):
         super().__init__(db, provider)
@@ -171,7 +171,7 @@ class PBSBaseService(ProviderContract):
             else:
                 policy_data['Policy_Number'] = "tba"
 
-            if policy.intermediary and not policy.intermediary.uid == "0":
+            if policy.intermediary and policy.intermediary.uid != "0":
                 
                 provider_intermediary = self.get_intermediary(policy)
                 
@@ -431,20 +431,27 @@ class PBSBaseService(ProviderContract):
         return element
     
     def model_to_xml(self, model: BaseModel, root: etree.Element, namespace_prefix=None) -> etree.Element:
-        for field_name, field_value in model:
-            # Skip fields with no meaningful value:
-            if field_value is None or (isinstance(field_value, str) and not field_value.strip()):
-                continue
-            if isinstance(field_value, list) and not field_value:
-                continue
-            
-            if field_name == 'E_Mail':
-                tag = "E-Mail"
-            else:
-                tag = field_name
-            
+        def get_tag(field_name, field_value):
+            tag = "E-Mail" if field_name == 'E_Mail' else field_name
             if namespace_prefix and (isinstance(field_value, BaseModel) or isinstance(field_value, list) or field_name == 'Policy_Count'):
                 tag = f"{{TemporaryQuote}}{tag}"
+            return tag
+
+        def should_skip(field_value):
+            if field_value is None:
+                return True
+            if isinstance(field_value, str) and not field_value.strip():
+                return True
+            if isinstance(field_value, list) and not field_value:
+                return True
+            return False
+
+        for field_name, field_value in model:
+            if should_skip(field_value):
+                continue
+
+            tag = get_tag(field_name, field_value)
+
             if isinstance(field_value, BaseModel):
                 child = self.create_xml_element(tag)
                 self.model_to_xml(field_value, child, namespace_prefix)
@@ -458,10 +465,7 @@ class PBSBaseService(ProviderContract):
                     self.model_to_xml(item, child, namespace_prefix)
                     root.append(child)
             else:
-                if field_value is not None:
-                    root.set(tag, str(field_value))
-                #else:
-                    #root.set(tag, "")
+                root.set(tag, str(field_value))
         return root
     
     def extract_xml_field_lxml(self, other_info_xml: str, field_name: str) -> Optional[str]:

@@ -757,7 +757,7 @@ class PaymentService:
             None
         """
         
-        application_id, payment_history, quotes = await self.app_pay_info_fetch_payment_context()
+        _, payment_history, quotes = await self.app_pay_info_fetch_payment_context()
 
         # pending approval early return
         if self.application["status"] == "pendingApproval":
@@ -950,10 +950,15 @@ class PaymentService:
         
         # determine due type
         if down_due > 0:
-            due_type = "down_payment_plus" if (
+            if (
                 quote.first_payment_due and
                 quote.first_payment_due - relativedelta(days=5) < datetime.today().date()
-            ) else ("endorsement_down_payment" if quote.endorsement_uid else "down_payment")
+            ):
+                due_type = "down_payment_plus"
+            elif quote.endorsement_uid:
+                due_type = "endorsement_down_payment"
+            else:
+                due_type = "down_payment"
             
             payment_details["current_amount_due"]["amount"] = float(down_due)
         
