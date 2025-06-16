@@ -1,5 +1,6 @@
 #FROM python:3.12-slim
-FROM 407400100803.dkr.ecr.us-east-1.amazonaws.com/sharedsvc-phoenix-api-base-image-ecr:latest 
+#FROM 407400100803.dkr.ecr.us-east-1.amazonaws.com/sharedsvc-phoenix-api-base-image-ecr:latest 
+FROM 407400100803.dkr.ecr.us-east-1.amazonaws.com/sharedsvc-phoenix-api-base-image-ecr@sha256:937e16e931f5f7ff1bd72b49a2c528afcbc272b9aa34abd275baa8062cc2dfcc
 
 # BUILD_ENV: build-time argument that can be overridden during `docker build`
 ARG BUILD_ENV=prod
