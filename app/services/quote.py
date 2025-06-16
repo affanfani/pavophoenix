@@ -413,7 +413,7 @@ class QuoteService:
         elif quote.pfa_binary:
             s3 = boto3.client('s3')
             bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
-            object_key = f'pfa_{quote.quote_uid}.pdf'
+            object_key = f'pfa_{quote.uid}.pdf'
             
             # Upload the document to S3
             s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote.pfa_binary)

@@ -1,6 +1,7 @@
 import logging
 from logging.config import dictConfig
 from pythonjsonlogger import jsonlogger
+import os
 
 
 class CustomJsonFormatter(jsonlogger.JsonFormatter):
@@ -22,7 +23,6 @@ class CustomJsonFormatter(jsonlogger.JsonFormatter):
         if hasattr(record, "extra"):
             for key, value in record.extra.items():
                 log_record[key] = value
-
 
 log_config = {
     "version": 1,
@@ -64,3 +64,24 @@ log_config = {
 
 dictConfig(log_config)
 logger = logging.getLogger("phoenix")
+
+if os.environ.get("ENV", "local") == "local":
+    logger.setLevel(logging.DEBUG)
+    for handler in logger.handlers:
+        handler.setLevel(logging.DEBUG)
+
+# Ensure all handlers print messages at their intended levels and above
+for handler in logger.handlers:
+    if handler.level == logging.DEBUG:
+        continue  # Already set to DEBUG
+    handler.setLevel(min(handler.level, logger.level))
+
+# Add a debug handler when in DEBUG mode to print DEBUG messages to stdout
+if logger.level == logging.DEBUG:
+    debug_handler = logging.StreamHandler()
+    debug_handler.setLevel(logging.DEBUG)
+    debug_handler.setFormatter(CustomJsonFormatter(
+        fmt=log_config["formatters"]["json"]["fmt"],
+        datefmt=log_config["formatters"]["json"]["datefmt"]
+    ))
+    logger.addHandler(debug_handler)
