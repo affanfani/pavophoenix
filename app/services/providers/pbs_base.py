@@ -51,9 +51,7 @@ class PBSBaseService(ProviderContract):
         auth_header_data = {
                 'UserName': agency_cred.username,
                 'Password': agency_cred.password,
-                'PortfolioCode': os.environ.get(
-                                    f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper()
-                                ),
+                'PortfolioCode': os.environ.get(f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper()),
                 'UserType': 'Entity'
             }
             
