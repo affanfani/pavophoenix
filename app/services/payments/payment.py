@@ -1023,8 +1023,9 @@ class PaymentService:
             "quotes": quote_information
         }
     
+    """
     async def application_payment_information_tmp(self):
-        """
+        
         This method collects the payment information for the application.
         It retrieves all the necessary detail to successfully show payment data to the user, as well as to process payments.
 
@@ -1054,7 +1055,7 @@ class PaymentService:
 
         Raises:
             None
-        """
+        
         application_id = self.application["id"]
         logger.info("Get payment Information", extra={"application_id": application_id})
         
@@ -1264,3 +1265,4 @@ class PaymentService:
         }
 
         return payment_information
+    """
