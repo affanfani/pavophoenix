@@ -6,7 +6,7 @@ import boto3
 import random
 import json
 
-from sqlalchemy.orm import aliased, contains_eager, joinedload
+from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import func, or_, and_, update
 
 from sqlalchemy.orm import Session
@@ -639,15 +639,9 @@ class QuoteService:
         if not provider:
             raise Exception(f"No provider found with short name {provider_short_name}")
 
-        application = (
-            self.db.query(Application)
-            .filter(Application.application_uid == application_uid, Application.deleted_at.is_(None))
-            .options(
-                joinedload(Application.application_statuses),
-            )
-            .order_by(Application.version_id.desc())
-            .first()
-        )
+        application = self.db.query(Application).filter(
+            Application.application_uid == application_uid
+        ).first()
 
         if not application:
             raise Exception(f"No application found with UID {application_uid}")
@@ -674,15 +668,7 @@ class QuoteService:
         if not provider:
             raise NotFoundException(f"Provider with short name {provider_short_name} not found.")
 
-        application = (
-            self.db.query(Application)
-            .filter(Application.application_uid == application_id, Application.deleted_at.is_(None))
-            .options(
-                joinedload(Application.application_statuses),
-            )
-            .order_by(Application.version_id.desc())
-            .first()
-        )
+        application = self.db.query(Application).filter(Application.application_uid == application_id).first()
 
         if not application:
             raise NotFoundException(f"Application with ID {application_id} not found.")
