@@ -6,7 +6,7 @@ import boto3
 import random
 import json
 
-from sqlalchemy.orm import aliased, contains_eager
+from sqlalchemy.orm import aliased, contains_eager, joinedload
 from sqlalchemy import func, or_, and_, update
 
 from sqlalchemy.orm import Session
