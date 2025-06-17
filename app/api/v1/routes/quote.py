@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Response, status, Body
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
-from app.schemas.quote import AcceptQuoteDTO, SpecificQuoteData
+from app.schemas.quote import AcceptQuoteDTO, SpecificQuoteData, ApplicationDTORefreshQuote
 from app.services.quote import QuoteService
 
 router = APIRouter()
@@ -17,6 +17,20 @@ async def get_quote(
     quote_service = QuoteService(db, quote_uid)
     
     return await quote_service.refresh(quote_uid)
+
+@router.post("/refresh_accepted/{quote_uid}")
+async def refresh_quote_accepted(
+    quote_uid: str,
+    quote_info: ApplicationDTORefreshQuote ,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["post:refresh_quote_accepted", "*:api"]))
+):
+    """Refresh the status of a quote to 'accepted'."""
+    quote_service = QuoteService(db)
+    quote_id = quote_info.quote_id
+    
+    return await quote_service.refresh_status_accepted(quote_uid,quote_id)
+
 
 @router.post("/{quote_uid}/accept")
 @router.post("/{quote_uid}/accept/")

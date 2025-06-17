@@ -38,6 +38,9 @@ from app.utils.slack import Slack
 from app.templates.payment_notification import email_body
 from app.templates.failed_payment_notification import failure_email_template
 
+from app.core.log import logger
+
+
 # Constants for Streetsmart Agency
 STREETSMART_DOMAIN = 'streetsmart.insurance'
 STREETSMART_AGENCY_HELLO_EMAIL = 'hello@streetsmart.insurance'
@@ -95,22 +98,37 @@ class PaymentService:
         quote_service = QuoteService(db)
         quotes = quote_service.get_quotes_by_application_id(application_id)
 
-        # Get the accepted quote
-        accepted_quote = None
-        for quote in quotes:
-            if quote.status == "accepted":
-                accepted_quote = quote
-                break
+        accepted_quote = next((q for q in quotes if q.status == "accepted"), None)
+        
+        if not accepted_quote:
+            accepted_quote = next((q for q in quotes if q.status == "selected"), None)
 
-        logger.debug("Accepted Quote", extra={"accepted_quote": accepted_quote})
+        print(f"Selected Quote for PaymentService: {accepted_quote}")
+        
+        valid_providers = [
+            Constants.PROVIDER_STETSON,
+            Constants.PROVIDER_AGILE,
+            Constants.PROVIDER_CAPITAL,
+            Constants.PROVIDER_SIUPREM,
+            Constants.PROVIDER_FIRSTLINK,
+        ]
+        
+        if not accepted_quote or not accepted_quote.provider_uid:
+            print("No accepted or selected quote with provider_uid found.")
+            return None
+        
+        if accepted_quote.provider_uid not in valid_providers:
+            print(f"Provider Uid '{accepted_quote.provider_uid}' is not a supported payment provider.")
+            return None
 
-        # Initialize payment service if a provider UID exists
-        payment_service = None
-        if accepted_quote and accepted_quote.provider_uid:
-            payment_service_instance = cls(db, application, accepted_quote)
-            payment_service = payment_service_instance.initialize_payment_service()
+        payment_service_instance = cls(db, application, accepted_quote)
+        payment_service = payment_service_instance.initialize_payment_service(application, accepted_quote.provider_uid)
 
-        return cls(db, application, accepted_quote, payment_service)
+        if not payment_service:
+            print("Failed to initialize payment_service")
+            return None
+        
+        return cls(db, application, accepted_quote, payment_service, accepted_quote.provider_uid)
 
     def initialize_payment_service(self):
         """
@@ -1027,247 +1045,3 @@ class PaymentService:
             "financing_details": financing_details,
             "quotes": quote_information
         }
-    
-    """
-    async def application_payment_information_tmp(self):
-        
-        This method collects the payment information for the application.
-        It retrieves all the necessary detail to successfully show payment data to the user, as well as to process payments.
-
-        Args:
-            None
-
-        Returns:
-            A dictionary containing the payment information for the application, including:
-            - application_uid:          The unique identifier of the application.
-            - account_number:           The account number associated with the application.
-            - quote_uid:                The unique identifier of the quote for which the payment is being made.
-            - payment_active:           A boolean indicating if the payment functionality for this Financing Provider is active.
-            - amount_due:               Dict with the monthly amount due and processing fees, for this application.
-            - late_fee:                 The late fee amount for the application.
-            - cancellation_fee:         The cancellation fee amount for the application.
-            - current_amount_due:       Dict with the current amount due and processing fees, for this application.
-            - current_amount_due_type:  The payment type for the current amount due, which can be one of the following:
-                - down_payment:             This is the initial payment made towards the application.
-                - down_payment_plus:        This is the initial payment made towards the application, plus the first monthly payment.  
-                                            This will happen in case the down payment is made less than 5 days before the first payment due date.
-                - endorsement_down_payment: This is the down payment made for an endorsement.
-                - late_payment:             This is a late payment made towards the monthly installments of the application.
-                - monthly_payment:           This is a payment towards the monthly installments of the application.
-            - due_date:                 The due date for the amount due.
-            - financing_details:        A dictionary containing financing details such as down payment, amount financed, monthly payment, and number of payments.
-            - quotes:                   A list of quotes associated with the application, including details such as quote_uid, quote_number, status, pfa_url, down_payment_amount_due, monthly_payment_amount, ...
-
-        Raises:
-            None
-        
-        application_id = self.application["id"]
-        logger.info("Get payment Information", extra={"application_id": application_id})
-        
-        # Retrieve all payments made for this application.
-        payment_history = await self.get_payment_history()
-        
-        quote_service = QuoteService(self.db)
-        quotes = quote_service.get_quotes_by_application_id(application_id)
-
-        provider_service = None
-
-        financing_details = {
-            "down_payment": float(0.0),
-            "amount_financed": float(0.0),
-            "monthly_payment": float(0.0),
-            "number_of_payments": 0
-        }
-
-        payment_details = {
-            "quote_uid": None,
-            "amount_due": {
-                "amount": float(0.0),
-                "ach_fee": float(0.0),
-                "credit_card_fee": float(0.0)
-            },
-            "current_amount_due": {
-                "amount": float(0.0),
-                "ach_fee": float(0.0),
-                "credit_card_fee": float(0.0)
-            },
-            "late_fee": float(0.0),
-            "cancellation_fee": float(0.0),
-            "next_payment_due_date": None,
-        }
-
-        account_number = None
-        payment_quote_uid = None
-        current_amount_due_type = None
-        next_payment_due_date = None
-        provider_short_name = None
-        quote_information = []
-
-        if self.application["status"] == "pendingApproval":
-            # When the application is in pending approval status, we do not need any payment details, 
-            # since the application is in a waiting status, without the ability to make new payments.
-            current_amount_due_type = "pending_approval"
-        else:
-            for quote in quotes:
-                if quote.status == "created" or quote.status == "selected":
-                    # We only want to process quotes that are accepted or activated
-                    break
-                
-                logger.info("Process Quote", extra={"quote_uid": quote.quote_uid})
-                
-                external_identifiers = quote.external_identifiers
-                if external_identifiers:
-                    external_identifiers = external_identifiers.replace("'", '"')
-                    quote.external_identifiers = json.loads(external_identifiers)
-                else:
-                    quote.external_identifiers = {}
-
-                if "AccountNumber" in quote.external_identifiers:
-                    account_number = quote.external_identifiers["AccountNumber"]
-                    # Only set the payment_quote_uid if it is not already set
-                    # If it is set, it means we have an endorsement that needs the DP to be processed for
-                    if payment_quote_uid is None:
-                        payment_quote_uid = quote.quote_uid
-                
-                if "QuoteNumber" in quote.external_identifiers:
-                    quote_number = quote.external_identifiers["QuoteNumber"]
-                
-                quote_info = {
-                    "quote_uid": quote.quote_uid,
-                    "quote_number": quote_number,
-                    "quote_id": quote.quote_id,
-                    "status": quote.status,
-                    "is_endorsement": True if quote.endorsement_uid else False,
-                    "endorsement_uid": quote.endorsement_uid,
-                    "pfa_url": quote.quote_url,
-                    "down_payment_amount_due": 0,
-                    "monthly_payment_amount": 0
-                }
-
-                # Only process quotes that are accepted or activated
-                # That means it is the original quote or an endorsement quote that has been accepted/activated
-                # Payments can only be made for quotes that are accepted or activated
-                if quote.status == "accepted" or (quote.status == "activated" and quote.endorsement_uid):
-                    
-                    # First, we pull the quote details from the Finance Provider service.
-                    # This provides us with the latest quote details, such as payment amounts, down payments, etc.
-                    provider_short_name = quote.provider.short_name
-                    provider_service = ProviderService(self.db, quote.provider)
-                    quote_details = await provider_service.get_quote_details(quote_number)
-
-                    logger.debug("Quote Details", extra={"quote_details": quote_details})
-                    
-                    quote_info["monthly_payment_amount"] = float(quote_details["payment_amount"])
-                    quote_info["down_payment_amount"] = float(quote_details["down_payment"])
-
-                    # filter payment history for down payments made for this quote
-                    down_payment_history = [
-                        payment for payment in payment_history
-                        if payment.payment_type == "down_payment" and payment.quote_uid == quote.quote_uid
-                    ]
-                    down_payments_made = sum(payment.payment_amount for payment in down_payment_history) if down_payment_history else 0
-                    
-                    # We subtracts made payments from the quote down payment amount.
-                    # This gives us the amount due for the down payment.
-                    # It's possible there is a remaining down payment amount due, when the application has custom_payments activated.
-                    # In that case, if a custom payment was made for an amount less than the down payment amount, we will have a remaining amount due.
-                    quote_info["down_payment_amount_due"] = quote_info["down_payment_amount"] - float(down_payments_made)
-                    
-                    if quote_info["down_payment_amount_due"] > 0:
-                        
-                        dp_amount_due = quote_info["down_payment_amount_due"]
-                        current_amount_due_type = "endorsement_down_payment" if quote.endorsement_uid else "down_payment"
-                        
-                        if quote.first_payment_due:
-                            # in case the first payment due date is less than 5 days from today, we will consider this a type down_payment_plus.
-                            # This means the first payment is due in less than 5 days, and we will add the first payment amount to the down payment amount.
-                            first_payment_due_minus_5 = quote.first_payment_due - relativedelta(days=5)
-                            
-                            if first_payment_due_minus_5 < datetime.today().date():
-                                
-                                current_amount_due_type = "down_payment_plus"
-                                dp_amount_due += quote_details["payment_amount"]
-
-                        payment_quote_uid = quote.quote_uid
-                        payment_details["quote_uid"] = quote.quote_uid
-                        payment_details["current_amount_due"]["amount"] = float(dp_amount_due)
-                    
-                    elif self.application["status"] == "quoteAccepted":
-                        # If we do not have a down payment amount due, but the application status is still quoteAccepted,
-                        # it means we are waiting for the signature to be collected.
-                        payment_quote_uid = quote.quote_uid
-                        current_amount_due_type = "need_signature"
-                    else:
-                        current_amount_due_type = "monthly_payment"
-                        
-                    # if this is the original quote, the payment amount is the monthly payment.  
-                    # This can be overwritten if we pull the details from the account if we have an account number
-                    if not quote.endorsement_uid:
-                        payment_details["amount_due"]["amount"] = quote_details["payment_amount"]
-
-                    quote_information.append(quote_info)
-
-                    if not quote.endorsement_uid:
-                        # We populate the financing details with the ones from the original quote.
-                        financing_details["down_payment"] = quote_details["down_payment"]
-                        financing_details["amount_financed"] = quote_details["amount_financed"]
-                        financing_details["monthly_payment"] = quote_details["payment_amount"]
-                        financing_details["number_of_payments"] = quote_details["number_of_payments"]
-
-            
-            # If we have an account number, that means our application is already active.
-            # If at the same time, the current_amount_due is already set, that means we have to collect the Down Payment for an endorsement first.
-            if account_number and payment_details["current_amount_due"].get("amount") == float(0.0):
-                
-                # Get account details from Finance Provider service.
-                account_details = await provider_service.get_account_details(account_number)
-                
-                logger.debug("Account Details", extra={"account_details": account_details})
-
-                if account_details:
-                    payment_details["quote_uid"] = payment_quote_uid
-                    payment_details["amount_due"]["amount"] = account_details["payment_amount"]
-                    payment_details["current_amount_due"]["amount"] = float(account_details["current_amount_due"])
-                    payment_details["late_fee"] = account_details["late_fee"]
-                    payment_details["cancellation_fee"] = account_details["cancellation_fee"]
-
-                    next_payment_due_date = account_details["next_payment_due_date"]
-                    if next_payment_due_date < datetime.today().date():
-                        current_amount_due_type = "late_payment"
-        
-            is_quote = True if account_number else False
-            
-            # If the Provider has a payment service, we will fetch the transaction fees for both amount due amounts.
-            if self.payment_service:
-                fees = await self.payment_service.get_transaction_fees(provider_short_name, payment_details["amount_due"]["amount"], is_quote=is_quote)
-                
-                payment_details["amount_due"]["ach_fee"] = fees["achPayerFee"]
-                payment_details["amount_due"]["credit_card_fee"] = fees["creditCardPayerFee"]
-
-                fees = await self.payment_service.get_transaction_fees(provider_short_name, payment_details["current_amount_due"]["amount"], is_quote=is_quote)
-                
-                payment_details["current_amount_due"]["ach_fee"] = fees["achPayerFee"]
-                payment_details["current_amount_due"]["credit_card_fee"] = fees["creditCardPayerFee"]
-
-        payment_active = True
-        # If the provider is input1 or FIRSTLink, we do not allow payments to be made.
-        if provider_short_name == "input1" or provider_short_name == "FIRSTLink":
-            payment_active = False
-        
-        payment_information = {
-            "application_uid": self.application["uid"],
-            "account_number": account_number,
-            "quote_uid": payment_details["quote_uid"],
-            "payment_active": payment_active,
-            "amount_due": payment_details["amount_due"],
-            "late_fee": payment_details["late_fee"],
-            "cancellation_fee": payment_details["cancellation_fee"],
-            "current_amount_due": payment_details["current_amount_due"],
-            "current_amount_due_type": current_amount_due_type,
-            "due_date": next_payment_due_date,
-            "financing_details": financing_details,
-            "quotes": quote_information
-        }
-
-        return payment_information
-    """

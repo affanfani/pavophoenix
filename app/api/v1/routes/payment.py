@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Response, status, Query, Request
+from fastapi import APIRouter, Depends, Response, status, Query, Request, HTTPException
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
