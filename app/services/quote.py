@@ -676,7 +676,7 @@ class QuoteService:
 
         application = (
             self.db.query(Application)
-            .filter(Application.application_uid == application_uid, Application.deleted_at.is_(None))
+            .filter(Application.application_uid == application_id, Application.deleted_at.is_(None))
             .options(
                 joinedload(Application.application_statuses),
             )
