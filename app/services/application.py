@@ -570,6 +570,8 @@ class ApplicationService:
             fa_service = FinanceApplicationService(self.db, application.id)
             finance_application = fa_service.create()
 
+            logger.info("Accepted quote", extra={"accepted_quote": accepted_quote, "quote_provider": accepted_quote.provider.provider_uid})
+
             # define the payment URL
             provider_service = ProviderService(self.db, accepted_quote.provider)
             payment_url = await provider_service.get_payment_url(finance_application, accepted_quote.quote_id)
