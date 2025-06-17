@@ -462,10 +462,9 @@ class ApplicationService:
         payment_url = None
         accepted_quote = None
         for quote in quotes:
-            logger.info("quotes info", extra= {
-                "quote_id": quote.quote_id,
-                "provider_uid": quote.provider_uid,
-                "status": quote.status,})
+            logger.info("Quote Status: ", quote.status)
+            logger.info("Quote Endorsement: ", quote.endorsement_uid)
+            logger.info("Quote URL: ", quote.quote_url)
             if quote.status == "accepted" and quote.endorsement_uid is None:
                 accepted_quote = quote
             quote_uid = quote.quote_uid
@@ -478,9 +477,13 @@ class ApplicationService:
             # Create Finance Application Object
             fa_service = FinanceApplicationService(self.db, application.id)
             finance_application = fa_service.create()
+
+            logger.info("Accepted Quote: ", accepted_quote.quote_id)
+            logger.info("Quote Provider: ", accepted_quote.provider.provider_uid)
             # define the payment URL
             provider_service = ProviderService(self.db, accepted_quote.provider)
             payment_url = await provider_service.get_payment_url(finance_application, accepted_quote.quote_id)
+            print("Payment URL: ", payment_url)
         
         if quotes is None:
             raise NotFoundException(f"No Quotes found for application ID {application.id}")
