@@ -128,7 +128,7 @@ class PaymentService:
             print("Failed to initialize payment_service")
             return None
         
-        return cls(db, application, accepted_quote, payment_service, accepted_quote.provider_uid)
+        return cls(db, application, accepted_quote, payment_service)
 
     def initialize_payment_service(self):
         """
