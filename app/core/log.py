@@ -30,7 +30,7 @@ log_config = {
     "formatters": {
         "json": {
             "()": CustomJsonFormatter,
-            "fmt": "%(levelname)s %(asctime)s %(name)s %(processName)s %(filename)s %(funcName)s %(lineno)s %(module)s %(threadName)s %(message)s %(timestamp)s",
+            "fmt": "%(levelname)s %(message)s %(filename)s %(funcName)s %(lineno)s %(asctime)s %(name)s %(processName)s %(module)s %(threadName)s %(message)s %(timestamp)s",
             "datefmt": "%Y-%m-%dT%H:%M:%SZ%z",
         },
     },
