@@ -122,7 +122,7 @@ class PaymentService:
             return None
 
         payment_service_instance = cls(db, application, accepted_quote)
-        payment_service = payment_service_instance.initialize_payment_service(application, accepted_quote.provider_uid)
+        payment_service = payment_service_instance.initialize_payment_service()
 
         if not payment_service:
             print("Failed to initialize payment_service")
