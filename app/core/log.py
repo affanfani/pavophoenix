@@ -40,6 +40,7 @@ log_config = {
             "class": "logging.StreamHandler",
             "stream": "ext://sys.stdout",
             "level": "INFO",
+            "filters": ["info_filter"],
         },
         "error_handler": {
             "formatter": "json",
@@ -52,12 +53,26 @@ log_config = {
             "class": "logging.StreamHandler",
             "stream": "ext://sys.stdout",
             "level": "WARNING",
+            "filters": ["warning_filter"],
+        },
+    },
+    "filters": {
+        "info_filter": {
+            '()': lambda: type('InfoFilter', (), {
+                'filter': staticmethod(lambda record: record.levelno == logging.INFO)
+            })()
+        },
+        "warning_filter": {
+            '()': lambda: type('WarningFilter', (), {
+                'filter': staticmethod(lambda record: record.levelno == logging.WARNING)
+            })()
         },
     },
     "loggers": {
         "phoenix": {
             "handlers": ["info_handler", "error_handler", "warning_handler"],
             "level": "INFO",
+            "propagate": False,
         },
     },
 }
