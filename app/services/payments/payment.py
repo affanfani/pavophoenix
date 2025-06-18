@@ -100,9 +100,6 @@ class PaymentService:
 
         accepted_quote = next((q for q in quotes if q.status == "accepted"), None)
         
-        if not accepted_quote:
-            accepted_quote = next((q for q in quotes if q.status == "selected"), None)
-
         print(f"Selected Quote for PaymentService: {accepted_quote}")
         
         valid_providers = [
