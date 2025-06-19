@@ -66,7 +66,6 @@ class FirstLinkService(ProviderContract):
         print("First Link Service Initialized")
 
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
-        print("haha")
         print(f"Create quote for {self.provider.short_name} - In FP Service")
         self.endorsement_uid = endorsement_uid
         self.finance_application = finance_application
@@ -76,7 +75,6 @@ class FirstLinkService(ProviderContract):
             return await self.import_ap_quote()
         
         quote_request_body_data = await self.generate_body_data()
-        print (quote_request_body_data,"quote_request_body_data")
     
         print(f"Quote Request Body Data for {self.provider.short_name}: {quote_request_body_data}")
     
