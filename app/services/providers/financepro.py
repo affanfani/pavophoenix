@@ -108,8 +108,8 @@ class FinanceProService(ProviderContract):
         # Regular quote creation (not an endorsement)
         quote_request_body_data = await self.generate_body_data()
         
-        logger.debug(f"Quote Request Body Data for {self.provider.short_name}")
-        logger.debug(quote_request_body_data)
+        logger.info(f"Quote Request Body Data for {self.provider.short_name}")
+        logger.info(quote_request_body_data)
         
         headers = self.get_headers()
 
