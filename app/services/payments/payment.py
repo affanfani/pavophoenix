@@ -965,17 +965,20 @@ class PaymentService:
         
         # determine due type
         if down_due > 0:
+            payment_details["current_amount_due"]["amount"] = float(down_due)
+            
             if (
                 quote.first_payment_due and
                 quote.first_payment_due - relativedelta(days=5) < datetime.today().date()
             ):
                 due_type = "down_payment_plus"
+                payment_details["current_amount_due"]["amount"] += float(details["payment_amount"])
             elif quote.endorsement_uid:
                 due_type = "endorsement_down_payment"
             else:
                 due_type = "down_payment"
             
-            payment_details["current_amount_due"]["amount"] = float(down_due)
+            
         
         elif self.application["status"] == "quoteAccepted":
             due_type = "need_signature"
