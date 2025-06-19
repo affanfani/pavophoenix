@@ -54,7 +54,7 @@ class PaymentService:
     
     @classmethod
     async def create(cls, db, application_uid):
-        print(f"Creating Payment Service for Application UID: {application_uid}")
+        logger.info("Creating Payment Service for Application UID:", extra={"application_uid": application_uid})
         if not application_uid:
             slack_message = "application_uid cannot be None when initializing PaymentService"
             await cls.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
@@ -65,20 +65,13 @@ class PaymentService:
         if not application:
             # Handle the case where the application is not found
             return None
-
-        print(f"Application: {application}")        
-        application_id = application["id"]
-        print(f"Application ID: {application_id}")
+        
+        application_id = application["id"]        
 
         quote_service = QuoteService(db)
         quotes = quote_service.get_quotes_by_application_id(application_id)
 
         accepted_quote = next((q for q in quotes if q.status == "accepted"), None)
-        
-        if not accepted_quote:
-            accepted_quote = next((q for q in quotes if q.status == "selected"), None)
-
-        print(f"Selected Quote for PaymentService: {accepted_quote}")
         
         valid_providers = [
             Constants.PROVIDER_STETSON,
@@ -88,12 +81,12 @@ class PaymentService:
             Constants.PROVIDER_FIRSTLINK,
         ]
         
-        if not accepted_quote or not accepted_quote.provider_uid:
-            print("No accepted or selected quote with provider_uid found.")
+        if not accepted_quote or not accepted_quote.provider_uid:            
+            logger.warning("No accepted or selected quote with provider_uid found.")
             return None
         
         if accepted_quote.provider_uid not in valid_providers:
-            print(f"Provider Uid '{accepted_quote.provider_uid}' is not a supported payment provider.")
+            logger.warning("Provider Uid is not a supported payment provider.", extra={"provider_uid":accepted_quote.provider_uid})
             return None
 
         payment_service_instance = cls(db, application, accepted_quote)
@@ -101,6 +94,7 @@ class PaymentService:
 
         if not payment_service:
             print("Failed to initialize payment_service")
+            logger.warning("Failed to initialize payment_service")
             return None
         
         return cls(db, application, accepted_quote, payment_service, accepted_quote.provider_uid)
