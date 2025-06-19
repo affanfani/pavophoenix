@@ -212,7 +212,9 @@ class FinanceProService(ProviderContract):
         logger.info(body_data)
         
         try:
+            logger.info(f"Sending request to {self.url} for provider: {self.provider.short_name}")
             async with aiohttp.ClientSession() as session:
+                logger.info(f"Sending POST request to {self.url} for provider: {self.provider.short_name}")
                 async with session.post(self.url, data=body_data, headers=headers) as response:
                     logger.info(f"Response for {self.provider.short_name}")
                     if response.status == 200:
