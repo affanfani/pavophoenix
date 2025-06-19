@@ -214,7 +214,9 @@ class FinanceProService(ProviderContract):
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.post(self.url, data=body_data, headers=headers) as response:
+                    logger.info(f"Response for {self.provider.short_name}")
                     if response.status == 200:
+                        logger.info(f"Response Status for {self.provider.short_name}: {response.status}")
                         response_text = await response.text()
                         logger.info(f"SUCCESS {self.provider.short_name}", extra={"response_text": response_text})
                         
@@ -226,6 +228,7 @@ class FinanceProService(ProviderContract):
                         
                         return FAQuoteDTO(**quote_data)
                     else:
+                        logger.info(f"Response for {self.provider.short_name} not 200")
                         response_text = await response.text()
                         logger.info(f"FAILED {self.provider.short_name}", extra={"response_text": response_text})
                         slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
