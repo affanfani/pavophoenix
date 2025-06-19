@@ -17,7 +17,7 @@ class Slack:
             print("Warning: ENV variable not set. Assuming default value LOCAL.")
             env = "local"
         
-        if env.lower() in ["local", "dev"]:
+        if env.lower() in ["local", "dev", "stg"]:
             print(f"{time.time()} Message would be sent: {message}")
         else:
             try:
