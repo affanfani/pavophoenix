@@ -207,6 +207,10 @@ class FinanceProService(ProviderContract):
             None
         """
 
+        logger.info(f"Creating quote request for provider: {self.provider.short_name}")
+        logger.info(headers)
+        logger.info(body_data)
+        
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.post(self.url, data=body_data, headers=headers) as response:
@@ -223,11 +227,13 @@ class FinanceProService(ProviderContract):
                         return FAQuoteDTO(**quote_data)
                     else:
                         response_text = await response.text()
+                        logger.info(f"FAILED {self.provider.short_name}", extra={"response_text": response_text})
                         slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
                         self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                         return None
                     
         except Exception as e:
+            logger.info(f"Exception while creating quote for provider: {self.provider.short_name}", extra={"exception": str(e)})
             slack_message = f"Create Quote for provider: {self.provider.short_name} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return None
