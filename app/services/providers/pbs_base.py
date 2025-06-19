@@ -173,7 +173,7 @@ class PBSBaseService(ProviderContract):
                 
                 provider_intermediary = self.get_intermediary(policy)
                 
-                if provider_intermediary:
+                if provider_intermediary['SearchCode']:
                     policy_data['GA_Code'] = provider_intermediary['SearchCode']
                 else:
                     policy_data['GA_Name'] = provider_intermediary['Name']
