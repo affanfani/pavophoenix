@@ -100,8 +100,6 @@ class PaymentService:
 
         accepted_quote = next((q for q in quotes if q.status == "accepted"), None)
         
-        print(f"Selected Quote for PaymentService: {accepted_quote}")
-        
         valid_providers = [
             Constants.PROVIDER_STETSON,
             Constants.PROVIDER_AGILE,
@@ -110,12 +108,12 @@ class PaymentService:
             Constants.PROVIDER_FIRSTLINK,
         ]
         
-        if not accepted_quote or not accepted_quote.provider_uid:
-            print("No accepted or selected quote with provider_uid found.")
+        if not accepted_quote or not accepted_quote.provider_uid:            
+            logger.warning("No accepted or selected quote with provider_uid found.")
             return None
         
         if accepted_quote.provider_uid not in valid_providers:
-            print(f"Provider Uid '{accepted_quote.provider_uid}' is not a supported payment provider.")
+            logger.warning("Provider Uid is not a supported payment provider.", extra={"provider_uid":accepted_quote.provider_uid})
             return None
 
         payment_service_instance = cls(db, application, accepted_quote)
@@ -123,6 +121,7 @@ class PaymentService:
 
         if not payment_service:
             print("Failed to initialize payment_service")
+            logger.warning("Failed to initialize payment_service")
             return None
         
         return cls(db, application, accepted_quote, payment_service)
