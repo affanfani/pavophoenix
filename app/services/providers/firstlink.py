@@ -1,4 +1,5 @@
 from datetime import datetime
+import logging
 import os
 import asyncio
 import aiohttp
@@ -49,6 +50,9 @@ from app.utils.constants import Constants
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
 
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 class FirstLinkService(ProviderContract):
 
     slack_util = Slack()
@@ -71,7 +75,6 @@ class FirstLinkService(ProviderContract):
         self.finance_application = finance_application
 
         if self.endorsement_uid:
-            print(endorsement_uid, "the uid")
             return await self.import_ap_quote()
         
         quote_request_body_data = await self.generate_body_data()
@@ -767,13 +770,9 @@ class FirstLinkService(ProviderContract):
         account_number = external_identifiers.get("AccountNumber")
 
         if quote_number:
-            print(quote_number, "the quote number")
             self.quote_id = quote_number
-        else:
-            if account_number:
-                print(account_number, "the account number (fallback)")
-            else:
-                raise Exception("Neither QuoteNumber nor AccountNumber found in external_identifiers")
+        elif not quote_number and not account_number:
+                raise Exception("QuoteNumber not found in external_identifiers")
 
         endorsement = (
             self.db.query(Endorsement)
@@ -808,9 +807,6 @@ class FirstLinkService(ProviderContract):
                 )
                 .first()
             )
-            if not policy:
-                print(f"Policy not found for UID {ep.policy_uid}")
-                continue  # to check against the other policy in endorsement_policies (helpfull in future as well)
 
             policy_number = policy.policy_number if policy.policy_number else "TBD"
             policy_term = policy.policy_term if policy.policy_term else 12
@@ -841,7 +837,7 @@ class FirstLinkService(ProviderContract):
                 if carrier:
                     carrier_info["Carrier_Code"] = carrier.reference
                 else:
-                    print(f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) ")
+                    logger.warning(f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) ")
                     slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid})"
                     self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                     # we may not have the carrier and the carrier_code in every case so use the adress,city,region,etc of carrier
@@ -867,7 +863,7 @@ class FirstLinkService(ProviderContract):
             # Get Financed_Taxes_Fees from EndorsementPolicyFee
             financed_taxes_fees = 0
             earned_taxes_fees = 0
-            earned_broker_fee=0
+            earned_broker_fee = 0
             
             if id:
                 endorsement_policy_fees = (
@@ -895,7 +891,7 @@ class FirstLinkService(ProviderContract):
             if isinstance(effective_date, str):
                 effective_date = datetime.strptime(effective_date, "%Y-%m-%d").date()
             effective_date_str = effective_date.strftime("%-m/%-d/%Y") if hasattr(effective_date, 'strftime') else str(effective_date)
-            self.effective_date=effective_date_str
+            self.effective_date = effective_date_str
 
             # Add policy information to the quote_data dictionary
             quote_data = {
@@ -933,7 +929,7 @@ class FirstLinkService(ProviderContract):
 
         # Convert data to XML
         xml_payload = self.generate_import_ap_quote_json(endorsement_data=endorsement_data, auth=auth_header)
-        print("ImportAPQuote XML Payload:\n", xml_payload)
+        logger.info(f"ImportAPQuote XML Payload:\n{xml_payload}")
 
         headers = {
             "Content-Type": "text/plain",
@@ -943,10 +939,10 @@ class FirstLinkService(ProviderContract):
             async with session.post(self.url, data=xml_payload, headers=headers) as response:
                 response_text = await response.text(errors='ignore')
                 if response.status == 200:
-                    print(response_text, "the response text")
+                    logger.info(f"Response Text: {response_text}")
                     quote_data = self.process_endorsement_quote_response(response_text)
-                    if quote_data is None:     
-                            return None
+                    if quote_data is None:
+                        return None
                     return FAQuoteDTO(**quote_data)
                 else:
                     self.slack_util.send_message(
@@ -1045,7 +1041,7 @@ class FirstLinkService(ProviderContract):
         data = response_dict.get("Data", {})
         ap_quote_info = data.get("APQuoteInfo", {})
 
-        first_payment_due_str = self.effective_date  # This will be assigned from your date field
+        first_payment_due_str = self.effective_date
 
         if first_payment_due_str:
             try:
@@ -1053,39 +1049,32 @@ class FirstLinkService(ProviderContract):
                 parsed_date = datetime.strptime(first_payment_due_str, "%m/%d/%Y")
                 # Reformat it to YYYY-MM-DD
                 first_payment_due_formatted = parsed_date.strftime("%Y-%m-%d")
-                print(f"Formatted First Payment Due Date: {first_payment_due_formatted}")
             except ValueError as ve:
-                print(f"Date Parsing Error: {ve}")
                 first_payment_due_formatted = None
         else:
-            print("First payment due date is missing.")
             first_payment_due_formatted = None
 
         quote_terms = {
-            "due_at_signing" :  ap_quote_info.get("DownPayment"),
-            "amount_financed":  ap_quote_info.get("AmountFinanced"),
-            "number_of_payments" : ap_quote_info.get("NumberOfInstallments"),
-            "payment_amount" : ap_quote_info.get("InstallmentAmount"),
+            "due_at_signing": ap_quote_info.get("DownPayment"),
+            "amount_financed": ap_quote_info.get("AmountFinanced"),
+            "number_of_payments": ap_quote_info.get("NumberOfInstallments"),
+            "payment_amount": ap_quote_info.get("InstallmentAmount"),
             'first_payment_due': first_payment_due_formatted,
             'effective_apr': ap_quote_info.get("APR"),
-            }
+        }
 
-        pfa_base64 = data.get("PFA")  # Assuming PFA is directly under APQuoteInfo
+        pfa_base64 = data.get("PFA")
         pfa_binary = None
         if pfa_base64:
-            print(pfa_base64,"pfa_base64")
             try:
-                # Decode the Base64 PFA content
                 pfa_binary = base64.b64decode(pfa_base64)
-                print(f"Decoded PFA Length: {len(pfa_binary)} bytes")
             except Exception as e:
-                print(f"Failed to decode PFA: {e}")
                 pfa_binary = None
 
         quote_data = {
             'provider_uid': self.provider.provider_uid,
             'accepted': True,
-            'quote_number': self.quote_id,   
+            'quote_number': self.quote_id,
             'quote_id': self.quote_id,
             'quote_terms': quote_terms,
             'external_identifiers': {
