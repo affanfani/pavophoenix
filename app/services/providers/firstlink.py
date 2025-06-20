@@ -85,6 +85,11 @@ class FirstLinkService(PBSBaseService):
             "Content-Type": "text/plain",
         }
 
+        logger.info(f"Creating quote request for provider: {self.provider.short_name}")
+        logger.info(self.url)
+        logger.info(headers)
+        logger.info(quote_request_body_data)
+
         async with aiohttp.ClientSession() as session:
             async with session.post(self.url, data=quote_request_body_data, headers=headers) as response:
                 if response.status == 200:
