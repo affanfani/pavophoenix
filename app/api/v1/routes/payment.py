@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Response, status, Query, Request
+from fastapi import APIRouter, Depends, Response, status, Query, Request, HTTPException
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
@@ -43,6 +43,9 @@ async def get_payment_information(
     _=Depends(require_scopes(["get:paymnet", "*:api"]))
 ):
     paymentService = await PaymentService.create(db, application_uid)
+    
+    if paymentService is None:
+        raise HTTPException(status_code=404, detail="No se pudo inicializar el servicio de pago para esta aplicación.")
 
     print(f"Custom amount route: {custom_amount}")
     

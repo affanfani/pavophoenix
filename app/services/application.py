@@ -37,9 +37,11 @@ from app.utils.constants import Constants
 from app.utils.exceptions import NotFoundException
 from app.utils.email import EmailQueue
 from app.utils.aws import generate_presigned_url
+from app.repository.application_repository import ApplicationRepository        
+
 from app.utils.strings import generate_uid
+
 from app.core.log import logger
-from app.repository.application_repository import ApplicationRepository
 
 class ApplicationService:
     
@@ -460,9 +462,6 @@ class ApplicationService:
         payment_url = None
         accepted_quote = None
         for quote in quotes:
-            logger.info("Quote Status: ", quote.status)
-            logger.info("Quote Endorsement: ", quote.endorsement_uid)
-            logger.info("Quote URL: ", quote.quote_url)
             if quote.status == "accepted" and quote.endorsement_uid is None:
                 accepted_quote = quote
             quote_uid = quote.quote_uid
@@ -476,12 +475,10 @@ class ApplicationService:
             fa_service = FinanceApplicationService(self.db, application.id)
             finance_application = fa_service.create()
 
-            logger.info("Accepted Quote: ", accepted_quote.quote_id)
-            logger.info("Quote Provider: ", accepted_quote.provider.provider_uid)
+            logger.info("Accepted quote", extra={"accepted_quote": accepted_quote, "quote_provider": accepted_quote.provider.provider_uid})
             # define the payment URL
             provider_service = ProviderService(self.db, accepted_quote.provider)
             payment_url = await provider_service.get_payment_url(finance_application, accepted_quote.quote_id)
-            print("Payment URL: ", payment_url)
         
         if quotes is None:
             raise NotFoundException(f"No Quotes found for application ID {application.id}")
@@ -932,3 +929,6 @@ class ApplicationService:
         """
         application = await self.application_repo.get_application_uid(application_uid)
         return application
+    
+    
+    
