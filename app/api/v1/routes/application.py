@@ -327,7 +327,7 @@ async def get_application_disbursements(
 @router.put("/disbursement/{disbursement_id}")
 async def update_application_disbursement(
     disbursement_id: int,
-    disbursement_data: ApplicationDisbursementDTO,  # or a separate Update DTO if needed
+    disbursement_data: ApplicationDisbursementDTO, 
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["put:application_disbursements", "*:api"]))
 ):

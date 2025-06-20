@@ -826,8 +826,12 @@ class ApplicationService:
         if not disbursement:
             return None
 
+        application = self.db.query(Application).filter(
+            Application.application_uid == disbursement_data.application_uid
+        ).first()
+
         # Update fields
-        disbursement.application_id = disbursement_data.application_uid
+        disbursement.application_id = application.id
         disbursement.amount = disbursement_data.amount
         disbursement.pay_to = disbursement_data.pay_to
         disbursement.payment_date = disbursement_data.payment_sent_on
