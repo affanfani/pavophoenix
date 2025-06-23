@@ -1006,7 +1006,6 @@ class FirstLinkService(ProviderContract):
             "Premium": "@Premium",
             "Earned_Taxes_Fees": "@Earned_Taxes_Fees",
             "Financed_Taxes_Fees": "@Financed_Taxes_Fees",
-            "Earned_Broker_Fee": "@Earned_Broker_Fee",
             "Carrier_Name": "@Carrier_Name",
             "Carrier_Address": "@Carrier_Address",
             "Carrier_City": "@Carrier_City",
@@ -1019,6 +1018,9 @@ class FirstLinkService(ProviderContract):
         for data_key, xml_key in policy_fields.items():
             if data_key in endorsement_data and endorsement_data[data_key] is not None:
                 request_data["Request"]["Data"]["APQuoteInfo"]["PolicyInfo"]["Policy"][xml_key] = str(endorsement_data[data_key])
+
+        if "Earned_Broker_Fee" in endorsement_data and endorsement_data["Earned_Broker_Fee"]:
+            request_data["Request"]["Data"]["APQuoteInfo"]["TermsInfo"]["@Earned_Broker_Fee"] = str(endorsement_data["Earned_Broker_Fee"])
 
         # Convert the dictionary to JSON format
         return json.dumps(request_data, indent=4)
@@ -1041,6 +1043,14 @@ class FirstLinkService(ProviderContract):
         data = response_dict.get("Data", {})
         ap_quote_info = data.get("APQuoteInfo", {})
 
+        result_text = data.get("Result", "")
+        quote_id = None
+        if result_text.startswith("New AP Quote Number:"):
+            try:
+                quote_id = result_text.split(":")[1].strip()
+            except (IndexError, ValueError):
+                quote_id = None
+
         first_payment_due_str = self.effective_date
 
         if first_payment_due_str:
@@ -1061,6 +1071,7 @@ class FirstLinkService(ProviderContract):
             "payment_amount": ap_quote_info.get("InstallmentAmount"),
             'first_payment_due': first_payment_due_formatted,
             'effective_apr': ap_quote_info.get("APR"),
+            'finance_charge': ap_quote_info.get("FinanceCharge"),
         }
 
         pfa_base64 = data.get("PFA")
@@ -1074,12 +1085,12 @@ class FirstLinkService(ProviderContract):
         quote_data = {
             'provider_uid': self.provider.provider_uid,
             'accepted': True,
-            'quote_number': self.quote_id,
-            'quote_id': self.quote_id,
+            'quote_number': quote_id,
+            'quote_id': quote_id,
             'quote_terms': quote_terms,
             'external_identifiers': {
                 'importId': "",
-                'QuoteNumber': self.quote_id,
+                'QuoteNumber': quote_id,
             }
         }
 
