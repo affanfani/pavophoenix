@@ -20,6 +20,9 @@ class ApplicationDisbursement(Base):
     created_by = Column(Integer, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
 
+    updated_by = Column(Integer, nullable=True)
+    updated_at = Column(DateTime, nullable=True)
+
     deleted_by = Column(Integer, nullable=True)
     deleted_at = Column(DateTime, nullable=True)
 
