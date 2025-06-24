@@ -1,5 +1,5 @@
 from datetime import datetime
-import logging
+from app.core.log import logger
 import os
 import asyncio
 import aiohttp
@@ -50,9 +50,6 @@ from app.utils.constants import Constants
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
 
-
-logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 class FirstLinkService(ProviderContract):
 
     slack_util = Slack()
