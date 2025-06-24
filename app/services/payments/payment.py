@@ -691,7 +691,7 @@ class PaymentService:
             agent = self.db.query(Agency.name).join(Application, Agency.agency_uid == Application.agency_uid).filter(Application.id == sender_details["body"]["application_id"]).first()
             insured = self.db.query(Insured.name).join(Application, Insured.insured_uid == Application.insured_uid).filter(Application.id == sender_details["body"]["application_id"]).first()
             external_identifiers = self.db.query(Quote.external_identifiers).join(Application, Quote.application_id == Application.id).filter(Application.id == sender_details["body"]["application_id"]).first()
-            payment_date = self.db.query(ApplicationPayment.created_at).filter(Application.id == sender_details["body"]["application_id"]).order_by(desc(ApplicationPayment.created_at)).first()
+            payment_date = self.db.query(ApplicationPayment.created_at).filter(ApplicationPayment.application_id == sender_details["body"]["application_id"]).order_by(desc(ApplicationPayment.created_at)).first()
             json_string = external_identifiers[0]
             json_string = json_string.replace("'", '"')
             quote_data = json.loads(json_string)
