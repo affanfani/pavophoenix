@@ -172,6 +172,18 @@ class ApplicationService:
             raise NotFoundException("Application not found")
         
         application_id = application.id
+
+        # Check current status of application
+        current_status = (
+            self.db.query(ApplicationStatus)
+            .filter(ApplicationStatus.application_id == application_id, ApplicationStatus.deleted_at.is_(None))
+            .order_by(ApplicationStatus.created_at.desc())
+            .first()
+        )
+
+        if current_status and current_status.status != "quoteAccepted" and status == "pendingApproval":
+            logger.warning("Application status update to 'pendingApproval' is not allowed when the current status is not 'quoteAccepted'.", extra={"application_id": application_id})
+            return
         
         application_status = ApplicationStatus(
             application_id=application_id,
