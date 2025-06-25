@@ -174,8 +174,7 @@ class QuoteService:
             
         quotes = []
 
-        #try:
-        if True:
+        try:
             if not self.endorsement_uid:
                 application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
                 application_uid = application.application_uid
@@ -224,11 +223,11 @@ class QuoteService:
             
             return self.reduce_nbr_of_quotes(quotes, None) # we are currently not limiting the number of quotes, so we pass None
 
-        #except Exception as e:
-        #    slack_message = f"Create Quotes: Error creating quotes for {self.finance_application} - {e}"
-        #    self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+        except Exception as e:
+            slack_message = f"Create Quotes: Error creating quotes for {self.finance_application} - {e}"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             
-        #    return []
+            return []
 
     async def create_quote(self, provider: Provider):
         """
