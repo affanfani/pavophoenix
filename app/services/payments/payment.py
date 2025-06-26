@@ -738,17 +738,17 @@ class PaymentService:
                 "insured": insured
             })
 
-            print(f"DEBUG: send_to = {send_to}")
-            print(f"DEBUG: BEACONONLINE_DOMAIN = {BEACONONLINE_DOMAIN}")
+            logger.debug(f"send_to = {send_to}")
+            logger.debug(f"BEACONONLINE_DOMAIN = {BEACONONLINE_DOMAIN}")
             if isinstance(send_to, str) and send_to.split('@')[-1].lower() == BEACONONLINE_DOMAIN:
-                print(f"DEBUG: Sending to {BEACONONLINE_BILLING_EMAIL} and {BEACONONLINE_SUSANA_EMAIL}")
+                logger.info(f"Sending to {BEACONONLINE_BILLING_EMAIL} and {BEACONONLINE_SUSANA_EMAIL}")
                 email_queue.send_message(recipient=BEACONONLINE_BILLING_EMAIL, subject=subject, body=content)
                 email_queue.send_message(recipient=BEACONONLINE_SUSANA_EMAIL, subject=subject, body=content)
             elif isinstance(send_to, list):
                 for recipient in send_to:
                     email_queue.send_message(recipient=recipient, subject=subject, body=content)
             else:
-                print(f"DEBUG: Sending to original recipient: {send_to}")
+                logger.info(f"Sending to original recipient: {send_to}")
                 email_queue.send_message(recipient=send_to, subject=subject, body=content)
 
         else:
