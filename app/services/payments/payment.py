@@ -125,8 +125,7 @@ class PaymentService:
         payment_service = payment_service_instance.initialize_payment_service()
 
         if not payment_service:
-            print("Failed to initialize payment_service")
-            logger.warning("Failed to initialize payment_service")
+            logger.error("Failed to initialize payment_service")
             return None
         
         return cls(db, application, accepted_quote, payment_service)
@@ -151,7 +150,8 @@ class PaymentService:
         or self.provider_uid == Constants.PROVIDER_AGILE \
         or self.provider_uid == Constants.PROVIDER_CAPITAL:
             
-            return EPayService(self.db, self.application)
+            logger.info(f"Application: {application}")
+            return EPayService(self.db, application)
         
         # ONE Inc.
         # ================================================
@@ -738,10 +738,17 @@ class PaymentService:
                 "insured": insured
             })
 
-            if isinstance(send_to, list):
+            print(f"DEBUG: send_to = {send_to}")
+            print(f"DEBUG: BEACONONLINE_DOMAIN = {BEACONONLINE_DOMAIN}")
+            if isinstance(send_to, str) and send_to.split('@')[-1].lower() == BEACONONLINE_DOMAIN:
+                print(f"DEBUG: Sending to {BEACONONLINE_BILLING_EMAIL} and {BEACONONLINE_SUSANA_EMAIL}")
+                email_queue.send_message(recipient=BEACONONLINE_BILLING_EMAIL, subject=subject, body=content)
+                email_queue.send_message(recipient=BEACONONLINE_SUSANA_EMAIL, subject=subject, body=content)
+            elif isinstance(send_to, list):
                 for recipient in send_to:
                     email_queue.send_message(recipient=recipient, subject=subject, body=content)
             else:
+                print(f"DEBUG: Sending to original recipient: {send_to}")
                 email_queue.send_message(recipient=send_to, subject=subject, body=content)
 
         else:
