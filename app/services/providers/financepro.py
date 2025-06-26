@@ -41,8 +41,10 @@ from app.services.providers.provider_contract import ProviderContract
 from app.services.providers.financepro_api import FinanceProAPI
 
 from app.utils.constants import Constants
-from app.utils.exceptions import InternalException
+from app.utils.exceptions import GeneralException, InternalException
 from app.utils.slack import Slack
+
+from app.core.log import logger
 
 class FinanceProService(ProviderContract):
 
@@ -56,7 +58,8 @@ class FinanceProService(ProviderContract):
     slack_util = Slack()
     
     def __init__(self, db: Session, provider: Provider = None):
-        print(f"Start time: {time.time()}")
+        logger.info(f"Initializing FinanceProService for provider: {provider.short_name if provider else 'Unknown'}", extra={"start_time": time.time()})
+    
         super().__init__(db, provider)
         self.client_service = None
         self.finance_application = None
@@ -64,21 +67,28 @@ class FinanceProService(ProviderContract):
         self.quote_id = None
         self.api = None
         self.endorsement_uid = None
-        print("FinanceProService Initialized")
-
+    
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
-        print(f"Create quote for {self.provider.short_name} - In FP Service")
-        self.endorsement_uid = endorsement_uid
+        """
+        Creates a quote for the given finance application.
 
-        if self.provider.short_name == "capital":
-            # check if any of the policides has an intermediary with uid == int_2mUU5e4KUy58fyUKjvqzfnCG0Fx
-            for policy in finance_application.policies:
-                if policy.intermediary and policy.intermediary.uid == "int_2mUU5e4KUy58fyUKjvqzfnCG0Fx":
-                    return None
-                
+        Args:
+            finance_application (FinanceApplicationDTO): The finance application for which to create a quote.
+            endorsement_uid (str, optional): The UID of the endorsement if applicable.
+
+        Returns:
+            FAQuoteDTO: The quote data for the created quote.
+        
+        Raises:
+            None.
+        """
+        logger.info(f"Creating quote for FinancePro provider: {self.provider.short_name}")
+
+        self.endorsement_uid = endorsement_uid
         self.finance_application = finance_application
         
-        ## if quote is for endorsement
+        # if quote is for an endorsement, we get the account number from the original accepted quote
+        # then we create a quote for this endorsement
         if self.endorsement_uid:
             accepted_quote = self.db.query(Quote).filter(
                 Quote.application_id == finance_application.application_id,
@@ -95,9 +105,11 @@ class FinanceProService(ProviderContract):
             self.api = FinanceProAPI(self.provider.short_name, account_number)
             return await self.create_endorsement_quote()
         
+        # Regular quote creation (not an endorsement)
         quote_request_body_data = await self.generate_body_data()
-
-        print(f"Quote Request Body Data for {self.provider.short_name}: {quote_request_body_data}")
+        
+        logger.info(f"Quote Request Body Data for {self.provider.short_name}")
+        logger.info(quote_request_body_data)
         
         headers = self.get_headers()
 
@@ -106,17 +118,45 @@ class FinanceProService(ProviderContract):
         return response
     
     async def create_endorsement_quote(self) -> FAQuoteDTO:
-        print("Create Endorsement Quote for FinancePro")
+        """
+        Creates a quote for an endorsement to an existing account in Finance Pro.
+
+        Args:
+            None.  We already added the account number to the API instance during initialization.
+
+        Returns:
+            FAQuoteDTO: The quote data for the endorsement quote.
+
+        Raises:
+            None
+        """
+
         quote_request_body_data = await self.generate_endorsement_body_data()
-        print(f"Endorsement Quote Request Body Data for {self.provider.short_name}: {quote_request_body_data}")
+        logger.debug(f"Endorsement Quote Request Body Data for {self.provider.short_name}")
+        logger.debug(quote_request_body_data)
+        
         headers = self.api.generate_auth_headers()
-        print(f"Endorsement Quote Headers for {self.provider.short_name}: {headers}")
         response = self.api.submit_quote(quote_request_body_data, headers)
-        print(f"Endorsement Quote Response for {self.provider.short_name}: {response}")
+        logger.debug(f"Endorsement Quote Response for {self.provider.short_name}")
+        logger.debug(response)
+        
         return await self.process_endorsement_quote_response(response)
         
 
     async def process_endorsement_quote_response(self, response_data) -> FAQuoteDTO:
+        """
+        Processes the response data from the endorsement quote request.
+
+        Args:
+            response_data (dict): The response data from the endorsement quote request.
+
+        Returns:
+            FAQuoteDTO: The quote data for the endorsement quote.
+
+        Raises:
+            None
+        """
+
         self.quote_id = str(response_data.get('id'))
         
         first_payment_due = datetime.strptime(response_data.get('firstPaymentDue'), "%m/%d/%Y %I:%M:%S %p")     
@@ -144,63 +184,104 @@ class FinanceProService(ProviderContract):
             }
         }
         
+        # Get the Quote PFA agreement URL
         quote_data['quote_url'] = await self.get_quote_agreement_url(self.quote_id)
-        print(f"Endorsement Quote Data for {self.provider.short_name}: {quote_data}")
+        
+        logger.debug(f"Endorsement Quote Data for {self.provider.short_name}", extra={"quote_data": quote_data})
 
         return FAQuoteDTO(**quote_data)
 
     async def create_quote_request(self, body_data, headers):
+        """
+        Actual request to create a quote in Finance Pro.
 
+        Args:
+            body_data (str): The XML body data for the quote request.
+            headers (dict): The headers for the request.
+
+        Returns:
+            FAQuoteDTO: The quote data for the endorsement quote.
+            None if the request fails.  This means we will not be able to create a quote for this provider.
+
+        Raises:
+            None
+        """
+
+        logger.info(f"Creating quote request for provider: {self.provider.short_name}")
+        logger.info(headers)
+        logger.info(body_data)
+        
         try:
+            logger.info(f"Sending request to {self.url} for provider: {self.provider.short_name}")
             async with aiohttp.ClientSession() as session:
+                logger.info(f"Sending POST request to {self.url} for provider: {self.provider.short_name}")
                 async with session.post(self.url, data=body_data, headers=headers) as response:
-                    print(f"Response status provider {self.provider.short_name}: {response.status}")
+                    logger.info(f"Response for {self.provider.short_name}")
                     if response.status == 200:
+                        logger.info(f"Response Status for {self.provider.short_name}: {response.status}")
                         response_text = await response.text()
-                        print(f"SUCCESS {self.provider.short_name}: Response Text: {response_text}")
+                        logger.info(f"SUCCESS {self.provider.short_name}", extra={"response_text": response_text})
+                        
                         quote_data = await self.process_quote_response(response_text, session)   
-                        print(f"Quote Data for {self.provider.short_name}: {quote_data}")        
+                        logger.info(f"Quote Data for {self.provider.short_name}", extra={"quote_data": quote_data})       
                         
                         if quote_data is None:     
                             return None
                         
                         return FAQuoteDTO(**quote_data)
                     else:
+                        logger.info(f"Response for {self.provider.short_name} not 200")
                         response_text = await response.text()
-                        print(f"FAIL {self.provider.short_name}: Response Text: {response_text}")
+                        logger.info(f"FAILED {self.provider.short_name}", extra={"response_text": response_text})
                         slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
                         self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
                         return None
                     
         except Exception as e:
+            logger.info(f"Exception while creating quote for provider: {self.provider.short_name}", extra={"exception": str(e)})
             slack_message = f"Create Quote for provider: {self.provider.short_name} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return None
         
     async def refresh_quote(self, quote_id: str = None) -> FAQuoteDTO:
+        """
+        Pulls the latest quote details for the given quote ID.
+
+        Args:
+            quote_id (str): The ID of the quote to refresh.
+
+        Returns:
+            FAQuoteDTO: The refreshed quote details.
+
+        Raises:
+            InternalException: If no quote ID is provided.
+        """
+
         if not quote_id:
             raise InternalException("No Quote UID found")
         
         self.quote_id = int(quote_id)
         
-        # Pull the latest Quote data from FinancePro
         headers = {
             "Content-Type": "text/xml; charset=utf-8",
         }
         quote_body_data = await self.generate_body_data(method='GetQuoteByID')
-        response = requests.post(self.url, data=quote_body_data, headers=headers)
-
+        
         try:
             async with aiohttp.ClientSession() as session:
                 async with session.post(self.url, data=quote_body_data, headers=headers) as response:
                     if response.status == 200:
                         response_text = await response.text()
-                        quote_data = await self.process_quote_response(response_text, session) 
+                        logger.info(f"SUCCESS {self.provider.short_name}", extra={"response_text": response_text})
+
+                        quote_data = await self.process_quote_response(response_text, session)
+                        logger.info(f"Quote Data for {self.provider.short_name}", extra={"quote_data": quote_data})
                         
-                        if quote_data is None:     
+                        if quote_data is None:  
                             return None
                         
-                        quote_data.pop('external_identifiers')      
+                        # Since this is a refresh, we do not have to update the external identifiers
+                        quote_data.pop('external_identifiers')
 
                         return FAQuoteDTO(**quote_data)
                     else:
@@ -213,19 +294,49 @@ class FinanceProService(ProviderContract):
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
 
     async def get_payment_url(self, finance_application: FinanceApplicationDTO, quote_id: str = None) -> str:
-        print(f"Get Payment URL Finance Pro for {self.provider.short_name}")
-        #return None
+        """
+        Retrieves the payment URL for the given quote ID.
+        This URL is used for the insured to make payments related to their finance application.
+
+        In case of Finance Pro, we will return the PAVO payment url
+
+        Args:
+            finance_application (FinanceApplicationDTO): The finance application for which to get the payment URL.
+            quote_id (str): The ID of the quote to refresh.
+
+        Returns:
+            str: The payment URL for the quote.
+        """
         
         self.finance_application = finance_application
         application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
+        
         return f"{os.environ.get("PORTAL_URL")}insured/dashboard/{application.application_uid}"
     
     async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0):
+        """
+        Dummy method.  We do not have to process the quote in Finance Pro.
+        """
+
         return {
             "IsSuccessful": False
         }
     
     async def process_quote_response(self, response, session):
+        """
+        Processes the response from the Finance Pro API so it can be used to create or refresh the quote.
+
+        Args:
+            response (str): The XML response from the Finance Pro API.
+            session (aiohttp.ClientSession): The aiohttp session used for the request.
+
+        Returns:
+            dict: The quote data extracted from the response.
+
+        Raises:
+            None.
+        """
+        
         # Convert the string to bytes
         xml_response_bytes = response.encode('utf-8')
 
@@ -264,8 +375,21 @@ class FinanceProService(ProviderContract):
         return quote_data
     
     async def get_quote_agreement_url(self, quote_id: str) -> str:
-        print(f"Get Quote Agreement URL for {self.provider.short_name}")
-        # get the Finance Agreement URL
+        """
+        In FinancePro the PFA URL is not part of the quote response.
+        We have to retrieve it through a separate request using the quote ID.
+
+        Args:
+            quote_id (str): The ID of the quote for which to get the agreement URL.
+
+        Returns:
+            str: The agreement URL for the quote.
+            None if the request fails or the URL cannot be found.
+
+        Raises:
+            None.
+        """
+
         headers = {
             "Content-Type": "text/xml; charset=utf-8",
         }
@@ -274,6 +398,7 @@ class FinanceProService(ProviderContract):
             self.quote_id = quote_id
 
         agreement_url_body_data = await self.generate_body_data(method='GetQuoteAgreementURL')
+        
         async with aiohttp.ClientSession() as session:
             async with session.post(self.url, data=agreement_url_body_data, headers=headers) as agreement_response:
                 if agreement_response.status == 200:
@@ -285,106 +410,29 @@ class FinanceProService(ProviderContract):
         
         return None
     
-    async def generate_endorsement_body_data(self):
-
-        account_policies = self.api.fetch_account_details()
-        
-        # Fetch Endorsement Data
-        endorsement = (
-            self.db.query(Endorsement)
-            .filter(
-                Endorsement.endorsement_uid == self.endorsement_uid,
-                Endorsement.deleted_at.is_(None)
-            )
-            .first()
-        )
-
-        if not endorsement:
-            raise Exception(f"Endorsement with UID {self.endorsement_uid} not found.")
-
-        """ policy = (
-            self.db.query(Policy)
-            .filter(Policy.policy_uid == endorsement.endorsement_policies[0].policy_uid)
-            .first()
-        )
-
-        if not policy:
-            raise Exception(f"Policy linked to Endorsement UID {self.endorsement_uid} not found.") """
-
-        endorsement_policies = (
-            self.db.query(EndorsementPolicy)
-            .filter(
-                EndorsementPolicy.endorsement_uid == endorsement.endorsement_uid,
-                EndorsementPolicy.deleted_at.is_(None)
-            )
-            .all()
-        )
-        policies = []
-        for endorsement_policy in endorsement_policies:
-            provider_line_of_business = (
-                self.db.query(ProviderLineOfBusiness)
-                .filter(
-                    ProviderLineOfBusiness.provider_uid == self.provider.provider_uid,
-                    ProviderLineOfBusiness.line_of_business_uid == endorsement_policy.policy.line_of_business.line_of_business_uid,    
-                )
-                .first()
-            )
-            policy_fee = broker_fee = tax_stamp_fee = None
-            fees_data = (
-                self.db.query(EndorsementPolicyFee)
-                .filter(EndorsementPolicyFee.endorsement_policy_id == endorsement_policy.id)
-                .options(joinedload(EndorsementPolicyFee.fee))
-                .all()
-            )
-            for fee_data in fees_data:
-                if fee_data.fee.fee_type_id == Constants.FEETYPE_POLICY:
-                    policy_fee = float(fee_data.fee.amount)
-                elif fee_data.fee.fee_type_id == Constants.FEETYPE_BROKER:
-                    broker_fee = float(fee_data.fee.amount)
-                elif fee_data.fee.fee_type_id == Constants.FEETYPE_TAXSTAMP:
-                    tax_stamp_fee = float(fee_data.fee.amount)
-               
-            brokerID = accountPolicyID = insurance_company_id = general_agent_id = None      
-            for account_policy in account_policies.get("policies"):
-                if account_policy.get("coverageType").lower() == provider_line_of_business.name.lower():
-                    insurance_company_id = account_policy.get("insuranceCompanyID")
-                    general_agent_id = account_policy.get("generalAgentID")
-                    accountPolicyID = account_policy.get("id")
-                    brokerID = account_policy.get("brokerID")
-                    break
-            if not (insurance_company_id and general_agent_id and accountPolicyID):
-                raise Exception(f"Insurance Company ID or General Agent ID not found for Policy UID {endorsement_policy.policy_uid}")
-            
-            policies.append({
-                "policyType": "Endorsement",
-                "accountPolicyID": accountPolicyID,
-                "grossPremium": float(endorsement_policy.premium),
-                "inceptionDate": endorsement_policy.effective_date.strftime("%Y-%m-%d"),
-                "expirationDate": endorsement_policy.policy.expiration_date.strftime("%Y-%m-%d"),
-                "coverageType": endorsement_policy.policy.line_of_business.name,
-                "insuranceCompanyID": insurance_company_id,
-                "generalAgentID": general_agent_id,
-                "brokerID": brokerID,
-                "policyFee": policy_fee or 0.0,
-                "brokerFee": broker_fee or 0.0,
-                "taxStampFee": tax_stamp_fee or 0.0,
-                "inspectionFee": 0.0,
-                "minEarnedPercent": float(endorsement_policy.policy.minimum_earned_percent) if endorsement_policy.policy.minimum_earned_percent else 0.0,
-                "unearnedFees": 0.0,
-                "auditable": str(endorsement_policy.policy.auditable_policy).lower(),
-                "shortRate": str(endorsement_policy.policy.has_short_rate_terms).lower(),
-            })
     
-        return {
-            "policies": policies,
-        }
 
     async def generate_body_data(self, method: str = 'SubmitQuote'):
-         
-        print(f"Generate Body Data for {self.provider.short_name}")
+        """
+        Generates the XML body data for the request to Finance Pro based on the method specified.
+
+        Different methods will generate different XML structures.
+        - SubmitQuote: Generates the body data for submitting a new quote request.
+        - GetQuoteAgreementURL: Generates the body data to retrieve the agreement URL for a quote.
+        - GetQuoteByID: Generates the body data to retrieve quote data by its ID.
+
+        Args:
+            method (str): The method for which to generate the body data.
+
+        Returns:
+            str: The XML body data for the specified method.
+
+        Raises:
+            None.
+        """
+
         auth_header = await self.get_auth_header()
 
-        print(f"Generate Quote Data for {self.provider.short_name}")
         if method == 'SubmitQuote':
             quote = await self.generate_quote_data()
 
@@ -398,10 +446,24 @@ class FinanceProService(ProviderContract):
 
             xml_body_data = self.create_xml(auth_header, get_quote, "GetQuoteByID")
 
-        print(f"XML Body Data for {self.provider.short_name}: {xml_body_data}")
+        logger.info(f"Generated XML Body Data for {self.provider.short_name}", extra={"xml_body_data": xml_body_data})
+
         return xml_body_data
 
     async def get_auth_header(self):
+        """
+        Generates the authentication header for the request to Finance Pro.
+        For Finance Pro, the authentication is at PAVO level.  So we have 1 set of credentials per provider for all quote requests.
+
+        Args:
+            None.
+
+        Returns:
+            AuthHeaderDTO: The authentication header data.
+
+        Raises:
+            None.
+        """
         
         login = {
             'LoginName': self.get_credential('login_name'),
@@ -418,21 +480,33 @@ class FinanceProService(ProviderContract):
         return AuthHeaderDTO (**auth_header_data)
 
     def get_credential(self, credential_name: str):
-        print(f"Get Credential for {self.provider.short_name}: {credential_name}")
         
         credential = os.environ.get(
             f"PROVIDERS_{self.provider.short_name}_{credential_name}".upper()
         )
 
-        print(f"Credential for {self.provider.short_name}: {credential_name} - {credential}")
-        
         return credential
 
     async def generate_quote_data(self):
-        print(f"Generate Quote Data for {self.provider.short_name}")
+        """
+        Generates the quote data for the Finance Pro provider based on the finance application and provider details.
+
+        Args:
+            None.
+
+        Returns:
+            QuoteDTO: The quote data needed to generate a quote through Finance Pro.
+
+        Raises:
+            None.
+        """
+        
         provider_reference = json.loads(self.provider.references)
         
         # Check if we have an reference for the agency
+        # If we do, we will use it as the SearchCode for the agency.
+        # If not, we will use the agency details from the finance application.
+
         provider_agency = self.db.query(ProviderAgency).filter(
             ProviderAgency.agency_uid == self.finance_application.agency.uid,
             ProviderAgency.provider_uid == self.provider.provider_uid
@@ -456,8 +530,8 @@ class FinanceProService(ProviderContract):
                 'OwnerSearchCode':provider_reference.get("OwnerSearchCode"),
             }
         
-        print(f"Agency for {self.provider.short_name}: {agency}")
-
+        logger.debug(f"Agency Data for {self.provider.short_name}", extra={"agency_data": agency})
+        
         insured = {
             'Name': self.finance_application.insured.name,
             'ContactName': self.finance_application.insured.contact.name,
@@ -476,54 +550,23 @@ class FinanceProService(ProviderContract):
             'RiskZip': self.finance_application.insured.business_address.zip,
         }
 
-        print(f"Insured for {self.provider.short_name}: {insured}")
+        logger.debug(f"Insured Data for {self.provider.short_name}", extra={"insured_data": insured})
+
         policies = []
+        
+        # These variables will be used to create a new policy for the broker fee if the provider agency has approval to finance their broker fees.
         new_policy_total_premium = Decimal('0.0')
         new_effective_date = None
         new_expiration_date = None
         
         for policy in self.finance_application.policies:
-            coverage = self.db.query(ProviderLineOfBusiness).filter(
-                ProviderLineOfBusiness.line_of_business_uid == policy.line_of_business.uid,
-                ProviderLineOfBusiness.provider_uid == self.provider.provider_uid
-            ).first()
-
-            if not coverage:
-                slack_message = f"No Line of Business found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Line of business UID {policy.line_of_business.uid}"
-                self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-                coverage_name = policy.line_of_business.name
-            else:
-                coverage_name = coverage.name
-
-            carrier = self.db.query(ProviderCarrier).filter(
-                ProviderCarrier.carrier_uid == policy.carrier.uid,
-                ProviderCarrier.provider_uid == self.provider.provider_uid
-            ).first()
-
-            if not carrier:
-                slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Carrier UID {policy.carrier.uid}"
-                self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-                insurance_company = {
-                    'Name': policy.carrier.name,
-                }
-
-                if policy.carrier.address:
-                    insurance_company['Address1'] = policy.carrier.address.address1
-                    insurance_company['City'] = policy.carrier.address.city
-                    insurance_company['State'] = policy.carrier.address.state
-                    insurance_company['Zip'] = policy.carrier.address.zip
-                    insurance_company['Country'] = "US"
-            else:
-                insurance_company = {
-                    'SearchCode': carrier.reference,
-                }
             
             policy_data = {
                 'ReferenceNumber': policy.uid,
                 'InceptionDate': policy.effective_date,
                 'ExpirationDate': policy.expiration_date,
                 'PolicyNumber': policy.policy_number,
-                'CoverageType': coverage_name,
+                'CoverageType': self.get_coverage_name(policy),
                 'GrossPremium': policy.premium,
                 'MinEarnedPercent': policy.minimum_earned_percent,
                 'PolicyFee': policy.fees.policy_fee.amount,
@@ -533,52 +576,30 @@ class FinanceProService(ProviderContract):
                 'ShortRate': False if policy.has_short_rate_terms is None else policy.has_short_rate_terms,
                 'PUCFilings': False if policy.has_filings is None else policy.has_filings,
                 'Auditable': False if policy.auditable_policy is None else policy.auditable_policy,
-                'InsuranceCompany': insurance_company,
+                'InsuranceCompany': self.get_insurance_company(policy),
             }
             
+            # If the agency has approval to finance their broker fees, we start creating the data for the extra policy that will be created for the broker fee.
             if provider_agency and provider_agency.finance_broker_fee_approval:
                 new_policy_total_premium += policy_data['BrokerFee']
                 policy_data['BrokerFee'] = Decimal('0.0')  
                 new_effective_date = policy.effective_date
                 new_expiration_date = policy.expiration_date
                     
-            print(f"Intermediary UID for {self.provider.short_name}: {policy.intermediary.uid} (Type: {type(policy.intermediary.uid)})")
             if policy.intermediary and not policy.intermediary.uid == "0":
-                # check if we find the intermediary in table provider_intermediary
-                provider_intermediary = self.db.query(ProviderIntermediary).filter(
-                    ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
-                    ProviderIntermediary.provider_uid == self.provider.provider_uid
-                ).first()
+                policy_data['GeneralAgency'] = self.get_intermediary(policy)
 
-                if provider_intermediary:
-                    intermediary = {
-                        'SearchCode': provider_intermediary.reference
-                    }
-                else:
-                    intermediary_data = policy.intermediary
-                    intermediary = {
-                        'Name': intermediary_data.name,
-                        'ContactName': intermediary_data.name,
-                    }
-
-                    if intermediary_data.address:
-                        intermediary['Address1'] = intermediary_data.address.address1
-                        intermediary['Address2'] = intermediary_data.address.address2
-                        intermediary['City'] = intermediary_data.address.city
-                        intermediary['State'] = intermediary_data.address.state
-                        intermediary['Zip'] = intermediary_data.address.zip
-
-                policy_data['GeneralAgency'] = intermediary
-
+            # In case the provider is Capital, we override the CancelTerms to 10 days.
             if self.provider.provider_uid == Constants.PROVIDER_CAPITAL:
                 policy_data['CancelTerms'] = 10
             else:
                 policy_data['CancelTerms'] = policy.days_to_cancel
 
-            print(f"Policy Data for {self.provider.short_name}: {policy_data}")
-
+            logger.debug(f"Policy Data for {self.provider.short_name}", extra={"policy_data": policy_data})
+            
             policies.append(PolicyDTO(**policy_data))
         
+        # This is where we will create the extra policy for the broker fee if the provider agency has approval to finance their broker fees.
         if provider_agency and provider_agency.finance_broker_fee_approval and new_policy_total_premium > 0:
             if provider_agency.provider.short_name == 'agile':
                 coverage_name = 'Financed Broker Fee'
@@ -620,6 +641,109 @@ class FinanceProService(ProviderContract):
         
         return QuoteDTO(**quote_data)
 
+    async def generate_endorsement_body_data(self):
+        """
+        Generates the body data for the request to Finance Pro for an endorsement quote.
+
+        Args:
+            None.
+
+        Returns:
+            str: The body data for the endorsement quote request.
+
+        Raises:
+            Exception: If we did not find the necessary data in the fetched account details from Finance Pro.
+        """
+        
+        # We first need to pull the account policy data from Finance Pro.
+        # We will need the actual coverage type, insurance company ID, general agent ID and broker ID from that data to make an endorsement quote.
+        account_policies = self.api.fetch_account_details()
+        
+        # Fetch Endorsement Data
+        endorsement = (
+            self.db.query(Endorsement)
+            .filter(
+                Endorsement.endorsement_uid == self.endorsement_uid,
+                Endorsement.deleted_at.is_(None)
+            )
+            .first()
+        )
+
+        if not endorsement:
+            raise GeneralException(f"Endorsement with UID {self.endorsement_uid} not found.")
+
+        endorsement_policies = (
+            self.db.query(EndorsementPolicy)
+            .filter(
+                EndorsementPolicy.endorsement_uid == endorsement.endorsement_uid,
+                EndorsementPolicy.deleted_at.is_(None)
+            )
+            .all()
+        )
+
+        policies = []
+        for endorsement_policy in endorsement_policies:
+            provider_line_of_business = (
+                self.db.query(ProviderLineOfBusiness)
+                .filter(
+                    ProviderLineOfBusiness.provider_uid == self.provider.provider_uid,
+                    ProviderLineOfBusiness.line_of_business_uid == endorsement_policy.policy.line_of_business.line_of_business_uid,    
+                )
+                .first()
+            )
+            
+            policy_fee = broker_fee = tax_stamp_fee = None
+            fees_data = (
+                self.db.query(EndorsementPolicyFee)
+                .filter(EndorsementPolicyFee.endorsement_policy_id == endorsement_policy.id)
+                .options(joinedload(EndorsementPolicyFee.fee))
+                .all()
+            )
+            
+            for fee_data in fees_data:
+                if fee_data.fee.fee_type_id == Constants.FEETYPE_POLICY:
+                    policy_fee = float(fee_data.fee.amount)
+                elif fee_data.fee.fee_type_id == Constants.FEETYPE_BROKER:
+                    broker_fee = float(fee_data.fee.amount)
+                elif fee_data.fee.fee_type_id == Constants.FEETYPE_TAXSTAMP:
+                    tax_stamp_fee = float(fee_data.fee.amount)
+               
+            brokerID = accountPolicyID = insurance_company_id = general_agent_id = None      
+            for account_policy in account_policies.get("policies"):
+                if account_policy.get("coverageType").lower() == provider_line_of_business.name.lower():
+                    insurance_company_id = account_policy.get("insuranceCompanyID")
+                    general_agent_id = account_policy.get("generalAgentID")
+                    accountPolicyID = account_policy.get("id")
+                    brokerID = account_policy.get("brokerID")
+                    break
+            
+            if not (insurance_company_id and general_agent_id and accountPolicyID):
+                raise GeneralException(f"Insurance Company ID or General Agent ID not found for Policy UID {endorsement_policy.policy_uid}")
+            
+            policies.append({
+                "policyType": "Endorsement",
+                "accountPolicyID": accountPolicyID,
+                "grossPremium": float(endorsement_policy.premium),
+                "inceptionDate": endorsement_policy.effective_date.strftime("%Y-%m-%d"),
+                "expirationDate": endorsement_policy.policy.expiration_date.strftime("%Y-%m-%d"),
+                "coverageType": endorsement_policy.policy.line_of_business.name,
+                "insuranceCompanyID": insurance_company_id,
+                "generalAgentID": general_agent_id,
+                "brokerID": brokerID,
+                "policyFee": policy_fee or 0.0,
+                "brokerFee": broker_fee or 0.0,
+                "taxStampFee": tax_stamp_fee or 0.0,
+                "inspectionFee": 0.0,
+                "minEarnedPercent": float(endorsement_policy.policy.minimum_earned_percent) if endorsement_policy.policy.minimum_earned_percent else 0.0,
+                "unearnedFees": 0.0,
+                "auditable": str(endorsement_policy.policy.auditable_policy).lower(),
+                "shortRate": str(endorsement_policy.policy.has_short_rate_terms).lower(),
+            })
+    
+        return {
+            "policies": policies,
+        }
+    
     def generate_quote_id_data(self):   
         quote_id_data = {
             'quoteID': self.quote_id,
@@ -627,8 +751,76 @@ class FinanceProService(ProviderContract):
         
         return QuoteIDDTO(**quote_id_data)
     
+    async def get_account_details(self, account_number: str = None):
+        """
+        Gets the account details for the given account number from Finance Pro.
+
+        Args:
+            account_number (str): The account number to retrieve details for.
+        
+        Returns:
+            dict: A dictionary containing the account details including quote ID, payment amount, next payment due date, ...
+        
+        Raises:
+            None.
+        """
+
+        self.api = FinanceProAPI(self.provider.short_name, account_number)
+        
+        try:
+            account_details = self.api.get_account_details()
+        except Exception as e:
+            slack_message = f"Get Account Details for provider: {self.provider.short_name} failed with exception: {e}"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return {
+                'quote_id': None,
+                'payment_amount': float(0.0),
+                'next_payment_due_date': datetime.strptime('01/01/1970', "%m/%d/%Y").date(),
+                'current_amount_due': float(0.0),
+                'late_fee': float(0.0),
+                'cancellation_fee': float(0.0),
+            }
+
+        next_payment_due_date = datetime.strptime(account_details["nextPaymentDueDate"], "%m/%d/%Y %I:%M:%S %p").date()
+
+        return_data = {
+            'quote_id': account_details["quoteID"],
+            'payment_amount': account_details["curPaymentAmount"],
+            'next_payment_due_date': next_payment_due_date,
+            'current_amount_due': account_details["accountCalculations"]["totalCurrentAmountDue"],
+            'late_fee': account_details["accountCalculations"]["lateChargesDue"],
+            'cancellation_fee': account_details["accountCalculations"]["cancelFeesDue"],
+        }
+
+        return return_data
     
-    # Methods to create the XML data
+    async def get_quote_details(self, quote_number: str = None):
+        """
+        Gets the quote details for the given quote number from Finance Pro.
+
+        Args:
+            quote_number (str): The quote number to retrieve details for.
+        
+        Returns:
+            dict: A dictionary containing the quote details including down payment, payment amount, ...
+        
+        Raises:
+            None.
+        """
+
+        self.api = FinanceProAPI(self.provider.short_name)
+        quote_details = self.api.get_quote_details(quote_number)
+
+        return_data = {
+            'down_payment': quote_details["downPayment"],
+            'payment_amount': quote_details["paymentAmount"],
+            'amount_financed': quote_details["amountFinanced"],
+            'number_of_payments': quote_details["numberOfPayments"],
+        }
+
+        return return_data
+    
+    # Methods to create the XML data structure
     # ========================================
     
     def create_auth_header_xml(self, auth_header, envelope_nsmap, ns0_nsmap):

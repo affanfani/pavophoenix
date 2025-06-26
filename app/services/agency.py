@@ -24,8 +24,19 @@ class AgencyService:
         self.agency = agency
 
     def create(self) -> AgencyResponseDTO:
-        
-        #with session_scope() as db_session:
+        """
+        Creates a new agency in the database.
+
+        Args:
+            None.
+
+        Returns:
+            AgencyResponseDTO: A data transfer object containing the details of the newly created agency.
+
+        Raises:
+            None.
+        """
+
         # Check if agency already exists
         # Condition 1: We have the same name in the same business state and zipcode
         # Condition 2: We have the same address1 in the same business state and zipcode
@@ -51,7 +62,6 @@ class AgencyService:
 
         if agency_exists:
             raise ExistsException("Agency already exists")
-        
         
         # Create new contact
         contact_service = ContactService(self.db, self.agency.contact)
@@ -97,6 +107,10 @@ class AgencyService:
         ).dict()
     
     def add_to_blacklist(self) -> bool:
+        """
+        Adds the agency to the blacklist of provider Stetson
+        """
+        
         blacklist_agency = ProviderBlacklist(
             provider_uid="prov_2NhNBJHqi9JVYBQirwpTFc0iTNw",
             record_uid=self.agency_uid,
@@ -106,3 +120,11 @@ class AgencyService:
         self.db.add(blacklist_agency)
 
         return True
+    
+    def can_finance_broker_fee(self, agency_uid) -> bool:
+        """
+        Checks if the agency can finance broker fees.
+        """
+        agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
+        
+        return agency.can_finance_broker_fee if self.agency else False
