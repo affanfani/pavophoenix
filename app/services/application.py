@@ -9,6 +9,7 @@ from sqlalchemy.dialects import mysql
 
 from sqlalchemy.orm import Session
 
+
 from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
 from app.models.application.endorsement import Endorsement
@@ -145,7 +146,7 @@ class ApplicationService:
     
     async def list(self, request) -> ApplicationListResponseDTO:        
 
-        limit = request.limit if request.limit is not None else 25
+        limit = request.limit if request.limit is not None else Constants.APPLICATIONS_PAGE_SIZE
         offset = request.offset if request.offset is not None else 0
         count = request.count if request.count is not None else False
         filter = request.filter if request.filter is not None else {}

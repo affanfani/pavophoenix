@@ -20,3 +20,5 @@ class Constants:
     BLACKLIST_PROVIDERS = [
         'stetson',
     ]
+    
+    APPLICATIONS_PAGE_SIZE = 50
