@@ -1292,11 +1292,11 @@ class PaymentService:
 
 
     async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
-        print("DEBUG: Entering send_payment_details method")
+        logger.debug("Entering send_payment_details method")
         email_queue = EmailQueue()
 
         if flag:
-            print("Sending mail... ")
+            logger.info("Sending mail...")
             agent = self.db.query(Agency.name).join(Application, Agency.agency_uid == Application.agency_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
             insured = self.db.query(Insured.name).join(Application, Insured.insured_uid == Application.insured_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
             external_identifiers = self.db.query(Quote.external_identifiers).join(Application, Quote.application_id == Application.id).filter(Application.id == payment_details["body"]["application_id"]).first()
@@ -1332,28 +1332,28 @@ class PaymentService:
                 quote_uid=payment_details['body']["quote_uid"],
                 unsubscribe_url=unsubscribe_link
             )
-            print({
+            logger.info("Email details", extra={
                 "sender": send_to,
-                "agent": agent,
-                "agent_name": agent[0],
-                "insured": insured,
-                "insured_name": insured[0],
+                "agent": agent[0] if agent else None,
+                "agent_name": agent[0] if agent else None,
+                "insured": insured[0] if insured else None,
+                "insured_name": insured[0] if insured else None,
             })
 
-            print(f"DEBUG: send_to = {send_to}")
-            print(f"DEBUG: BEACONONLINE_DOMAIN = {BEACONONLINE_DOMAIN}")
+            logger.debug(f"send_to = {send_to}")
+            logger.debug(f"BEACONONLINE_DOMAIN = {BEACONONLINE_DOMAIN}")
             if isinstance(send_to, str) and send_to.split('@')[-1].lower() == BEACONONLINE_DOMAIN:
-                print(f"DEBUG: Sending to {BEACONONLINE_BILLING_EMAIL} and {BEACONONLINE_SUSANA_EMAIL}")
+                logger.info(f"Sending to {BEACONONLINE_BILLING_EMAIL} and {BEACONONLINE_SUSANA_EMAIL}")
                 email_queue.send_message(recipient=BEACONONLINE_BILLING_EMAIL, subject=subject, body=content)
                 email_queue.send_message(recipient=BEACONONLINE_SUSANA_EMAIL, subject=subject, body=content)
             elif isinstance(send_to, list):
                 for recipient in send_to:
                     email_queue.send_message(recipient=recipient, subject=subject, body=content)
             else:
-                print(f"DEBUG: Sending to original recipient: {send_to}")
+                logger.info(f"Sending to original recipient: {send_to}")
                 email_queue.send_message(recipient=send_to, subject=subject, body=content)
 
         else:
             return None
         
-        print("DEBUG: Exiting send_payment_details method")
+        logger.debug("Exiting send_payment_details method")
