@@ -41,6 +41,11 @@ from app.core.log import logger
 STREETSMART_DOMAIN = 'streetsmart.insurance'
 STREETSMART_AGENCY_HELLO_EMAIL = 'hello@streetsmart.insurance'
 
+# Constants for Beacon Online
+BEACONONLINE_DOMAIN = 'beacononline.com'
+BEACONONLINE_BILLING_EMAIL = 'billing@beacononline.com'
+BEACONONLINE_SUSANA_EMAIL = 'susana@beacononline.com'
+
 class PaymentService:
     
     slack_util = Slack()
@@ -1245,9 +1250,12 @@ class PaymentService:
 
         broker_email = self.application.get('brokerEmail', '')
         _, email_addr = parseaddr(broker_email)
+        domain = email_addr.split('@')[-1].lower()
 
-        if email_addr.split('@')[-1].lower() == STREETSMART_DOMAIN:
+        if domain == STREETSMART_DOMAIN:
             broker_email = STREETSMART_AGENCY_HELLO_EMAIL
+        elif domain == BEACONONLINE_DOMAIN:
+            broker_email = [BEACONONLINE_BILLING_EMAIL, BEACONONLINE_SUSANA_EMAIL]
 
         # Fetch agent name and insured name
         agent = self.db.query(Agency.name).join(
@@ -1336,7 +1344,11 @@ class PaymentService:
                 "insured_name": insured[0],
             })
 
-            email_queue.send_message(recipient=send_to, subject=subject, body=content)
+            if isinstance(send_to, list):
+                for recipient in send_to:
+                    email_queue.send_message(recipient=recipient, subject=subject, body=content)
+            else:
+                email_queue.send_message(recipient=send_to, subject=subject, body=content)
 
         else:
             return None
