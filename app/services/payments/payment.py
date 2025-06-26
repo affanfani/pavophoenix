@@ -98,8 +98,7 @@ class PaymentService:
         payment_service = payment_service_instance.initialize_payment_service(application, accepted_quote.provider_uid)
 
         if not payment_service:
-            print("Failed to initialize payment_service")
-            logger.warning("Failed to initialize payment_service")
+            logger.error("Failed to initialize payment_service")
             return None
         
         return cls(db, application, accepted_quote, payment_service, accepted_quote.provider_uid)
@@ -113,7 +112,7 @@ class PaymentService:
             or provider_uid == Constants.PROVIDER_AGILE \
             or provider_uid == Constants.PROVIDER_CAPITAL:
             
-            print(f"Application: {application}")
+            logger.info(f"Application: {application}")
             return EPayService(self.db, application)
         
         # ONE Inc.
@@ -128,12 +127,12 @@ class PaymentService:
     
     async def get_payment_information(self, custom_amount):
 
-        print("Getting Payment Information: ", custom_amount)
+        logger.info(f"Getting Payment Information: {custom_amount}")
         
         application_service = ApplicationService(self.db)
         self.application = await application_service.get(self.application["uid"], with_id=True)
 
-        print("Application: ", self.application)
+        logger.info(f"Application: {self.application}")
         
         if not self.application:
             return None 
@@ -1293,7 +1292,7 @@ class PaymentService:
 
 
     async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
-
+        print("DEBUG: Entering send_payment_details method")
         email_queue = EmailQueue()
 
         if flag:
@@ -1315,9 +1314,6 @@ class PaymentService:
             else:
                 quote_field = "Quote Number"
                 quote_value = quote_data["QuoteNumber"]
-
-
-
 
             # Mail content
             send_to = payment_details["to"]
@@ -1344,11 +1340,20 @@ class PaymentService:
                 "insured_name": insured[0],
             })
 
-            if isinstance(send_to, list):
+            print(f"DEBUG: send_to = {send_to}")
+            print(f"DEBUG: BEACONONLINE_DOMAIN = {BEACONONLINE_DOMAIN}")
+            if isinstance(send_to, str) and send_to.split('@')[-1].lower() == BEACONONLINE_DOMAIN:
+                print(f"DEBUG: Sending to {BEACONONLINE_BILLING_EMAIL} and {BEACONONLINE_SUSANA_EMAIL}")
+                email_queue.send_message(recipient=BEACONONLINE_BILLING_EMAIL, subject=subject, body=content)
+                email_queue.send_message(recipient=BEACONONLINE_SUSANA_EMAIL, subject=subject, body=content)
+            elif isinstance(send_to, list):
                 for recipient in send_to:
                     email_queue.send_message(recipient=recipient, subject=subject, body=content)
             else:
+                print(f"DEBUG: Sending to original recipient: {send_to}")
                 email_queue.send_message(recipient=send_to, subject=subject, body=content)
 
         else:
             return None
+        
+        print("DEBUG: Exiting send_payment_details method")
