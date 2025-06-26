@@ -205,12 +205,7 @@ class ApplicationService:
             selectinload(Application.quotes)
         )
         
-        total_count = base_query.count()
-        
-        query = base_query.order_by(Application.created_at.desc())
-        query = query.offset(offset)
-        query = query.limit(limit)
-
+        query = base_query.order_by(Application.created_at.desc()) 
         applications = query.all()
         
         latest_statuses_dict = self.get_latest_statuses_dict()
@@ -226,9 +221,12 @@ class ApplicationService:
             # Add to the filtered list if it matches the filter_status or if no filter_status is provided
             if not filter_status or app.status == filter_status:
                 filtered_applications.append(app)
+        
+        total_count = len(filtered_applications)
+        paginated_apps = filtered_applications[offset:offset + limit]     
 
         applications_list = []
-        for application in filtered_applications:
+        for application in paginated_apps:
             insured_service = InsuredService(self.db)
             insured_dto = insured_service.to_dto(application.insured)
 
