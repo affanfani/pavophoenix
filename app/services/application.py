@@ -181,8 +181,8 @@ class ApplicationService:
             .first()
         )
 
-        if current_status and current_status.status != "quoteAccepted" and status == "pendingApproval":
-            logger.warning("Application status update to 'pendingApproval' is not allowed when the current status is not 'quoteAccepted'.", extra={"application_id": application_id})
+        if current_status and (current_status.status != "quoteAccepted" or current_status.status != "created") and status == "pendingApproval":
+            logger.warning("Application status update to 'pendingApproval' is not allowed when the current status is not 'created' or 'quoteAccepted'.", extra={"application_id": application_id})
             return
         
         application_status = ApplicationStatus(
