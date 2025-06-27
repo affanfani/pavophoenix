@@ -129,6 +129,9 @@ class FinanceProAPI:
             headers = self.generate_auth_headers()
             url = f"{self.base_url_v1}{self.account_number}"
             
+            logger.info("Fetching account details from FinancePro API")
+            logger.info(url)
+            logger.info(headers)
             response = requests.get(url=url, headers=headers)
         except requests.RequestException as e:
             raise GeneralException(f"Failed to get account details: {str(e)}")
