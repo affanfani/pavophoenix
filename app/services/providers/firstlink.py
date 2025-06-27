@@ -56,6 +56,7 @@ class FirstLinkService(PBSBaseService):
         self.client_service = None
         self.finance_application = None
         self.url = os.environ.get("PROVIDERS_FIRSTLINK_URL")
+        self.rest_url = os.environ.get("PROVIDERS_FIRSTLINK_URL")
         self.quote_id = None
         self.intermediary_uid = None
     
