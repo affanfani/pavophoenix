@@ -130,12 +130,24 @@ class FinanceProAPI:
             url = f"{self.base_url_v1}{self.account_number}"
             
             response = requests.get(url=url, headers=headers)
-            response.raise_for_status()
-            account_data = response.json()
-
-            return account_data
         except requests.RequestException as e:
             raise GeneralException(f"Failed to get account details: {str(e)}")
+        
+        try:
+            response.raise_for_status()
+        except requests.HTTPError as http_err:
+            # handle non-2xx here
+            logger.error(f"HTTP error: {http_err}")
+            raise GeneralException(f"Failed to get account details HTTPError: {str(http_err)}")
+
+        if response.headers.get("Content-Type", "").startswith("application/json"):
+            account_data = response.json()
+        else:
+            logger.warning("Get Account Details Expected JSON but got %s", response.text)
+            account_data = None
+
+        return account_data
+        
         
     def get_quote_details(self, quote_number):
         """
