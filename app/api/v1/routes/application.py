@@ -327,7 +327,7 @@ async def get_application_disbursements(
 @router.put("/disbursement/{disbursement_id}")
 async def update_application_disbursement(
     disbursement_id: int,
-    disbursement_data: ApplicationDisbursementDTO,  # or a separate Update DTO if needed
+    disbursement_data: ApplicationDisbursementDTO, 
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["put:application_disbursements", "*:api"]))
 ):
@@ -432,12 +432,4 @@ async def get_file_presigned_url(
             detail=f"File not found in storage: {file.url}"
         )
     
-    # Return both URL and file metadata for better UX
-    return {
-        "url": presigned_url,
-        "file_name": file.name,
-        "file_type": file.type,
-        "content_type": file.content_type if hasattr(file, 'content_type') else None,
-        "size": file.size if hasattr(file, 'size') else None,
-        "created_at": file.created_at.isoformat() if file.created_at else None
-    }
+    return {"url": presigned_url}

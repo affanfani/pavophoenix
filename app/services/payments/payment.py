@@ -34,9 +34,17 @@ from app.utils.slack import Slack
 from app.templates.payment_notification import email_body
 from app.templates.failed_payment_notification import failure_email_template
 
+from app.core.log import logger
+
+
 # Constants for Streetsmart Agency
 STREETSMART_DOMAIN = 'streetsmart.insurance'
 STREETSMART_AGENCY_HELLO_EMAIL = 'hello@streetsmart.insurance'
+
+# Constants for Beacon Online
+BEACONONLINE_DOMAIN = 'beacononline.com'
+BEACONONLINE_BILLING_EMAIL = 'billing@beacononline.com'
+BEACONONLINE_SUSANA_EMAIL = 'susana@beacononline.com'
 
 class PaymentService:
     
@@ -51,7 +59,7 @@ class PaymentService:
     
     @classmethod
     async def create(cls, db, application_uid):
-        print(f"Creating Payment Service for Application UID: {application_uid}")
+        logger.info("Creating Payment Service for Application UID:", extra={"application_uid": application_uid})
         if not application_uid:
             slack_message = "application_uid cannot be None when initializing PaymentService"
             await cls.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
@@ -62,43 +70,49 @@ class PaymentService:
         if not application:
             # Handle the case where the application is not found
             return None
-
-        print(f"Application: {application}")
         
-        application_id = application["id"]
-        print(f"Application ID: {application_id}")
+        application_id = application["id"]        
 
         quote_service = QuoteService(db)
         quotes = quote_service.get_quotes_by_application_id(application_id)
 
-        # Get the accepted quote
-        accepted_quote = None
-        for quote in quotes:
-            if quote.status == "accepted":
-                accepted_quote = quote
-                break
+        accepted_quote = next((q for q in quotes if q.status == "accepted"), None)
+        
+        valid_providers = [
+            Constants.PROVIDER_STETSON,
+            Constants.PROVIDER_AGILE,
+            Constants.PROVIDER_CAPITAL,
+            Constants.PROVIDER_SIUPREM,
+            Constants.PROVIDER_FIRSTLINK,
+        ]
+        
+        if not accepted_quote or not accepted_quote.provider_uid:            
+            logger.warning("No accepted or selected quote with provider_uid found.")
+            return None
+        
+        if accepted_quote.provider_uid not in valid_providers:
+            logger.warning("Provider Uid is not a supported payment provider.", extra={"provider_uid":accepted_quote.provider_uid})
+            return None
 
-        print(f"Accepted Quote: {accepted_quote}")
+        payment_service_instance = cls(db, application, accepted_quote)
+        payment_service = payment_service_instance.initialize_payment_service(application, accepted_quote.provider_uid)
 
-        # Initialize payment service if a provider UID exists
-        payment_service = None
-        if accepted_quote and accepted_quote.provider_uid:
-            payment_service_instance = cls(db, application, accepted_quote)
-            payment_service = payment_service_instance.initialize_payment_service(application, accepted_quote.provider_uid)
-
+        if not payment_service:
+            logger.error("Failed to initialize payment_service")
+            return None
+        
         return cls(db, application, accepted_quote, payment_service, accepted_quote.provider_uid)
 
     def initialize_payment_service(self, application, provider_uid):
         
         self.provider_uid = provider_uid
-        
         # EPAY
         # ================================================
         if provider_uid == Constants.PROVIDER_STETSON \
-        or provider_uid == Constants.PROVIDER_AGILE \
-        or provider_uid == Constants.PROVIDER_CAPITAL:
+            or provider_uid == Constants.PROVIDER_AGILE \
+            or provider_uid == Constants.PROVIDER_CAPITAL:
             
-            print(f"Application: {application}")
+            logger.info(f"Application: {application}")
             return EPayService(self.db, application)
         
         # ONE Inc.
@@ -113,12 +127,12 @@ class PaymentService:
     
     async def get_payment_information(self, custom_amount):
 
-        print("Getting Payment Information: ", custom_amount)
+        logger.info(f"Getting Payment Information: {custom_amount}")
         
         application_service = ApplicationService(self.db)
         self.application = await application_service.get(self.application["uid"], with_id=True)
 
-        print("Application: ", self.application)
+        logger.info(f"Application: {self.application}")
         
         if not self.application:
             return None 
@@ -203,7 +217,7 @@ class PaymentService:
         calculated_amounts = self.calculate_amounts(self.payment.payment_type, payment.payment_method, custom_amount=self.payment.custom_amount)
         amount = calculated_amounts["amount"]
         fee = calculated_amounts["fee"]
-        if self.payment.custom_amount:
+        if self.payment.custom_amount and self.payment_service is not None:
             fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], self.payment.custom_amount)
             fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
         
@@ -271,8 +285,12 @@ class PaymentService:
                         else:
                             amount_used = quote_info["downPaymentOpen"]
                             
-                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used, is_quote=True)
-                        fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
+                        if self.payment_service is not None:    
+                            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], amount_used, is_quote=True)
+                            fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
+                        else:
+                            fee = 0.0    
+                            
                         new_total_amount = float(amount_used) + fee
                         payment_values["total_amount"] = float(new_total_amount)
                         payment_values["payer_fee"] = fee
@@ -314,9 +332,12 @@ class PaymentService:
                     payment_values["payment_type"] = "installment"
                     payment_values["account_number"] = calculated_data["application_account_number"]
 
-                    fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount, is_quote=False)
-                    fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
-
+                    if self.payment_service is not None:
+                        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount, is_quote=False)
+                        fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
+                    else:
+                        fee = 0.0
+                        
                     payment_values["total_amount"] = float(paid_amount) + fee
                     payment_values["payerFee"] = fee
 
@@ -720,8 +741,18 @@ class PaymentService:
                     "number_of_payments": number_of_payments,
                     "pfa": pfa
                 }
+           
+            first_payment_due_str = quote.get("firstPaymentDue") or quote.get("quoteTerms", {}).get("firstPaymentDue")
 
-            first_payment_due = datetime.strptime(quote["quoteTerms"]["firstPaymentDue"], "%Y-%m-%d").date()
+            if first_payment_due_str:
+                try:
+                    first_payment_due = datetime.strptime(first_payment_due_str, "%Y-%m-%d").date()
+                except ValueError as ve:
+                    logger.warning(f"Invalid date format for firstPaymentDue: {first_payment_due_str} - {ve}")
+                    first_payment_due = None
+            else:
+                logger.warning(f"'firstPaymentDue' not found in quote: {quote}")
+                first_payment_due = None
 
             # sum all payments with payment type down_payment
             total_down_payment = (
@@ -775,8 +806,13 @@ class PaymentService:
 
                 print("Monthly Payment Count: ", monthly_payment_count)
                 print("Monthly Payment Remainder: ", monthly_payment_remainder)
-
-                number_of_monthly_payments_due = self.calculate_months_payment_due(first_payment_due)
+                
+                if first_payment_due:
+                    number_of_monthly_payments_due = self.calculate_months_payment_due(first_payment_due)
+                else:
+                    logger.warning("Skipping payment calculation: 'first_payment_due' is None.")
+                    number_of_monthly_payments_due = 0    
+                    
                 number_of_monthly_payments_past_due = self.calculate_months_payment_past_due(number_of_monthly_payments_due, monthly_payment, total_monthly_payments)
                 
                 print("Number of Monthly Payments Due: ", number_of_monthly_payments_due)
@@ -808,7 +844,11 @@ class PaymentService:
                     print("Total Due: ", total_due)
                     print("Total Past Due: ", total_past_due)
 
-                    next_due_date = first_payment_due + relativedelta(months=monthly_payment_count)
+                    if first_payment_due:
+                        next_due_date = first_payment_due + relativedelta(months=monthly_payment_count)
+                    else:
+                        logger.warning(f"'first_payment_due' is None when calculating next_due_date. Skipping.")
+                        next_due_date = None    
 
                     print("Next Due Date: ", next_due_date)
                     
@@ -830,7 +870,7 @@ class PaymentService:
                                 if item["due_date"] == "past_due":
                                     item["amount"] += round(float(total_past_due),2)
 
-                    if not any(d["due_date"] == next_due_date for d in amounts_due):
+                    if next_due_date and not any(d["due_date"] == next_due_date for d in amounts_due):
                         amounts_due.append({
                             "due_date": next_due_date,
                             "type": "monthly_payment",
@@ -847,12 +887,17 @@ class PaymentService:
 
             # total_amount_dp_due > 0 and effective date is in the past
             #effective_date = datetime.strptime(self.application["policies"][0]["effectiveDate"], "%Y-%m-%d").date()
-            next_due_date_plus_25_days = next_due_date + relativedelta(days=25)
-            
-            print("Next Due Date + 25 Days: ", next_due_date_plus_25_days)
-            print("Today: ", datetime.today().date())
-            print("Total Amount DP Due: ", total_amount_dp_due)
-            if total_amount_dp_due > 0 and next_due_date_plus_25_days < datetime.today().date():
+            if next_due_date:
+                next_due_date_plus_25_days = next_due_date + relativedelta(days=25)
+                
+                print("Next Due Date + 25 Days: ", next_due_date_plus_25_days)
+                print("Today: ", datetime.today().date())
+                print("Total Amount DP Due: ", total_amount_dp_due)
+            else:
+                logger.warning("next_due_date is None, skipping addition of 25 days.")
+                next_due_date_plus_25_days = None
+                
+            if next_due_date_plus_25_days and total_amount_dp_due > 0 and next_due_date_plus_25_days < datetime.today().date():
                 if not any(d["type"] == "monthly_payment" for d in amounts_due):
                     amounts_due.append({
                         "due_date": "due_now",
@@ -1204,9 +1249,12 @@ class PaymentService:
 
         broker_email = self.application.get('brokerEmail', '')
         _, email_addr = parseaddr(broker_email)
+        domain = email_addr.split('@')[-1].lower()
 
-        if email_addr.split('@')[-1].lower() == STREETSMART_DOMAIN:
+        if domain == STREETSMART_DOMAIN:
             broker_email = STREETSMART_AGENCY_HELLO_EMAIL
+        elif domain == BEACONONLINE_DOMAIN:
+            broker_email = [BEACONONLINE_BILLING_EMAIL, BEACONONLINE_SUSANA_EMAIL]
 
         # Fetch agent name and insured name
         agent = self.db.query(Agency.name).join(
@@ -1244,11 +1292,11 @@ class PaymentService:
 
 
     async def send_payment_details(self, payment_details, flag: bool, unsubscribe_link: str):
-
+        logger.debug("Entering send_payment_details method")
         email_queue = EmailQueue()
 
         if flag:
-            print("Sending mail... ")
+            logger.info("Sending mail...")
             agent = self.db.query(Agency.name).join(Application, Agency.agency_uid == Application.agency_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
             insured = self.db.query(Insured.name).join(Application, Insured.insured_uid == Application.insured_uid).filter(Application.id == payment_details["body"]["application_id"]).first()
             external_identifiers = self.db.query(Quote.external_identifiers).join(Application, Quote.application_id == Application.id).filter(Application.id == payment_details["body"]["application_id"]).first()
@@ -1267,9 +1315,6 @@ class PaymentService:
                 quote_field = "Quote Number"
                 quote_value = quote_data["QuoteNumber"]
 
-
-
-
             # Mail content
             send_to = payment_details["to"]
             subject = payment_details["subject"]
@@ -1287,15 +1332,28 @@ class PaymentService:
                 quote_uid=payment_details['body']["quote_uid"],
                 unsubscribe_url=unsubscribe_link
             )
-            print({
+            logger.info("Email details", extra={
                 "sender": send_to,
-                "agent": agent,
-                "agent_name": agent[0],
-                "insured": insured,
-                "insured_name": insured[0],
+                "agent": agent[0] if agent else None,
+                "agent_name": agent[0] if agent else None,
+                "insured": insured[0] if insured else None,
+                "insured_name": insured[0] if insured else None,
             })
 
-            email_queue.send_message(recipient=send_to, subject=subject, body=content)
+            logger.debug(f"send_to = {send_to}")
+            logger.debug(f"BEACONONLINE_DOMAIN = {BEACONONLINE_DOMAIN}")
+            if isinstance(send_to, str) and send_to.split('@')[-1].lower() == BEACONONLINE_DOMAIN:
+                logger.info(f"Sending to {BEACONONLINE_BILLING_EMAIL} and {BEACONONLINE_SUSANA_EMAIL}")
+                email_queue.send_message(recipient=BEACONONLINE_BILLING_EMAIL, subject=subject, body=content)
+                email_queue.send_message(recipient=BEACONONLINE_SUSANA_EMAIL, subject=subject, body=content)
+            elif isinstance(send_to, list):
+                for recipient in send_to:
+                    email_queue.send_message(recipient=recipient, subject=subject, body=content)
+            else:
+                logger.info(f"Sending to original recipient: {send_to}")
+                email_queue.send_message(recipient=send_to, subject=subject, body=content)
 
         else:
             return None
+        
+        logger.debug("Exiting send_payment_details method")

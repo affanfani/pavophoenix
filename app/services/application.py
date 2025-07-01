@@ -3,11 +3,12 @@ from datetime import datetime
 import re
 from urllib.parse import urlparse, parse_qs, unquote
 
-from sqlalchemy.orm import aliased, contains_eager, joinedload
+from sqlalchemy.orm import aliased, contains_eager, joinedload, selectinload
 from sqlalchemy import func, or_, and_
 from sqlalchemy.dialects import mysql
 
 from sqlalchemy.orm import Session
+
 
 from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
@@ -37,9 +38,11 @@ from app.utils.constants import Constants
 from app.utils.exceptions import NotFoundException
 from app.utils.email import EmailQueue
 from app.utils.aws import generate_presigned_url
+from app.repository.application_repository import ApplicationRepository        
+
 from app.utils.strings import generate_uid
+
 from app.core.log import logger
-from app.repository.application_repository import ApplicationRepository
 
 class ApplicationService:
     
@@ -141,15 +144,14 @@ class ApplicationService:
             self.db.add(application_status)
             self.db.commit()
     
-    async def list(self, request) -> ApplicationListResponseDTO:
-        
-        limit = request.limit if request.limit is not None else 1000
+    async def list(self, request) -> ApplicationListResponseDTO:        
+
+        limit = request.limit if request.limit is not None else Constants.APPLICATIONS_PAGE_SIZE
         offset = request.offset if request.offset is not None else 0
         count = request.count if request.count is not None else False
-
         filter = request.filter if request.filter is not None else {}
-        filter_search = f"%{filter.get('search', '')}%"
-        
+                
+        filter_search = f"%{filter.get('search', '')}%"        
         filter_provider = f"%{filter.get('provider', '')}%"
         filter_status = filter.get('status', '')
         
@@ -157,7 +159,7 @@ class ApplicationService:
         PolicyAlias = aliased(Policy)
         QuoteAlias = aliased(Quote)
         
-        query = self.db.query(Application)
+        base_query = self.db.query(Application).distinct(Application.id)
 
         # Create a subquery to get the maximum version_id for each application_uid
         max_version_subquery = (
@@ -169,47 +171,44 @@ class ApplicationService:
             .subquery()
         )
 
-        query = query.join(max_version_subquery, and_(
+        base_query = base_query.join(max_version_subquery, and_(
             Application.application_uid == max_version_subquery.c.application_uid,
             Application.version_id == max_version_subquery.c.max_version_id
         ))
-        query = query.join(InsuredAlias, and_(Application.insured_uid == InsuredAlias.insured_uid, InsuredAlias.deleted_at == None))
-        query = query.outerjoin(PolicyAlias, and_(Application.id == PolicyAlias.application_id, PolicyAlias.deleted_at == None))
-        query = query.outerjoin(QuoteAlias, and_(Application.id == QuoteAlias.application_id, QuoteAlias.deleted_at == None))
+        base_query = base_query.join(InsuredAlias, and_(Application.insured_uid == InsuredAlias.insured_uid, InsuredAlias.deleted_at == None))
+        base_query = base_query.outerjoin(PolicyAlias, and_(Application.id == PolicyAlias.application_id, PolicyAlias.deleted_at == None))
+        base_query = base_query.outerjoin(QuoteAlias, and_(Application.id == QuoteAlias.application_id, QuoteAlias.deleted_at == None))
         
-        query = query.filter(Application.deleted_at.is_(None))
+        base_query = base_query.filter(Application.deleted_at.is_(None))
         
         # Apply broker email filter
         if filter.get('broker_email'):
             if filter.get('broker_email', '') == "hello@pavoinsure.com":
                 pass
             else:
-                query = query.filter(Application.agency_uid == request.agency_uid)
-                query = query.filter(Application.broker_email.ilike(f"%{filter.get('broker_email', '')}%"))
+                base_query = base_query.filter(Application.agency_uid == request.agency_uid)
+                base_query = base_query.filter(Application.broker_email.ilike(f"%{filter.get('broker_email', '')}%"))
         else:
-            query = query.filter(Application.agency_uid == request.agency_uid)    
+            base_query = base_query.filter(Application.agency_uid == request.agency_uid)    
         
         # Apply search filter
         if filter.get('search'):
             filter_search = f"%{filter.get('search', '')}%"
-            query = query.filter(InsuredAlias.name.ilike(filter_search))
+            base_query = base_query.filter(InsuredAlias.name.ilike(filter_search))
 
         # Apply provider filter
         if filter.get('provider'):
-            query = query.join(Quote).filter(Quote.provider.ilike(filter_provider))
-
-        query = query.options(
-            contains_eager(Application.insured, alias=InsuredAlias),
-            contains_eager(Application.policies, alias=PolicyAlias),
-            contains_eager(Application.quotes, alias=QuoteAlias)
+            base_query = base_query.join(Quote).filter(Quote.provider.ilike(filter_provider))
+                
+        base_query = base_query.options(
+            selectinload(Application.insured),
+            selectinload(Application.policies),
+            selectinload(Application.quotes)
         )
         
-        query = query.order_by(Application.created_at.desc())
-        query = query.offset(offset)
-        query = query.limit(limit)
-
+        query = base_query.order_by(Application.created_at.desc()) 
         applications = query.all()
-
+        
         latest_statuses_dict = self.get_latest_statuses_dict()
 
         filtered_applications = []
@@ -223,9 +222,12 @@ class ApplicationService:
             # Add to the filtered list if it matches the filter_status or if no filter_status is provided
             if not filter_status or app.status == filter_status:
                 filtered_applications.append(app)
+        
+        total_count = len(filtered_applications)
+        paginated_apps = filtered_applications[offset:offset + limit]     
 
         applications_list = []
-        for application in filtered_applications:
+        for application in paginated_apps:
             insured_service = InsuredService(self.db)
             insured_dto = insured_service.to_dto(application.insured)
 
@@ -254,7 +256,7 @@ class ApplicationService:
             applications_list.append(application_dto)
 
         return ApplicationListResponseDTO(
-            count=len(applications_list),
+            count=total_count,
             applications=applications_list
         )
     
@@ -460,9 +462,6 @@ class ApplicationService:
         payment_url = None
         accepted_quote = None
         for quote in quotes:
-            logger.info("Quote Status: ", quote.status)
-            logger.info("Quote Endorsement: ", quote.endorsement_uid)
-            logger.info("Quote URL: ", quote.quote_url)
             if quote.status == "accepted" and quote.endorsement_uid is None:
                 accepted_quote = quote
             quote_uid = quote.quote_uid
@@ -476,12 +475,10 @@ class ApplicationService:
             fa_service = FinanceApplicationService(self.db, application.id)
             finance_application = fa_service.create()
 
-            logger.info("Accepted Quote: ", accepted_quote.quote_id)
-            logger.info("Quote Provider: ", accepted_quote.provider.provider_uid)
+            logger.info("Accepted quote", extra={"accepted_quote": accepted_quote, "quote_provider": accepted_quote.provider.provider_uid})
             # define the payment URL
             provider_service = ProviderService(self.db, accepted_quote.provider)
             payment_url = await provider_service.get_payment_url(finance_application, accepted_quote.quote_id)
-            print("Payment URL: ", payment_url)
         
         if quotes is None:
             raise NotFoundException(f"No Quotes found for application ID {application.id}")
@@ -829,8 +826,12 @@ class ApplicationService:
         if not disbursement:
             return None
 
+        application = self.db.query(Application).filter(
+            Application.application_uid == disbursement_data.application_uid
+        ).first()
+
         # Update fields
-        disbursement.application_id = disbursement_data.application_uid
+        disbursement.application_id = application.id
         disbursement.amount = disbursement_data.amount
         disbursement.pay_to = disbursement_data.pay_to
         disbursement.payment_date = disbursement_data.payment_sent_on
@@ -932,3 +933,6 @@ class ApplicationService:
         """
         application = await self.application_repo.get_application_uid(application_uid)
         return application
+    
+    
+    
