@@ -64,7 +64,8 @@ class FirstLinkPaymentService:
         logger.info("FirstLink API request made")
         logger.info(f"method: {method}")
         logger.info(f"url: {url}")
-        logger.info(f"status_code: {response}")
+        logger.info(f"status_code: {response.status_code}")
+        logger.info(f"response: {response.json() if response.content else 'No content'}")
         logger.info(f"body_data: {body_data}")
         logger.info(f"headers: {headers}")
 
