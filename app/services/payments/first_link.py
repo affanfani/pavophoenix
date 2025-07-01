@@ -117,9 +117,9 @@ class FirstLinkPaymentService:
         }
 
         if payment_values["payment_type"] == "down":
-            data["LoanNumber"] = payment_values["account_number"]
-        else:
             data["QuoteNumber"] = payment_values["account_number"]
+        else:
+            data["LoanNumber"] = payment_values["account_number"]
 
         logger.debug("FirstLink payment data", extra={"data": data})
         
