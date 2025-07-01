@@ -60,6 +60,13 @@ class FirstLinkPaymentService:
             response = requests.delete(url, headers=headers)
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
+        
+        logger.info("FirstLink API request made")
+        logger.info(f"method: {method}")
+        logger.info(f"url: {url}")
+        logger.info(f"status_code: {response}")
+        logger.info(f"body_data: {body_data}")
+        logger.info(f"headers: {headers}")
 
         if ('IsSuccessful' in response.json() and not response.json()["IsSuccessful"]) or response.json()["Errors"]:
             raise GeneralException(status_code=500, detail=response.json()["Errors"])    
