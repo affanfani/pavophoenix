@@ -106,7 +106,6 @@ class FirstLinkPaymentService:
 
         timestamp = datetime.now().strftime("%m/%d/%Y %I:%M %p %Z")
         data = {
-            "QuoteNumber": payment_values["account_number"],
             "PaymentAmount": payment_values["total_amount"],
             "ProcessingFee": payment_values["payer_fee"],
             "BankAccountNumber": payment_values["payment"].bank_account.account_number,
@@ -116,6 +115,11 @@ class FirstLinkPaymentService:
             "CustomerAuthorizationAuditTrail": f"Timestamp: {timestamp}. IP Address: {payment_values['ip_address']}. User {payment_values['email_address']} submitted bank payment.",
             "WebsiteSource": "sub2.portal.pavoinsure.com"
         }
+
+        if payment_values["payment_type"] == "down":
+            data["LoanNumber"] = payment_values["account_number"]
+        else:
+            data["QuoteNumber"] = payment_values["account_number"]
 
         logger.debug("FirstLink payment data", extra={"data": data})
         
