@@ -5,3 +5,5 @@ SLACK_MESSAGES = {
 
 EMAIL_RECIPIENT = "hello@pavoinsure.com"
 EMAIL_SUBJECT = "New carrier or wholesaler has been added"
+
+ROLE_ADMIN = "ADMIN"
