@@ -64,7 +64,8 @@ class FirstLinkPaymentService:
         logger.info("FirstLink API request made")
         logger.info(f"method: {method}")
         logger.info(f"url: {url}")
-        logger.info(f"status_code: {response}")
+        logger.info(f"status_code: {response.status_code}")
+        logger.info(f"response: {response.json() if response.content else 'No content'}")
         logger.info(f"body_data: {body_data}")
         logger.info(f"headers: {headers}")
 
@@ -105,7 +106,6 @@ class FirstLinkPaymentService:
 
         timestamp = datetime.now().strftime("%m/%d/%Y %I:%M %p %Z")
         data = {
-            "QuoteNumber": payment_values["account_number"],
             "PaymentAmount": payment_values["total_amount"],
             "ProcessingFee": payment_values["payer_fee"],
             "BankAccountNumber": payment_values["payment"].bank_account.account_number,
@@ -115,6 +115,11 @@ class FirstLinkPaymentService:
             "CustomerAuthorizationAuditTrail": f"Timestamp: {timestamp}. IP Address: {payment_values['ip_address']}. User {payment_values['email_address']} submitted bank payment.",
             "WebsiteSource": "sub2.portal.pavoinsure.com"
         }
+
+        if payment_values["payment_type"] == "down":
+            data["LoanNumber"] = payment_values["account_number"]
+        else:
+            data["QuoteNumber"] = payment_values["account_number"]
 
         logger.debug("FirstLink payment data", extra={"data": data})
         
