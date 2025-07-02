@@ -152,10 +152,6 @@ class EndorsementService:
             new_endorsement_policy = policy_service.create_endorsement(application_id, endorsement_uid)
             end_policies.append(new_endorsement_policy.dict())
 
-        # if provider_uid is First Insurance, quote is none 
-        if accepted_quote.provider_uid == Constants.PROVIDER_FIRSTLINK or accepted_quote.provider_uid == Constants.PROVIDER_INPUT1:
-            quote = None
-        else:
             fa_service = FinanceApplicationService(self.db, application_id)
             finance_application = fa_service.create()
 
