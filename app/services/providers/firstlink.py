@@ -217,7 +217,7 @@ class FirstLinkService(PBSBaseService):
             "Content-Type": "text/plain",
         }
         
-        process_quote_body_data = await self.process_quote_request_body(dp_amount)
+        process_quote_body_data = await self.process_quote_request_body(dp_amount, self.quote_id)
         
         try:
             async with aiohttp.ClientSession() as session:
@@ -469,7 +469,7 @@ class FirstLinkService(PBSBaseService):
         
         return QuoteIDDTO(**quote_data)
 
-    async def process_quote_request_body(self, dp_amount=0):        
+    async def process_quote_request_body(self, dp_amount=0, quote_id: int = None):        
         """
         Generates the request body for processing a quote in FirstLink.
 
@@ -483,11 +483,25 @@ class FirstLinkService(PBSBaseService):
             None.
         """
         
-        auth = await self.get_auth_header()
+        quote = self.db.query(Quote).filter(Quote.quote_id == quote_id).first()
+        
+        if not quote:
+            logger.error(f"No Quote found for Quote ID: {quote_id}")
+            return None
+
+        agency_cred = self.get_credential_by_quote(quote)
+        
+        if agency_cred is None:
+            return None
 
         return {
             "Request": {
-                "Authentication": auth.dict(),
+                "Authentication": {
+                    'UserName': agency_cred.username,
+                    'Password': agency_cred.password,
+                    'PortfolioCode': os.environ.get(f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper()),
+                    'UserType': 'Entity'
+                },
                 "Action": "ProcessQuote",
                 "Data": {
                     "QuoteNumber": self.quote_id,
