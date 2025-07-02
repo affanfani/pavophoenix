@@ -354,7 +354,7 @@ class PaymentService:
             "endorsement_uid": None,
             "quote_uid": payment_info["quote_uid"],
             "payment_type": self.payment.payment_type,
-            "payment_status": "Created",
+            "payment_status": "Pending",
             "payment_status_date": datetime.now(),
             "schedule_id": schedule_id,
             "transaction_id": transaction_id,
