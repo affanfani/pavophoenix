@@ -558,6 +558,7 @@ class FirstLinkService(PBSBaseService):
                             'payment_amount': float(account_info.get('InstallmentAmount', 0.0)),
                             'next_payment_due_date': datetime.strptime(account_info.get('NextDueDate', "1/1/1970"), "%m/%d/%Y").date(),
                             'current_amount_due': current_amount_due,
+                            'account_balance': float(account_info.get('AccountBalance', 0.0)),
                             'late_fee': float(0.0),
                             'cancellation_fee': float(0.0),
                         }

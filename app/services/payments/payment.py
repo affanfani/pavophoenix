@@ -844,6 +844,10 @@ class PaymentService:
                 if acct["next_payment_due_date"] < datetime.today().date():
                     current_amount_due_type = "late_payment"
 
+                # check if acc has account_balance
+                if "account_balance" in acct:
+                    payment_details["account_balance"] = acct["account_balance"]
+
         return self.app_pay_info_assemble_response(
             account_number,
             payment_details,
@@ -1063,6 +1067,7 @@ class PaymentService:
             "cancellation_fee": payment_details["cancellation_fee"],
             "current_amount_due": payment_details["current_amount_due"],
             "current_amount_due_type": current_amount_due_type,
+            "account_balance": payment_details.get("account_balance", 0.0),
             "due_date": payment_details["next_payment_due_date"],
             "financing_details": financing_details,
             "quotes": quote_information
