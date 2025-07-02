@@ -106,7 +106,7 @@ class FirstLinkPaymentService:
 
         timestamp = datetime.now().strftime("%m/%d/%Y %I:%M %p %Z")
         data = {
-            "PaymentAmount": payment_values["total_amount"],
+            "PaymentAmount": payment_values["total_amount"] - payment_values["payer_fee"],
             "ProcessingFee": payment_values["payer_fee"],
             "BankAccountNumber": payment_values["payment"].bank_account.account_number,
             "RoutingNumber": payment_values["payment"].bank_account.routing_number,
