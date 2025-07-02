@@ -318,7 +318,7 @@ class PaymentService:
             is_quote = False
         
         # We retrieve the transaction fees from the Payment Provider.
-        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount, is_quote)
+        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount, is_quote, payment_info["account_number"])
         fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
         
         total_amount = float(paid_amount) + float(fee)

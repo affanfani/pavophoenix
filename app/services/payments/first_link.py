@@ -172,7 +172,7 @@ class FirstLinkPaymentService:
         
         return True
 
-    async def get_transaction_fees(self, provider_short_name = None, amount = 0, is_quote = True):
+    async def get_transaction_fees(self, provider_short_name = None, amount = 0, is_quote = True, account_number=None):
         """
         Get transaction fees for a given amount.
 
@@ -200,25 +200,25 @@ class FirstLinkPaymentService:
                 "creditCardPayerFee": round(float(amount) * float(0.03), 2)
             }
         else:       
-            endpoint = "First/FirstService.svc/CustomerAccountSearch"
             headers = {
                 'Content-Type': 'application/json'
             }
+            
             body_data = {
                 "authInfo":{
                     "UserName": credentials.username,
                     "Password": credentials.password,
                     "PortfolioCode": "900",
                     "UserType": "Entity"
-                }
+                },
+                "accountNumber": account_number,
             }
-            response = self.make_api_request("POST", endpoint, body_data=body_data, headers=headers)
-            account_number = response.json()["Data"][0]["AccountNumber"]
-            
             endpoint = "First/FirstService.svc/GetCustomerAccountInfo"
-            body_data["accountNumber"] = account_number
+            
             response = self.make_api_request("POST", endpoint, body_data=body_data, headers=headers)
+            
             fee = response.json()["AccountInformation"]["EPaymentProcessingFee"]
+            
             return {
                 "achPayerFee": fee,
                 "creditCardPayerFee": round(float(amount) * float(0.03), 2)

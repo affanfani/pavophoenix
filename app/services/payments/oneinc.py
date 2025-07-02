@@ -235,7 +235,7 @@ class OneIncService:
         
         return True
 
-    async def get_transaction_fees(self, provider_short_name = None, amount = 0, is_quote = True):
+    async def get_transaction_fees(self, provider_short_name = None, amount = 0, is_quote = True, account_number=None):
         """
         Retrieves transaction fees for a given amount from the OneInc service.
 
