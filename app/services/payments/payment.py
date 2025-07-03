@@ -825,8 +825,8 @@ class PaymentService:
         if account_number and math.isclose(payment_details["current_amount_due"]["amount"], 0.0, abs_tol=1e-9):
             acct = await provider_service.get_account_details(account_number)
             if acct:
-                amount_due_fees = await provider_service.get_transaction_fees(provider_short_name, acct["payment_amount"], is_quote=False, account_number=account_number)
-                current_amount_due_fees = await provider_service.get_transaction_fees(provider_short_name, acct["current_amount_due"], is_quote=False, account_number=account_number)
+                amount_due_fees = await self.payment_service.get_transaction_fees(provider_short_name, acct["payment_amount"], is_quote=False, account_number=account_number)
+                current_amount_due_fees = await self.payment_service.get_transaction_fees(provider_short_name, acct["current_amount_due"], is_quote=False, account_number=account_number)
                 payment_details.update({
                     "quote_uid": payment_details["quote_uid"],
                     "amount_due": {
@@ -1006,7 +1006,7 @@ class PaymentService:
             else:
                 due_type = "down_payment"
             
-            fees = await provider_service.get_transaction_fees(quote.provider.short_name, payment_details["current_amount_due"]["amount"], is_quote=True)
+            fees = await self.payment_service.get_transaction_fees(quote.provider.short_name, payment_details["current_amount_due"]["amount"], is_quote=True)
             payment_details["current_amount_due"]["ach_fee"] = fees["achPayerFee"]
             payment_details["current_amount_due"]["credit_card_fee"] = fees["creditCardPayerFee"]
         
