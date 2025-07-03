@@ -825,17 +825,19 @@ class PaymentService:
         if account_number and math.isclose(payment_details["current_amount_due"]["amount"], 0.0, abs_tol=1e-9):
             acct = await provider_service.get_account_details(account_number)
             if acct:
+                amount_due_fees = await provider_service.get_transaction_fees(provider_short_name, acct["payment_amount"], is_quote=False, account_number=account_number)
+                current_amount_due_fees = await provider_service.get_transaction_fees(provider_short_name, acct["current_amount_due"], is_quote=False, account_number=account_number)
                 payment_details.update({
                     "quote_uid": payment_details["quote_uid"],
                     "amount_due": {
                         "amount": acct["payment_amount"],
-                        "ach_fee": payment_details["amount_due"]["ach_fee"],
-                        "credit_card_fee": payment_details["amount_due"]["credit_card_fee"]
+                        "ach_fee": amount_due_fees["achPayerFee"],
+                        "credit_card_fee": amount_due_fees["creditCardPayerFee"]
                     },
                     "current_amount_due": {
                         "amount": acct["current_amount_due"],
-                        "ach_fee": payment_details["current_amount_due"]["ach_fee"],
-                        "credit_card_fee": payment_details["current_amount_due"]["credit_card_fee"]
+                        "ach_fee": current_amount_due_fees["achPayerFee"],
+                        "credit_card_fee": current_amount_due_fees["creditCardPayerFee"]
                     },
                     "late_fee": acct["late_fee"],
                     "cancellation_fee": acct["cancellation_fee"],
@@ -1004,7 +1006,9 @@ class PaymentService:
             else:
                 due_type = "down_payment"
             
-            
+            fees = await provider_service.get_transaction_fees(quote.provider.short_name, payment_details["current_amount_due"]["amount"], is_quote=True)
+            payment_details["current_amount_due"]["ach_fee"] = fees["achPayerFee"]
+            payment_details["current_amount_due"]["credit_card_fee"] = fees["creditCardPayerFee"]
         
         elif self.application["status"] == "quoteAccepted":
             due_type = "need_signature"
