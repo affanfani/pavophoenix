@@ -11,6 +11,8 @@ import json
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from lxml import etree
+from typing import Optional
+
 
 from app.models.application.application import Application
 from app.models.application.policy import Policy
