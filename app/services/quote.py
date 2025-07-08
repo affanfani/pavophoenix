@@ -416,9 +416,13 @@ class QuoteService:
             return quote.quote_url
         elif quote.pfa_binary:
             s3 = boto3.client('s3')
-            bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
-            object_key = f'pfa_{quote.uid}.pdf'
-            logger.info(f"object_key", extra={"object_key": object_key})
+            bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')           
+            if quote.uid:
+                object_key = f'pfa_{quote.uid}.pdf'
+                logger.info(f"object_key", extra={"object_key": object_key})
+            else:
+                logger.error(f"Quote UID is None. Unable to generate a valid object key.")
+                return None
             
             # Upload the document to S3
             s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote.pfa_binary)
