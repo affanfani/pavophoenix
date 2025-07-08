@@ -251,40 +251,38 @@ class QuoteService:
         # create quote through the service for the provider
         quote_dto = await provider_service.create_quote(self.finance_application, endorsement_uid=self.endorsement_uid)
 
-        if hasattr(quote_dto, "quote_id") and quote_dto.quote_id != "0":
-            # New quote information
+        if quote_dto is not None:
+            # Always generate a new quote_uid
             quote_uid = generate_uid("qt")
             quote_data = {
                 "quote_uid": quote_uid,
                 "application_id": self.finance_application.application_id,
                 "provider_uid": provider.provider_uid,
-                "quote_id": quote_dto.quote_id,
-                "apr": quote_dto.quote_terms.effective_apr,
-                "interest_rate": quote_dto.quote_terms.interest_rate,
-                "finance_charge": quote_dto.quote_terms.finance_charge,
-                "fee": quote_dto.quote_terms.fee,
-                "due_at_signing": quote_dto.quote_terms.due_at_signing,
-                "amount_financed": quote_dto.quote_terms.amount_financed,
-                "number_of_payments": quote_dto.quote_terms.number_of_payments,
-                "payment_amount": quote_dto.quote_terms.payment_amount,
-                "external_identifiers": quote_dto.external_identifiers,
+                "quote_id": getattr(quote_dto, 'quote_id', None),
+                "apr": getattr(quote_dto.quote_terms, 'effective_apr', None),
+                "interest_rate": getattr(quote_dto.quote_terms, 'interest_rate', None),
+                "finance_charge": getattr(quote_dto.quote_terms, 'finance_charge', None),
+                "fee": getattr(quote_dto.quote_terms, 'fee', None),
+                "due_at_signing": getattr(quote_dto.quote_terms, 'due_at_signing', None),
+                "amount_financed": getattr(quote_dto.quote_terms, 'amount_financed', None),
+                "number_of_payments": getattr(quote_dto.quote_terms, 'number_of_payments', None),
+                "payment_amount": getattr(quote_dto.quote_terms, 'payment_amount', None),
+                "external_identifiers": getattr(quote_dto, 'external_identifiers', {}),
                 "status": "created",
                 "endorsement_uid": self.endorsement_uid
             }
 
             quote_url = self.process_quote_url(quote_dto)
-
             quote_data["quote_url"] = quote_url
 
-            if quote_dto.quote_terms.first_payment_due:
-                quote_data["first_payment_due"] = quote_dto.quote_terms.first_payment_due
-            else:
-                quote_data["first_payment_due"] = None
+            quote_data["first_payment_due"] = getattr(quote_dto.quote_terms, 'first_payment_due', None)
 
             self.db.add(Quote(**quote_data))
             self.db.commit()
 
-            quote_dto = QuoteDTO(
+            logger.info(f"Created quote with UID: {quote_uid} for provider: {provider.short_name}")
+
+            return QuoteDTO(
                 uid=quote_uid,
                 verified=True,
                 accepted=False,
@@ -293,18 +291,18 @@ class QuoteService:
                 ),
                 provider=provider.provider_uid,
                 provider_short_name=provider.short_name,
-                quote_number=quote_dto.external_identifiers.get("QuoteNumber"),
+                quote_number=quote_data["external_identifiers"].get("QuoteNumber"),
                 quote_terms=QuoteTermsDTO(
-                    due_at_signing=quote_dto.quote_terms.due_at_signing,
-                    amount_financed=quote_dto.quote_terms.amount_financed,
-                    number_of_payments=quote_dto.quote_terms.number_of_payments,
-                    payment_amount=quote_dto.quote_terms.payment_amount,
-                    first_payment_due=quote_dto.quote_terms.first_payment_due,
-                    effective_apr=quote_dto.quote_terms.effective_apr
+                    due_at_signing=quote_data["due_at_signing"],
+                    amount_financed=quote_data["amount_financed"],
+                    number_of_payments=quote_data["number_of_payments"],
+                    payment_amount=quote_data["payment_amount"],
+                    first_payment_due=quote_data["first_payment_due"],
+                    effective_apr=quote_data["apr"]
                 )
             )
-            return quote_dto
         else:
+            logger.warning(f"Failed to create quote for provider: {provider.short_name}")
             return None
 
 
@@ -497,6 +495,10 @@ class QuoteService:
             return quote_dto.quote_url
 
         if quote_dto.pfa_binary:
+            if not quote_uid:
+                logger.error(f"Quote UID is None. Unable to generate a valid object key.")
+                return None
+
             s3 = boto3.client("s3")
             bucket = os.environ["FINANCE_AGREEMENTS_BUCKET"]
             key = f"pfa_{quote_uid}.pdf"

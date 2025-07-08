@@ -1071,7 +1071,11 @@ class FirstLinkService(PBSBaseService):
             except Exception as e:
                 pfa_binary = None
 
+        from app.utils.strings import generate_uid
+        quote_uid = generate_uid("qt")
+
         quote_data = {
+            'uid': quote_uid,
             'provider_uid': self.provider.provider_uid,
             'accepted': True,
             'quote_number': quote_id,
@@ -1085,5 +1089,7 @@ class FirstLinkService(PBSBaseService):
 
         if pfa_binary:
             quote_data['pfa_binary'] = pfa_binary
+
+        logger.info(f"Created endorsement quote with UID: {quote_uid} for provider: {self.provider.short_name}")
 
         return quote_data
