@@ -272,6 +272,9 @@ class QuoteService:
                 "endorsement_uid": self.endorsement_uid
             }
 
+            logger.info(f"[PAPI-696] Create quote", extra={"quote_data": quote_data})
+            
+
             quote_url = self.process_quote_url(quote_dto)
 
             quote_data["quote_url"] = quote_url
@@ -379,6 +382,7 @@ class QuoteService:
                 quote.quote_url = quote_url
 
                 self.db.commit()
+                logger.info("Quote url refreshed", extra={"quote_uid": quote_uid, "quote_url": quote_url})
                 logger.info(f"Quote {quote_uid} updated with new details from provider {quote.provider.short_name}")
 
             return quote
@@ -406,14 +410,16 @@ class QuoteService:
         Raises:
             None.
         """
+        logger.info(f"Processing quote URL for quote", extra={"quote": quote})
         
         if quote.quote_url:
             return quote.quote_url
         elif quote.pfa_binary:
             s3 = boto3.client('s3')
-            bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
+            bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')           
             if quote.uid:
                 object_key = f'pfa_{quote.uid}.pdf'
+                logger.info(f"object_key", extra={"object_key": object_key})
             else:
                 logger.error(f"Quote UID is None. Unable to generate a valid object key.")
                 return None
