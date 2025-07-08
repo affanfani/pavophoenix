@@ -272,6 +272,9 @@ class QuoteService:
                 "endorsement_uid": self.endorsement_uid
             }
 
+            logger.info(f"Create quote", extra={"quote_data": quote_data})
+            
+
             quote_url = self.process_quote_url(quote_dto)
 
             quote_data["quote_url"] = quote_url
@@ -379,6 +382,7 @@ class QuoteService:
                 quote.quote_url = quote_url
 
                 self.db.commit()
+                logger.info("Quote url refreshed", extra={"quote_uid": quote_uid, "quote_url": quote_url})
                 logger.info(f"Quote {quote_uid} updated with new details from provider {quote.provider.short_name}")
 
             return quote
@@ -406,6 +410,7 @@ class QuoteService:
         Raises:
             None.
         """
+        logger.info(f"Processing quote URL for quote", extra={"quote": quote})
         
         if quote.quote_url:
             return quote.quote_url
@@ -413,6 +418,7 @@ class QuoteService:
             s3 = boto3.client('s3')
             bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
             object_key = f'pfa_{quote.uid}.pdf'
+            logger.info(f"object_key", extra={"object_key": object_key})
             
             # Upload the document to S3
             s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote.pfa_binary)
