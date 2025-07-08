@@ -272,7 +272,7 @@ class QuoteService:
                 "endorsement_uid": self.endorsement_uid
             }
 
-            logger.info(f"Create quote", extra={"quote_data": quote_data})
+            logger.info(f"[PAPI-696] Create quote", extra={"quote_data": quote_data})
             
 
             quote_url = self.process_quote_url(quote_dto)
