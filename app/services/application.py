@@ -43,6 +43,7 @@ from app.repository.application_repository import ApplicationRepository
 from app.utils.strings import generate_uid
 
 from app.core.log import logger
+from app.constants import constants
 
 class ApplicationService:
     
@@ -243,10 +244,10 @@ class ApplicationService:
         base_query = base_query.filter(Application.deleted_at.is_(None))
         
         # Apply broker email filter
-        if filter.get('broker_email'):
-            # When the broker_email is hello@pavoinsure.com, we do not filter by agency_uid.
+        if filter.get('user_role'):
+            # When the user_role is ADMIN, we do not filter by agency_uid.
             # Rather, we want to get all applications in our system to be returned.
-            if filter.get('broker_email', '') == "hello@pavoinsure.com":
+            if filter.get('user_role', '') == constants.ROLE_ADMIN:
                 pass
             else:
                 base_query = base_query.filter(Application.agency_uid == request.agency_uid)

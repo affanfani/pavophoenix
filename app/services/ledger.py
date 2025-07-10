@@ -15,11 +15,14 @@ from app.models.agency import Agency
 from app.models.carrier import Carrier
 from app.models.provider.provider import Provider
 from app.models.insured import Insured
+from app.constants import constants
+
 
 class LedgerService:
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, user_role: str = None):
         self.db = db
         self.application_service = ApplicationService(db)
+        self.user_role = user_role
 
     async def get_ledger_for_agency(self, agency_id: str,application_uid: str = None):
         
@@ -112,8 +115,8 @@ class LedgerService:
         if application_uid != "None":
             query = query.filter(Application.application_uid == application_uid)
 
-        # if agency is not the hello@ agency.
-        if agency_id != "agcy_2d60j06BwV9YpCEiEJ4f6WSP2aV":
+        # if agency is not the hello@ agency.        
+        if self.user_role != constants.ROLE_ADMIN:
             query = query.filter(Agency.agency_uid == agency_id)
 
         # Execute the query and fetch results
