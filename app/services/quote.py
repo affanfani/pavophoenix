@@ -275,7 +275,7 @@ class QuoteService:
             logger.info(f"[PAPI-696] Create quote", extra={"quote_data": quote_data})
             
 
-            quote_url = self.process_quote_url(quote_dto)
+            quote_url = self.process_quote_url(quote_dto,quote_uid)
 
             quote_data["quote_url"] = quote_url
 
@@ -352,7 +352,7 @@ class QuoteService:
             # pull latest quote information from provider
             quote_dto = await provider_service.refresh_quote(quote.quote_id)
 
-            quote_url = self.process_quote_url(quote_dto)
+            quote_url = self.process_quote_url(quote_dto,quote_uid)
 
             # Compare existing quote values with those from quote_dto
             has_changes = (
@@ -392,7 +392,7 @@ class QuoteService:
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
 
-    def process_quote_url(self, quote: QuoteDTO):
+    def process_quote_url(self, quote: QuoteDTO, quote_uid: str = None):
         """
         Processes the quote URL for a given quote.
         
