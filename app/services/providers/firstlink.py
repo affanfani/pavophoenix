@@ -1022,10 +1022,13 @@ class FirstLinkService(PBSBaseService):
         :param response_text: The raw JSON string response from the API
         :return: A dictionary containing quote data and decoded PFA content
         """
+        logger.info("[PAPI-696] Starting process_endorsement_quote_response", extra={"initial_quote_id": self.quote_id})
+        
         try:
             response_dict = json.loads(response_text)
         except json.JSONDecodeError as e:
             # Handle error if response is not a valid JSON string
+            logger.info("[PAPI-696] Failed to parse JSON response", extra={"error": str(e), "quote_id": self.quote_id})
             raise ValueError(f"Invalid JSON response: {e}")
 
         # Now safely access the dictionary contents
@@ -1037,7 +1040,16 @@ class FirstLinkService(PBSBaseService):
         if result_text.startswith("New AP Quote Number:"):
             try:
                 quote_id = result_text.split(":")[1].strip()
+                logger.info("[PAPI-696] Extracted new quote ID from result text", extra={
+                    "old_quote_id": self.quote_id,
+                    "new_quote_id": quote_id,
+                    "result_text": result_text
+                })
             except (IndexError, ValueError):
+                logger.info("[PAPI-696] Failed to extract quote ID from result text", extra={
+                    "result_text": result_text,
+                    "current_quote_id": self.quote_id
+                })
                 quote_id = None
 
         first_payment_due_str = self.effective_date
@@ -1049,6 +1061,11 @@ class FirstLinkService(PBSBaseService):
                 # Reformat it to YYYY-MM-DD
                 first_payment_due_formatted = parsed_date.strftime("%Y-%m-%d")
             except ValueError as ve:
+                logger.info("[PAPI-696] Failed to parse first payment due date", extra={
+                    "error": str(ve),
+                    "date_string": first_payment_due_str,
+                    "quote_id": quote_id
+                })
                 first_payment_due_formatted = None
         else:
             first_payment_due_formatted = None
@@ -1068,7 +1085,12 @@ class FirstLinkService(PBSBaseService):
         if pfa_base64:
             try:
                 pfa_binary = base64.b64decode(pfa_base64)
+                logger.info("[PAPI-696] Successfully decoded PFA binary", extra={"quote_id": quote_id})
             except Exception as e:
+                logger.info("[PAPI-696] Failed to decode PFA base64", extra={
+                    "error": str(e),
+                    "quote_id": quote_id
+                })
                 pfa_binary = None
 
         quote_data = {
@@ -1085,5 +1107,19 @@ class FirstLinkService(PBSBaseService):
 
         if pfa_binary:
             quote_data['pfa_binary'] = pfa_binary
+
+        # Log the final state without nested dictionaries
+        logger.info("[PAPI-696] Completed process_endorsement_quote_response", extra={
+            "initial_quote_id": self.quote_id,
+            "final_quote_id": quote_id,
+            "provider_uid": self.provider.provider_uid,
+            "due_at_signing": quote_terms.get("due_at_signing"),
+            "amount_financed": quote_terms.get("amount_financed"),
+            "number_of_payments": quote_terms.get("number_of_payments"),
+            "payment_amount": quote_terms.get("payment_amount"),
+            "first_payment_due": quote_terms.get("first_payment_due"),
+            "effective_apr": quote_terms.get("effective_apr"),
+            "finance_charge": quote_terms.get("finance_charge")
+        })
 
         return quote_data
