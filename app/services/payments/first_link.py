@@ -148,11 +148,59 @@ class FirstLinkPaymentService:
     
     async def setup_autopay(self, payment_values):
         """
-        Empty method.  
-        We do not have the implementation yet for setting up autopay with FirstLink.
+        Sets up autopay for the application using the FIRST service.
+
+        Args:
+            payment_values (dict): A dictionary containing the payment details, including:
+                - payment_type (str): The type of payment ("down", "installment").
+                - account_number (str): The account number associated with the payment.
+                - postal_code (str): The postal code associated with the payment.
+                - token (str): The token ID for the payment.
+
+        Returns:
+            dict: A dictionary containing the success status, schedule ID, and message of the operation.
+
+        Raises:
+            None
         """
+
+        # We only process ACH autopay.  CC autopay is handled on the Frontend through a widget.
+        if payment_values["payment_method"] != "ACH":
+            return {
+                "success": True,
+                "schedule_id": 0,
+                "message": "Autopay scheduled through CC on Frontend"
+            }
         
-        return 0
+        headers = {
+            'Content-Type': 'text/plain'
+        }
+
+        timestamp = datetime.now().strftime("%m/%d/%Y %I:%M %p %Z")
+        data = {
+            "AccountNumber ": payment_values["account_number"],
+            "BillingMethod": payment_values["payer_fee"],
+            "BankAccountNumber": payment_values["payment"].bank_account.account_number,
+            "RoutingCode": payment_values["payment"].bank_account.routing_number,
+            "AccountType": "Checking",
+            "CustomerIPAddress": payment_values["ip_address"],
+            "CustomerAuthorizationAuditTrail": f"Timestamp: {timestamp}. IP Address: {payment_values['ip_address']}. User {payment_values['email_address']} setup Autopay for ACH."
+        }
+
+        logger.debug("FirstLink payment data", extra={"data": data})
+        
+        body_data = self.get_pbsapi_body_data(data, "UpdateBillingMethod")
+
+        logger.debug("FirstLink get body data", extra={"body_data": body_data})
+        
+        response = self.make_api_request("POST", "Common/AccountServices.svc/REST/PBSAPI", body_data, headers=headers)
+        
+        logger.debug("FirstLink make payment response", extra={"response": response.json()})
+
+        return {
+            "success": True,
+            "schedule_id": 0
+        }
 
     def create_token(self, payment, payment_values = None):
         """
