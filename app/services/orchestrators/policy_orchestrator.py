@@ -48,7 +48,7 @@ class PolicyOrchestrator:
 
         policy_info = policy_info.model_dump(by_alias=False, exclude_none=True)
 
-        policy_fields= ["carrier_uid", "line_of_business_uid", "premium"]
+        policy_fields= ["carrier_uid", "line_of_business_uid", "premium", "effective_date", "expiration_date", "days_to_cancel", "minimum_earned_percent", "has_short_rate_terms", "has_filings", "auditable_policy"]
         if any(policy_info.get(field) for field in policy_fields):
 
             policy_service_info = PolicyServiceDTO(**policy_info)

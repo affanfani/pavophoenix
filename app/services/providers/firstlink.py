@@ -1,4 +1,5 @@
 from datetime import datetime
+from app.core.log import logger
 import os
 import aiohttp
 import decimal
@@ -10,12 +11,20 @@ import json
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from lxml import etree
+from typing import Optional
+
 
 from app.models.application.application import Application
 from app.models.application.policy import Policy
 from app.models.application.policy_intermediary import PolicyIntermediary
 from app.models.provider.provider_agency import ProviderAgency
 from app.models.provider.provider_intermediary import ProviderIntermediary
+from app.models.application.endorsement import Endorsement
+from app.models.application.endorsement_policy import EndorsementPolicy
+from app.models.application.policy import Policy
+from app.models.line_of_business import LineOfBusiness
+from app.models.application.fee import Fee
+from app.models.application.endorsement_policy_fee import EndorsementPolicyFee
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
 from app.schemas.finance_application import FinanceApplicationDTO
 from app.schemas.provider.pbs import (
@@ -59,6 +68,8 @@ class FirstLinkService(PBSBaseService):
         self.rest_url = os.environ.get("PROVIDERS_FIRSTLINK_URL")
         self.quote_id = None
         self.intermediary_uid = None
+        self.endorsement_uid = None
+        self.effective_date=None
     
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
         """
@@ -78,6 +89,10 @@ class FirstLinkService(PBSBaseService):
         logger.info(f"Creating quote for FirstLink provider: {self.provider.short_name}")
         
         self.finance_application = finance_application
+
+        if self.endorsement_uid:
+            return await self.import_ap_quote()
+        
         quote_request_body_data = await self.generate_body_data()
     
         logger.debug(f"Quote Request Body Data for {self.provider.short_name}: {quote_request_body_data}")
@@ -637,4 +652,453 @@ class FirstLinkService(PBSBaseService):
         
         return etree.tostring(root, pretty_print=True, xml_declaration=True, encoding='UTF-8').decode('utf-8')
     
+    def create_xml_element(self, tag, text=None, nsmap=None, **attributes):
+        element = etree.Element(tag, nsmap=nsmap, **attributes)
+        if text:
+            element.text = text
+        return element
+
+    def model_to_xml(self, model: BaseModel, root: etree.Element, namespace_prefix=None) -> etree.Element:
+        for field_name, field_value in model:
+            # Skip fields with no meaningful value:
+            if field_value is None or (isinstance(field_value, str) and not field_value.strip()):
+                continue
+            if isinstance(field_value, list) and not field_value:
+                continue
+            
+            if field_name == 'E_Mail':
+                tag = "E-Mail"
+            else:
+                tag = field_name
+            
+            if namespace_prefix and (isinstance(field_value, BaseModel) or isinstance(field_value, list) or field_name == 'Policy_Count'):
+                tag = f"{{TemporaryQuote}}{tag}"
+            if isinstance(field_value, BaseModel):
+                child = self.create_xml_element(tag)
+                self.model_to_xml(field_value, child, namespace_prefix)
+                root.append(child)
+            elif field_name == 'Policy_Count':
+                child = self.create_xml_element(tag, text=field_value)
+                root.append(child)
+            elif isinstance(field_value, list):
+                for item in field_value:
+                    child = self.create_xml_element(tag)
+                    self.model_to_xml(item, child, namespace_prefix)
+                    root.append(child)
+            else:
+                if field_value is not None:
+                    root.set(tag, str(field_value))
+                #else:
+                    #root.set(tag, "")
+        return root
     
+    def extract_xml_field_lxml(self, other_info_xml: str, field_name: str) -> Optional[str]:
+        """
+        Dynamically extracts the value of a specified field from the OtherInfo XML string.
+
+        :param other_info_xml: XML string containing OtherInfo data.
+        :param field_name: The XML tag name to extract the value from.
+        :return: The text content of the specified field, or None if not found.
+        """
+        print("==========================================================================")
+        print(f"Extracting '{field_name}' from OtherInfo XML")
+        print("==========================================================================")
+
+        try:
+            if not other_info_xml:
+                print("Warning: Empty OtherInfo XML string provided.")
+                return None
+
+            wrapped_other_info_xml = f'<OtherInfoInner>{other_info_xml}</OtherInfoInner>'
+            # Parse the OtherInfo XML string
+            root = etree.fromstring(wrapped_other_info_xml.encode('utf-8'))
+            
+            print(f"Root: {root}")
+
+            # Use XPath to find the specified field element
+            xpath_expression = f'//{field_name}'
+            elements = root.xpath(xpath_expression)
+
+            print(f"XPath Expression: {xpath_expression}")
+            print(f"Elements: {elements}")
+
+            if elements and elements[0].text:
+                extracted_value = elements[0].text.strip()
+                print(f"Extracted '{field_name}': {extracted_value}")
+                return extracted_value
+            else:
+                print(f"Info: Field '{field_name}' not found in OtherInfo XML.")
+                return None
+
+        except etree.XMLSyntaxError as e:
+            print(f"Error: XML Parsing Failed - {e}")
+            return None
+        except Exception as e:
+            print(f"Error: An unexpected error occurred - {e}")
+            return None
+              
+
+    async def create_endorsement_quote(self) -> dict:
+        """
+        Collects and prepares endorsement-related quote data to be used in an Additional Premium (AP) quote.
+
+        This function:
+        - Retrieves the accepted quote for the application.
+        - Extracts `QuoteNumber` or `AccountNumber` from external identifiers.
+        - Loads the related endorsement and its policies.
+        - Fetches fee details (earned taxes, broker fees, financed taxes).
+        - Retrieves carrier and line of business information.
+        - Formats all data into a dictionary used to generate the APQuote request.
+
+        Returns:
+            dict: A structured dictionary containing policy, carrier, and fee information needed for ImportAPQuote.
+        Raises:
+            Exception: If required data such as quote, endorsement, or identifiers is missing.
+        """
+        
+        # Retrieve the accepted quote for the given application
+        accepted_quote = self.db.query(Quote).filter(
+            Quote.application_id == self.finance_application.application_id,
+            Quote.status == "accepted",
+            Quote.endorsement_uid.is_(None),
+            Quote.deleted_at.is_(None)
+        ).first()
+
+        if not accepted_quote:
+            raise Exception("Accepted quote not found.")
+
+        external_identifiers = accepted_quote.external_identifiers
+        external_identifiers = external_identifiers.replace("'", "\"")
+        external_identifiers = json.loads(external_identifiers)
+        quote_number = external_identifiers.get("QuoteNumber")
+        account_number = external_identifiers.get("AccountNumber")
+
+        if quote_number:
+            self.quote_id = quote_number
+        elif not quote_number and not account_number:
+                raise Exception("QuoteNumber not found in external_identifiers")
+
+        endorsement = (
+            self.db.query(Endorsement)
+            .filter(
+                Endorsement.endorsement_uid == self.endorsement_uid,
+                Endorsement.deleted_at.is_(None)
+            )
+            .first()
+        )
+        if not endorsement:
+            raise Exception(f"Endorsement with UID {self.endorsement_uid} not found.")
+
+        # Retrieve the policies related to the endorsement
+        endorsement_policies = (
+            self.db.query(EndorsementPolicy)
+            .filter(
+                EndorsementPolicy.endorsement_uid == endorsement.endorsement_uid,
+                EndorsementPolicy.deleted_at.is_(None)
+            )
+            .all()
+        )
+
+        # Prepare the quote_data dictionary
+        quote_data = {}
+
+        for ep in endorsement_policies:
+            policy = (
+                self.db.query(Policy)
+                .filter(
+                    Policy.policy_uid == ep.policy_uid,
+                    Policy.deleted_at.is_(None)
+                )
+                .first()
+            )
+
+            policy_number = policy.policy_number if policy.policy_number else "TBD"
+            policy_term = policy.policy_term if policy.policy_term else 12
+            days_to_cancel = policy.days_to_cancel if policy.days_to_cancel else 0
+
+            coverage_code = "GL"  # Default fallback
+            if policy.line_of_business_uid:
+                lob = (
+                    self.db.query(LineOfBusiness)
+                    .filter(LineOfBusiness.line_of_business_uid == policy.line_of_business_uid)
+                    .first()
+                )
+                coverage_code = lob.name if lob else "GL"
+
+            # Get carrier_code (reference)
+            carrier_info = {}
+
+            if policy.carrier_uid:
+                carrier = (
+                    self.db.query(ProviderCarrier)
+                    .filter(
+                        ProviderCarrier.carrier_uid == policy.carrier_uid,
+                        ProviderCarrier.provider_uid == self.provider.provider_uid
+                    )
+                    .first()
+                )
+                
+                if carrier:
+                    carrier_info["Carrier_Code"] = carrier.reference
+                else:
+                    logger.warning(f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) ")
+                    slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid})"
+                    self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                    # we may not have the carrier and the carrier_code in every case so use the adress,city,region,etc of carrier
+                    carrier_obj = policy.carrier
+                    if carrier_obj:
+                        carrier_info["Carrier_Name"] = carrier_obj.name
+                        if carrier_obj.address:
+                            carrier_info["Carrier_Address"] = carrier_obj.address.address1
+                            carrier_info["Carrier_City"] = carrier_obj.address.city
+                            carrier_info["Carrier_Region"] = carrier_obj.address.state
+                            carrier_info["Carrier_Postal_Code"] = carrier_obj.address.zip
+                            carrier_info["Carrier_Country"] = "US"
+
+            # Get the premium from EndorsementPolicy
+            premium = (
+                self.db.query(EndorsementPolicy)
+                .filter(EndorsementPolicy.endorsement_uid == endorsement.endorsement_uid)
+                .first()
+            )
+            premium_amount = premium.premium if premium else 0
+            id = premium.id if premium else None
+
+            # Get Financed_Taxes_Fees from EndorsementPolicyFee
+            financed_taxes_fees = 0
+            earned_taxes_fees = 0
+            earned_broker_fee = 0
+            
+            if id:
+                endorsement_policy_fees = (
+                    self.db.query(EndorsementPolicyFee)
+                    .filter(EndorsementPolicyFee.endorsement_policy_id == id)
+                    .all()
+                )
+
+                for fee in endorsement_policy_fees:
+                    fee_record = self.db.query(Fee).filter(Fee.id == fee.fee_id).first()
+                    if fee_record:
+                        if fee_record.fee_type_id == 3:
+                            # Taxes to be financed
+                            financed_taxes_fees += float(fee_record.amount)
+                        elif fee_record.fee_type_id == 1:
+                            # Earned Taxes
+                            earned_taxes_fees += float(fee_record.amount)
+                        elif fee_record.fee_type_id == 2:
+                            # Earned Broker Fee
+                            earned_broker_fee += float(fee_record.amount)
+
+            effective_date = ep.effective_date if ep.effective_date else datetime.now().date()
+            
+            # Format effective date as M/d/yyyy as required by the API (ImportApQuote)
+            if isinstance(effective_date, str):
+                effective_date = datetime.strptime(effective_date, "%Y-%m-%d").date()
+            effective_date_str = effective_date.strftime("%-m/%-d/%Y") if hasattr(effective_date, 'strftime') else str(effective_date)
+            self.effective_date = effective_date_str
+
+            # Add policy information to the quote_data dictionary
+            quote_data = {
+                "Policy_Number": policy_number,
+                "Policy_Term": str(policy_term),
+                "Days_To_Cancel": str(days_to_cancel),
+                "Coverage_Code": coverage_code,
+                "Premium": str(premium_amount),
+                "Effective_Date": effective_date_str,
+                "Earned_Taxes_Fees": str(earned_taxes_fees),
+                "Financed_Taxes_Fees": str(financed_taxes_fees),
+                "Earned_Broker_Fee": str(earned_broker_fee),
+                **carrier_info  # This will add Carrier_Code or Carrier_Name, etc.
+            }
+
+            if quote_number:
+                quote_data["Quote_Number"] = str(quote_number)
+            elif account_number:
+                quote_data["Account_Number"] = str(account_number)
+
+        return quote_data
+
+
+    async def import_ap_quote(self) -> FAQuoteDTO:
+        """
+        Sends an ImportAPQuote request to the FirstLink API using the data from the endorsement.
+        Constructs and posts the XML payload, processes the response, and returns the FAQuoteDTO.
+        Sends error messages to Slack in case of failure.
+        """
+        if not self.endorsement_uid:
+            raise InternalException("Endorsement UID is required for ImportAPQuote")
+
+        endorsement_data = await self.create_endorsement_quote()
+        auth_header = await self.get_auth_header()
+
+        # Convert data to XML
+        xml_payload = self.generate_import_ap_quote_json(endorsement_data=endorsement_data, auth=auth_header)
+        logger.info(f"ImportAPQuote XML Payload:\n{xml_payload}")
+
+        headers = {
+            "Content-Type": "text/plain",
+        }
+
+        async with aiohttp.ClientSession() as session:
+            async with session.post(self.url, data=xml_payload, headers=headers) as response:
+                response_text = await response.text(errors='ignore')
+                if response.status == 200:
+                    logger.info(f"Response Text: {response_text}")
+                    quote_data = self.process_endorsement_quote_response(response_text)
+                    if quote_data is None:
+                        return None
+                    return FAQuoteDTO(**quote_data)
+                else:
+                    self.slack_util.send_message(
+                        f"ImportAPQuote failed with status {response.status}: {response_text}",
+                        os.environ.get("SLACK_ERROR_CHANNEL")
+                    )
+                    return None
+
+
+
+    def generate_import_ap_quote_json(self, endorsement_data: dict, auth: AuthenticationDTO) -> str:
+        """
+        Builds the ImportAPQuote JSON request payload from endorsement data and authentication header.
+        Maps all required policy and customer fields into the proper JSON structure.
+        
+        :param endorsement_data: The data extracted from the endorsement policies
+        :param auth: The AuthenticationDTO containing API credentials
+        :return: A JSON string to be sent to the ImportAPQuote endpoint
+        """
+        request_data = {
+            "Request": {
+                "Authentication": {
+                    "UserName": auth.UserName,
+                    "Password": auth.Password,
+                    "PortfolioCode": str(auth.PortfolioCode),
+                    "UserType": auth.UserType
+                },
+                "Action": "ImportAPQuote",
+                "Data": {
+                    "ReturnQuoteInfo": "True",
+                    "ReturnPFA": "True",
+                    "APQuoteInfo": {
+                        "CustomerInfo": {},
+                        "PolicyInfo": {
+                            "Policy_Count": "1",
+                            "Policy": {}
+                        },
+                        "TermsInfo": {
+                            "@Create_Quote": "True"
+                        }
+                    }
+                }
+            }
+        }
+        
+        # Add the AccountNumber or QuoteNumber dynamically
+        if "Quote_Number" in endorsement_data:
+            request_data["Request"]["Data"]["APQuoteInfo"]["CustomerInfo"]["@Quote_Number"] = endorsement_data["Quote_Number"]
+
+        if "Account_Number" in endorsement_data:
+            request_data["Request"]["Data"]["APQuoteInfo"]["CustomerInfo"]["@Account_Number"] = endorsement_data["Account_Number"]
+
+        # Map endorsement data to policy fields
+        policy_fields = {
+            "Policy_Number": "@Policy_Number",
+            "Effective_Date": "@Effective_Date",
+            "Coverage_Code": "@Coverage_Code",
+            "Policy_Term": "@Policy_Term",
+            "Days_To_Cancel": "@Days_To_Cancel",
+            "Carrier_Code": "@Carrier_Code",
+            "Premium": "@Premium",
+            "Earned_Taxes_Fees": "@Earned_Taxes_Fees",
+            "Financed_Taxes_Fees": "@Financed_Taxes_Fees",
+            "Carrier_Name": "@Carrier_Name",
+            "Carrier_Address": "@Carrier_Address",
+            "Carrier_City": "@Carrier_City",
+            "Carrier_Region": "@Carrier_Region",
+            "Carrier_Postal_Code": "@Carrier_Postal_Code",
+            "Carrier_Country": "@Carrier_Country"
+        }
+        
+        # Adding the policy fields to the JSON
+        for data_key, xml_key in policy_fields.items():
+            if data_key in endorsement_data and endorsement_data[data_key] is not None:
+                request_data["Request"]["Data"]["APQuoteInfo"]["PolicyInfo"]["Policy"][xml_key] = str(endorsement_data[data_key])
+
+        if "Earned_Broker_Fee" in endorsement_data and endorsement_data["Earned_Broker_Fee"]:
+            request_data["Request"]["Data"]["APQuoteInfo"]["TermsInfo"]["@Earned_Broker_Fee"] = str(endorsement_data["Earned_Broker_Fee"])
+
+        # Convert the dictionary to JSON format
+        return json.dumps(request_data, indent=4)
+    
+    def process_endorsement_quote_response(self,response_text):
+        """
+        Parses the JSON response from the ImportAPQuote API.
+        Extracts payment terms and decodes the PFA document from base64.
+        
+        :param response_text: The raw JSON string response from the API
+        :return: A dictionary containing quote data and decoded PFA content
+        """
+        try:
+            response_dict = json.loads(response_text)
+        except json.JSONDecodeError as e:
+            # Handle error if response is not a valid JSON string
+            raise ValueError(f"Invalid JSON response: {e}")
+
+        # Now safely access the dictionary contents
+        data = response_dict.get("Data", {})
+        ap_quote_info = data.get("APQuoteInfo", {})
+
+        result_text = data.get("Result", "")
+        quote_id = None
+        if result_text.startswith("New AP Quote Number:"):
+            try:
+                quote_id = result_text.split(":")[1].strip()
+            except (IndexError, ValueError):
+                quote_id = None
+
+        first_payment_due_str = self.effective_date
+
+        if first_payment_due_str:
+            try:
+                # Convert the date string (MM/DD/YYYY) to datetime object
+                parsed_date = datetime.strptime(first_payment_due_str, "%m/%d/%Y")
+                # Reformat it to YYYY-MM-DD
+                first_payment_due_formatted = parsed_date.strftime("%Y-%m-%d")
+            except ValueError as ve:
+                first_payment_due_formatted = None
+        else:
+            first_payment_due_formatted = None
+
+        quote_terms = {
+            "due_at_signing": ap_quote_info.get("DownPayment"),
+            "amount_financed": ap_quote_info.get("AmountFinanced"),
+            "number_of_payments": ap_quote_info.get("NumberOfInstallments"),
+            "payment_amount": ap_quote_info.get("InstallmentAmount"),
+            'first_payment_due': first_payment_due_formatted,
+            'effective_apr': ap_quote_info.get("APR"),
+            'finance_charge': ap_quote_info.get("FinanceCharge"),
+        }
+
+        pfa_base64 = data.get("PFA")
+        pfa_binary = None
+        if pfa_base64:
+            try:
+                pfa_binary = base64.b64decode(pfa_base64)
+            except Exception as e:
+                pfa_binary = None
+
+        quote_data = {
+            'provider_uid': self.provider.provider_uid,
+            'accepted': True,
+            'quote_number': quote_id,
+            'quote_id': quote_id,
+            'quote_terms': quote_terms,
+            'external_identifiers': {
+                'importId': "",
+                'QuoteNumber': quote_id,
+            }
+        }
+
+        if pfa_binary:
+            quote_data['pfa_binary'] = pfa_binary
+
+        return quote_data
