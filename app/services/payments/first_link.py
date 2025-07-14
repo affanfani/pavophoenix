@@ -179,9 +179,9 @@ class FirstLinkPaymentService:
         timestamp = datetime.now().strftime("%m/%d/%Y %I:%M %p %Z")
         data = {
             "AccountNumber ": payment_values["account_number"],
-            "BillingMethod": payment_values["payer_fee"],
-            "BankAccountNumber": payment_values["payment"].bank_account.account_number,
-            "RoutingCode": payment_values["payment"].bank_account.routing_number,
+            "BillingMethod": "ACH",
+            "BankAccountNumber": payment_values["token"].account_number,
+            "RoutingCode": payment_values["token"].routing_number,
             "AccountType": "Checking",
             "CustomerIPAddress": payment_values["ip_address"],
             "CustomerAuthorizationAuditTrail": f"Timestamp: {timestamp}. IP Address: {payment_values['ip_address']}. User {payment_values['email_address']} setup Autopay for ACH."
@@ -206,11 +206,19 @@ class FirstLinkPaymentService:
         """
         Dummy method.  We do not have to create a token for FirstLink.
         """
+
+        token = {}
+        
+        if payment.autopay:
+            token = {
+                "account_number": payment.bank_account.account_number,
+                "routing_number": payment.bank_account.routing_number,
+            }
         
         return {
             "success": True,
             "message": "Token created successfully",
-            "token": "token"
+            "token": token
         }
     
     def validate_token(self, token):
