@@ -32,17 +32,6 @@ async def refresh_quote_accepted(
     return await quote_service.refresh_status_accepted(quote_uid,quote_id)
 
 
-@router.post("/specific/provider")
-@router.post("/specific/provider/")
-async def quote_specific_finance_provider(
-    uids: SpecificQuoteData,
-    db: Session = Depends(session_scope),
-    _=Depends(require_scopes(["post:quote_specific_finance_provider", "*:api"]))
-):
-    quote_service = QuoteService(db)
-
-    return await quote_service.quote_specific_finance_provider(uids.application_uid, uids.provider_uid)
-
 @router.post("/{quote_uid}/accept")
 @router.post("/{quote_uid}/accept/")
 async def accept_quote(

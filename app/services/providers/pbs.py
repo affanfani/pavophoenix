@@ -2,29 +2,20 @@ import ast
 from datetime import datetime
 import decimal
 import os
-import asyncio
 import aiohttp
-import requests
-import time
 import base64
 import xml.etree.ElementTree as ET
 import html
 import re
-import boto3
 
-from concurrent.futures import ThreadPoolExecutor
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Any, Optional
-from zeep import Client, xsd
-from zeep.exceptions import ValidationError
 from lxml import etree
-from lxml.etree import QName
 
-from app.models.address import Address
 from app.models.application.application import Application
-from app.models.carrier import Carrier
-from app.models.provider.provider_intermediary import ProviderIntermediary
+from app.models.application.application_payment import ApplicationPayment
 from app.schemas.finance_application import QuoteDTO as FAQuoteDTO
 from app.schemas.finance_application import FinanceApplicationDTO
 from app.schemas.provider.pbs import (
@@ -34,43 +25,47 @@ from app.schemas.provider.pbs import (
 )
 
 from app.models.provider.provider import Provider
-from app.models.provider.provider_line_of_business import ProviderLineOfBusiness
-from app.models.provider.provider_carrier import ProviderCarrier
 from app.models.application.quote import Quote
 
+from app.services.agency import AgencyService
 from app.services.finance_application import FinanceApplicationService
+from app.services.providers.pbs_base import PBSBaseService
 from app.services.providers.provider_contract import ProviderContract
 
-from app.utils.constants import Constants
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
 from app.models.provider.provider_agency import ProviderAgency
 
-class PBSService(ProviderContract):
+from app.core.log import logger
+
+class PBSService(PBSBaseService):
 
     slack_util = Slack()
+    quote_request_schema = PBSRequestDTO
+    quote_action = 'GetQuoteInfo'
     
     def __init__(self, db: Session, provider: Provider = None):
         super().__init__(db, provider)
         self.client_service = None
         self.finance_application = None
         self.url = "https://www.pbsnetaccess.com/ExternalServices/WS/Common/AccountServices.svc/Soap"
+        self.rest_url = "https://www.pbsnetaccess.com/ExternalServices/WS/Common/AccountServices.svc/Rest/PBSAPI"
         self.quote_id = None
         
     async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
+        """
+        Creates a quote for the given finance application.
+
+        Args:
+            finance_application (FinanceApplicationDTO): The finance application for which to create a quote.
+            endorsement_uid (str, optional): The UID of the endorsement if applicable.
+
+        Returns:
+            FAQuoteDTO: The quote data for the created quote.
+        """
+        
         self.finance_application = finance_application
 
-        # In case of Input 1 we cannot allow intermediary Trinity Underwriters, LLC 
-        policies = self.finance_application.policies
-        for policy in policies:
-            if policy.intermediary and policy.intermediary.uid == "int_2mUU5e4KUy58fyUKjvqzfnCG0Fx":
-                print("Intermediary Trinity Underwriters, LLC found for Input 1")
-                return None
-            
-            if policy.carrier and policy.carrier.uid == "car_2oWt8HjrQhTJ20812ZEwKOZAMXI":
-                print("Carrier CIMARRON INSURANCE COMPANY INC not allowed for Input 1")
-                return None
-        
         # Fetch the credentials for the agency
         credentials = await self.get_auth_header()
         
@@ -82,6 +77,7 @@ class PBSService(ProviderContract):
         
         quote_request_body_data = await self.generate_body_data()
 
+        # The request body data needs to be base64 encoded
         request_body_data = self.add_base64_encoding(quote_request_body_data)
         
         headers = {
@@ -93,7 +89,8 @@ class PBSService(ProviderContract):
             async with session.post(self.url, data=request_body_data, headers=headers) as response:
                 if response.status == 200:
                     response_text = await response.text()
-                    print(f"SUCCESS PBS: Response Text: {response_text}")
+                    logger.info("SUCCESS PBS create quote", extra={"response_text": response_text})
+                    
                     quote_data = await self.process_quote_response(response_text, session)           
                     
                     if quote_data is None:     
@@ -102,13 +99,28 @@ class PBSService(ProviderContract):
                     return FAQuoteDTO(**quote_data)
                 else:
                     response_text = await response.text()
-                    print("--------------------------------------------------")
-                    print(f"FAIL PBS: Response Text: {response_text}")
+                    logger.error("FAIL PBS create quote", extra={"response_text": response_text})
+                    
                     slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
                     self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                    
                     return None
                     
     async def refresh_quote(self, quote_id: str = None) -> FAQuoteDTO:
+        """
+        Pulls the latest quote details for the given quote ID.
+
+        Args:
+            quote_id (str): The ID of the quote to refresh.
+
+        Returns:
+            FAQuoteDTO: The refreshed quote details.
+
+        Raises:
+            InternalException: If no quote ID is provided.
+        """
+        return None
+        
         if not quote_id:
             raise InternalException("No Quote UID found")
         
@@ -120,14 +132,10 @@ class PBSService(ProviderContract):
         fa_service = FinanceApplicationService(self.db, application_id)
         self.finance_application = fa_service.create()
 
-        # Pull the latest Quote data from FIRST Link
         headers = {
             "Content-Type": "text/plain",
         }
 
-        print(f"Refresh Quote for {self.provider.short_name} - In PBS Service")
-        print(f"Refresh Quote ID: {quote_id}")
-        
         quote_body_data = await self.generate_body_data(method='GetQuoteByID')
 
         try:
@@ -135,7 +143,7 @@ class PBSService(ProviderContract):
                 async with session.post(self.url, data=quote_body_data, headers=headers) as response:
                     if response.status == 200:
                         response_text = await response.text()
-                        print(f"SUCCESS PBS: Response Text: {response_text}")
+                        logger.info("SUCCESS PBS refresh quote", extra={"response_text": response_text})
                         quote_data = await self.process_quote_response(response_text, session)
 
                         if quote_data is None:     
@@ -144,21 +152,38 @@ class PBSService(ProviderContract):
                         return FAQuoteDTO(**quote_data)
                     else:
                         response_text = await response.text()
-                        print("--------------------------------------------------")
-                        print(f"FAIL PBS: Response Text: {response_text}")
+                        logger.error("FAIL PBS refresh quote", extra={"response_text": response_text})
+                        
                         slack_message = f"Refresh Quote for quoteID: {quote_id} failed with status code {response.status}: {response_text}"
                         self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                        
                         return None
+                    
         except Exception as e:
             slack_message = f"Refresh Quote for quoteID: {quote_id} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
     
     async def get_payment_url(self, finance_application: FinanceApplicationDTO, quote_id: str = None) -> str:
-        print("Getting Payment URL PBS")
+        """
+        Retrieves the payment URL for the given quote ID.
+        This URL is used for the insured to make payments related to their finance application.
+
+        In case of PBS, we will retrieve the payment URL using the ESubmit action.
+        Payments for PBS quotes are currently not handled through PAVO, but directly through PBS.
+
+        Args:
+            finance_application (FinanceApplicationDTO): The finance application for which to get the payment URL.
+            quote_id (str): The ID of the quote to refresh.
+
+        Returns:
+            str: The payment URL for the quote.
+
+        Raises:
+            InternalException: If no quote ID is provided.
+        """
+        
         self.finance_application = finance_application
 
-        print(f"Quote ID: {quote_id}")
-        
         if not quote_id:
             raise InternalException("No Quote ID found")
         
@@ -168,85 +193,91 @@ class PBSService(ProviderContract):
             "Content-Type": "text/plain",
         }
         
-        print("Getting Payment URL - Generate Body Data")
         body_data = await self.generate_esubmit_body_data(quote_id)
 
         url = "https://www.pbsnetaccess.com/ExternalServices/WS/Common/AccountServices.svc/Rest/PBSAPI"
         
         try:
-            print("Getting Payment URL - Sending Request to ", self.url)
             async with aiohttp.ClientSession() as session:
                 async with session.post(url, data=body_data, headers=headers) as response:
-                    print("Getting Payment URL - Response")
-                    print("Response Status: ", response.status)
                     if response.status == 200:
                         response_text = await response.text()
-                        print(f"SUCCESS: Response Text: {response_text}")
+                        logger.info("SUCCESS PBS payment URL", extra={"response_text": response_text})
+                        
                         esubmit_data = await self.process_esubmit_response(response_text, session)
 
                         if esubmit_data["Successful"]:
-                            print(f"ESubmit Data: {esubmit_data}")
-                            print(f"ESign URL: {esubmit_data['ESignURL']}")
                             return esubmit_data["ESignURL"]
                         else:
                             return None
                     else:
                         response_text = await response.text()
-                        print("Response: ", response)
+                        logger.error("FAIL PBS payment URL", extra={"response_text": response_text})
+                        
                         slack_message = f"Get Payment URL for quoteID: {quote_id} failed with status code {response.status}: {response_text}"
                         self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                        
                         return None
+                    
         except Exception as e:
             slack_message = f"Get Payment URL for quoteID: {quote_id} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
     
     async def process_quote(self, quote_id: str = None, dp_amount: decimal.Decimal = 0):
+        """
+        Dummy method.  We do not have to process the quote in PBS.
+        """
+
         return {
             "IsSuccessful": False
         }
     
     async def process_quote_response(self, response, session):
-        # Decode HTML entities
-        decoded_response = html.unescape(response)
+        """
+        Processes the response from the quote request endpoint, so it can be used to create or refresh the quote.
 
-        # Extract the actual XML content using a regular expression
-        xml_content_match = re.search(r'<ImportQuoteResult>(.*)</ImportQuoteResult>', decoded_response, re.DOTALL)
-        if xml_content_match:
-            import_quote_result = xml_content_match.group(1)
-        else:
-            slack_message = f"PBS - Could not find the ImportQuoteResult content in the response."
-            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            return None
-        
-        # Decode the inner XML entities
-        inner_xml = html.unescape(import_quote_result)
+        Args:
+            response (str): The XML response from the Finance Pro API.
+            session (aiohttp.ClientSession): The aiohttp session used for the request.
 
-        # Parse the inner XML
-        inner_root = ET.fromstring(inner_xml)
+        Returns:
+            dict: The quote data extracted from the response.
+
+        Raises:
+            None.
+        """
+
+        inner_root = self.prepare_inner_root(response)
         
         # Extract desired fields
         quote_information = inner_root.find('.//QuoteInformation')
-        quote_details = {
-            'QuoteNumber': quote_information.find('QuoteNumber').text,
-            'TotalPaymentAmount': quote_information.find('TotalPaymentAmount').text,
-            'TotalPremium': quote_information.find('TotalPremium').text,
-            'DownPayment': quote_information.find('DownPayment').text,
-            'AmountFinanced': quote_information.find('AmountFinanced').text,
-            'FinanceCharge': quote_information.find('FinanceCharge').text,
-            'DocStampTax': quote_information.find('DocStampTax').text,
-            'NonRefundableFee': quote_information.find('NonRefundableFee').text,
-            'NumberOfInstallments': quote_information.find('NumberOfInstallments').text,
-            'InstallmentAmount': quote_information.find('InstallmentAmount').text,
-            'APR': quote_information.find('APR').text,
-            'AgentReferralFeeAmount': quote_information.find('AgentReferralFeeAmount').text,
-            'QuotingForReferralFeeAmount': quote_information.find('QuotingForReferralFeeAmount').text,
-        }
+
+        other_info_element = quote_information.find('OtherInfo')
+
+        if other_info_element is not None:
+            # Serialize child elements to string
+            quote_other_info = ''.join([etree.tostring(child, encoding='unicode') for child in other_info_element])
+        else:
+            quote_other_info = None
+        
+        first_installment_due_str = self.extract_xml_field_lxml(quote_other_info, "FirstInstallmentDueDate")
+        if first_installment_due_str:
+            try:
+                parsed_date = datetime.strptime(first_installment_due_str, "%m/%d/%Y")
+                first_installment_due_formatted = parsed_date.strftime("%Y-%m-%d")
+            except ValueError as ve:
+                logger.error(f"Date Parsing Error: {ve}", extra={"FirstInstallmentDueDate": first_installment_due_str})
+                first_installment_due_formatted = None
+        else:
+            logger.warning("FirstInstallmentDueDate element is empty or missing.")
+            first_installment_due_formatted = None
 
         quote_terms = {
             'due_at_signing': quote_information.find('DownPayment').text,
             'amount_financed': quote_information.find('AmountFinanced').text,
             'number_of_payments': quote_information.find('NumberOfInstallments').text,
             'payment_amount': quote_information.find('InstallmentAmount').text,
+            'first_payment_due': first_installment_due_formatted,
             'effective_apr': quote_information.find('APR').text,
             'finance_charge': quote_information.find('FinanceCharge').text,
         }
@@ -262,9 +293,8 @@ class PBSService(ProviderContract):
             }
         }
 
-        print(f"PBS - Quote Data: {quote_data}")
-
         # Extract the PFA field
+        # The actual PFA document is Base64 encoded within the XML response
         pfa_element = inner_root.find('.//PFA')
         pfa_base64 = pfa_element.text if pfa_element is not None else None
 
@@ -275,55 +305,102 @@ class PBSService(ProviderContract):
             pfa_binary = None
             slack_message = f"PBS - PFA content is missing."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            #raise ValueError("PFA content is missing.")
         
         quote_data['pfa_binary'] = pfa_binary
 
         return quote_data
     
-    async def process_esubmit_response(self, response, session):
+    def prepare_inner_root(self, response):
+        """
+        Prepares the inner root of the XML response for further processing.
+
+        Args:
+            response (str): The XML response from the Finance Pro API.
+
+        Returns:
+            ET.Element: The inner root element of the XML response.
+
+        Raises:
+            None.
+        """
         
-        # Decode HTML entities
+        decoded_response = html.unescape(response)
+        
+        # Extract the actual XML content using a regular expression
+        xml_content_match = re.search(r'<ImportQuoteResult>(.*)</ImportQuoteResult>', decoded_response, re.DOTALL)
+        if xml_content_match:
+            import_quote_result = xml_content_match.group(1)
+        else:
+            slack_message = f"PBS - Could not find the ImportQuoteResult content in the response."
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return None
+        
+        # Decode the inner XML entities
+        inner_xml = html.unescape(import_quote_result)
+
+        # Parse the inner XML
+        inner_root = ET.fromstring(inner_xml)
+        
+        return inner_root
+    
+    async def process_esubmit_response(self, response, session):
+        """
+        Processes the response from the esubmit request endpoint, which in this case returns the payment URL.
+
+        Args:
+            response (str): The XML response from the Finance Pro API.
+            session (aiohttp.ClientSession): The aiohttp session used for the request.
+
+        Returns:
+            dict: A dictionary containing the success status and the ESign URL if successful.
+
+        Raises:
+            None.
+        """
+        
         decoded_response = html.unescape(response)
 
-        isSuccessful = True
+        is_successful = True
         
         xml_content_success = re.search(r'<IsSuccessful>(.*)</IsSuccessful>', decoded_response, re.DOTALL)
         if xml_content_success:
             if xml_content_success.group(1).lower() == "false":
-                isSuccessful = False
+                is_successful = False
                 esignurl_result = None
+        
                 slack_message = f"PBS - ESubmit failed. Response: {decoded_response}"
                 self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-                #raise ValueError("ESubmit failed.")
 
         # Extract the actual XML content using a regular expression
         xml_content_match = re.search(r'<ESignUrl>(.*)</ESignUrl>', decoded_response, re.DOTALL)
         if xml_content_match:
             esignurl_result = xml_content_match.group(1)
         else:
-            isSuccessful = False
+            is_successful = False
             esignurl_result = None
+        
             slack_message = f"PBS - Could not find the ESignUrl content in the response."
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            #raise ValueError("Could not find the ESignUrl content in the response.")
-        
-        print(f"Process ESign URL: {esignurl_result}")
         
         return {
-            "Successful": isSuccessful,
+            "Successful": is_successful,
             "ESignURL": esignurl_result
         }
     
-    async def generate_body_data(self, method: str = 'QuoteInfo'):
-        if method == 'QuoteInfo':
-            quote = await self.generate_quote_data()
-        
-            xml_body_data = self.create_request_xml(quote)
-        
-        return xml_body_data
-    
     async def generate_esubmit_body_data(self, quote_id: str):
+        """
+        Generates the XML body data for the E-Submit request to the PBS API.
+
+        Args:
+            quote_id (str): The ID of the quote for which to generate the E-Submit request.
+
+        Returns:
+            str: The XML body data for the request.
+
+        Raises:
+            None.
+        """
+        
         quote = self.db.query(Quote).filter(Quote.quote_id == quote_id).first()
         application_id = quote.application_id
 
@@ -354,38 +431,22 @@ class PBSService(ProviderContract):
             </Request>
         '''
 
-        print(f"ESubmit XML Body Data: {xml_body_data}")
-        
         return xml_body_data
-
-    async def get_auth_header(self):
-        # check if the agency credentials exist
-        agency_cred = self.get_credential()
-        
-        if agency_cred is None:
-            return None
-        
-        print(f"Agency Credentials: {agency_cred}")
-        print(f"Provider: {self.sanitize_provider_short_name(self.provider.short_name)}")
-        print(f"Portfolio Code: {os.environ.get(f'PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE'.upper())}")
-        auth_header_data = {
-                'UserName': agency_cred.username,
-                'Password': agency_cred.password,
-                'PortfolioCode': os.environ.get(
-                                    f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper()
-                                ),
-                'UserType': 'Entity'
-            }
-            
-        return AuthenticationDTO (**auth_header_data)
-        
-    def sanitize_provider_short_name(self, short_name):
-        # Replace non-alphanumeric characters with underscores
-        sanitized = re.sub(r'\W+', '_', short_name)
-        
-        return sanitized.upper()
     
     def get_credential(self):
+        """
+        Retrieves the authentication credentials for the agency associated with the finance application.
+
+        Args:
+            None.
+
+        Returns:
+            ProviderAgency: The credentials for the agency associated with the finance application.
+
+        Raises:
+            None.
+        """
+        
         credentials = (
             self.db.query(ProviderAgency)
             .filter(
@@ -395,188 +456,49 @@ class PBSService(ProviderContract):
             )
         return credentials
     
-    async def generate_quote_data(self):
-        customer_info = {
-            'Quoting_For': self.finance_application.insured.name[:40],
-            'City': self.finance_application.insured.business_address.city[:30],
-            'Region': self.finance_application.insured.business_address.state,
-            'Postal_Code': self.finance_application.insured.business_address.zip,
-            'Address_IsMailing': True,
-            'Additional_Address_IsMailing': False,
-            'E_Mail': self.finance_application.insured.contact.email,
-            'Main_Phone': self.finance_application.insured.contact.phone,
-            'Agent_Name': self.finance_application.agency.name,
-            'Agent_Address': self.finance_application.agency.address.address1,
-            'Agent_City': self.finance_application.agency.address.city,
-            'Agent_Region': self.finance_application.agency.address.state,
-            'Agent_Postal_Code': self.finance_application.agency.address.zip,
-            'Agent_Phone': self.finance_application.agency.contact.phone,
-            'Quote_Profile': 'Commercial',
-        }
+    def get_credential_by_quote(self, quote: Quote):
+        """
+        Retrieves the authentication credentials for the agency associated with the finance application, based on a given quote.
 
-        # check if insured.name is more than 40 characters
-        # if so, add the first 40 characters to Name_1 and the rest, to a max of another 40 characters, to Name_2
-        if len(self.finance_application.insured.name) > 40:
-            customer_info['Name_1'] = self.finance_application.insured.name[:40]
-            customer_info['Name_2'] = self.finance_application.insured.name[40:80]
-        else:
-            customer_info['Name_1'] = self.finance_application.insured.name
+        Args:
+            Quote: The quote for which to retrieve the credentials.
 
-        if len(self.finance_application.insured.business_address.address1) > 40:
-            customer_info['Address_Line_1'] = self.finance_application.insured.business_address.address1[:40]
-            customer_info['Address_Line_2'] = self.finance_application.insured.business_address.address1[40:80]
-        else:
-            customer_info['Address_Line_1'] = self.finance_application.insured.business_address.address1
+        Returns:
+            ProviderAgency: The credentials for the agency associated with the finance application.
 
-        broker_fee = 0
-        policies = []
-        for policy in self.finance_application.policies:
-            coverage = self.db.query(ProviderLineOfBusiness).filter(
-                ProviderLineOfBusiness.line_of_business_uid == policy.line_of_business.uid,
-                ProviderLineOfBusiness.provider_uid == self.provider.provider_uid
-            ).first()
+        Raises:
+            None.
+        """
 
-            if not coverage:
-                slack_message = f"No Line of Business found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Line of business UID {policy.line_of_business.uid}"
-                self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-                coverage_name = policy.line_of_business.name
-            else:
-                coverage_name = coverage.name
+        application = self.db.query(Application).filter(Application.id == quote.application_id).first()
 
-            carrier = self.db.query(ProviderCarrier).filter(
-                ProviderCarrier.carrier_uid == policy.carrier.uid,
-                ProviderCarrier.provider_uid == self.provider.provider_uid
-            ).first()
-
-            if not carrier:
-                slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) and Carrier  {policy.carrier.name} ({policy.carrier.uid})"
-                self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-                
-                insurance_company = {
-                    'Name': policy.carrier.name,
-                    'id': policy.carrier.uid,
-                }
-                
-                if policy.carrier.address:
-                    insurance_company['Address'] = policy.carrier.address.address1
-                    insurance_company['City'] = policy.carrier.address.city
-                    insurance_company['Region'] = policy.carrier.address.state
-                    insurance_company['Postal_Code'] = policy.carrier.address.zip
-                    insurance_company['Country'] = "US"
-                
-            else:
-                insurance_company = {
-                    'Code': carrier.reference,
-                    'id': policy.carrier.uid,
-                }
-            
-            earned_taxes_fees = policy.fees.policy_fee.amount
-            financed_taxes_fees = policy.fees.tax_stamp_fee.amount
-
-            return_method = 'Short-Rate' if policy.has_short_rate_terms else 'Pro-Rata'
-                
-            date_obj = datetime.strptime(policy.effective_date, "%Y-%m-%d")
-            effective_date = date_obj.strftime("%m/%d/%Y")
-
-            policy_data = {
-                'Effective_Date': effective_date,
-                'Coverage_Code': coverage_name,
-                'Policy_Term': str(policy.policy_term),
-                'Days_To_Cancel': str(policy.days_to_cancel),
-                'Premium': str(policy.premium),
-                'Earned_Taxes_Fees': str(earned_taxes_fees),
-                'Financed_Taxes_Fees': str(financed_taxes_fees),
-                'Return_Method': return_method,
-            }
-
-            print(f"Insurance Company: {insurance_company}")
-            if "Code" in insurance_company:
-                policy_data['Carrier_Code'] = insurance_company['Code']
-            else:
-                policy_data['Carrier_Name'] = insurance_company['Name']
-                if "Address" in insurance_company:
-                    policy_data['Carrier_Address'] = insurance_company['Address']
-                    policy_data['Carrier_City'] = insurance_company['City']
-                    policy_data['Carrier_Region'] = insurance_company['Region']
-                    policy_data['Carrier_Postal_Code'] = insurance_company['Postal_Code']
-                    policy_data['Carrier_Country'] = insurance_company['Country']
-            policy_data["Carrier_External_ID"] = insurance_company['id']
-
-            if policy.policy_number:
-                policy_data['Policy_Number'] = policy.policy_number
-            else:
-                policy_data['Policy_Number'] = "tba"
-
-            if policy.intermediary and not policy.intermediary.uid == "0":
-                # check if we find the intermediary in table provider_intermediary
-                provider_intermediary = self.db.query(ProviderIntermediary).filter(
-                    ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
-                    ProviderIntermediary.provider_uid == self.provider.provider_uid
+        agency_uid = application.agency_uid if application else None
+        provider_uid = quote.provider_uid if quote else None
+        
+        credentials = (
+            self.db.query(ProviderAgency)
+            .filter(
+                ProviderAgency.agency_uid == agency_uid,
+                ProviderAgency.provider_uid == provider_uid
                 ).first()
-
-                if provider_intermediary:
-                    policy_data['GA_Code'] = provider_intermediary.reference
-                else:
-                    intermediary_data = policy.intermediary
-                    
-                    policy_data['GA_Name'] = intermediary_data.name
-                    
-                    if intermediary_data.address:
-                        policy_data['GA_Address'] = intermediary_data.address.address1
-                        policy_data['GA_City'] = intermediary_data.address.city
-                        policy_data['GA_Regioin'] = intermediary_data.address.state
-                        policy_data['GA_Postal_Code'] = intermediary_data.address.zip
-                        policy_data['GA_Country'] = "US"
-
-            
-            policies.append(PolicyDTO(**policy_data))
-            broker_fee += policy.fees.broker_fee.amount
+        )
         
-        policy_count = policies.__len__()
-        policy_info = {
-            "Policy_Count": str(policy_count),
-            "Policy": policies
-        }
-        
-        # Check if we have an reference for the agency
-        provider_agency = self.db.query(ProviderAgency).filter(
-            ProviderAgency.agency_uid == self.finance_application.agency.uid,
-            ProviderAgency.provider_uid == self.provider.provider_uid
-        ).first()
-        
-        if provider_agency and provider_agency.finance_broker_fee_approval:
-            terms_info = {
-                "Financed_Broker_Fee": str(broker_fee)
-            }
-        else:
-            terms_info = {
-                "Earned_Broker_Fee": str(broker_fee)
-            }
-        
-        quote_info = {
-            'CustomerInfo': customer_info,
-            'PolicyInfo': policy_info,
-            'TermsInfo': terms_info,
-        }
-        
-        quote_data = {
-            'QuoteInfo': quote_info,
-            'RequestOptions': {
-                'ReturnQuoteInfo': True,
-                'ReturnPFA': True,
-            },
-        }
-
-        pbs_data = {
-            'Authentication': await self.get_auth_header(),
-            'Data': quote_data
-        }
-
-        print(f"Quote Data PBS: {pbs_data}")
-
-        return PBSRequestDTO(**pbs_data)
+        return credentials
 
     def add_base64_encoding(self, xml_data: str) -> str:
+        """
+        The actual data for the request needs to be base64 encoded before sending it to PBS.
+
+        Args:
+            xml_data (str): The XML data to be base64 encoded.
+
+        Returns:
+            str: The XML data wrapped in a SOAP envelope with the base64 encoded content.
+
+        Raises:
+            None.
+        """
+
         xml_bytes = xml_data.encode('utf-8')
         base64_bytes = base64.b64encode(xml_bytes)
         base64_string = base64_bytes.decode('utf-8')
@@ -592,7 +514,103 @@ class PBSService(ProviderContract):
                 </s:Body>
             </s:Envelope>
         '''
-      
+
+    async def get_account_details(self, account_number: str = None):
+        """
+        Gets the account details for the given account number from PBS.
+
+        Args:
+            account_number (str): The account number to retrieve details for.
+        
+        Returns:
+            dict: A dictionary containing the account details including quote ID, payment amount, next payment due date, ...
+        
+        Raises:
+            None.
+        """
+        
+        quote = self.db.query(Quote).filter(Quote.external_identifiers.contains(f"'{account_number}'")).first()
+        
+        if not quote:
+            logger.error(f"No Quote found for Account Number: {account_number}")
+            return None
+
+        agency_cred = self.get_credential_by_quote(quote)
+        
+        headers = {
+            "Content-Type": "text/plain",
+        }
+        
+        request_data = f"""<Request>
+                <Authentication>
+                    <UserName>{agency_cred.username}</UserName>
+                    <Password>{agency_cred.password}</Password>
+                    <PortfolioCode>{os.environ.get(f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper())}</PortfolioCode>
+                    <UserType>Entity</UserType>
+                </Authentication>
+                <Action>GetAccountSummary</Action>
+                <Data>
+                    <AccountNumber>{account_number}</AccountNumber>
+                </Data>
+            </Request>"""  
+        
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.post(self.rest_url, data=request_data, headers=headers) as response:
+                    if response.status == 200:
+                        response_text = await response.text()
+                        logger.info("SUCCESS PBS Account Details", extra={"response_text": response_text})
+                        
+                        account_summary_data = await self.process_response(response_text, session, "GetAccountSummary")
+
+                        if account_summary_data["Successful"]:
+                            account_data = account_summary_data["Data"]
+                            root = ET.fromstring(f"<Account>{account_data}</Account>")
+                            
+                            current_amount_due = float(root.find('CurrentAmountDue').text)
+                            if current_amount_due == 0:
+                                current_amount_due = float(root.find('InstallmentAmount').text)
+
+                            # The response data also contains payment history, which we can use to check for payments in our system
+                            payments_to_process = []
+                            payments = root.find('Payments')
+                            for payment in payments.findall('Payment'):
+                                payments_to_process.append({
+                                    'Date': payment.find('Date').text,
+                                    'Type': payment.find('Type').text,
+                                    'Amount': float(payment.find('Amount').text),
+                                    'Source': 'Borrower'
+                                })
+                                
+                            self.check_payments(payments_to_process, quote)
+                            
+                            return_data = {
+                                'quote_id': None,
+                                'payment_amount': float(root.find('InstallmentAmount').text),
+                                'next_payment_due_date': datetime.strptime(root.find('NextDueDate').text, "%m/%d/%Y").date(),
+                                'current_amount_due': current_amount_due,
+                                'late_fee': float(0.0),
+                                'cancellation_fee': float(0.0),
+                            }
+                            
+                            return return_data
+                        else:
+                            return None
+                        
+                    else:
+                        response_text = await response.text()
+                        logger.error("FAIL PBS Account Details", extra={"response_text": response_text})
+
+                        slack_message = f"Get Account Summary for AccountNumber: {account_number} failed with status code {response.status}: {response_text}"
+                        self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                        return None
+                    
+        except Exception as e:
+            slack_message = f"Get Account Summary for AccountNumber: {account_number} failed with exception: {e}"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+    
+    
+    
     # Methods to create the XML data
     # ========================================
     
@@ -625,39 +643,3 @@ class PBSService(ProviderContract):
         root.append(data)
         
         return etree.tostring(root, pretty_print=True, xml_declaration=True, encoding='UTF-8').decode('utf-8')
-    
-    def create_xml_element(self, tag, text=None, nsmap=None, **attributes):
-        element = etree.Element(tag, nsmap=nsmap, **attributes)
-        if text:
-            element.text = text
-        return element
-
-    def model_to_xml(self, model: BaseModel, root: etree.Element, namespace_prefix=None) -> etree.Element:
-        
-        for field_name, field_value in model:
-            
-            if field_name == 'E_Mail':
-                tag = "E-Mail"
-            else:
-                tag = field_name
-
-            if namespace_prefix and (isinstance(field_value, BaseModel) or isinstance(field_value, list) or field_name == 'Policy_Count'):
-                tag = f"{{TemporaryQuote}}{tag}"
-            if isinstance(field_value, BaseModel):
-                child = self.create_xml_element(tag)
-                self.model_to_xml(field_value, child, namespace_prefix)
-                root.append(child)
-            elif field_name == 'Policy_Count':
-                child = self.create_xml_element(tag, text=field_value)
-                root.append(child)
-            elif isinstance(field_value, list):
-                for item in field_value:
-                    child = self.create_xml_element(tag)
-                    self.model_to_xml(item, child, namespace_prefix)
-                    root.append(child)
-            else:
-                if field_value is not None:
-                    root.set(tag, str(field_value))
-                else:
-                    root.set(tag, "")
-        return root

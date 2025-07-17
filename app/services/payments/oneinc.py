@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from decimal import Decimal
 from app.utils.exceptions import GeneralException
 
+from app.core.log import logger
 
 class OneIncService:
     
@@ -12,9 +13,26 @@ class OneIncService:
         self.payment = payment
         
     def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
+        """
+        Makes an API request to the OneInc payment service.
+
+        Args:
+            method (str): The HTTP method to use for the request (e.g., "POST", "GET", "PATCH", "DELETE").
+            endpoint (str): The specific endpoint to which the request will be sent.
+            body_data (dict, optional): The data to be sent in the body of the request. Defaults to None.
+            headers (dict, optional): The headers to include in the request. Defaults to None.
+
+        Returns:
+            response: The response object from the API request, which contains the status code and JSON data.
+
+        Raises:
+            HTTPException: If the HTTP method is invalid or if the request fails.
+        """
 
         url = os.environ.get("ONEINC_API_URL") + "/api/" + endpoint
         
+        # This AuthenticationKey is linking the payments to the OneInc account of the Financing Company.
+        # That way all payments made with this key will be credited to the OneInc account of that Financing Company.
         if body_data:
             body_data["AuthenticationKey"] = os.environ.get("ONEINC_PROCESSONE_AUTHENTICATION_KEY")
         
@@ -31,14 +49,38 @@ class OneIncService:
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
-        print("One Inc API Request")
-        print(response.status_code)
-        print(response.json())
+        logger.debug(
+            "One Inc API Request",
+            extra={
+                "method": method,
+                "url": url,
+                "headers": self.headers,
+                "body_data": body_data,
+                "status_code": response.status_code,
+                "response": response
+            }
+        )
         
         return response
         
     async def make_payment(self, payment_values):
+        """
+        Processes a payment using the OneInc service.
 
+        Args:
+            payment_values (dict): A dictionary containing the payment details, including:
+                - total_amount (float): The total amount to be paid.
+                - token (str): The token ID for the payment.
+                - notes (str, optional): Additional notes for the payment.
+                - payment_method (str): The payment method to be used (e.g., "CC" for credit card, "ACH" for bank transfer).
+
+        Returns:
+            dict: A dictionary containing the success status, transaction ID, and message of the operation.
+
+        Raises:
+            None
+        """
+        
         transaction_id = None
         is_success = False
         message = ""
@@ -74,13 +116,30 @@ class OneIncService:
         }
     
     async def push_invoice_receipt(self, data):
+        """
+        Dummy method.  We do not have to push invoice receipts to OneInc.
+        """
+        
         return {
             "success": True,
             "message": "No need to push invoice receipt to One Inc"
         }
     
     async def setup_autopay(self, payment_values):
-        
+        """
+        Sets up autopay for the application using the OneInc service.
+
+        Args:
+            payment_values (dict): A dictionary containing the payment details, including:
+                - token (str): The token ID for the payment.
+
+        Returns:
+            dict: A dictionary containing the success status, schedule ID, and message of the operation.
+
+        Raises:
+            None
+        """
+
         schedule_id = None
         is_success = False
         message = ""
@@ -110,7 +169,20 @@ class OneIncService:
         }
 
     def create_token(self, payment, payment_values = None):
-        
+        """
+        Creates a payment token using the OneInc service.
+
+        Args:
+            payment (ApplicationPayment): An instance of ApplicationPayment containing the payment details.
+            payment_values (dict, optional): A dictionary containing additional payment details, such as account number.
+
+        Returns:
+            dict: A dictionary containing the success status, token, and message of the operation.
+
+        Raises:
+            None
+        """
+
         token = None
         is_success = False
         message = ""
@@ -137,6 +209,7 @@ class OneIncService:
             }
             endpoint = "CreditCard"
 
+        # This will be used to link the payment to the correct Financing Account (quote or account)
         body_data["ClientReferenceData"]["ClientReferenceData1"] = payment_values["account_number"]
         
         headers = self.get_headers()
@@ -156,9 +229,28 @@ class OneIncService:
         }
     
     def validate_token(self, token):
+        """
+        Dummy method.  We do not have to validate a token for OneInc.
+        """
+        
         return True
 
     async def get_transaction_fees(self, provider_short_name = None, amount = 0, is_quote = True):
+        """
+        Retrieves transaction fees for a given amount from the OneInc service.
+
+        Args:
+            provider_short_name (str): The short name of the payment provider.
+            amount (float): The amount for which to retrieve transaction fees.
+            is_quote (bool, optional): Whether the request is for a quote. Defaults to True.
+
+        Returns:
+            dict: A dictionary containing the transaction fees.
+
+        Raises:
+            None
+        """
+        
         headers = self.get_headers()
         body = {
             "Amount": float(amount)
@@ -173,6 +265,19 @@ class OneIncService:
         return final_response
     
     def get_headers(self):
+        """
+        Retrieves the headers required for making API requests to the OneInc service.
+
+        Args:
+            None
+
+        Returns:
+            dict: A dictionary containing the headers for the API request.
+
+        Raises:
+            None
+        """
+        
         return {
             'Content-Type': 'application/json'
         }

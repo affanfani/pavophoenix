@@ -10,7 +10,7 @@ from app.schemas.provider.pbs import (
 class AuthenticationDTO(XMLBase):
     UserName: str
     Password: str
-    PortfolioCode: int
+    PortfolioCode: str
     UserType: str
 
 class QuoteInfoDTO(XMLBase):

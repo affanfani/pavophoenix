@@ -42,6 +42,7 @@ async def update_policy(
     Raises:
         HTTPException: If the user does not have the required roles or if the policy update fails.
     """
+    
     logger.info(
             "Updating policy",
             extra={"policy_uid": policy_uid}

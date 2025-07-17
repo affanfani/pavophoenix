@@ -3,11 +3,12 @@ from datetime import datetime
 import re
 from urllib.parse import urlparse, parse_qs, unquote
 
-from sqlalchemy.orm import aliased, contains_eager, joinedload
+from sqlalchemy.orm import aliased, contains_eager, joinedload, selectinload
 from sqlalchemy import func, or_, and_
 from sqlalchemy.dialects import mysql
 
 from sqlalchemy.orm import Session
+
 
 from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
@@ -42,6 +43,7 @@ from app.repository.application_repository import ApplicationRepository
 from app.utils.strings import generate_uid
 
 from app.core.log import logger
+from app.constants import constants
 
 class ApplicationService:
     
@@ -86,6 +88,20 @@ class ApplicationService:
         return url
 
     async def get(self, application_uid: str, with_id=False) -> ApplicationResponseDTO:
+        """
+        Retrieves an application by its unique identifier (UID).
+
+        Args:
+            application_uid (str): The unique identifier of the application to retrieve.
+            with_id (bool): If True, includes the application ID in the returned DTO.
+
+        Returns:
+            ApplicationResponseDTO: A data transfer object containing the details of the application.
+        
+        Raises:
+            NotFoundException: If the application with the specified UID does not exist or has been deleted.
+        """
+        
         application = (
             self.db.query(Application)
             .filter(Application.application_uid == application_uid, Application.deleted_at.is_(None))
@@ -104,6 +120,21 @@ class ApplicationService:
         return application_dto.dict()
     
     async def create(self) -> ApplicationResponseDTO:
+        """
+        Creates a new application in the database.
+        This could be a new application or an update to an existing one.
+        If it's a new one, the new application will have version_id 1.
+        If it's an update to an existing application, the version_id will be incremented by 1.
+
+        Args:
+            None.
+
+        Returns:
+            ApplicationResponseDTO: A data transfer object containing the details of the created application.
+        
+        Raises:
+            None.
+        """
         
         new_application = await self.add_application(self.application)
 
@@ -118,7 +149,44 @@ class ApplicationService:
             insured_signature_email=self.application.insured_signature_email
         ).dict()
     
-    async def update_status(self, application_id: str, status: str):
+    async def update_status(self, application_uid: str, status: str):
+        """
+        Updates the status of an application based on its unique identifier (UID).
+
+        Args:
+            application_uid (str): The unique identifier of the application to update.
+            status (str): The new status to set for the application.
+
+        Returns:
+            ApplicationResponseDTO: A data transfer object containing the details of the created application.
+        
+        Raises:
+            NotFoundException: If the application with the specified UID does not exist or has been deleted.
+        """
+        
+        application = (
+            self.db.query(Application)
+            .filter(Application.application_uid == application_uid, Application.deleted_at.is_(None))
+            .order_by(Application.version_id.desc())
+            .first()
+        )
+        if application is None:
+            raise NotFoundException("Application not found")
+        
+        application_id = application.id
+
+        # Check current status of application
+        current_status = (
+            self.db.query(ApplicationStatus)
+            .filter(ApplicationStatus.application_id == application_id, ApplicationStatus.deleted_at.is_(None))
+            .order_by(ApplicationStatus.created_at.desc())
+            .first()
+        )
+
+        if current_status and current_status.status != "quoteAccepted" and current_status.status != "created" and status == "pendingApproval":
+            logger.warning("Application status update to 'pendingApproval' is not allowed when the current status is not 'created' or 'quoteAccepted'.", extra={"application_id": application_id})
+            return
+        
         application_status = ApplicationStatus(
             application_id=application_id,
             status=status
@@ -126,32 +194,26 @@ class ApplicationService:
         self.db.add(application_status)
         self.db.commit()
     
-    async def update_application_status(self, application_uid: str, status: str):
-
-        application = (
-            self.db.query(Application)
-            .filter(
-                Application.application_uid == application_uid,
-                Application.deleted_at.is_(None))
-            .order_by(Application.version_id.desc()).first()
-        )
-        if application:
-            application_status = ApplicationStatus(
-                application_id=application.id,
-                status=status
-            )
-            self.db.add(application_status)
-            self.db.commit()
-    
     async def list(self, request) -> ApplicationListResponseDTO:
+        """
+        Lists applications based on the provided request parameters.
+
+        Args:
+            request (ApplicationListRequestDTO): The request object containing filter criteria, pagination options, and other parameters.
+
+        Returns:
+            ApplicationListResponseDTO: A data transfer object containing the list of applications and the count of applications.
         
-        limit = request.limit if request.limit is not None else 1000
+        Raises:
+            None.
+        """
+        
+        limit = request.limit if request.limit is not None else Constants.APPLICATIONS_PAGE_SIZE
         offset = request.offset if request.offset is not None else 0
         count = request.count if request.count is not None else False
-
         filter = request.filter if request.filter is not None else {}
-        filter_search = f"%{filter.get('search', '')}%"
-        
+                
+        filter_search = f"%{filter.get('search', '')}%"        
         filter_provider = f"%{filter.get('provider', '')}%"
         filter_status = filter.get('status', '')
         
@@ -159,7 +221,7 @@ class ApplicationService:
         PolicyAlias = aliased(Policy)
         QuoteAlias = aliased(Quote)
         
-        query = self.db.query(Application)
+        base_query = self.db.query(Application).distinct(Application.id)
 
         # Create a subquery to get the maximum version_id for each application_uid
         max_version_subquery = (
@@ -171,47 +233,46 @@ class ApplicationService:
             .subquery()
         )
 
-        query = query.join(max_version_subquery, and_(
+        base_query = base_query.join(max_version_subquery, and_(
             Application.application_uid == max_version_subquery.c.application_uid,
             Application.version_id == max_version_subquery.c.max_version_id
         ))
-        query = query.join(InsuredAlias, and_(Application.insured_uid == InsuredAlias.insured_uid, InsuredAlias.deleted_at == None))
-        query = query.outerjoin(PolicyAlias, and_(Application.id == PolicyAlias.application_id, PolicyAlias.deleted_at == None))
-        query = query.outerjoin(QuoteAlias, and_(Application.id == QuoteAlias.application_id, QuoteAlias.deleted_at == None))
+        base_query = base_query.join(InsuredAlias, and_(Application.insured_uid == InsuredAlias.insured_uid, InsuredAlias.deleted_at == None))
+        base_query = base_query.outerjoin(PolicyAlias, and_(Application.id == PolicyAlias.application_id, PolicyAlias.deleted_at == None))
+        base_query = base_query.outerjoin(QuoteAlias, and_(Application.id == QuoteAlias.application_id, QuoteAlias.deleted_at == None))
         
-        query = query.filter(Application.deleted_at.is_(None))
+        base_query = base_query.filter(Application.deleted_at.is_(None))
         
         # Apply broker email filter
-        if filter.get('broker_email'):
-            if filter.get('broker_email', '') == "hello@pavoinsure.com":
+        if filter.get('user_role'):
+            # When the user_role is ADMIN, we do not filter by agency_uid.
+            # Rather, we want to get all applications in our system to be returned.
+            if filter.get('user_role', '') == constants.ROLE_ADMIN:
                 pass
             else:
-                query = query.filter(Application.agency_uid == request.agency_uid)
-                query = query.filter(Application.broker_email.ilike(f"%{filter.get('broker_email', '')}%"))
+                base_query = base_query.filter(Application.agency_uid == request.agency_uid)
+                base_query = base_query.filter(Application.broker_email.ilike(f"%{filter.get('broker_email', '')}%"))
         else:
-            query = query.filter(Application.agency_uid == request.agency_uid)    
+            base_query = base_query.filter(Application.agency_uid == request.agency_uid)    
         
         # Apply search filter
         if filter.get('search'):
             filter_search = f"%{filter.get('search', '')}%"
-            query = query.filter(InsuredAlias.name.ilike(filter_search))
+            base_query = base_query.filter(InsuredAlias.name.ilike(filter_search))
 
         # Apply provider filter
         if filter.get('provider'):
-            query = query.join(Quote).filter(Quote.provider.ilike(filter_provider))
-
-        query = query.options(
-            contains_eager(Application.insured, alias=InsuredAlias),
-            contains_eager(Application.policies, alias=PolicyAlias),
-            contains_eager(Application.quotes, alias=QuoteAlias)
+            base_query = base_query.join(Quote).filter(Quote.provider.ilike(filter_provider))
+                
+        base_query = base_query.options(
+            selectinload(Application.insured),
+            selectinload(Application.policies),
+            selectinload(Application.quotes)
         )
         
-        query = query.order_by(Application.created_at.desc())
-        query = query.offset(offset)
-        query = query.limit(limit)
-
+        query = base_query.order_by(Application.created_at.desc()) 
         applications = query.all()
-
+        
         latest_statuses_dict = self.get_latest_statuses_dict()
 
         filtered_applications = []
@@ -225,9 +286,12 @@ class ApplicationService:
             # Add to the filtered list if it matches the filter_status or if no filter_status is provided
             if not filter_status or app.status == filter_status:
                 filtered_applications.append(app)
+        
+        total_count = len(filtered_applications)
+        paginated_apps = filtered_applications[offset:offset + limit]     
 
         applications_list = []
-        for application in filtered_applications:
+        for application in paginated_apps:
             insured_service = InsuredService(self.db)
             insured_dto = insured_service.to_dto(application.insured)
 
@@ -256,11 +320,25 @@ class ApplicationService:
             applications_list.append(application_dto)
 
         return ApplicationListResponseDTO(
-            count=len(applications_list),
+            count=total_count,
             applications=applications_list
         )
     
     async def send_quotes(self, application_uid: str, email=None):
+        """
+        Sends an email with the premium finance options for a specific application.
+
+        Args:
+            application_uid (str): The unique identifier of the application for which to send the quotes.
+            email (str, optional): The email address to send the quotes to. If not provided, it defaults to the insured's email.
+
+        Returns:
+            None.
+        
+        Raises:
+            None.
+        """
+
         application = (
             self.db.query(Application)
             .join(Insured, Application.insured_uid == Insured.insured_uid)
@@ -335,6 +413,21 @@ class ApplicationService:
         email_queue.send_message(email, "Your premium finance options", email_content)
     
     async def add_application(self, application: ApplicationRequestDTO):
+        """
+        Adds a new application to the database.
+        If there is no application UID provided, a new application is created.
+        If an application UID is provided, it creates a new version for the existing application
+
+        Args:
+            application (ApplicationRequestDTO): The application data transfer object containing the details of the application to be added.
+
+        Returns:
+            dict: A dictionary containing the ID and UID of the created application, along with the policies and quotes associated with it.
+        
+        Raises:
+            None.
+        """
+        
         # Create Insured
         insured_service = InsuredService(self.db, self.application.insured)
         insured = insured_service.create()
@@ -417,7 +510,7 @@ class ApplicationService:
         quotes = await quote_service.create_quotes()
 
         if not quotes:
-            logger.info(f"Quotes could not be created for application {application_id}")
+            logger.warning("Quotes could not be created for application", extra={"application_id": application_id})
             quotes = []
 
         return {
@@ -428,6 +521,19 @@ class ApplicationService:
         }
 
     async def convert_to_dto(self, application: Application, with_id=False) -> ApplicationResponseDTO:
+        """
+        Converts an application object to a data transfer object (DTO).
+
+        Args:
+            application (Application): The application object to convert.
+            with_id (bool): If True, includes the application ID in the returned DTO.
+
+        Returns:
+            ApplicationResponseDTO: A data transfer object containing the details of the application.
+        
+        Raises:
+            NotFoundException: If the insured or policies associated with the application are not found.
+        """
         
         latest_statuses_dict = self.get_latest_statuses_dict()
 
@@ -448,27 +554,29 @@ class ApplicationService:
         if policies is None:
             raise NotFoundException(f"No policies not found for application ID {application.id}")
         policiesDTO = policy_service.to_dto(policies)
-        logger.info(f"Policies: {policiesDTO}")
-
+        
         only_accepted = False
         if not application_status == "created":
             only_accepted = True
 
-        logger.info(f"Only accepted: {only_accepted}")
         quote_service = QuoteService(self.db)
         quotes = quote_service.get_quotes_by_application_id(application.id)
-        logger.info(f"Quotes: {quotes}")
-    
+        
         payment_url = None
         accepted_quote = None
         for quote in quotes:
+            logger.info("Processing quote for application", extra={
+                "application_id": application.id, 
+                "quote_id": quote.quote_id,
+                "quote status": quote.status,
+                "quote endorsement_uid": quote.endorsement_uid,
+                "quote url": quote.quote_url
+            })
             if quote.status == "accepted" and quote.endorsement_uid is None:
                 accepted_quote = quote
             quote_uid = quote.quote_uid
 
-            
-            if not quote.provider_uid == "prov_2iSLb4MAyRpPBOHVDaOk1aBKSPa":
-                await quote_service.refresh(quote_uid)
+            await quote_service.refresh(quote_uid)
 
         if accepted_quote:
             # Create Finance Application Object
@@ -476,12 +584,14 @@ class ApplicationService:
             finance_application = fa_service.create()
 
             logger.info("Accepted quote", extra={"accepted_quote": accepted_quote, "quote_provider": accepted_quote.provider.provider_uid})
+
             # define the payment URL
             provider_service = ProviderService(self.db, accepted_quote.provider)
             payment_url = await provider_service.get_payment_url(finance_application, accepted_quote.quote_id)
         
         if quotes is None:
             raise NotFoundException(f"No Quotes found for application ID {application.id}")
+        
         quotesDTO = quote_service.to_dto(quotes, only_accepted=only_accepted)
 
         endorsement_service = EndorsementService(self.db)
@@ -504,12 +614,27 @@ class ApplicationService:
             "payment_url": payment_url
         }
 
+        logger.debug("Converting application to DTO", extra={"application_response_data": application_response_data})
+
         if with_id:
             application_response_data["id"] = application.id
 
         return ApplicationResponseDTO(**application_response_data)
     
     def get_latest_statuses_dict(self):
+        """
+        Retrieves the latest statuses of all applications in the database.
+
+        Args:
+            None.
+
+        Returns:
+            dict: A dictionary where the keys are application IDs and the values are the latest status objects for each application.
+        
+        Raises:
+            None.
+        """
+        
         latest_status_subquery = (
             self.db.query(
                 ApplicationStatus.application_id,
@@ -534,6 +659,18 @@ class ApplicationService:
         return {status.application_id: status for status in latest_statuses}
     
     async def get_files(self, application_uid: str):
+        """
+        Retrieves the files associated with a specific application by its unique identifier (UID).
+
+        Args:
+            application_uid (str): The unique identifier of the application for which to retrieve the files.
+
+        Returns:
+            ApplicationFilesListResponseDTO: A data transfer object containing the count of files and a list of file details.
+        
+        Raises:
+            None.
+        """
         
         application = (
             self.db.query(Application).filter(Application.application_uid == application_uid).options(
@@ -618,6 +755,18 @@ class ApplicationService:
         return ApplicationFileResponseDTO(**file_response)
 
     def delete_file(self, file_id: int):
+        """
+        Deletes a file associated with an application from the database.
+
+        Args:
+            file_id (int): The unique identifier of the file to be deleted.
+
+        Returns:
+            str: A success message indicating that the file has been deleted successfully.
+        
+        Raises:
+            None.
+        """
 
         file = self.db.query(ApplicationFile).get(file_id) 
         self.db.delete(file)
@@ -625,6 +774,19 @@ class ApplicationService:
         return "File Deleted Successfully"
     
     def update_application_file_type(self, file_id: int, new_type: str):
+        """
+        Updates the type of a file.
+
+        Args:
+            file_id (int): The unique identifier of the file to update.
+            new_type (str): The new type to set for the file.
+
+        Returns:
+            str: A success message indicating that the file type was updated.
+        
+        Raises:
+            NotFoundException: If the file with the specified ID does not exist.
+        """
 
         file = self.db.query(ApplicationFile).get(file_id)
 
@@ -640,6 +802,18 @@ class ApplicationService:
         return "File Updated Successfully"
 
     async def create_application_note(self, note_data: ApplicationNoteCreateDTO):
+        """
+        Creates a new application note in the database.
+
+        Args:
+            note_data (ApplicationNoteCreateDTO): The data transfer object containing the details of the note to be created.
+
+        Returns:
+            ApplicationNote: The created application note record.
+        
+        Raises:
+            None.
+        """
 
         application_id, application_uid_for_email = await self.check_instance(note_data.application_uid)
 
@@ -653,7 +827,6 @@ class ApplicationService:
 
         self.db.add(new_note)
         self.db.commit()
-
 
         if isinstance(note_data.application_uid, str) and note_data.application_uid.startswith("app_"):
             email_content = new_note_email_body.format(
@@ -672,9 +845,22 @@ class ApplicationService:
         return new_note
 
     async def get_application_notes(self, application_uid: str):
-        print(application_uid, "the application uid")
+        """
+        Retrieves all notes associated with a given application.
 
-        # Checking about application_uid from the admin_portal or prtal
+        Args:
+            application_uid (str): The unique identifier of the application (either as a string or an integer).
+            If the request comes from the portal, the application_uid will be in the format "app_...".
+            If the request comes from the admin dashboard, the application_uid will be an integer.
+
+        Returns:
+            ApplicationNote: The created application note record.
+        
+        Raises:
+            None.
+        """
+        
+        # Get the application ID based on the value passed in application_uid
         if isinstance(application_uid, str) and application_uid.startswith("app_"):
             application = await self.get(application_uid, with_id=True)
             if not application:
@@ -696,6 +882,19 @@ class ApplicationService:
     
 
     async def delete_application_note(self, note_id: int, user_id: int):
+        """
+        Soft deletes a note by marking it as deleted with a timestamp and the user ID.
+
+        Args:
+            note_id (int): The ID of the note to be deleted.
+            user_id (int): The ID of the user who is deleting the note.
+
+        Returns:
+            None.
+        
+        Raises:
+            ValueError: If the note is not found or has already been deleted.
+        """
 
         note = self.db.query(ApplicationNote).filter_by(id=note_id).first()
         

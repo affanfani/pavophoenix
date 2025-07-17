@@ -12,21 +12,41 @@ from datetime import datetime
 
 from app.utils.slack import Slack
 
+from app.core.log import logger
+
 
 class FirstLinkPaymentService:
     
     def __init__(self, db: Session, application=None, payment=None):
         self.db = db
         self.application = application
+        if "uid" in self.application:
+            self.application_uid = self.application["uid"]
+        else:
+            self.application_uid = self.application.uid if self.application else None
         self.payment = payment
 
-        print("FirstLinkPaymentService initialized for application",  self.application)
+        logger.info("Initializing FirstLinkPaymentService for application", extra={"application_uid": self.application_uid if self.application else "N/A"})
         
     def make_api_request(self, method: str, endpoint: str, body_data: dict = None, headers: dict = None):
+        """
+        Makes an API request to the FirstLink service.
+
+        Args:
+            method (str): The HTTP method to use for the request (e.g., "POST", "GET", "PATCH", "DELETE").
+            endpoint (str): The specific endpoint to which the request will be sent.
+            body_data (dict, optional): The data to be sent in the body of the request. Defaults to None.
+            headers (dict, optional): The headers to include in the request. Defaults to None.
+
+        Returns:
+            response: The response object from the API request, which contains the status code and JSON data.
+
+        Raises:
+            HTTPException: If the HTTP method is invalid or if the request fails.
+            GeneralException: If the response indicates an unsuccessful operation or contains errors.
+        """
 
         url = os.environ.get("PROVIDERS_FIRSTLINK_API_BASE_URL") + "/ExternalServices/WS/" + endpoint
-        
-        print("FirstLinkPaymentService - make_api_request - url: ", url)
         
         if method == "POST":
             response = requests.post(url, json=body_data, headers=headers)
@@ -41,16 +61,34 @@ class FirstLinkPaymentService:
         else:
             raise HTTPException(status_code=400, detail="Invalid HTTP method")
 
-        print("FirstLinkPaymentService - make_api_request - response: ", response.json())
         if ('IsSuccessful' in response.json() and not response.json()["IsSuccessful"]) or response.json()["Errors"]:
             raise GeneralException(status_code=500, detail=response.json()["Errors"])    
 
         return response
         
     async def make_payment(self, payment_values):
+        """
+        Process an ACH payment using the FirstLink service.
+
+        Args:
+            payment_values (dict): A dictionary containing the payment details, including:
+                - account_number: The account number associated with the payment.
+                - total_amount: The total amount to be paid.
+                - payer_fee: The fee to be paid by the payer.
+                - payment: An object containing bank account details.
+                - ip_address: The IP address of the customer making the payment.
+                - email_address: The email address of the customer.
+
+        Returns:
+            dict: A dictionary containing the transaction ID if the payment is successful, or None if the payment method is not ACH.
+
+        Raises:
+            None
+        """
 
         transaction_id = None
-        # we will be handling credit card payments on a widget
+        
+        # We only process ACH payments.  CC payments are handled on the Frontend through a widget.
         if payment_values["payment_method"] != "ACH":
             return transaction_id
         
@@ -71,14 +109,15 @@ class FirstLinkPaymentService:
             "WebsiteSource": "sub2.portal.pavoinsure.com"
         }
 
-        print("FirstLinkPaymentService - make_payment - data: ", data)
-
+        logger.debug("FirstLink payment data", extra={"data": data})
+        
         body_data = self.get_pbsapi_body_data(data, "CreateBankPayment")
 
-        print("FirstLinkPaymentService - make_payment - body_data: ", body_data)
+        logger.debug("FirstLink get body data", extra={"body_data": body_data})
         
         response = self.make_api_request("POST", "Common/AccountServices.svc/REST/PBSAPI", body_data, headers=headers)
-        print("FirstLinkPaymentService - make_payment - response: ", response.json())
+        
+        logger.debug("FirstLink make payment response", extra={"response": response.json()})
         
         return {
             "success": True,
@@ -86,38 +125,28 @@ class FirstLinkPaymentService:
         }
     
     async def push_invoice_receipt(self, data):
+        """
+        Dummy method.  We do not have to push invoice receipts to FirstLink.
+        """
+        
         return {
             "success": True,
             "message": "No need to push invoice receipt to FIRSTLink"
         }
     
     async def setup_autopay(self, payment_values):
+        """
+        Empty method.  
+        We do not have the implementation yet for setting up autopay with FirstLink.
+        """
         
-        schedule_id = None
-        # we will be handling credit card payments on a widget
-        if payment_values["payment_method"] != "ACH":
-            return schedule_id
-        
-        headers = {
-            'Content-Type': 'text/plain'
-        }
-        
-        data = {
-            "AccountNumber": payment_values["account_number"],
-            "BillingMethod": "ACH",
-            "BankAccountNumber": payment_values["payment"].bank_account.account_number,
-            "AccountType": "Checking",
-            "RoutingCode": payment_values["payment"].bank_account.routing_number,
-            "CustomerIPAddress": "Unable to Obtain",
-            "CustomerAuthorizationAuditTrail": "This is the audit trail."
-        }
-        body_data = self.get_pbsapi_body_data(data, "UpdateBillingMethod")
-    
-        response = self.make_api_request("POST", "Common/AccountServices.svc/REST/PBSAPI", body_data, headers=headers)
-
-        return schedule_id
+        return 0
 
     def create_token(self, payment, payment_values = None):
+        """
+        Dummy method.  We do not have to create a token for FirstLink.
+        """
+        
         return {
             "success": True,
             "message": "Token created successfully",
@@ -125,15 +154,32 @@ class FirstLinkPaymentService:
         }
     
     def validate_token(self, token):
+        """
+        Dummy method.  We do not have to validate a token for FirstLink.
+        """
+        
         return True
 
     async def get_transaction_fees(self, provider_short_name = None, amount = 0, is_quote = True):
+        """
+        Get transaction fees for a given amount.
+
+        Args:
+            provider_short_name (str, optional): The short name of the provider. Defaults to None.
+            amount (float): The amount for which to calculate the transaction fees.
+            is_quote (bool): Whether the request is a quote or not. Defaults to True.
+        
+        Returns:
+            dict: A dictionary containing the transaction fees, including:
+                - achPayerFee: The ACH payer fee.
+                - creditCardPayerFee: The credit card payer fee.
+        Raises:
+            None
+        """
+        
+        # We override the is_quote parameter to True for FirstLink, because we only do quote payments right now.
         is_quote = True
         
-        print("FirstLinkPaymentService - get_transaction_fees - amount: ", amount)
-        print("FirstLinkPaymentService - get_transaction_fees - is_quote: ", is_quote)
-        print("FirstLinkPaymentService - application",  self.application)
-
         credentials = self.get_credential()
 
         if is_quote or not credentials:
@@ -167,11 +213,24 @@ class FirstLinkPaymentService:
             }
     
     def get_pbsapi_body_data(self, data, action):
+        """
+        Generate the body data for the PBSAPI request.
+
+        Args:
+            data (dict): The data to be included in the request.
+            action (str): The action to be performed, such as "CreateBankPayment" or "UpdateBillingMethod".
+        
+        Returns:
+            dict: A dictionary containing the request structure with authentication and action details.
+        
+        Raises:
+            None
+        """
         credentials = self.get_credential()
 
         if not credentials:
             slack_util = Slack()
-            slack_message = f"No credentials found for First Link: {self.application.application_uid}"
+            slack_message = f"No credentials found for First Link: {self.application_uid}"
             slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
         
@@ -189,9 +248,25 @@ class FirstLinkPaymentService:
         }
 
     def get_credential(self):
-        print('Get Credential for First Link')
+        """
+        Retrieve the credentials for the FirstLink provider from the database.
+        Credentials for FirstLink are defined at the intermediary level,
+        so we will look for the first intermediary in the policies of the application, that has credentials.
+
+        Args:
+            None
         
+        Returns:
+            ProviderIntermediary: The credentials for the FirstLink provider intermediary, or None if not found.
+        
+        Raises:
+            None
+        """
+        
+        # Because self.applicaiton can be either a dictionary or an object, we need to check its type.
+        # depending on the type, we will access the policies attribute differently.
         is_dict = True
+        
         if "policies" in self.application:
             policies = self.application["policies"]
         else:
@@ -220,8 +295,25 @@ class FirstLinkPaymentService:
         return None 
     
     async def process_quote(self, quote_id, dp_amount=0, collected_amount=0):
+        """
+        Process a quote for the FirstLink provider.
+        This method will send a process quote request to the FirstLink service once DP and signature are collected.
+        This will initiate the process to activate the account on FIRST's side.
+
+        Args:
+            quote_id (str): The unique identifier of the quote to be processed.
+            dp_amount (float): The down payment amount for the quote. Defaults to 0.
+            collected_amount (float): The amount collected from the customer. Defaults to 0.
         
-        print(f"PaymentService - Processing quote for FirstLink: {quote_id} ({dp_amount})")
+        Returns:
+            bool: True
+        
+        Raises:
+            None
+        """
+        
+        logger.info(f"Processing quote for FirstLink: {quote_id} with DP amount: {dp_amount} and collected amount: {collected_amount}")
+        
         provider = self.db.query(Provider).filter(Provider.provider_uid == Constants.PROVIDER_FIRSTLINK).first()
         
         provider_service = FirstLinkService(self.db, provider)
