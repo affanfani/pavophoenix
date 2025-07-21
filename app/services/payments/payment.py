@@ -150,8 +150,8 @@ class PaymentService:
         or self.provider_uid == Constants.PROVIDER_AGILE \
         or self.provider_uid == Constants.PROVIDER_CAPITAL:
             
-            logger.info(f"Application: {application}")
-            return EPayService(self.db, application)
+            logger.info("Application is using EPay Service", extra={"application": self.application})
+            return EPayService(self.db, self.application)
         
         # ONE Inc.
         # ================================================
