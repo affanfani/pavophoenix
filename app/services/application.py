@@ -2,6 +2,7 @@ import locale
 from datetime import datetime
 import re
 from urllib.parse import urlparse, parse_qs, unquote
+import uuid
 
 from sqlalchemy.orm import aliased, contains_eager, joinedload, selectinload
 from sqlalchemy import func, or_, and_
@@ -136,7 +137,18 @@ class ApplicationService:
             None.
         """
         
-        new_application = await self.add_application(self.application)
+        update_id = str(uuid.uuid4())[:8]
+        
+        logger.info(
+            f"[APP-UPDATE-{update_id}] START application.create",
+            extra={
+                "update_id": update_id,
+                "application_uid": self.application.uid if hasattr(self.application, 'uid') else None,
+                "timestamp": datetime.now().isoformat()
+            }
+        )
+        
+        new_application = await self.add_application(self.application, update_id)
 
         return ApplicationResponseDTO(
             uid=new_application["uid"],
@@ -412,7 +424,7 @@ class ApplicationService:
     
         email_queue.send_message(email, "Your premium finance options", email_content)
     
-    async def add_application(self, application: ApplicationRequestDTO):
+    async def add_application(self, application: ApplicationRequestDTO, update_id: str = None):
         """
         Adds a new application to the database.
         If there is no application UID provided, a new application is created.
@@ -505,9 +517,31 @@ class ApplicationService:
         fa_service = FinanceApplicationService(self.db, application_id)
         finance_application = fa_service.create()
         
+        # Before create_quotes
+        if update_id:
+            logger.info(
+                f"[APP-UPDATE-{update_id}] PRE-CREATE-QUOTES",
+                extra={
+                    "update_id": update_id,
+                    "application_id": application_id,
+                    "timestamp": datetime.now().isoformat()
+                }
+            )
+        
         # Create Quotes
         quote_service = QuoteService(self.db, finance_application)
         quotes = await quote_service.create_quotes()
+        
+        # After create_quotes
+        if update_id:
+            logger.info(
+                f"[APP-UPDATE-{update_id}] POST-CREATE-QUOTES",
+                extra={
+                    "update_id": update_id,
+                    "quotes_count": len(quotes) if quotes else 0,
+                    "timestamp": datetime.now().isoformat()
+                }
+            )
 
         if not quotes:
             logger.warning("Quotes could not be created for application", extra={"application_id": application_id})
