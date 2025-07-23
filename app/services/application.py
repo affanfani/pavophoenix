@@ -45,6 +45,7 @@ from app.utils.strings import generate_uid
 
 from app.core.log import logger
 from app.constants import constants
+from app.utils.request_deduplication import QuoteRequestContext
 
 class ApplicationService:
     
@@ -425,6 +426,7 @@ class ApplicationService:
         email_queue.send_message(email, "Your premium finance options", email_content)
     
     async def add_application(self, application: ApplicationRequestDTO, update_id: str = None):
+        logger.info(f"[ADD-APPLICATION-ENTRY] Starting add_application for update_id: {update_id}, app_uid: {getattr(application, 'uid', 'NEW')}")
         """
         Adds a new application to the database.
         If there is no application UID provided, a new application is created.
@@ -528,9 +530,34 @@ class ApplicationService:
                 }
             )
         
-        # Create Quotes
-        quote_service = QuoteService(self.db, finance_application)
-        quotes = await quote_service.create_quotes()
+        # Create Quotes with Redis deduplication
+        logger.info(f"[ADD-APPLICATION-QUOTES] About to enter QuoteRequestContext for app_uid: {application_uid}, policies: {len(new_policies)}")
+        async with QuoteRequestContext(application_uid, new_policies, timeout=60) as context:
+            if context.is_duplicate_request():
+                logger.info(
+                    f"[QUOTE-DEDUP] Duplicate request detected for {application_uid}, returning existing quotes",
+                    extra={
+                        "update_id": update_id,
+                        "application_uid": application_uid,
+                        "lock_key": context.lock_key,
+                        "timestamp": datetime.now().isoformat()
+                    }
+                )
+                # Return existing quotes instead of generating new ones
+                existing_quotes = self._get_existing_quotes(application_id)
+                quotes = existing_quotes if existing_quotes else []
+            else:
+                logger.info(
+                    f"[QUOTE-LOCK-ACQUIRED] Processing quote generation for {application_uid}",
+                    extra={
+                        "update_id": update_id,
+                        "application_uid": application_uid,
+                        "lock_key": context.lock_key,
+                        "timestamp": datetime.now().isoformat()
+                    }
+                )
+                quote_service = QuoteService(self.db, finance_application)
+                quotes = await quote_service.create_quotes()
         
         # After create_quotes
         if update_id:
@@ -553,6 +580,19 @@ class ApplicationService:
             "policies": new_policies,
             "quotes": quotes,
         }
+
+    def _get_existing_quotes(self, application_id: int):
+        """Get existing quotes for an application to avoid duplicate generation"""
+        try:
+            quote_service = QuoteService(self.db)
+            existing_quotes = quote_service.get_quotes_by_application_id(application_id)
+            if existing_quotes:
+                # Convert to DTO format
+                return quote_service.to_dto(existing_quotes, only_accepted=False)
+            return []
+        except Exception as e:
+            logger.warning(f"Could not retrieve existing quotes for application {application_id}: {e}")
+            return []
 
     async def convert_to_dto(self, application: Application, with_id=False) -> ApplicationResponseDTO:
         """
