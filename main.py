@@ -24,3 +24,11 @@ logger.info("Phoenix API App middleware added")
 app.include_router(router_v1_secured, prefix="/api/v1")
 app.include_router(router_v1_public, prefix="/api/v1")
 logger.info("Phoenix API App routers included")
+
+@app.get("/health/redis")
+async def redis_health_check():
+    from app.services.cache_service import cache_service
+    if cache_service.health_check():
+        return {"status": "healthy", "redis": "connected"}
+    else:
+        return {"status": "degraded", "redis": "disconnected"}

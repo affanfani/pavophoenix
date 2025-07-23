@@ -258,9 +258,31 @@ class QuoteService:
 
             quotes = self.remove_quotes_without_fa(quotes)
             
-            return self.reduce_nbr_of_quotes(quotes, None) # we are currently not limiting the number of quotes, so we pass None
+            final_quotes = self.reduce_nbr_of_quotes(quotes, None) # we are currently not limiting the number of quotes, so we pass None
+            
+            logger.info(
+                f"[QUOTE-BATCH-{batch_id}] COMPLETE create_quotes",
+                extra={
+                    "batch_id": batch_id,
+                    "application_id": self.finance_application.application_id,
+                    "quotes_count": len(final_quotes) if final_quotes else 0,
+                    "timestamp": datetime.now().isoformat()
+                }
+            )
+            
+            return final_quotes
 
         except Exception as e:
+            logger.error(
+                f"[QUOTE-BATCH-{batch_id}] ERROR create_quotes",
+                extra={
+                    "batch_id": batch_id,
+                    "application_id": self.finance_application.application_id if self.finance_application else None,
+                    "error": str(e),
+                    "timestamp": datetime.now().isoformat()
+                }
+            )
+            
             slack_message = f"Create Quotes: Error creating quotes for {self.finance_application} - {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             
