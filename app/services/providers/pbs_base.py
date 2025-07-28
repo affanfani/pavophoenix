@@ -361,6 +361,7 @@ class PBSBaseService(ProviderContract):
             return None
 
         agency_cred = self.get_credential_by_quote(quote)
+        logger.info("agency_cred", extra={"agency_cred": agency_cred})
         
         headers = {
             "Content-Type": "text/plain",
