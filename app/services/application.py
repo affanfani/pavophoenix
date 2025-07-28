@@ -29,7 +29,7 @@ from app.services.providers.provider import ProviderService
 from app.services.quote import QuoteService
 from app.services.finance_application import FinanceApplicationService
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, ApplicationFilesListResponseDTO, ApplicationFileRequestDTO, ApplicationFileResponseDTO,ApplicationNoteCreateDTO,ApplicationDisbursementCreateDTO
+from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, ApplicationFilesListResponseDTO, ApplicationFileRequestDTO, ApplicationFileResponseDTO,ApplicationNoteCreateDTO,ApplicationDisbursementDTO
 from app.schemas.insured import InsuredDTO
 from app.templates.send_quotes import body_data, finance_option_card
 from app.templates.application_notes_notification import new_note_email_body
@@ -910,7 +910,9 @@ class ApplicationService:
         
         self.db.commit()
 
-    async def create_application_disbursement(self, disbursement_data: ApplicationDisbursementCreateDTO):
+
+
+    async def create_application_disbursement(self, disbursement_data: ApplicationDisbursementDTO):
         """
         Creates a new disbursement record in the database.
 
@@ -918,7 +920,7 @@ class ApplicationService:
         adds it to the database, and returns the created disbursement.
 
         Args:
-            disbursement_data (ApplicationDisbursementCreateDTO): The data for creating the disbursement.
+            disbursement_data (ApplicationDisbursementDTO): The data for creating the disbursement.
 
         Returns:
             new_disbursement (ApplicationDisbursement): The created disbursement record.
@@ -997,6 +999,53 @@ class ApplicationService:
 
         return disbursement_list
     
+
+    async def update_application_disbursement(
+        self,
+        disbursement_id: int,
+        disbursement_data: ApplicationDisbursementDTO,
+    ) -> ApplicationDisbursement | None:
+        """
+        Updates an existing application disbursement record in the database.
+
+        This function finds the disbursement by its ID, updates its fields based on the
+        provided data, commits the transaction, and returns the updated disbursement.
+
+        Args:
+            disbursement_id (int): The ID of the disbursement to update.
+            disbursement_data (ApplicationDisbursementDTO): The updated disbursement data.
+
+        Returns:
+            ApplicationDisbursement or None: The updated disbursement record if found; otherwise None.
+        """
+        disbursement = self.db.query(ApplicationDisbursement).filter(
+            ApplicationDisbursement.id == disbursement_id
+        ).first()
+
+        if not disbursement:
+            return None
+
+        application = self.db.query(Application).filter(
+            Application.application_uid == disbursement_data.application_uid
+        ).first()
+
+        # Update fields
+        disbursement.application_id = application.id
+        disbursement.amount = disbursement_data.amount
+        disbursement.pay_to = disbursement_data.pay_to
+        disbursement.payment_date = disbursement_data.payment_sent_on
+        disbursement.policy_uid = disbursement_data.policy_uid
+        disbursement.endorsement_uid = disbursement_data.endorsement_uid
+        disbursement.notes = disbursement_data.notes
+        disbursement.updated_by=disbursement_data.user_id
+        disbursement.updated_at=datetime.now()
+
+        self.db.commit()
+        self.db.refresh(disbursement)
+
+        return disbursement
+
+    
     async def delete_application_disbursements(self, disbursement_id: int, user_id: int):
         """
         Soft deletes a disbursement by marking it as deleted with a timestamp and the user ID.
@@ -1066,7 +1115,7 @@ class ApplicationService:
             raise ValueError("Application not found")
 
         return application_id, application.application_uid
-    
+
     async def get_application_uid(self, application_uid: str):
         """
         Retrieve application data by its unique identifier.
