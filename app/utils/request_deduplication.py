@@ -15,11 +15,6 @@ def generate_request_fingerprint(application_uid: str, policies_data: Any) -> st
     return fingerprint
 
 
-def should_skip_deduplication(application_uid: str) -> bool:
-    """Check if deduplication should be skipped for this application"""
-    # Add logic here if certain applications should bypass deduplication
-    # For now, apply deduplication to all applications
-    return False
 
 
 class QuoteRequestContext:
@@ -39,12 +34,6 @@ class QuoteRequestContext:
             f"[DEDUP-CONTEXT] Entering context for {self.application_uid}, key: {self.lock_key}"
         )
 
-        if should_skip_deduplication(self.application_uid):
-            logger.info(
-                f"[DEDUP-SKIP] Skipping deduplication for {self.application_uid}"
-            )
-            self.lock_acquired = True
-            return self
 
         logger.info(f"[DEDUP-LOCK-ATTEMPT] Attempting to acquire lock: {self.lock_key}")
         self.lock_acquired = await cache_service.acquire_lock(
@@ -69,7 +58,7 @@ class QuoteRequestContext:
 
         logger.info(f"[DEDUP-CONTEXT] Exiting context for {self.application_uid}")
 
-        if self.lock_acquired and not should_skip_deduplication(self.application_uid):
+        if self.lock_acquired:
             logger.info(f"[DEDUP-LOCK-RELEASE] Releasing lock: {self.lock_key}")
             await cache_service.release_lock(self.lock_key)
         else:
