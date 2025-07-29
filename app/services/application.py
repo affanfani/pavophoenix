@@ -533,8 +533,7 @@ class ApplicationService:
                 f"[APP-UPDATE-{update_id}] PRE-CREATE-QUOTES",
                 extra={
                     "update_id": update_id,
-                    "application_id": application_id,
-                    "timestamp": datetime.now().isoformat()
+                    "application_id": application_id
                 }
             )
         
