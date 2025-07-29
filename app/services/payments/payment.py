@@ -1064,7 +1064,7 @@ class PaymentService:
             None
         """
         
-        payment_active = provider_short_name not in ("input1", "FIRSTLink")
+        payment_active = provider_short_name not in ("input1")
         
         return {
             "application_uid": self.application["uid"],
