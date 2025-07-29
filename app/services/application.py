@@ -552,8 +552,7 @@ class ApplicationService:
                     extra={
                         "update_id": update_id,
                         "application_uid": application_uid,
-                        "lock_key": context.lock_key,
-                        "timestamp": datetime.now().isoformat()
+                        "lock_key": context.lock_key
                     }
                 )
                 # Return existing quotes instead of generating new ones
@@ -565,8 +564,7 @@ class ApplicationService:
                     extra={
                         "update_id": update_id,
                         "application_uid": application_uid,
-                        "lock_key": context.lock_key,
-                        "timestamp": datetime.now().isoformat()
+                        "lock_key": context.lock_key
                     }
                 )
                 quote_service = QuoteService(self.db, finance_application)
@@ -578,8 +576,7 @@ class ApplicationService:
                 f"[APP-UPDATE-{update_id}] POST-CREATE-QUOTES",
                 extra={
                     "update_id": update_id,
-                    "quotes_count": len(quotes) if quotes else 0,
-                    "timestamp": datetime.now().isoformat()
+                    "quotes_count": len(quotes) if quotes else 0
                 }
             )
 
