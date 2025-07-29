@@ -85,7 +85,10 @@ class ApplicationService:
                 return path
                 
         except Exception as e:
-            logger.error(f"Error extracting S3 object key from URL {url}: {e}")
+            logger.error(
+                "Error extracting S3 object key from URL",
+                extra={"url": url, "error": str(e)}
+            )
             
         return url
 
@@ -144,8 +147,7 @@ class ApplicationService:
             f"[APP-UPDATE-{update_id}] START application.create",
             extra={
                 "update_id": update_id,
-                "application_uid": self.application.uid if hasattr(self.application, 'uid') else None,
-                "timestamp": datetime.now().isoformat()
+                "application_uid": self.application.uid if hasattr(self.application, 'uid') else None
             }
         )
         
@@ -426,7 +428,13 @@ class ApplicationService:
         email_queue.send_message(email, "Your premium finance options", email_content)
     
     async def add_application(self, application: ApplicationRequestDTO, update_id: str = None):
-        logger.info(f"[ADD-APPLICATION-ENTRY] Starting add_application for update_id: {update_id}, app_uid: {getattr(application, 'uid', 'NEW')}")
+        logger.info(
+            "[ADD-APPLICATION-ENTRY] Starting add_application",
+            extra={
+                "update_id": update_id,
+                "app_uid": getattr(application, 'uid', 'NEW')
+            }
+        )
         """
         Adds a new application to the database.
         If there is no application UID provided, a new application is created.
@@ -531,7 +539,13 @@ class ApplicationService:
             )
         
         # Create Quotes with Redis deduplication
-        logger.info(f"[ADD-APPLICATION-QUOTES] About to enter QuoteRequestContext for app_uid: {application_uid}, policies: {len(new_policies)}")
+        logger.info(
+            "[ADD-APPLICATION-QUOTES] About to enter QuoteRequestContext",
+            extra={
+                "app_uid": application_uid,
+                "policies_count": len(new_policies)
+            }
+        )
         async with QuoteRequestContext(application_uid, new_policies, timeout=60) as context:
             if context.is_duplicate_request():
                 logger.info(
@@ -591,7 +605,10 @@ class ApplicationService:
                 return quote_service.to_dto(existing_quotes, only_accepted=False)
             return []
         except Exception as e:
-            logger.warning(f"Could not retrieve existing quotes for application {application_id}: {e}")
+            logger.warning(
+                "Could not retrieve existing quotes for application",
+                extra={"application_id": application_id, "error": str(e)}
+            )
             return []
 
     async def convert_to_dto(self, application: Application, with_id=False) -> ApplicationResponseDTO:
@@ -815,7 +832,10 @@ class ApplicationService:
             if s3_object_key:
                 fresh_url = await generate_presigned_url(s3_object_key)
         except Exception as e:
-            logger.warning(f"Could not generate presigned URL for {s3_object_key}: {str(e)}")
+            logger.warning(
+                "Could not generate presigned URL",
+                extra={"s3_object_key": s3_object_key, "error": str(e)}
+            )
 
         file_response = {
             "id": file.id,
