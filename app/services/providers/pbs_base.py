@@ -355,13 +355,19 @@ class PBSBaseService(ProviderContract):
 
         quote = self.db.query(Quote).filter(Quote.external_identifiers.contains(f"'{quote_number}'")).first()
         
-        logger.info("quote obtenido", extra={"quote_obtenido": quote})
+        logger.info("quote obtenido", extra={"quote_number": quote_number})
         if not quote:
             logger.error(f"No Quote found for Quote Number: {quote_number}")
             return None
 
         agency_cred = self.get_credential_by_quote(quote)
-        logger.info("agency_cred", extra={"agency_cred": agency_cred})
+        logger.info("agency_cred", extra={
+            "username": agency_cred.username, 
+            "password": agency_cred.password, 
+            "short_name": self.provider.short_name,
+            "quote_action": self.quote_action,
+            "portfolio_code": os.environ.get(f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper())
+            })
         
         headers = {
             "Content-Type": "text/plain",
