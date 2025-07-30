@@ -21,6 +21,7 @@ from .v1.routes import (
 )
 
 from .v1.routes.oauth import token
+from app.api.v1.routes.public_files import router as public_files_router
 
 oauth_middleware = OAuthMiddleware()
 def is_authenticated(authenticated: dict = Depends(oauth_middleware)):
@@ -49,4 +50,5 @@ router_v1_secured.include_router(notification.router, prefix="/notification", ta
 # =============================================================================
 router_v1_public = APIRouter()
 router_v1_public.include_router(token.router, prefix="/oauth/token", tags=["oauth2_token"])
+router_v1_public.include_router(public_files_router, prefix="/public-files", tags=["public-files"])
 
