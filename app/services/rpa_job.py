@@ -12,7 +12,7 @@ from app.schemas.rpa.application_payment import PaymentRequestDTO
 from app.utils.slack import Slack
 from app.utils import logging
 from app.utils.constants import Constants
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from sqlalchemy import and_, func
 import os
 
@@ -312,7 +312,7 @@ class RPAJOBS():
 
                     if existing_fee:
                         existing_fee.paid = True
-                        existing_fee.updated_at = datetime.utcnow()
+                        existing_fee.updated_at = datetime.now(timezone.utc)
                         paid_message = f"Updated '{fee_type}' fee status to paid."
                         logger.info(paid_message)
                         logs.append(paid_message)
@@ -535,7 +535,7 @@ class RPAJOBS():
                     self.db.add(new_status)
                     
                     # Update application with completion metadata
-                    application.completed_at = datetime.utcnow()
+                    application.completed_at = datetime.now(timezone.utc)
                     application.completed_by = "RPA_AUTOMATION"
                     
                     completed_count += 1
@@ -560,7 +560,7 @@ class RPAJOBS():
                 "logs": logs,
                 "summary": summary,
                 "application_details": application_details,
-                "timestamp": datetime.utcnow().isoformat()
+                "timestamp": datetime.now(timezone.utc).isoformat()
             }
             
         except Exception as e:
@@ -573,7 +573,7 @@ class RPAJOBS():
                 "status": "error",
                 "error": str(e),
                 "logs": logs,
-                "timestamp": datetime.utcnow().isoformat()
+                "timestamp": datetime.now(timezone.utc).isoformat()
             }
     
     async def check_applications_for_completion(self):
