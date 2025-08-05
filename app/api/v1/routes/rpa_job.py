@@ -80,3 +80,25 @@ async def get_accounts(
 
     rpa_get_accounts = RPAJOBS(db)
     return await rpa_get_accounts.get_all_account_numbers()
+
+
+@router.get("/application/status/completed/check")
+async def check_applications_for_completion(
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["get:application_status_completed", "*:api"]))
+):
+    logger.info("Checking applications eligible for completion (DRY RUN)")
+    
+    rpa_application_completion = RPAJOBS(db)
+    return await rpa_application_completion.check_applications_for_completion()
+
+
+@router.post("/application/status/completed")
+async def set_applications_completed(
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["post:application_status_completed", "*:api"]))
+):
+    logger.info("Processing applications for completion")
+    
+    rpa_application_completion = RPAJOBS(db)
+    return await rpa_application_completion.set_applications_completed()

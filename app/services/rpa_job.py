@@ -5,12 +5,14 @@ from app.models.application.quote import Quote
 from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
 from app.models.application.application_payment_fees import ApplicationPaymentFees
+from app.models.application.application_payment import ApplicationPayment
+from app.models.application.policy import Policy
 from app.models.provider.provider import Provider
 from app.schemas.rpa.application_payment import PaymentRequestDTO
 from app.utils.slack import Slack
 from app.utils import logging
 from app.utils.constants import Constants
-from datetime import datetime
+from datetime import datetime, date
 from sqlalchemy import and_, func
 import os
 
@@ -430,3 +432,175 @@ class RPAJOBS():
             logs.append(error_message)
             self.db.rollback()
             return {"message": False, "details": "An error occurred during processing.", "logs": logs}
+
+    async def analyze_applications_for_completion(self, dry_run=False):
+        """Analyze applications for completion based on business criteria"""
+        logs = []
+        application_details = []
+        
+        # Initialize counters
+        total_active = 0
+        eligible_count = 0
+        pending_payments_count = 0
+        active_policies_count = 0
+        completed_count = 0
+        
+        try:
+            # Latest version subquery
+            latest_version_subquery = (
+                self.db.query(
+                    Application.application_uid,
+                    func.max(Application.version_id).label("max_version_id"),
+                )
+                .group_by(Application.application_uid)
+                .subquery()
+            )
+
+            # Latest application status subquery
+            latest_status_subquery = (
+                self.db.query(
+                    ApplicationStatus.id.label("status_id"),
+                    ApplicationStatus.application_id,
+                    ApplicationStatus.status,
+                    ApplicationStatus.created_at.label("status_created"),
+                    func.row_number().over(
+                        partition_by=ApplicationStatus.application_id,
+                        order_by=ApplicationStatus.created_at.desc()
+                    ).label("row_num"),
+                )
+                .subquery()
+            )
+
+            # Query for active applications
+            active_applications = (
+                self.db.query(Application)
+                .join(
+                    latest_version_subquery,
+                    and_(
+                        Application.application_uid == latest_version_subquery.c.application_uid,
+                        Application.version_id == latest_version_subquery.c.max_version_id,
+                    )
+                )
+                .join(
+                    latest_status_subquery,
+                    and_(
+                        Application.id == latest_status_subquery.c.application_id,
+                        latest_status_subquery.c.row_num == 1,
+                    )
+                )
+                .filter(latest_status_subquery.c.status == "activated")
+                .all()
+            )
+            
+            total_active = len(active_applications)
+            logs.append(f"Found {total_active} active applications")
+            
+            for application in active_applications:
+                app_detail = {
+                    "id": application.id,
+                    "application_uid": application.application_uid,
+                    "status": "pending",
+                    "reason": ""
+                }
+                
+                # Check for pending payments
+                pending_payments = (
+                    self.db.query(ApplicationPayment)
+                    .filter(
+                        ApplicationPayment.application_id == application.id,
+                        ApplicationPayment.payment_status == "pending"
+                    )
+                    .count()
+                )
+                
+                if pending_payments > 0:
+                    app_detail["status"] = "skipped"
+                    app_detail["reason"] = f"Has {pending_payments} pending payments"
+                    pending_payments_count += 1
+                    logs.append(f"Application {application.id}: {app_detail['reason']} - skipping")
+                    application_details.append(app_detail)
+                    continue
+                
+                # Check if all policies have expired
+                today = date.today()
+                active_policies = (
+                    self.db.query(Policy)
+                    .filter(
+                        Policy.application_id == application.id,
+                        Policy.expiration_date > today
+                    )
+                    .count()
+                )
+                
+                if active_policies > 0:
+                    app_detail["status"] = "skipped"
+                    app_detail["reason"] = f"Has {active_policies} active policies"
+                    active_policies_count += 1
+                    logs.append(f"Application {application.id}: {app_detail['reason']} - skipping")
+                    application_details.append(app_detail)
+                    continue
+                
+                # Application is eligible for completion
+                eligible_count += 1
+                
+                if dry_run:
+                    app_detail["status"] = "eligible"
+                    app_detail["reason"] = "Would be completed"
+                    logs.append(f"Application {application.id}: Eligible for completion (DRY RUN)")
+                else:
+                    # Create new completed status
+                    new_status = ApplicationStatus(
+                        application_id=application.id,
+                        status="completed"
+                    )
+                    self.db.add(new_status)
+                    
+                    # Update application with completion metadata
+                    application.completed_at = datetime.utcnow()
+                    application.completed_by = "RPA_AUTOMATION"
+                    
+                    completed_count += 1
+                    app_detail["status"] = "completed"
+                    app_detail["reason"] = "Successfully completed"
+                    logs.append(f"Application {application.id}: Updated to Completed status")
+                
+                application_details.append(app_detail)
+            
+            if not dry_run and completed_count > 0:
+                self.db.commit()
+            
+            summary = f"DRY RUN: Processed {total_active} applications, {eligible_count} eligible for completion" if dry_run else f"Processed {total_active} applications, completed {completed_count}"
+            
+            return {
+                "status": "success",
+                "total_active": total_active,
+                "eligible_count": eligible_count,
+                "pending_payments_count": pending_payments_count,
+                "active_policies_count": active_policies_count,
+                "completed_count": completed_count,
+                "logs": logs,
+                "summary": summary,
+                "application_details": application_details,
+                "timestamp": datetime.utcnow().isoformat()
+            }
+            
+        except Exception as e:
+            error_message = f"Error in application completion: {str(e)}"
+            logger.error(error_message)
+            logger.error(f"Traceback: {e.__traceback__}")
+            self.db.rollback()
+            
+            return {
+                "status": "error",
+                "error": str(e),
+                "logs": logs,
+                "timestamp": datetime.utcnow().isoformat()
+            }
+    
+    async def check_applications_for_completion(self):
+        """Check which applications are eligible for completion without making changes"""
+        return await self.analyze_applications_for_completion(dry_run=True)
+    
+    async def set_applications_completed(self):
+        """Actually update eligible applications to completed status"""
+        return await self.analyze_applications_for_completion(dry_run=False)
