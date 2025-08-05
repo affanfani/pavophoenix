@@ -8,6 +8,7 @@ import html
 import re
 import base64
 import json
+import uuid
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from lxml import etree
@@ -86,7 +87,20 @@ class FirstLinkService(PBSBaseService):
             None.
         """
         
-        logger.info(f"Creating quote for FirstLink provider: {self.provider.short_name}")
+        # Generate unique request ID for tracking
+        request_id = str(uuid.uuid4())[:8]
+        request_start = datetime.now()
+        
+        logger.info(
+            f"[FIRSTLINK-TRACE-{request_id}] START create_quote",
+            extra={
+                "request_id": request_id,
+                "application_id": finance_application.application_id,
+                "provider": self.provider.short_name,
+                "timestamp": request_start.isoformat(),
+                "endorsement_uid": endorsement_uid
+            }
+        )
         
         self.finance_application = finance_application
         self.endorsement_uid= endorsement_uid
@@ -102,16 +116,34 @@ class FirstLinkService(PBSBaseService):
             "Content-Type": "text/plain",
         }
 
-        logger.info(f"Creating quote request for provider: {self.provider.short_name}")
-        logger.info(self.url)
-        logger.info(headers)
-        logger.info(quote_request_body_data)
+        # Log before API call
+        logger.info(
+            f"[FIRSTLINK-TRACE-{request_id}] PRE-API-CALL",
+            extra={
+                "request_id": request_id,
+                "application_id": finance_application.application_id,
+                "url": self.url,
+                "timestamp": datetime.now().isoformat()
+            }
+        )
 
         async with aiohttp.ClientSession() as session:
             async with session.post(self.url, data=quote_request_body_data, headers=headers) as response:
+                # Log after API response
+                logger.info(
+                    f"[FIRSTLINK-TRACE-{request_id}] POST-API-CALL",
+                    extra={
+                        "request_id": request_id,
+                        "application_id": finance_application.application_id,
+                        "response_status": response.status,
+                        "duration_ms": (datetime.now() - request_start).total_seconds() * 1000,
+                        "timestamp": datetime.now().isoformat()
+                    }
+                )
+                
                 if response.status == 200:
                     response_text = await response.text()
-                    logger.info("SUCCESS FIRST create quote", extra={"response_text": response_text})
+                    logger.info(f"[FIRSTLINK-TRACE-{request_id}] SUCCESS", extra={"response_text": response_text})
                     quote_data = await self.process_quote_response(response_text, session)        
                     
                     if quote_data is None:     
@@ -120,7 +152,7 @@ class FirstLinkService(PBSBaseService):
                     return FAQuoteDTO(**quote_data)
                 else:
                     response_text = await response.text()
-                    logger.error("FAIL FIRST create quote", extra={"response_text": response_text})
+                    logger.error(f"[FIRSTLINK-TRACE-{request_id}] FAIL", extra={"response_text": response_text})
                     
                     slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
                     self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
