@@ -21,6 +21,66 @@ logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 class RPAJOBS():
     def __init__(self, db: Session):
         self.db = db
+    
+    def _get_latest_version_subquery(self):
+        """Get subquery for latest application versions"""
+        return (
+            self.db.query(
+                Application.application_uid,
+                func.max(Application.version_id).label("max_version_id"),
+            )
+            .group_by(Application.application_uid)
+            .subquery()
+        )
+    
+    def _get_latest_status_subquery(self):
+        """Get subquery for latest application statuses"""
+        return (
+            self.db.query(
+                ApplicationStatus.id.label("status_id"),
+                ApplicationStatus.application_id,
+                ApplicationStatus.status,
+                ApplicationStatus.created_at.label("status_created"),
+                func.row_number().over(
+                    partition_by=ApplicationStatus.application_id,
+                    order_by=ApplicationStatus.created_at.desc()
+                ).label("row_num"),
+            )
+            .subquery()
+        )
+    
+    def _get_applications_with_latest_status(self, status_filter=None, select_columns=None):
+        """Get applications with their latest status, optionally filtered by status"""
+        latest_version_subquery = self._get_latest_version_subquery()
+        latest_status_subquery = self._get_latest_status_subquery()
+        
+        # Default to selecting full Application model
+        if select_columns is None:
+            query = self.db.query(Application)
+        else:
+            query = self.db.query(*select_columns)
+            
+        query = query.join(
+            latest_version_subquery,
+            and_(
+                Application.application_uid == latest_version_subquery.c.application_uid,
+                Application.version_id == latest_version_subquery.c.max_version_id,
+            )
+        ).join(
+            latest_status_subquery,
+            and_(
+                Application.id == latest_status_subquery.c.application_id,
+                latest_status_subquery.c.row_num == 1,
+            )
+        )
+        
+        if status_filter:
+            if isinstance(status_filter, list):
+                query = query.filter(latest_status_subquery.c.status.in_(status_filter))
+            else:
+                query = query.filter(latest_status_subquery.c.status == status_filter)
+        
+        return query, latest_status_subquery
 
     async def rpa_quote_status_verify(self, quote_number: str, account_number: str):
         logs = []
@@ -337,56 +397,17 @@ class RPAJOBS():
         logger.info("Checking for applications to void after 35 days of creation")
         
         try:
-            # Latest version subquery
-            latest_version_subquery = (
-                self.db.query(
-                    Application.application_uid,
-                    func.max(Application.version_id).label("max_version_id"),
-                )
-                .group_by(Application.application_uid)
-                .subquery()
-            )
-
-            # Latest application status subquery
-            latest_status_subquery = (
-                self.db.query(
-                    ApplicationStatus.id.label("status_id"),
-                    ApplicationStatus.application_id,
-                    ApplicationStatus.status,
-                    ApplicationStatus.created_at.label("status_created"),
-                    func.row_number().over(
-                        partition_by=ApplicationStatus.application_id,
-                        order_by=ApplicationStatus.created_at.desc()
-                    ).label("row_num"),
-                )
-                .subquery()
-            )
-
             # Main query: Find applications that are older than 35 days and still in "created" or "quoteAccepted" status
             from datetime import timedelta
             void_date = datetime.today() - timedelta(days=35)
             
-            query = (
-                self.db.query(Application.id, Application.application_uid)
-                .join(
-                    latest_version_subquery,
-                    and_(
-                        Application.application_uid == latest_version_subquery.c.application_uid,
-                        Application.version_id == latest_version_subquery.c.max_version_id,
-                    )
-                )
-                .join(
-                    latest_status_subquery,
-                    and_(
-                        Application.id == latest_status_subquery.c.application_id,
-                        latest_status_subquery.c.row_num == 1,
-                    )
-                )
-                .filter(
-                    Application.created_at <= void_date,
-                    latest_status_subquery.c.status.in_(["created", "quoteAccepted"]),
-                )
+            # Only select the columns we need for voiding
+            select_columns = [Application.id, Application.application_uid]
+            query, latest_status_subquery = self._get_applications_with_latest_status(
+                status_filter=["created", "quoteAccepted"],
+                select_columns=select_columns
             )
+            query = query.filter(Application.created_at <= void_date)
 
             # Fetch applications to be voided
             applications_to_void = query.all()
@@ -446,51 +467,9 @@ class RPAJOBS():
         completed_count = 0
         
         try:
-            # Latest version subquery
-            latest_version_subquery = (
-                self.db.query(
-                    Application.application_uid,
-                    func.max(Application.version_id).label("max_version_id"),
-                )
-                .group_by(Application.application_uid)
-                .subquery()
-            )
-
-            # Latest application status subquery
-            latest_status_subquery = (
-                self.db.query(
-                    ApplicationStatus.id.label("status_id"),
-                    ApplicationStatus.application_id,
-                    ApplicationStatus.status,
-                    ApplicationStatus.created_at.label("status_created"),
-                    func.row_number().over(
-                        partition_by=ApplicationStatus.application_id,
-                        order_by=ApplicationStatus.created_at.desc()
-                    ).label("row_num"),
-                )
-                .subquery()
-            )
-
-            # Query for active applications
-            active_applications = (
-                self.db.query(Application)
-                .join(
-                    latest_version_subquery,
-                    and_(
-                        Application.application_uid == latest_version_subquery.c.application_uid,
-                        Application.version_id == latest_version_subquery.c.max_version_id,
-                    )
-                )
-                .join(
-                    latest_status_subquery,
-                    and_(
-                        Application.id == latest_status_subquery.c.application_id,
-                        latest_status_subquery.c.row_num == 1,
-                    )
-                )
-                .filter(latest_status_subquery.c.status == "activated")
-                .all()
-            )
+            # Query for active applications using shared method
+            query, _ = self._get_applications_with_latest_status("activated")
+            active_applications = query.all()
             
             total_active = len(active_applications)
             logs.append(f"Found {total_active} active applications")
