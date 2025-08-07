@@ -785,9 +785,8 @@ class FirstLinkService(PBSBaseService):
             .all()
         )
 
-        # Prepare the quote_data dictionary
-        quote_data = {}
-
+        # Prepare the policies list 
+        policies_list = []
         for ep in endorsement_policies:
             policy = (
                 self.db.query(Policy)
@@ -830,7 +829,6 @@ class FirstLinkService(PBSBaseService):
                     logger.warning(f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) ")
                     slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid})"
                     self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-                    # we may not have the carrier and the carrier_code in every case so use the adress,city,region,etc of carrier
                     carrier_obj = policy.carrier
                     if carrier_obj:
                         carrier_info["Carrier_Name"] = carrier_obj.name
@@ -844,7 +842,8 @@ class FirstLinkService(PBSBaseService):
             # Get the premium from EndorsementPolicy
             premium = (
                 self.db.query(EndorsementPolicy)
-                .filter(EndorsementPolicy.endorsement_uid == endorsement.endorsement_uid)
+                .filter(EndorsementPolicy.endorsement_uid == endorsement.endorsement_uid,
+                        EndorsementPolicy.policy_uid == ep.policy_uid)
                 .first()
             )
             premium_amount = premium.premium if premium else 0
@@ -883,8 +882,8 @@ class FirstLinkService(PBSBaseService):
             effective_date_str = effective_date.strftime("%-m/%-d/%Y") if hasattr(effective_date, 'strftime') else str(effective_date)
             self.effective_date = effective_date_str
 
-            # Add policy information to the quote_data dictionary
-            quote_data = {
+            # Add policy information to the policies_list
+            policies_list.append({
                 "Policy_Number": policy_number,
                 "Policy_Term": str(policy_term),
                 "Days_To_Cancel": str(days_to_cancel),
@@ -895,13 +894,18 @@ class FirstLinkService(PBSBaseService):
                 "Financed_Taxes_Fees": str(financed_taxes_fees),
                 "Earned_Broker_Fee": str(earned_broker_fee),
                 **carrier_info  # This will add Carrier_Code or Carrier_Name, etc.
-            }
+            })
 
             if quote_number:
-                quote_data["Quote_Number"] = str(quote_number)
+                policies_list[-1]["Quote_Number"] = str(quote_number)
             elif account_number:
-                quote_data["Account_Number"] = str(account_number)
+                policies_list[-1]["Account_Number"] = str(account_number)
 
+        # Now update Policy_Count based on the policies under the endorsement
+        quote_data = {
+            "Policy_Count": len(policies_list),
+            "Policies": policies_list
+        }
         return quote_data
 
 
@@ -954,7 +958,7 @@ class FirstLinkService(PBSBaseService):
         """
         request_data = {
             "Request": {
-                "Authentication": auth,
+                "Authentication": auth,  # Ensure to use .dict() for the AuthenticationDTO
                 "Action": "ImportAPQuote",
                 "Data": {
                     "ReturnQuoteInfo": "True",
@@ -962,8 +966,8 @@ class FirstLinkService(PBSBaseService):
                     "APQuoteInfo": {
                         "CustomerInfo": {},
                         "PolicyInfo": {
-                            "Policy_Count": "1",
-                            "Policy": {}
+                            "Policy_Count": str(len(endorsement_data["Policies"])),
+                            "Policy": []  
                         },
                         "TermsInfo": {
                             "@Create_Quote": "True"
@@ -972,15 +976,16 @@ class FirstLinkService(PBSBaseService):
                 }
             }
         }
-        
-        # Add the AccountNumber or QuoteNumber dynamically
-        if "Quote_Number" in endorsement_data:
-            request_data["Request"]["Data"]["APQuoteInfo"]["CustomerInfo"]["@Quote_Number"] = endorsement_data["Quote_Number"]
 
-        if "Account_Number" in endorsement_data:
+        # Add the Quote_Number dynamically (ensure it's included)
+        if endorsement_data['Policies'][0].get('Quote_Number'):
+            request_data["Request"]["Data"]["APQuoteInfo"]["CustomerInfo"]["@Quote_Number"] = endorsement_data['Policies'][0]['Quote_Number']
+
+        # Add the Account_Number dynamically (ensure it's included)
+        if endorsement_data['Policies'][0].get('Account_Number'):
             request_data["Request"]["Data"]["APQuoteInfo"]["CustomerInfo"]["@Account_Number"] = endorsement_data["Account_Number"]
 
-        # Map endorsement data to policy fields
+        # Map endorsement data to policy fields and append them to the "Policy" array
         policy_fields = {
             "Policy_Number": "@Policy_Number",
             "Effective_Date": "@Effective_Date",
@@ -998,11 +1003,15 @@ class FirstLinkService(PBSBaseService):
             "Carrier_Postal_Code": "@Carrier_Postal_Code",
             "Carrier_Country": "@Carrier_Country"
         }
-        
-        # Adding the policy fields to the JSON
-        for data_key, xml_key in policy_fields.items():
-            if data_key in endorsement_data and endorsement_data[data_key] is not None:
-                request_data["Request"]["Data"]["APQuoteInfo"]["PolicyInfo"]["Policy"][xml_key] = str(endorsement_data[data_key])
+
+        # Loop through each policy in the "Policies" array and map fields
+        for policy in endorsement_data.get("Policies", []):
+            policy_data = {}
+
+            for data_key, xml_key in policy_fields.items():
+                if data_key in policy and policy[data_key] is not None:
+                    policy_data[xml_key] = str(policy[data_key])
+            request_data["Request"]["Data"]["APQuoteInfo"]["PolicyInfo"]["Policy"].append(policy_data)
 
         if "Earned_Broker_Fee" in endorsement_data and endorsement_data["Earned_Broker_Fee"]:
             request_data["Request"]["Data"]["APQuoteInfo"]["TermsInfo"]["@Earned_Broker_Fee"] = str(endorsement_data["Earned_Broker_Fee"])
