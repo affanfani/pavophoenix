@@ -119,7 +119,7 @@ class DeleteNoteRequest(BaseDTO):
 class DeleteDisbursementRequest(BaseDTO):
     user_id: int
 
-class ApplicationDisbursementCreateDTO(BaseDTO):
+class ApplicationDisbursementDTO(BaseDTO):
     application_uid: str
     amount: float
     user_id: int

@@ -989,6 +989,7 @@ class PaymentService:
         # fetch quote details
         provider_service = ProviderService(self.db, quote.provider)
         details = await provider_service.get_quote_details(quote_num)
+        logger.info("Quote Details", extra={"details2": details})
 
         # calculate down due
         down_due = details["down_payment"] - float(sum( 
@@ -1063,7 +1064,7 @@ class PaymentService:
             None
         """
         
-        payment_active = provider_short_name not in ("input1", "FIRSTLink")
+        payment_active = provider_short_name not in ("input1")
         
         return {
             "application_uid": self.application["uid"],

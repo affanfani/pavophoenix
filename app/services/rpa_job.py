@@ -9,6 +9,7 @@ from app.models.provider.provider import Provider
 from app.schemas.rpa.application_payment import PaymentRequestDTO
 from app.utils.slack import Slack
 from app.utils import logging
+from app.utils.constants import Constants
 from datetime import datetime
 from sqlalchemy import and_, func
 import os
@@ -275,11 +276,22 @@ class RPAJOBS():
     # Get all account numbers
     async def get_all_account_numbers(self):
         try:
-            # Query to fetch non-None external_identifiers
+            # Only include FinancePro-integrated providers - JIRA ticket PAPI-703
+            financepro_providers = [
+                Constants.PROVIDER_STETSON,
+                Constants.PROVIDER_AGILE, 
+                Constants.PROVIDER_CAPITAL,
+                Constants.PROVIDER_SIUPREM
+            ]
+            
+            # Query to fetch non-None external_identifiers from FinancePro providers only
             account_records = (
                 self.db.query(Quote.external_identifiers, Provider.short_name)
                 .join(Provider, Quote.provider_uid == Provider.provider_uid)  
-                .filter(Quote.external_identifiers.isnot(None))
+                .filter(
+                    Quote.external_identifiers.isnot(None),
+                    Provider.provider_uid.in_(financepro_providers)
+                )
                 .all()
             )
 

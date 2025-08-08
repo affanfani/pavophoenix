@@ -89,6 +89,7 @@ class FirstLinkService(PBSBaseService):
         logger.info(f"Creating quote for FirstLink provider: {self.provider.short_name}")
         
         self.finance_application = finance_application
+        self.endorsement_uid= endorsement_uid
 
         if self.endorsement_uid:
             return await self.import_ap_quote()
@@ -953,12 +954,7 @@ class FirstLinkService(PBSBaseService):
         """
         request_data = {
             "Request": {
-                "Authentication": {
-                    "UserName": auth.UserName,
-                    "Password": auth.Password,
-                    "PortfolioCode": str(auth.PortfolioCode),
-                    "UserType": auth.UserType
-                },
+                "Authentication": auth,
                 "Action": "ImportAPQuote",
                 "Data": {
                     "ReturnQuoteInfo": "True",
