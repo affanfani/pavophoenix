@@ -25,6 +25,8 @@ class Application(Base):
     custom_amount = Column(Boolean, nullable=False, server_default=sql.expression.false())
     created_by = Column(Integer, nullable=True)
     confirmation_date = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    completed_by = Column(String(50), nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)
