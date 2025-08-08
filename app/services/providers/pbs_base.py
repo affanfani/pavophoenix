@@ -355,11 +355,19 @@ class PBSBaseService(ProviderContract):
 
         quote = self.db.query(Quote).filter(Quote.external_identifiers.contains(f"'{quote_number}'")).first()
         
+        logger.info("quote obtenido", extra={"quote_number": quote_number})
         if not quote:
             logger.error(f"No Quote found for Quote Number: {quote_number}")
             return None
 
         agency_cred = self.get_credential_by_quote(quote)
+        logger.info("agency_cred", extra={
+            "username": agency_cred.username, 
+            "password": agency_cred.password, 
+            "short_name": self.provider.short_name,
+            "quote_action": self.quote_action,
+            "portfolio_code": os.environ.get(f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper())
+            })
         
         headers = {
             "Content-Type": "text/plain",
@@ -399,6 +407,7 @@ class PBSBaseService(ProviderContract):
                                 'amount_financed': float(root.find('AmountFinanced').text),
                                 'number_of_payments': int(root.find('NumberOfInstallments').text),
                             }
+                            logger.info("Quote Details Retrieved", extra={"return_data": return_data})
                             
                             return return_data
                         else:
@@ -412,6 +421,7 @@ class PBSBaseService(ProviderContract):
                         return None
                     
         except Exception as e:
+            logger.error("An unexpected error occurred while getting quote details", extra={"error": str(e)})
             slack_message = f"Get Quote Details for quoteID: {quote_number} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
     
