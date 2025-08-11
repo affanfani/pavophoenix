@@ -318,6 +318,7 @@ class PolicyService:
         policy = (
             self.db.query(Policy)
             .filter(
+                Policy.line_of_business_uid == self.policy.lob_uid,
                 Policy.application_id == application_id,
                 Policy.deleted_at.is_(None),
                 Policy.is_endorsement == 0
