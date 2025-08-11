@@ -33,9 +33,10 @@ from app.utils.constants import Constants
 
 class FinanceApplicationService:
     
-    def __init__(self, db: Session, application_id: str = None):
+    def __init__(self, db: Session, application_id: str = None, lobUid: str = None):
         self.db = db
         self.application_id = application_id
+        self.lobUid = lobUid
 
     def create(self) -> FinanceApplicationDTO:
         
@@ -149,7 +150,12 @@ class FinanceApplicationService:
                 ) if intermediary_data.address else None
             ) if intermediary_data else None
 
-            line_of_business_data = self.db.query(LineOfBusiness).filter(
+            if self.lobUid:
+                line_of_business_data = self.db.query(LineOfBusiness).filter(
+                                        LineOfBusiness.line_of_business_uid == self.lobUid
+                                    ).first()
+            else:
+                line_of_business_data = self.db.query(LineOfBusiness).filter(
                                         LineOfBusiness.line_of_business_uid == policy.line_of_business_uid
                                     ).first()
             

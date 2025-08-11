@@ -803,10 +803,10 @@ class FirstLinkService(PBSBaseService):
             days_to_cancel = policy.days_to_cancel if policy.days_to_cancel else 0
 
             coverage_code = "GL"  # Default fallback
-            if policy.line_of_business_uid:
+            if endorsement.line_of_business_uid:
                 lob = (
                     self.db.query(LineOfBusiness)
-                    .filter(LineOfBusiness.line_of_business_uid == policy.line_of_business_uid)
+                    .filter(LineOfBusiness.line_of_business_uid == endorsement.line_of_business_uid)
                     .first()
                 )
                 coverage_code = lob.name if lob else "GL"

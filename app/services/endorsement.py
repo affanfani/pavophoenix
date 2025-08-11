@@ -119,6 +119,7 @@ class EndorsementService:
         return EndorsementResponseDTO(
             uid=new_endorsement["uid"],
             agency_uid=self.endorsement.agency_uid,
+            lobUid=new_endorsement.lobUid,
             is_cancellation=self.endorsement.is_cancellation,
             policies=self.endorsement.policies,
             quote=new_endorsement.get("quote")
@@ -139,6 +140,7 @@ class EndorsementService:
             "endorsement_uid": endorsement_uid,
             "application_id": application_id,
             "is_cancellation": self.endorsement.is_cancellation,
+            "line_of_business_uid": self.endorsement.lobUid
         }
 
         endorsement = Endorsement(**endorsement_attributes)
@@ -152,7 +154,7 @@ class EndorsementService:
             new_endorsement_policy = policy_service.create_endorsement(application_id, endorsement_uid)
             end_policies.append(new_endorsement_policy.dict())
 
-            fa_service = FinanceApplicationService(self.db, application_id)
+            fa_service = FinanceApplicationService(self.db, application_id, self.endorsement.lobUid)
             finance_application = fa_service.create()
 
             provider = self.db.query(Provider).filter(Provider.provider_uid == accepted_quote.provider_uid).first()
@@ -165,7 +167,8 @@ class EndorsementService:
         return {
             "uid": endorsement_uid,
             "policies": end_policies,
-            "quote": quote
+            "quote": quote,
+            "lobUid":endorsement_attributes["line_of_business_uid"]
         }
 
 
