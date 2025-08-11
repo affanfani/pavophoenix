@@ -2,6 +2,7 @@ import locale
 from datetime import datetime
 import re
 from urllib.parse import urlparse, parse_qs, unquote
+import uuid
 
 from sqlalchemy.orm import aliased, contains_eager, joinedload, selectinload
 from sqlalchemy import func, or_, and_
@@ -44,6 +45,7 @@ from app.utils.strings import generate_uid
 
 from app.core.log import logger
 from app.constants import constants
+from app.utils.request_deduplication import QuoteRequestContext
 
 class ApplicationService:
     
@@ -83,7 +85,10 @@ class ApplicationService:
                 return path
                 
         except Exception as e:
-            logger.error(f"Error extracting S3 object key from URL {url}: {e}")
+            logger.error(
+                "Error extracting S3 object key from URL",
+                extra={"url": url, "error": str(e)}
+            )
             
         return url
 
@@ -136,7 +141,17 @@ class ApplicationService:
             None.
         """
         
-        new_application = await self.add_application(self.application)
+        update_id = str(uuid.uuid4())[:8]
+        
+        logger.info(
+            f"[APP-UPDATE-{update_id}] START application.create",
+            extra={
+                "update_id": update_id,
+                "application_uid": self.application.uid if hasattr(self.application, 'uid') else None
+            }
+        )
+        
+        new_application = await self.add_application(self.application, update_id)
 
         return ApplicationResponseDTO(
             uid=new_application["uid"],
@@ -412,7 +427,14 @@ class ApplicationService:
     
         email_queue.send_message(email, "Your premium finance options", email_content)
     
-    async def add_application(self, application: ApplicationRequestDTO):
+    async def add_application(self, application: ApplicationRequestDTO, update_id: str = None):
+        logger.info(
+            "[ADD-APPLICATION-ENTRY] Starting add_application",
+            extra={
+                "update_id": update_id,
+                "app_uid": getattr(application, 'uid', 'NEW')
+            }
+        )
         """
         Adds a new application to the database.
         If there is no application UID provided, a new application is created.
@@ -505,9 +527,58 @@ class ApplicationService:
         fa_service = FinanceApplicationService(self.db, application_id)
         finance_application = fa_service.create()
         
-        # Create Quotes
-        quote_service = QuoteService(self.db, finance_application)
-        quotes = await quote_service.create_quotes()
+        # Before create_quotes
+        if update_id:
+            logger.info(
+                f"[APP-UPDATE-{update_id}] PRE-CREATE-QUOTES",
+                extra={
+                    "update_id": update_id,
+                    "application_id": application_id
+                }
+            )
+        
+        # Create Quotes with Redis deduplication
+        logger.info(
+            "[ADD-APPLICATION-QUOTES] About to enter QuoteRequestContext",
+            extra={
+                "app_uid": application_uid,
+                "policies_count": len(new_policies)
+            }
+        )
+        async with QuoteRequestContext(application_uid, new_policies, timeout=60) as context:
+            if context.is_duplicate_request():
+                logger.info(
+                    f"[QUOTE-DEDUP] Duplicate request detected for {application_uid}, returning existing quotes",
+                    extra={
+                        "update_id": update_id,
+                        "application_uid": application_uid,
+                        "lock_key": context.lock_key
+                    }
+                )
+                # Return existing quotes instead of generating new ones
+                existing_quotes = self._get_existing_quotes(application_id)
+                quotes = existing_quotes if existing_quotes else []
+            else:
+                logger.info(
+                    f"[QUOTE-LOCK-ACQUIRED] Processing quote generation for {application_uid}",
+                    extra={
+                        "update_id": update_id,
+                        "application_uid": application_uid,
+                        "lock_key": context.lock_key
+                    }
+                )
+                quote_service = QuoteService(self.db, finance_application)
+                quotes = await quote_service.create_quotes()
+        
+        # After create_quotes
+        if update_id:
+            logger.info(
+                f"[APP-UPDATE-{update_id}] POST-CREATE-QUOTES",
+                extra={
+                    "update_id": update_id,
+                    "quotes_count": len(quotes) if quotes else 0
+                }
+            )
 
         if not quotes:
             logger.warning("Quotes could not be created for application", extra={"application_id": application_id})
@@ -519,6 +590,22 @@ class ApplicationService:
             "policies": new_policies,
             "quotes": quotes,
         }
+
+    def _get_existing_quotes(self, application_id: int):
+        """Get existing quotes for an application to avoid duplicate generation"""
+        try:
+            quote_service = QuoteService(self.db)
+            existing_quotes = quote_service.get_quotes_by_application_id(application_id)
+            if existing_quotes:
+                # Convert to DTO format
+                return quote_service.to_dto(existing_quotes, only_accepted=False)
+            return []
+        except Exception as e:
+            logger.warning(
+                "Could not retrieve existing quotes for application",
+                extra={"application_id": application_id, "error": str(e)}
+            )
+            return []
 
     async def convert_to_dto(self, application: Application, with_id=False) -> ApplicationResponseDTO:
         """
@@ -741,7 +828,10 @@ class ApplicationService:
             if s3_object_key:
                 fresh_url = await generate_presigned_url(s3_object_key)
         except Exception as e:
-            logger.warning(f"Could not generate presigned URL for {s3_object_key}: {str(e)}")
+            logger.warning(
+                "Could not generate presigned URL",
+                extra={"s3_object_key": s3_object_key, "error": str(e)}
+            )
 
         file_response = {
             "id": file.id,

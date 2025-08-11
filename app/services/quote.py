@@ -5,6 +5,7 @@ import os
 import boto3
 import random
 import json
+import uuid
 
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import func, or_, and_, update
@@ -108,7 +109,16 @@ class QuoteService:
             None.
         """
         
-        logger.info(f"Create Quotes for Finance Application: {self.finance_application}")
+        batch_id = str(uuid.uuid4())[:8]
+        
+        logger.info(
+            f"[QUOTE-BATCH-{batch_id}] START create_quotes",
+            extra={
+                "batch_id": batch_id,
+                "application_id": self.finance_application.application_id if self.finance_application else None,
+                "timestamp": datetime.now().isoformat()
+            }
+        )
 
         if self.finance_application is None:
             slack_message = f"Create Quotes: No finance application object found"
@@ -170,7 +180,14 @@ class QuoteService:
             else:
                 providers = [provider for provider in providers if provider.short_name != "FIRSTLink"]
 
-        logger.info(f"Providers after blacklist check: {len(providers)} active providers found")
+        logger.info(
+            f"[QUOTE-BATCH-{batch_id}] Providers after filtering: {len(providers)} active providers",
+            extra={
+                "batch_id": batch_id,
+                "providers": [p.short_name for p in providers],
+                "timestamp": datetime.now().isoformat()
+            }
+        )
             
         quotes = []
 
@@ -208,10 +225,30 @@ class QuoteService:
                     # This is to ensure that we do not create a new quote for a provider that already has a quote
                     providers = [provider for provider in self.providers if provider.uid not in [quote['provider_uid'] for quote in quotes]]
 
+            # Before asyncio.gather
+            logger.info(
+                f"[QUOTE-BATCH-{batch_id}] PRE-CONCURRENT - Creating quotes for {len(providers)} providers",
+                extra={
+                    "batch_id": batch_id,
+                    "providers": [p.short_name for p in providers],
+                    "timestamp": datetime.now().isoformat()
+                }
+            )
+            
             # Create quotes for each provider still in the list
             tasks = [self.create_quote(provider) for provider in providers]
             new_quotes = await asyncio.gather(*tasks)
             quotes.extend(new_quotes)
+            
+            # After asyncio.gather
+            logger.info(
+                f"[QUOTE-BATCH-{batch_id}] POST-CONCURRENT - Quotes created",
+                extra={
+                    "batch_id": batch_id,
+                    "quotes_created": len([q for q in new_quotes if q]),
+                    "timestamp": datetime.now().isoformat()
+                }
+            )
 
             for quote in quotes:
                 # if quote is None, remove it from the list
@@ -221,9 +258,31 @@ class QuoteService:
 
             quotes = self.remove_quotes_without_fa(quotes)
             
-            return self.reduce_nbr_of_quotes(quotes, None) # we are currently not limiting the number of quotes, so we pass None
+            final_quotes = self.reduce_nbr_of_quotes(quotes, None) # we are currently not limiting the number of quotes, so we pass None
+            
+            logger.info(
+                f"[QUOTE-BATCH-{batch_id}] COMPLETE create_quotes",
+                extra={
+                    "batch_id": batch_id,
+                    "application_id": self.finance_application.application_id,
+                    "quotes_count": len(final_quotes) if final_quotes else 0,
+                    "timestamp": datetime.now().isoformat()
+                }
+            )
+            
+            return final_quotes
 
         except Exception as e:
+            logger.error(
+                f"[QUOTE-BATCH-{batch_id}] ERROR create_quotes",
+                extra={
+                    "batch_id": batch_id,
+                    "application_id": self.finance_application.application_id if self.finance_application else None,
+                    "error": str(e),
+                    "timestamp": datetime.now().isoformat()
+                }
+            )
+            
             slack_message = f"Create Quotes: Error creating quotes for {self.finance_application} - {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             
