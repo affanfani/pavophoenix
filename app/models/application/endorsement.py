@@ -16,10 +16,12 @@ class Endorsement(Base):
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime,  nullable=True)
     deleted_at = Column(DateTime, nullable=True)
+    line_of_business_uid = Column(String(35), ForeignKey('lines_of_business.line_of_business_uid'), nullable=True)
 
     # relationships with other models
     application = relationship("Application", back_populates="endorsements")
     quotes = relationship("Quote", back_populates="endorsement")
-    
-    # return relationships from other models
+    line_of_business = relationship("LineOfBusiness", back_populates="endorsements")
+
+    # Return relationships from other models
     endorsement_policies = relationship("EndorsementPolicy", back_populates="endorsement")

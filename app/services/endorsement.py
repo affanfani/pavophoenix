@@ -170,7 +170,7 @@ class EndorsementService:
         return {
             "uid": endorsement_uid,
             "policies": end_policies,
-            "quote": quote
+            "quote": quote,
         }
 
 
