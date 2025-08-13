@@ -18,7 +18,6 @@ class LineOfBusiness(Base):
 
     # relationships with other models
     policies = relationship("Policy", back_populates="line_of_business")
-    endorsements = relationship("Endorsement", back_populates="line_of_business")
 
     # return relationships from other models
     provider_lines_of_business = relationship("ProviderLineOfBusiness", back_populates="line_of_business")
