@@ -158,12 +158,8 @@ class EndorsementService:
             provider = self.db.query(Provider).filter(Provider.provider_uid == accepted_quote.provider_uid).first()
             
             quote_service = QuoteService(self.db, finance_application=finance_application, endorsement_uid=endorsement_uid)
-            if provider.provider_uid == "prov_2oCrYhrD7UEqKb5DfYWFwXpchqJ":
-                continue
-            quote = await quote_service.create_quote(provider)
-
-        if provider.provider_uid == "prov_2oCrYhrD7UEqKb5DfYWFwXpchqJ":
-            quote = await quote_service.create_quote(provider)
+        
+        quote = await quote_service.create_quote(provider)
 
         self.db.commit()
 
