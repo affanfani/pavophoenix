@@ -371,11 +371,19 @@ class PolicyService:
 
         return self.policy
     
-    def update_endorsement(self, endorsement_uid: str) -> PolicyEndorsementDTO:
+    def get_endorsement_policy_ids(self, endorsement_uid: str) -> list[int]:
+        ids = (
+            self.db.query(EndorsementPolicy.id)
+            .filter(EndorsementPolicy.endorsement_uid == endorsement_uid)
+            .all()
+        )
+        return [row[0] for row in ids]
+    
+    def update_endorsement(self, endorsement_uid: str, id :int) -> PolicyEndorsementDTO:
     # Find existing endorsement
         endorsement_policy = (
             self.db.query(EndorsementPolicy)
-            .filter(EndorsementPolicy.endorsement_uid == endorsement_uid)
+            .filter(EndorsementPolicy.endorsement_uid == endorsement_uid, EndorsementPolicy.id == id)
             .first()
         )
         
@@ -422,6 +430,36 @@ class PolicyService:
 
         self.db.commit()
         return self.policy
+    
+    def delete_endorsement(self, endorsement_uid: str, endorsement_policy_id: int) -> None:
+        """
+        Deletes an endorsement policy and its related fees.
+
+        Args:
+            endorsement_uid (str): UID of the endorsement.
+            endorsement_policy_id (int): ID of the endorsement policy record to delete.
+        """
+        # Find endorsement policy
+        endorsement_policy = (
+            self.db.query(EndorsementPolicy)
+            .filter(
+                EndorsementPolicy.endorsement_uid == endorsement_uid,
+                EndorsementPolicy.id == endorsement_policy_id
+            )
+            .first()
+        )
+
+        if endorsement_policy is None:
+            raise InternalException("Endorsement policy not found")
+
+        # Delete related fees
+        self.db.query(EndorsementPolicyFee).filter(
+            EndorsementPolicyFee.endorsement_policy_id == endorsement_policy.id
+        ).delete()
+
+        # Delete the endorsement policy itself
+        self.db.delete(endorsement_policy)
+        self.db.commit() 
 
     def add_policy_fee(self, policy_uid: str = "", policy_id: int = 0, fee_type_id: int = 0, amount: float = 0.0, is_endorsement: bool = False):
         fee_parameters = {

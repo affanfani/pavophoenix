@@ -196,16 +196,33 @@ class EndorsementService:
         self.db.commit()
         self.db.refresh(existing_endorsement)
 
-        # Update endorsement policies
-        end_policies = []
-        for policy in self.endorsement.policies:
-            policy_service = PolicyService(self.db, endorsement_policy=policy)
-            updated_policy = policy_service.update_endorsement(endorsement_uid)
-            end_policies.append(updated_policy.dict())
+        # Get all previous policy IDs
+        policy_service = PolicyService(self.db)
+        policies_id = policy_service.get_endorsement_policy_ids(endorsement_uid)
 
-            fa_service = FinanceApplicationService(self.db, application.id)
-            finance_application = fa_service.create()
-        
+        end_policies = []
+        # (update existing ones, delete extras, add new ones)
+        for idx, policy in enumerate(self.endorsement.policies):
+            policy_service = PolicyService(self.db, endorsement_policy=policy)
+
+            if idx < len(policies_id):  
+                # Update existing policy
+                updated_policy = policy_service.update_endorsement(endorsement_uid, policies_id[idx])
+                end_policies.append(updated_policy.dict())
+            else:
+                # Create new policy since no existing one is left
+                new_policy = policy_service.create_endorsement(application.id, endorsement_uid)
+                end_policies.append(new_policy.dict())
+
+        # If there are extra old policies, delete them
+        if len(policies_id) > len(self.endorsement.policies):
+            for idx in range(len(self.endorsement.policies), len(policies_id)):
+                policy_service.delete_endorsement(endorsement_uid, policies_id[idx])
+
+        # Recreate finance application
+        fa_service = FinanceApplicationService(self.db, application.id)
+        finance_application = fa_service.create()
+
         existing_quote = (
             self.db.query(Quote)
             .filter(
