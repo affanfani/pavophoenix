@@ -57,7 +57,7 @@ class PBSBaseService(ProviderContract):
             
         return auth_header_data
     
-    async def generate_body_data(self, method: str = 'SubmitQuote'):
+    async def generate_body_data(self, method: str = 'SubmitQuote',down_payment_perc: int = 15,monthly_installments: int = 9):
         """
         Generates the XML body data for the request to the FirstLink API.
 
@@ -72,7 +72,7 @@ class PBSBaseService(ProviderContract):
         """
 
         if method == 'SubmitQuote' or method == 'QuoteInfo':
-            quote = await self.generate_quote_data()
+            quote = await self.generate_quote_data(down_payment_perc = down_payment_perc, monthly_installments = monthly_installments)
             xml_body_data = self.create_request_xml(quote)
         elif method == 'GetQuoteByID':
             quote = await self.generate_quote_id_data()
@@ -80,7 +80,7 @@ class PBSBaseService(ProviderContract):
 
         return xml_body_data
     
-    async def generate_quote_data(self):
+    async def generate_quote_data(self,down_payment_perc: int = 15,monthly_installments: int = 9):
         """
         Collect the necessary data to create a quote in PBS format.
 
@@ -198,11 +198,15 @@ class PBSBaseService(ProviderContract):
         
         if finance_broker_fee_approval:
             terms_info = {
-                "Financed_Broker_Fee": str(broker_fee)
+                "Financed_Broker_Fee": str(broker_fee),
+                "Down_Payment_Percent": f"{down_payment_perc:.2f}",
+                "Number_Of_Installments": str(monthly_installments)
             }
         else:
             terms_info = {
-                "Earned_Broker_Fee": str(broker_fee)
+                "Earned_Broker_Fee": str(broker_fee),
+                "Down_Payment_Percent": f"{down_payment_perc:.2f}",
+                "Number_Of_Installments": str(monthly_installments)
             }
         
         quote_info = {

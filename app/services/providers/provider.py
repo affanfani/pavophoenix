@@ -71,7 +71,7 @@ class ProviderService:
         if self.provider.provider_uid == Constants.PROVIDER_FIRSTLINK:
             return FirstLinkService(self.db, self.provider)
         
-    async def create_quote(self, finance_application: FinanceApplicationDTO = None, endorsement_uid=None):
+    async def create_quote(self, finance_application: FinanceApplicationDTO = None, endorsement_uid=None,down_payment_perc: int = 15,monthly_installments: int = 9):
         """
         Creates a quote for the given finance application using the provider service.
 
@@ -91,7 +91,10 @@ class ProviderService:
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             return False
 
-        response = await self.provider_service.create_quote(finance_application, endorsement_uid)
+        if self.provider.short_name == "FIRSTLink":
+            response = await self.provider_service.create_quote(finance_application, endorsement_uid,down_payment_perc = down_payment_perc, monthly_installments = monthly_installments)
+        else:
+            response = await self.provider_service.create_quote(finance_application, endorsement_uid)
         
         return response
     
