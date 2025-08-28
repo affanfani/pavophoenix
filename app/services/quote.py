@@ -138,11 +138,14 @@ class QuoteService:
         record_uids_to_check = set()
         record_uids_to_check.add(self.finance_application.agency.uid)
 
+        Minimum_earned_percentage = 0
         for policy in self.finance_application.policies:
             if policy.carrier:
                 record_uids_to_check.add(policy.carrier.uid)
             if policy.intermediary:
                 record_uids_to_check.add(policy.intermediary.uid)
+            if(policy.minimum_earned_percent > Minimum_earned_percentage):
+                Minimum_earned_percentage = policy.minimum_earned_percent
 
         for provider in providers:
             provider_blacklist = self.db.query(ProviderBlacklist).filter(
@@ -236,7 +239,19 @@ class QuoteService:
             )
             
             # Create quotes for each provider still in the list
-            tasks = [self.create_quote(provider) for provider in providers]
+            if firstlink_provider:
+                first_downpayment = 15
+                second_downpayment = 20
+                if (Minimum_earned_percentage > 20):
+                    first_downpayment = Minimum_earned_percentage - 5
+                    second_downpayment = first_downpayment + 5
+                tasks = [
+                    self.create_quote(provider, first_downpayment, 9),
+                    self.create_quote(provider, second_downpayment, 10)
+                ]
+            else:
+                tasks = [self.create_quote(provider) for provider in providers]
+
             new_quotes = await asyncio.gather(*tasks)
             quotes.extend(new_quotes)
             
@@ -288,7 +303,7 @@ class QuoteService:
             
             return []
 
-    async def create_quote(self, provider: Provider):
+    async def create_quote(self, provider: Provider, down_payment_perc: int = 15,monthly_installments: int = 9):
         """
         Creates a quote for a given provider.
 
@@ -308,7 +323,7 @@ class QuoteService:
         logger.info(f"Create Quote for Provider: {provider.short_name}")
         
         # create quote through the service for the provider
-        quote_dto = await provider_service.create_quote(self.finance_application, endorsement_uid=self.endorsement_uid)
+        quote_dto = await provider_service.create_quote(self.finance_application, endorsement_uid=self.endorsement_uid, down_payment_perc = down_payment_perc, monthly_installments = monthly_installments)
 
         if hasattr(quote_dto, "quote_id") and quote_dto.quote_id != "0":
             # New quote information
