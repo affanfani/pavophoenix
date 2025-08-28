@@ -72,7 +72,7 @@ class FirstLinkService(PBSBaseService):
         self.endorsement_uid = None
         self.effective_date=None
     
-    async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
+    async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None ,down_payment_perc: int = 15,monthly_installments: int = 9) -> FAQuoteDTO:
         """
         Creates a quote for the given finance application.
 
@@ -108,7 +108,7 @@ class FirstLinkService(PBSBaseService):
         if self.endorsement_uid:
             return await self.import_ap_quote()
         
-        quote_request_body_data = await self.generate_body_data()
+        quote_request_body_data = await self.generate_body_data(down_payment_perc = down_payment_perc, monthly_installments = monthly_installments)
     
         logger.debug(f"Quote Request Body Data for {self.provider.short_name}: {quote_request_body_data}")
         

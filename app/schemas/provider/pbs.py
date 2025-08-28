@@ -127,6 +127,8 @@ class TermsInfoDTO(XMLBase):
     Agent_ReferralFeePlan_Name: Optional[str] = ""
     Earned_Broker_Fee: str = "0.00"
     Financed_Broker_Fee: str = "0.00"
+    Down_Payment_Percent: str = "0.00"
+    Number_Of_Installments: str = "0"
 
 class QuoteInfoDTO(XMLBase):
     CustomerInfo: CustomerInfoDTO
