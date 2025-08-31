@@ -85,6 +85,32 @@ async def generate_presigned_url(object_name, expiration=604800, created_at=None
         object_name = unquote(object_name)
         logger.info(f"Decoded object name: {object_name}")
 
+        # Check database first for the file's S3 path
+        from app.db.session import SessionLocal
+        from app.models.application.application_file import ApplicationFile
+
+        db = SessionLocal()
+        try:
+            # Look for the file in application_files table
+            file_record = db.query(ApplicationFile).filter(
+                ApplicationFile.name == object_name,
+                ApplicationFile.deleted_at.is_(None)
+            ).first()
+
+            if file_record and file_record.url:
+                s3_path = file_record.url
+                logger.info(f"Found file path in database: {s3_path}")
+
+                # Generate presigned URL directly without checking existence
+                response = s3.generate_presigned_url('get_object',
+                            Params={'Bucket': BUCKET_NAME, 'Key': s3_path},
+                            ExpiresIn=expiration
+                        )
+                logger.info(f"Generated presigned URL from DB path for {s3_path}")
+                return response
+        finally:
+            db.close()
+
         # Initialize s3_path as None
         s3_path = None
         paths_checked = []
