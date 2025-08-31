@@ -18,6 +18,7 @@ from app.utils.aws import generate_s3_key
 from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
 from app.models.application.quote import Quote
+from app.models.application.application_file import ApplicationFile
 from app.models.provider.provider import Provider
 from app.models.provider.provider_blacklist import ProviderBlacklist
 from app.models.provider.provider_intermediary import ProviderIntermediary
@@ -485,6 +486,20 @@ class QuoteService:
             # Upload the document to S3
             s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote.pfa_binary)
             
+            # Save to application_files table
+            if quote_uid:
+                quote_record = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
+                if quote_record and quote_record.application_id:
+                    app_file = ApplicationFile(
+                        application_id=quote_record.application_id,
+                        name=f'pfa_{quote_uid}.pdf',
+                        type='PFA',
+                        url=object_key  # Store the S3 key path
+                    )
+                    self.db.add(app_file)
+                    self.db.commit()
+                    logger.info(f"Saved PFA to application_files", extra={"application_id": quote_record.application_id, "s3_key": object_key})
+            
             return f'{os.environ.get("FINANCE_AGREEMENTS_URL")}/{object_key}'
         
         return None
@@ -569,6 +584,19 @@ class QuoteService:
 
             response = s3.put_object(Bucket=bucket, Key=key, Body=quote_dto.pfa_binary)
             logger.info("Quote PFA Binary saved", extra={"response": response, "key": key})
+
+            # Save to application_files table
+            quote_record = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
+            if quote_record and quote_record.application_id:
+                app_file = ApplicationFile(
+                    application_id=quote_record.application_id,
+                    name=f'pfa_{quote_uid}.pdf',
+                    type='PFA',
+                    url=key  # Store the S3 key path
+                )
+                self.db.add(app_file)
+                self.db.commit()
+                logger.info(f"Saved PFA to application_files", extra={"application_id": quote_record.application_id, "s3_key": key})
 
             return f"{os.environ['FINANCE_AGREEMENTS_URL']}/{key}"
 
