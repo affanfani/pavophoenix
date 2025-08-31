@@ -4,7 +4,7 @@ import logging
 import re
 from botocore.exceptions import ClientError
 from urllib.parse import unquote
-from datetime import datetime
+from datetime import datetime, timedelta
 
 logger = logging.getLogger(__name__)
 
@@ -51,30 +51,78 @@ async def generate_presigned_url(object_name, expiration=604800, created_at=None
         object_name = unquote(object_name)
         logger.info(f"Decoded object name: {object_name}")
         
-        # First check if file exists at root level of the S3 Bucket(legacy support)
+        # Initialize s3_path as None
+        s3_path = None
+        paths_checked = []
+        
+        # First check if file exists at root level (legacy support)
         if check_file_exists(BUCKET_NAME, object_name):
-            logger.info(f"File found at root level: {object_name}")
+            logger.info(f"File found at root level (legacy): {object_name}")
             s3_path = object_name
         else:
-            # Extract quote ID from filename
-            # Example Signed PFA : FinanceAgreement_qt_2yNyy2cy5Mn8KMWZ6jCT0rDN9dG_signed.pdf
+            paths_checked.append(f"root: {object_name}")
+            
+            # Extract quote ID from filename if present
             match = re.search(r'qt_([a-zA-Z0-9]+)', object_name)
-            if not match:
-                logger.error(f"Could not extract quote ID from object name: {object_name}")
-                return None
+            if match:
+                quote_id = match.group()
                 
-            quote_id = match.group()
-            # Try the new path format with quote_id
-            s3_path = f"SIGNED_PFA/{quote_id}/{object_name}"
-            logger.info(f"Constructed S3 path for quote-specific Signed PFA file: {s3_path}")
+                # For regular PFAs (not signed), check date-organized paths
+                if 'pfa_' in object_name and 'signed' not in object_name.lower():
+                    logger.info(f"Checking date-organized paths for PFA file: {object_name}")
+                    
+                    # Try current and last 3 months for date-based paths
+                    now = datetime.utcnow()
+                    for months_back in range(4):
+                        check_date = now - timedelta(days=30 * months_back)
+                        date_prefix = f"{check_date.year}/{check_date.month:02d}/"
+                        date_path = f"{date_prefix}PFA/{quote_id}/{object_name}"
+                        
+                        if check_file_exists(BUCKET_NAME, date_path):
+                            logger.info(f"File found at date-organized path: {date_path}")
+                            s3_path = date_path
+                            break
+                        paths_checked.append(f"date-organized: {date_path}")
+                    
+                    # If not found in date paths, try non-date organized path
+                    if not s3_path:
+                        organized_path = f"PFA/{quote_id}/{object_name}"
+                        if check_file_exists(BUCKET_NAME, organized_path):
+                            logger.info(f"File found at organized path: {organized_path}")
+                            s3_path = organized_path
+                        else:
+                            paths_checked.append(f"organized: {organized_path}")
+                
+                # For signed PFAs, check SIGNED_PFA paths
+                elif 'signed' in object_name.lower():
+                    # Check date-organized signed paths
+                    now = datetime.utcnow()
+                    for months_back in range(4):
+                        check_date = now - timedelta(days=30 * months_back)
+                        date_prefix = f"{check_date.year}/{check_date.month:02d}/"
+                        date_path = f"{date_prefix}SIGNED_PFA/{quote_id}/{object_name}"
+                        
+                        if check_file_exists(BUCKET_NAME, date_path):
+                            logger.info(f"File found at date-organized signed path: {date_path}")
+                            s3_path = date_path
+                            break
+                        paths_checked.append(f"date-signed: {date_path}")
+                    
+                    # Try non-date SIGNED_PFA path
+                    if not s3_path:
+                        signed_path = f"SIGNED_PFA/{quote_id}/{object_name}"
+                        if check_file_exists(BUCKET_NAME, signed_path):
+                            logger.info(f"File found at signed path: {signed_path}")
+                            s3_path = signed_path
+                        else:
+                            paths_checked.append(f"signed: {signed_path}")
             
-            if not check_file_exists(BUCKET_NAME, s3_path):
-                logger.error(f"File not found at quote-specific path: {s3_path}")
+            # If still not found, log all paths that were checked
+            if not s3_path:
+                logger.error(f"File not found. Paths checked: {paths_checked}")
                 return None
-            
-            logger.info(f"File found at  path: s3://{BUCKET_NAME}/{s3_path}")
 
-        logger.info(f"Generating S3 presigned URL with expiration {expiration} seconds")
+        logger.info(f"Generating S3 presigned URL with expiration {expiration} seconds for path: {s3_path}")
         response = s3.generate_presigned_url('get_object',
                     Params={'Bucket': BUCKET_NAME, 'Key': s3_path},
                     ExpiresIn=expiration
@@ -84,6 +132,38 @@ async def generate_presigned_url(object_name, expiration=604800, created_at=None
     except Exception as e:
         logger.error(f"Error generating presigned URL for s3://{BUCKET_NAME}/{object_name}: {str(e)}")
         return None
+
+def generate_s3_key(file_type: str, file_name: str, entity_id: str = None, 
+                    use_date_prefix: bool = True, upload_date: datetime = None) -> str:
+    """
+    Generate consistent S3 keys with date-based organization
+    
+    Args:
+        file_type: Type of file ('pfa', 'signed_pfa', 'document')
+        file_name: Name of the file
+        entity_id: Quote ID, Application ID, etc.
+        use_date_prefix: Whether to add year/month prefix (default True for new uploads)
+        upload_date: Optional specific date to use (defaults to current UTC time)
+    
+    Returns:
+        Formatted S3 key with date and folder structure
+    """
+    # Generate date prefix in UTC
+    if use_date_prefix:
+        date_to_use = upload_date if upload_date else datetime.utcnow()
+        date_prefix = f"{date_to_use.year}/{date_to_use.month:02d}/"
+    else:
+        date_prefix = ""
+    
+    if file_type == 'pfa' and entity_id:
+        return f"{date_prefix}PFA/{entity_id}/{file_name}"
+    elif file_type == 'signed_pfa' and entity_id:
+        return f"{date_prefix}SIGNED_PFA/{entity_id}/{file_name}"
+    elif file_type == 'document' and entity_id:
+        return f"{date_prefix}DOCUMENTS/{entity_id}/{file_name}"
+    else:
+        # Fallback with date prefix for unknown types
+        return f"{date_prefix}{file_name}" if date_prefix else file_name
 
 def check_file_exists(bucket_name, object_name):
     """Check if an object exists in S3"""

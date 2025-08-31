@@ -13,6 +13,8 @@ from sqlalchemy import func, or_, and_, update
 from sqlalchemy.orm import Session
 from datetime import datetime
 
+from app.utils.aws import generate_s3_key
+
 from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
 from app.models.application.quote import Quote
@@ -486,8 +488,9 @@ class QuoteService:
         elif quote.pfa_binary:
             s3 = boto3.client('s3')
             bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
-            object_key = f'pfa_{quote_uid}.pdf'
-            logger.info(f"object_key", extra={"object_key": object_key})
+            # Generate organized S3 key with date prefix
+            object_key = generate_s3_key('pfa', f'pfa_{quote_uid}.pdf', quote_uid)
+            logger.info(f"Using organized S3 path", extra={"object_key": object_key})
             
             # Upload the document to S3
             s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote.pfa_binary)
@@ -570,10 +573,12 @@ class QuoteService:
         if quote_dto.pfa_binary:
             s3 = boto3.client("s3")
             bucket = os.environ["FINANCE_AGREEMENTS_BUCKET"]
-            key = f"pfa_{quote_uid}.pdf"
+            # Generate organized S3 key with date prefix
+            key = generate_s3_key('pfa', f"pfa_{quote_uid}.pdf", quote_uid)
+            logger.info(f"Using organized S3 path for upload", extra={"key": key})
 
             response = s3.put_object(Bucket=bucket, Key=key, Body=quote_dto.pfa_binary)
-            logger.info("Quote PFA Binary saved", extra={"response": response})
+            logger.info("Quote PFA Binary saved", extra={"response": response, "key": key})
 
             return f"{os.environ['FINANCE_AGREEMENTS_URL']}/{key}"
 
