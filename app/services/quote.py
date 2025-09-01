@@ -408,7 +408,7 @@ class QuoteService:
             ).first()
 
             if not quote:
-                raise GeneralException(f"Quote with UID {quote_uid} not found.")
+                raise GeneralException(detail=f"Quote with UID {quote_uid} not found.")
 
             # Only refresh if the status is "created" or "selected"
             if quote.status not in ["created", "selected"]:
@@ -871,14 +871,14 @@ class QuoteService:
         provider = self.db.query(Provider).filter(Provider.short_name == provider_short_name).first()
 
         if not provider:
-            raise GeneralException(f"No provider found with short name {provider_short_name}")
+            raise GeneralException(detail=f"No provider found with short name {provider_short_name}")
 
         application = self.db.query(Application).filter(
             Application.application_uid == application_uid
         ).first()
 
         if not application:
-            raise GeneralException(f"No application found with UID {application_uid}")
+            raise GeneralException(detail=f"No application found with UID {application_uid}")
 
         quote = self.db.query(Quote).filter(
             Quote.application_id == application.id,  
@@ -938,7 +938,7 @@ class QuoteService:
         finance_application = finance_application_service.create()
 
         if not finance_application:
-            raise GeneralException(f"No Finance Application found for application UID: {application_uid}")
+            raise GeneralException(detail=f"No Finance Application found for application UID: {application_uid}")
 
         quote_service = QuoteService(self.db, finance_application=finance_application)
         new_quote = await quote_service.create_quote(provider)
@@ -949,7 +949,7 @@ class QuoteService:
             logger.info(f"New quote created for provider {provider_short_name} with UID {new_quote.uid} and status {new_quote_status}")
             return new_quote
         else:
-            raise GeneralException(f"Failed to create new quote for provider {provider_short_name}")
+            raise GeneralException(detail=f"Failed to create new quote for provider {provider_short_name}")
     
     async def process(self, quote_uid: str):
         """
