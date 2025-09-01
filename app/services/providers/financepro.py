@@ -670,7 +670,7 @@ class FinanceProService(ProviderContract):
         )
 
         if not endorsement:
-            raise GeneralException(detail=f"Endorsement with UID {self.endorsement_uid} not found.")
+            raise GeneralException(f"Endorsement with UID {self.endorsement_uid} not found.")
 
         endorsement_policies = (
             self.db.query(EndorsementPolicy)
@@ -718,7 +718,7 @@ class FinanceProService(ProviderContract):
                     break
             
             if not (insurance_company_id and general_agent_id and accountPolicyID):
-                raise GeneralException(detail=f"Insurance Company ID or General Agent ID not found for Policy UID {endorsement_policy.policy_uid}")
+                raise GeneralException(f"Insurance Company ID or General Agent ID not found for Policy UID {endorsement_policy.policy_uid}")
             
             policies.append({
                 "policyType": "Endorsement",

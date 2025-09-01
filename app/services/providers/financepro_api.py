@@ -3,7 +3,7 @@ import base64
 import requests
 
 from app.core.log import logger
-from app.utils.exceptions import GeneralException, UnauthorizedException, NotFoundException
+from app.utils.exceptions import GeneralException
 
 class FinanceProAPI:
     """
@@ -76,7 +76,7 @@ class FinanceProAPI:
                 "policies": policies
             }
         except requests.RequestException as e:
-            raise GeneralException(detail=f"Failed to fetch account details: {str(e)}")
+            raise GeneralException(f"Failed to fetch account details: {str(e)}")
         
     def submit_quote(self, body_data, headers):
         """
@@ -134,14 +134,14 @@ class FinanceProAPI:
             logger.info(headers)
             response = requests.get(url=url, headers=headers)
         except requests.RequestException as e:
-            raise GeneralException(detail=f"Failed to get account details: {str(e)}")
+            raise GeneralException(f"Failed to get account details: {str(e)}")
         
         try:
             response.raise_for_status()
         except requests.HTTPError as http_err:
             # handle non-2xx here
             logger.error(f"HTTP error: {http_err}")
-            raise GeneralException(detail=f"Failed to get account details HTTPError: {str(http_err)}")
+            raise GeneralException(f"Failed to get account details HTTPError: {str(http_err)}")
 
         if response.headers.get("Content-Type", "").startswith("application/json"):
             account_data = response.json()
@@ -175,13 +175,5 @@ class FinanceProAPI:
             quote_data = response.json()
 
             return quote_data
-        except requests.HTTPError as e:
-            # Handle specific HTTP error codes
-            if e.response.status_code == 401:
-                raise UnauthorizedException(detail=f"Unauthorized access to FinancePro API: {str(e)}")
-            elif e.response.status_code == 404:
-                raise NotFoundException(detail=f"Quote not found in FinancePro: {str(e)}")
-            else:
-                raise GeneralException(status_code=e.response.status_code, detail=f"Failed to get quote details: {str(e)}")
         except requests.RequestException as e:
-            raise GeneralException(detail=f"Failed to get quote details: {str(e)}")
+            raise GeneralException(f"Failed to get quote details: {str(e)}")
