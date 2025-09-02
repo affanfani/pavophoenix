@@ -371,6 +371,96 @@ class PolicyService:
 
         return self.policy
     
+    def get_endorsement_policy_ids(self, endorsement_uid: str) -> list[int]:
+        ids = (
+            self.db.query(EndorsementPolicy.id)
+            .filter(EndorsementPolicy.endorsement_uid == endorsement_uid)
+            .all()
+        )
+        return [row[0] for row in ids]
+    
+    def update_endorsement(self, endorsement_uid: str, id :int) -> PolicyEndorsementDTO:
+    # Find existing endorsement
+        endorsement_policy = (
+            self.db.query(EndorsementPolicy)
+            .filter(EndorsementPolicy.endorsement_uid == endorsement_uid, EndorsementPolicy.id == id)
+            .first()
+        )
+        
+        if endorsement_policy is None:
+            raise InternalException("Endorsement policy not found")
+
+        # Update fields
+        endorsement_policy.effective_date = self.policy.effective_date
+        endorsement_policy.premium = self.policy.premium
+        if self.policy.description:
+            endorsement_policy.description = self.policy.description
+        
+        self.db.commit()
+
+        # Delete old fees (optional, if replacing)
+        self.db.query(EndorsementPolicyFee).filter(
+            EndorsementPolicyFee.endorsement_policy_id == endorsement_policy.id
+        ).delete()
+        self.db.commit()
+
+        # Add updated fees
+        if self.policy.fees is not None:
+            if self.policy.fees.policy_fee is not None:
+                self.add_policy_fee(
+                    policy_id=endorsement_policy.id,
+                    fee_type_id=Constants.FEETYPE_POLICY,
+                    amount=self.policy.fees.policy_fee.amount,
+                    is_endorsement=True
+                )
+            if self.policy.fees.broker_fee is not None:
+                self.add_policy_fee(
+                    policy_id=endorsement_policy.id,
+                    fee_type_id=Constants.FEETYPE_BROKER,
+                    amount=self.policy.fees.broker_fee.amount,
+                    is_endorsement=True
+                )
+            if self.policy.fees.tax_stamp_fee is not None:
+                self.add_policy_fee(
+                    policy_id=endorsement_policy.id,
+                    fee_type_id=Constants.FEETYPE_TAXSTAMP,
+                    amount=self.policy.fees.tax_stamp_fee.amount,
+                    is_endorsement=True
+                )
+
+        self.db.commit()
+        return self.policy
+    
+    def delete_endorsement(self, endorsement_uid: str, endorsement_policy_id: int) -> None:
+        """
+        Deletes an endorsement policy and its related fees.
+
+        Args:
+            endorsement_uid (str): UID of the endorsement.
+            endorsement_policy_id (int): ID of the endorsement policy record to delete.
+        """
+        # Find endorsement policy
+        endorsement_policy = (
+            self.db.query(EndorsementPolicy)
+            .filter(
+                EndorsementPolicy.endorsement_uid == endorsement_uid,
+                EndorsementPolicy.id == endorsement_policy_id
+            )
+            .first()
+        )
+
+        if endorsement_policy is None:
+            raise InternalException("Endorsement policy not found")
+
+        # Delete related fees
+        self.db.query(EndorsementPolicyFee).filter(
+            EndorsementPolicyFee.endorsement_policy_id == endorsement_policy.id
+        ).delete()
+
+        # Delete the endorsement policy itself
+        self.db.delete(endorsement_policy)
+        self.db.commit() 
+
     def add_policy_fee(self, policy_uid: str = "", policy_id: int = 0, fee_type_id: int = 0, amount: float = 0.0, is_endorsement: bool = False):
         fee_parameters = {
             "fee_type_id": fee_type_id,

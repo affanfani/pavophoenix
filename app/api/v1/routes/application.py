@@ -132,6 +132,19 @@ async def post_application(
     
     return await endorsement_service.create(application_uid)
 
+@router.put("/{application_uid}/endorsement/{endorsement_uid}")
+@router.put("/{application_uid}/endorsement/{endorsement_uid}/")
+async def update_application(
+    application_uid: str,
+    endorsement_uid : str,
+    endorsement: EndorsementRequestDTO,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["post:endorsement", "*:api"]))
+):
+    endorsement_service = EndorsementService(db, endorsement)
+    
+    return await endorsement_service.update(application_uid , endorsement_uid)
+
 @router.post("/{application_uid}/sendquotes")
 @router.post("/{application_uid}/sendquotes/")
 async def post_application(
