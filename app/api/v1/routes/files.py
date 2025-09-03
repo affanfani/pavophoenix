@@ -4,6 +4,7 @@ from typing import List, Optional
 
 from app.db.database import session_scope
 from app.services.file_service import FileService
+from app.services.s3_tracking_service import S3TrackingService
 from app.schemas.file import (
     FilePathResponseDTO,
     FilePresignedUrlResponseDTO,
@@ -108,3 +109,108 @@ async def get_file_paths_batch(
     result = await file_service.get_file_paths_batch(request.filenames)
     
     return result
+
+# Simple S3 tracking endpoints - no complex validation
+
+@router.post("/track")
+async def track_s3_upload(
+    request: dict,
+    db: Session = Depends(session_scope)
+):
+    """
+    Track an S3 file upload - simple insert with no validation.
+    This endpoint is for internal use and doesn't require authentication.
+    
+    Args:
+        request: Dict containing filename, s3_path, and optional meta_data
+        
+    Returns:
+        Dict with success status and record ID
+    """
+    service = S3TrackingService(db)
+    
+    # Extract required fields
+    filename = request.get("filename")
+    s3_path = request.get("s3_path")
+    
+    if not filename or not s3_path:
+        raise HTTPException(
+            status_code=400,
+            detail="filename and s3_path are required"
+        )
+    
+    # Track the upload with all provided data
+    result = service.track_upload(
+        filename=filename,
+        s3_path=s3_path,
+        file_type=request.get("file_type"),
+        application_id=request.get("application_id"),
+        quote_id=request.get("quote_id"),
+        entity_type=request.get("entity_type"),
+        entity_id=request.get("entity_id"),
+        uploaded_by=request.get("uploaded_by"),
+        meta_data=request.get("meta_data")
+    )
+    
+    if result["success"]:
+        return result
+    else:
+        raise HTTPException(status_code=500, detail=result.get("error"))
+
+@router.get("/find/{filename}")
+async def find_s3_file(
+    filename: str,
+    db: Session = Depends(session_scope)
+):
+    """
+    Find a file by filename - returns most recent upload.
+    
+    Args:
+        filename: Name of the file to find
+        
+    Returns:
+        File information including S3 path
+    """
+    service = S3TrackingService(db)
+    result = service.find_file(filename)
+    
+    if result:
+        return result
+    
+    raise HTTPException(status_code=404, detail=f"File {filename} not found")
+
+@router.get("/find-by-application/{application_id}")
+async def find_files_by_application(
+    application_id: str,
+    db: Session = Depends(session_scope)
+):
+    """
+    Find all files for an application.
+    
+    Args:
+        application_id: Application ID to search for
+        
+    Returns:
+        List of files for the application
+    """
+    service = S3TrackingService(db)
+    results = service.find_by_application(application_id)
+    return {"files": results, "count": len(results)}
+
+@router.get("/find-by-quote/{quote_id}")
+async def find_files_by_quote(
+    quote_id: str,
+    db: Session = Depends(session_scope)
+):
+    """
+    Find all files for a quote.
+    
+    Args:
+        quote_id: Quote ID to search for
+        
+    Returns:
+        List of files for the quote
+    """
+    service = S3TrackingService(db)
+    results = service.find_by_quote(quote_id)
+    return {"files": results, "count": len(results)}
