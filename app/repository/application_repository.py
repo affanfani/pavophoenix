@@ -503,6 +503,7 @@ class ApplicationRepository:
         """
         query = """ 
             SELECT
+                e.line_of_business_uid
                 e.endorsement_uid,
                 ep.id AS endorsement_policy_id, 
                 ep.policy_uid,
@@ -538,7 +539,7 @@ class ApplicationRepository:
             -- Join with carriers
             LEFT JOIN carriers c ON p.carrier_uid = c.carrier_uid AND c.deleted_at IS NULL
             -- Join with line_of_business
-            LEFT JOIN lines_of_business lob ON p.line_of_business_uid = lob.line_of_business_uid AND lob.deleted_at IS NULL
+            LEFT JOIN lines_of_business lob ON e.line_of_business_uid = lob.line_of_business_uid AND lob.deleted_at IS NULL
             -- Join with policy_intermediaries and intermediaries
             LEFT JOIN policy_intermediaries pi ON p.policy_uid = pi.policy_uid AND pi.deleted_at IS NULL
             LEFT JOIN application_payments ap ON e.endorsement_uid = ap.endorsement_uid AND ap.deleted_at IS NULL
@@ -559,6 +560,7 @@ class ApplicationRepository:
             if uid not in endorsement_map:
                 endorsement = AdminEndorsementIdDTO(
                     endorsement_uid=uid,
+                    line_of_business_uid = row.line_of_business_uid,
                     policy_uid=row.policy_uid,
                     effective_date=row.effective_date,
                     premium=row.premium,
