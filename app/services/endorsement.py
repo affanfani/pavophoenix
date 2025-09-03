@@ -122,7 +122,7 @@ class EndorsementService:
             agency_uid=self.endorsement.agency_uid,
             is_cancellation=self.endorsement.is_cancellation,
             policies=self.endorsement.policies,
-            quote=new_endorsement.get("quote")
+            quotes=[new_endorsement.get("quote").dict()]
         ).dict()
     
     async def add_endorsement(self, application_id):
