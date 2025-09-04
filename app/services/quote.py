@@ -13,9 +13,12 @@ from sqlalchemy import func, or_, and_, update
 from sqlalchemy.orm import Session
 from datetime import datetime
 
+from app.utils.aws import generate_s3_key
+
 from app.models.application.application import Application
 from app.models.application.application_status import ApplicationStatus
 from app.models.application.quote import Quote
+from app.models.application.application_file import ApplicationFile
 from app.models.provider.provider import Provider
 from app.models.provider.provider_blacklist import ProviderBlacklist
 from app.models.provider.provider_intermediary import ProviderIntermediary
@@ -405,7 +408,7 @@ class QuoteService:
             ).first()
 
             if not quote:
-                raise GeneralException(f"Quote with UID {quote_uid} not found.")
+                raise GeneralException(detail=f"Quote with UID {quote_uid} not found.")
 
             # Only refresh if the status is "created" or "selected"
             if quote.status not in ["created", "selected"]:
@@ -486,11 +489,26 @@ class QuoteService:
         elif quote.pfa_binary:
             s3 = boto3.client('s3')
             bucket_name = os.environ.get('FINANCE_AGREEMENTS_BUCKET')
-            object_key = f'pfa_{quote_uid}.pdf'
-            logger.info(f"object_key", extra={"object_key": object_key})
+            # Generate organized S3 key with date prefix
+            object_key = generate_s3_key('pfa', f'pfa_{quote_uid}.pdf', quote_uid)
+            logger.info(f"Using organized S3 path", extra={"object_key": object_key})
             
             # Upload the document to S3
             s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote.pfa_binary)
+            
+            # Save to application_files table
+            if quote_uid:
+                quote_record = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
+                if quote_record and quote_record.application_id:
+                    app_file = ApplicationFile(
+                        application_id=quote_record.application_id,
+                        name=f'pfa_{quote_uid}.pdf',
+                        type='PFA',
+                        url=object_key  # Store the S3 key path
+                    )
+                    self.db.add(app_file)
+                    self.db.commit()
+                    logger.info(f"Saved PFA to application_files", extra={"application_id": quote_record.application_id, "s3_key": object_key})
             
             return f'{os.environ.get("FINANCE_AGREEMENTS_URL")}/{object_key}'
         
@@ -570,10 +588,25 @@ class QuoteService:
         if quote_dto.pfa_binary:
             s3 = boto3.client("s3")
             bucket = os.environ["FINANCE_AGREEMENTS_BUCKET"]
-            key = f"pfa_{quote_uid}.pdf"
+            # Generate organized S3 key with date prefix
+            key = generate_s3_key('pfa', f"pfa_{quote_uid}.pdf", quote_uid)
+            logger.info(f"Using organized S3 path for upload", extra={"key": key})
 
             response = s3.put_object(Bucket=bucket, Key=key, Body=quote_dto.pfa_binary)
-            logger.info("Quote PFA Binary saved", extra={"response": response})
+            logger.info("Quote PFA Binary saved", extra={"response": response, "key": key})
+
+            # Save to application_files table
+            quote_record = self.db.query(Quote).filter(Quote.quote_uid == quote_uid).first()
+            if quote_record and quote_record.application_id:
+                app_file = ApplicationFile(
+                    application_id=quote_record.application_id,
+                    name=f'pfa_{quote_uid}.pdf',
+                    type='PFA',
+                    url=key  # Store the S3 key path
+                )
+                self.db.add(app_file)
+                self.db.commit()
+                logger.info(f"Saved PFA to application_files", extra={"application_id": quote_record.application_id, "s3_key": key})
 
             return f"{os.environ['FINANCE_AGREEMENTS_URL']}/{key}"
 
@@ -838,14 +871,14 @@ class QuoteService:
         provider = self.db.query(Provider).filter(Provider.short_name == provider_short_name).first()
 
         if not provider:
-            raise GeneralException(f"No provider found with short name {provider_short_name}")
+            raise GeneralException(detail=f"No provider found with short name {provider_short_name}")
 
         application = self.db.query(Application).filter(
             Application.application_uid == application_uid
         ).first()
 
         if not application:
-            raise GeneralException(f"No application found with UID {application_uid}")
+            raise GeneralException(detail=f"No application found with UID {application_uid}")
 
         quote = self.db.query(Quote).filter(
             Quote.application_id == application.id,  
@@ -905,7 +938,7 @@ class QuoteService:
         finance_application = finance_application_service.create()
 
         if not finance_application:
-            raise GeneralException(f"No Finance Application found for application UID: {application_uid}")
+            raise GeneralException(detail=f"No Finance Application found for application UID: {application_uid}")
 
         quote_service = QuoteService(self.db, finance_application=finance_application)
         new_quote = await quote_service.create_quote(provider)
@@ -916,7 +949,7 @@ class QuoteService:
             logger.info(f"New quote created for provider {provider_short_name} with UID {new_quote.uid} and status {new_quote_status}")
             return new_quote
         else:
-            raise GeneralException(f"Failed to create new quote for provider {provider_short_name}")
+            raise GeneralException(detail=f"Failed to create new quote for provider {provider_short_name}")
     
     async def process(self, quote_uid: str):
         """
