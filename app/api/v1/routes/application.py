@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Depends, Response, status, HTTPException
 from sqlalchemy.orm import Session
-import logging
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 from app.utils.aws import generate_presigned_url
@@ -11,7 +10,6 @@ from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
 from app.services.quote import QuoteService
 
-logger = logging.getLogger(__name__)
 router = APIRouter()
 
 @router.get("/list")
@@ -409,7 +407,6 @@ async def delete_application_note(
 async def get_file_presigned_url(
     application_uid: str,
     file_id: int,
-    download: bool = False,  # Query param to force download
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["get:application", "*:api"]))
 ):
@@ -428,34 +425,24 @@ async def get_file_presigned_url(
     # Get the file from database
     file = application_service.get_file_by_id(file_id)
     if not file:
-        logger.error(f"File not found with ID: {file_id}")
         raise HTTPException(
             status_code=404,
             detail="File not found"
         )
-    
-    logger.info(f"Found file {file_id}: name={file.name}, url={file.url}")
-    
+        
     # Verify file belongs to the application
     if str(file.application.application_uid) != application_uid:
-        logger.error(f"File ownership mismatch: {file.application.application_uid} != {application_uid}")
         raise HTTPException(
             status_code=403,
             detail=f"File does not belong to this application: {file.application.application_uid} != {application_uid}"
         )
     
     # Generate presigned URL
-    logger.info(f"Generating presigned URL for file: {file.url} (download={download})")
-    presigned_url = await generate_presigned_url(file.url, force_download=download)
-    
+    presigned_url = await generate_presigned_url(file.url)
     if not presigned_url:
-        logger.error(f"Failed to generate presigned URL for: {file.url}")
         raise HTTPException(
             status_code=404,
             detail=f"File not found in storage: {file.url}"
         )
-    
-    logger.info(f"Successfully generated presigned URL for file {file_id} (download={download})")
-    logger.debug(f"Presigned URL: {presigned_url[:100]}...")  # Log first 100 chars for security
     
     return {"url": presigned_url}
