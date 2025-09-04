@@ -138,14 +138,12 @@ class QuoteService:
         record_uids_to_check = set()
         record_uids_to_check.add(self.finance_application.agency.uid)
 
-        Minimum_earned_percentage = 0
+
         for policy in self.finance_application.policies:
             if policy.carrier:
                 record_uids_to_check.add(policy.carrier.uid)
             if policy.intermediary:
                 record_uids_to_check.add(policy.intermediary.uid)
-            if(policy.minimum_earned_percent > Minimum_earned_percentage):
-                Minimum_earned_percentage = policy.minimum_earned_percent
 
         for provider in providers:
             provider_blacklist = self.db.query(ProviderBlacklist).filter(
@@ -242,7 +240,7 @@ class QuoteService:
             if firstlink_provider:
                 tasks = [
                     self.create_quote(provider, 15, 9),
-                    self.create_quote(provider, 20, 10
+                    self.create_quote(provider, 20, 10)
                 ]
             else:
                 tasks = [self.create_quote(provider) for provider in providers]
