@@ -756,6 +756,42 @@ class FirstLinkService(PBSBaseService):
             return None
               
 
+    def get_GA_info_from_policy(self, policy_uid: str) -> dict:
+        """
+        Retrieves agent (intermediary) details linked to a policy via PolicyIntermediary.
+        """
+        policy_intermediary = (
+            self.db.query(PolicyIntermediary)
+            .filter(
+                PolicyIntermediary.policy_uid == policy_uid,
+                PolicyIntermediary.deleted_at.is_(None)
+            )
+            .order_by(PolicyIntermediary.placement.asc())  # get primary intermediary
+            .first()
+        )
+
+        if not policy_intermediary:
+            raise Exception(f"No intermediary found for policy {policy_uid}")
+
+        intermediary = policy_intermediary.intermediary
+        if not intermediary:
+            raise Exception(f"Intermediary record missing for policy {policy_uid}")
+
+        address = intermediary.address
+        contact = intermediary.contact
+
+        GA_info = {
+            "GA_Name": intermediary.name,
+            "GA_Address": address.address1 if address else None,
+            "GA_City": address.city if address else None,
+            "GA_Region": address.state if address else None,
+            "GA_Country": address.country if address else "US",
+            "GA_Postal_Code": address.zip if address else None,
+            "GA_Phone": contact.phone if contact else None
+        }
+
+        return GA_info
+
     async def create_endorsement_quote(self) -> dict:
         """
         Collects and prepares endorsement-related quote data to be used in an Additional Premium (AP) quote.
@@ -773,7 +809,15 @@ class FirstLinkService(PBSBaseService):
         Raises:
             Exception: If required data such as quote, endorsement, or identifiers is missing.
         """
-        
+        application = (
+            self.db.query(Application)
+            .filter(
+                Application.id == self.finance_application.application_id,
+                Application.deleted_at.is_(None)
+            )
+            .first())
+        if not application:
+            raise Exception(f"Application with ID {self.finance_application.application_id} not found.")
         # Retrieve the accepted quote for the given application
         accepted_quote = self.db.query(Quote).filter(
             Quote.application_id == self.finance_application.application_id,
@@ -871,7 +915,10 @@ class FirstLinkService(PBSBaseService):
                             carrier_info["Carrier_Postal_Code"] = carrier_obj.address.zip
                             carrier_info["Carrier_Country"] = "US"
 
-            # Get the premium from EndorsementPolicy
+            # GA information
+            GA_info = self.get_GA_info_from_policy(policy.policy_uid)
+
+            # Premium and fees…
             premium = (
                 self.db.query(EndorsementPolicy)
                 .filter(EndorsementPolicy.endorsement_uid == endorsement.endorsement_uid,
@@ -925,7 +972,8 @@ class FirstLinkService(PBSBaseService):
                 "Earned_Taxes_Fees": str(earned_taxes_fees),
                 "Financed_Taxes_Fees": str(financed_taxes_fees),
                 "Earned_Broker_Fee": str(earned_broker_fee),
-                **carrier_info  # This will add Carrier_Code or Carrier_Name, etc.
+                **carrier_info,
+                **GA_info  # General Agent Inforamation
             })
 
             if quote_number:
@@ -1033,7 +1081,14 @@ class FirstLinkService(PBSBaseService):
             "Carrier_City": "@Carrier_City",
             "Carrier_Region": "@Carrier_Region",
             "Carrier_Postal_Code": "@Carrier_Postal_Code",
-            "Carrier_Country": "@Carrier_Country"
+            "Carrier_Country": "@Carrier_Country",
+            "GA_Name": "@GA_Name",
+            "GA_Address": "@GA_Address",
+            "GA_City": "@GA_City",
+            "GA_Region": "@GA_Region",
+            "GA_Country": "@GA_Country",
+            "GA_Postal_Code": "@GA_Postal_Code",
+            "GA_Phone": "@GA_Phone"
         }
 
         # Loop through each policy in the "Policies" array and map fields
