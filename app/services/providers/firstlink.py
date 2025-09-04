@@ -48,6 +48,8 @@ from app.services.finance_application import FinanceApplicationService
 from app.services.providers.pbs_base import PBSBaseService
 from app.services.providers.provider_contract import ProviderContract
 
+from app.repository.policy_intermediaries_repository import PolicyIntermediariesRepository
+
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
 
@@ -754,43 +756,6 @@ class FirstLinkService(PBSBaseService):
         except Exception as e:
             print(f"Error: An unexpected error occurred - {e}")
             return None
-              
-
-    def get_GA_info_from_policy(self, policy_uid: str) -> dict:
-        """
-        Retrieves agent (intermediary) details linked to a policy via PolicyIntermediary.
-        """
-        policy_intermediary = (
-            self.db.query(PolicyIntermediary)
-            .filter(
-                PolicyIntermediary.policy_uid == policy_uid,
-                PolicyIntermediary.deleted_at.is_(None)
-            )
-            .order_by(PolicyIntermediary.placement.asc())  # get primary intermediary
-            .first()
-        )
-
-        if not policy_intermediary:
-            raise Exception(f"No intermediary found for policy {policy_uid}")
-
-        intermediary = policy_intermediary.intermediary
-        if not intermediary:
-            raise Exception(f"Intermediary record missing for policy {policy_uid}")
-
-        address = intermediary.address
-        contact = intermediary.contact
-
-        GA_info = {
-            "GA_Name": intermediary.name,
-            "GA_Address": address.address1 if address else None,
-            "GA_City": address.city if address else None,
-            "GA_Region": address.state if address else None,
-            "GA_Country": address.country if address else "US",
-            "GA_Postal_Code": address.zip if address else None,
-            "GA_Phone": contact.phone if contact else None
-        }
-
-        return GA_info
 
     async def create_endorsement_quote(self) -> dict:
         """
@@ -809,15 +774,7 @@ class FirstLinkService(PBSBaseService):
         Raises:
             Exception: If required data such as quote, endorsement, or identifiers is missing.
         """
-        application = (
-            self.db.query(Application)
-            .filter(
-                Application.id == self.finance_application.application_id,
-                Application.deleted_at.is_(None)
-            )
-            .first())
-        if not application:
-            raise Exception(f"Application with ID {self.finance_application.application_id} not found.")
+
         # Retrieve the accepted quote for the given application
         accepted_quote = self.db.query(Quote).filter(
             Quote.application_id == self.finance_application.application_id,
@@ -916,7 +873,8 @@ class FirstLinkService(PBSBaseService):
                             carrier_info["Carrier_Country"] = "US"
 
             # GA information
-            GA_info = self.get_GA_info_from_policy(policy.policy_uid)
+            policy_itermediary = PolicyIntermediariesRepository(self.db)
+            GA_info = policy_itermediary.get_policy_itermediary_data(policy.policy_uid)
 
             # Premium and fees…
             premium = (
@@ -973,7 +931,7 @@ class FirstLinkService(PBSBaseService):
                 "Financed_Taxes_Fees": str(financed_taxes_fees),
                 "Earned_Broker_Fee": str(earned_broker_fee),
                 **carrier_info,
-                **GA_info  # General Agent Inforamation
+                **GA_info  
             })
 
             if quote_number:
