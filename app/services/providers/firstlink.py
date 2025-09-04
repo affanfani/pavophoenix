@@ -48,6 +48,8 @@ from app.services.finance_application import FinanceApplicationService
 from app.services.providers.pbs_base import PBSBaseService
 from app.services.providers.provider_contract import ProviderContract
 
+from app.repository.policy_intermediaries_repository import PolicyIntermediariesRepository
+
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
 
@@ -754,7 +756,6 @@ class FirstLinkService(PBSBaseService):
         except Exception as e:
             print(f"Error: An unexpected error occurred - {e}")
             return None
-              
 
     async def create_endorsement_quote(self) -> dict:
         """
@@ -773,7 +774,7 @@ class FirstLinkService(PBSBaseService):
         Raises:
             Exception: If required data such as quote, endorsement, or identifiers is missing.
         """
-        
+
         # Retrieve the accepted quote for the given application
         accepted_quote = self.db.query(Quote).filter(
             Quote.application_id == self.finance_application.application_id,
@@ -871,7 +872,11 @@ class FirstLinkService(PBSBaseService):
                             carrier_info["Carrier_Postal_Code"] = carrier_obj.address.zip
                             carrier_info["Carrier_Country"] = "US"
 
-            # Get the premium from EndorsementPolicy
+            # GA information
+            policy_itermediary = PolicyIntermediariesRepository(self.db)
+            GA_info = policy_itermediary.get_policy_itermediary_data(policy.policy_uid)
+
+            # Premium and fees…
             premium = (
                 self.db.query(EndorsementPolicy)
                 .filter(EndorsementPolicy.endorsement_uid == endorsement.endorsement_uid,
@@ -925,7 +930,8 @@ class FirstLinkService(PBSBaseService):
                 "Earned_Taxes_Fees": str(earned_taxes_fees),
                 "Financed_Taxes_Fees": str(financed_taxes_fees),
                 "Earned_Broker_Fee": str(earned_broker_fee),
-                **carrier_info  # This will add Carrier_Code or Carrier_Name, etc.
+                **carrier_info,
+                **GA_info  
             })
 
             if quote_number:
@@ -1033,7 +1039,14 @@ class FirstLinkService(PBSBaseService):
             "Carrier_City": "@Carrier_City",
             "Carrier_Region": "@Carrier_Region",
             "Carrier_Postal_Code": "@Carrier_Postal_Code",
-            "Carrier_Country": "@Carrier_Country"
+            "Carrier_Country": "@Carrier_Country",
+            "GA_Name": "@GA_Name",
+            "GA_Address": "@GA_Address",
+            "GA_City": "@GA_City",
+            "GA_Region": "@GA_Region",
+            "GA_Country": "@GA_Country",
+            "GA_Postal_Code": "@GA_Postal_Code",
+            "GA_Phone": "@GA_Phone"
         }
 
         # Loop through each policy in the "Policies" array and map fields
