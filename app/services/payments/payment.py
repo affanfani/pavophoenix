@@ -45,6 +45,11 @@ from app.core.log import logger
 STREETSMART_DOMAIN = 'streetsmart.insurance'
 STREETSMART_AGENCY_HELLO_EMAIL = 'hello@streetsmart.insurance'
 
+# Constants for Beacon Online
+BEACONONLINE_DOMAIN = 'beacononline.com'
+BEACONONLINE_BILLING_EMAIL = 'billing@beacononline.com'
+BEACONONLINE_SUSANA_EMAIL = 'susana@beacononline.com'
+
 class PaymentService:
     """
     Class to handle the payment service.
@@ -120,8 +125,7 @@ class PaymentService:
         payment_service = payment_service_instance.initialize_payment_service()
 
         if not payment_service:
-            print("Failed to initialize payment_service")
-            logger.warning("Failed to initialize payment_service")
+            logger.error("Failed to initialize payment_service")
             return None
         
         return cls(db, application, accepted_quote, payment_service)
@@ -146,6 +150,7 @@ class PaymentService:
         or self.provider_uid == Constants.PROVIDER_AGILE \
         or self.provider_uid == Constants.PROVIDER_CAPITAL:
             
+            logger.info("Application is using EPay Service", extra={"application": self.application})
             return EPayService(self.db, self.application)
         
         # ONE Inc.
@@ -625,11 +630,12 @@ class PaymentService:
 
         broker_email = self.application.get('brokerEmail', '')
         _, email_addr = parseaddr(broker_email)
+        domain = email_addr.split('@')[-1].lower()
 
-        # Use the Streetsmart Agency Hello email if the broker email is from Streetsmart Agency.
-        # In other cases, we will use the broker email from the application.
-        if email_addr.split('@')[-1].lower() == STREETSMART_DOMAIN:
+        if domain == STREETSMART_DOMAIN:
             broker_email = STREETSMART_AGENCY_HELLO_EMAIL
+        elif domain == BEACONONLINE_DOMAIN:
+            broker_email = [BEACONONLINE_BILLING_EMAIL, BEACONONLINE_SUSANA_EMAIL]
 
         # Fetch agent name and insured name
         agent = self.db.query(Agency.name).join(
@@ -732,7 +738,18 @@ class PaymentService:
                 "insured": insured
             })
 
-            email_queue.send_message(recipient=send_to, subject=subject, body=content)
+            logger.debug(f"send_to = {send_to}")
+            logger.debug(f"BEACONONLINE_DOMAIN = {BEACONONLINE_DOMAIN}")
+            if isinstance(send_to, str) and send_to.split('@')[-1].lower() == BEACONONLINE_DOMAIN:
+                logger.info(f"Sending to {BEACONONLINE_BILLING_EMAIL} and {BEACONONLINE_SUSANA_EMAIL}")
+                email_queue.send_message(recipient=BEACONONLINE_BILLING_EMAIL, subject=subject, body=content)
+                email_queue.send_message(recipient=BEACONONLINE_SUSANA_EMAIL, subject=subject, body=content)
+            elif isinstance(send_to, list):
+                for recipient in send_to:
+                    email_queue.send_message(recipient=recipient, subject=subject, body=content)
+            else:
+                logger.info(f"Sending to original recipient: {send_to}")
+                email_queue.send_message(recipient=send_to, subject=subject, body=content)
 
         else:
             return None
@@ -972,6 +989,7 @@ class PaymentService:
         # fetch quote details
         provider_service = ProviderService(self.db, quote.provider)
         details = await provider_service.get_quote_details(quote_num)
+        logger.info("Quote Details", extra={"details2": details})
 
         # calculate down due
         down_due = details["down_payment"] - float(sum( 
@@ -1046,7 +1064,7 @@ class PaymentService:
             None
         """
         
-        payment_active = provider_short_name not in ("input1", "FIRSTLink")
+        payment_active = provider_short_name not in ("input1")
         
         return {
             "application_uid": self.application["uid"],

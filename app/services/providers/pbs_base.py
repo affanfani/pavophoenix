@@ -57,7 +57,7 @@ class PBSBaseService(ProviderContract):
             
         return auth_header_data
     
-    async def generate_body_data(self, method: str = 'SubmitQuote'):
+    async def generate_body_data(self, method: str = 'SubmitQuote',down_payment_perc: int = 15,monthly_installments: int = 9):
         """
         Generates the XML body data for the request to the FirstLink API.
 
@@ -72,7 +72,7 @@ class PBSBaseService(ProviderContract):
         """
 
         if method == 'SubmitQuote' or method == 'QuoteInfo':
-            quote = await self.generate_quote_data()
+            quote = await self.generate_quote_data(down_payment_perc = down_payment_perc, monthly_installments = monthly_installments)
             xml_body_data = self.create_request_xml(quote)
         elif method == 'GetQuoteByID':
             quote = await self.generate_quote_id_data()
@@ -80,7 +80,7 @@ class PBSBaseService(ProviderContract):
 
         return xml_body_data
     
-    async def generate_quote_data(self):
+    async def generate_quote_data(self,down_payment_perc: int = 15,monthly_installments: int = 9):
         """
         Collect the necessary data to create a quote in PBS format.
 
@@ -198,11 +198,15 @@ class PBSBaseService(ProviderContract):
         
         if finance_broker_fee_approval:
             terms_info = {
-                "Financed_Broker_Fee": str(broker_fee)
+                "Financed_Broker_Fee": str(broker_fee),
+                "Down_Payment_Percent": f"{down_payment_perc:.2f}",
+                "Number_Of_Installments": str(monthly_installments)
             }
         else:
             terms_info = {
-                "Earned_Broker_Fee": str(broker_fee)
+                "Earned_Broker_Fee": str(broker_fee),
+                "Down_Payment_Percent": f"{down_payment_perc:.2f}",
+                "Number_Of_Installments": str(monthly_installments)
             }
         
         quote_info = {
@@ -355,11 +359,19 @@ class PBSBaseService(ProviderContract):
 
         quote = self.db.query(Quote).filter(Quote.external_identifiers.contains(f"'{quote_number}'")).first()
         
+        logger.info("quote obtenido", extra={"quote_number": quote_number})
         if not quote:
             logger.error(f"No Quote found for Quote Number: {quote_number}")
             return None
 
         agency_cred = self.get_credential_by_quote(quote)
+        logger.info("agency_cred", extra={
+            "username": agency_cred.username, 
+            "password": agency_cred.password, 
+            "short_name": self.provider.short_name,
+            "quote_action": self.quote_action,
+            "portfolio_code": os.environ.get(f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper())
+            })
         
         headers = {
             "Content-Type": "text/plain",
@@ -399,6 +411,7 @@ class PBSBaseService(ProviderContract):
                                 'amount_financed': float(root.find('AmountFinanced').text),
                                 'number_of_payments': int(root.find('NumberOfInstallments').text),
                             }
+                            logger.info("Quote Details Retrieved", extra={"return_data": return_data})
                             
                             return return_data
                         else:
@@ -412,6 +425,7 @@ class PBSBaseService(ProviderContract):
                         return None
                     
         except Exception as e:
+            logger.error("An unexpected error occurred while getting quote details", extra={"error": str(e)})
             slack_message = f"Get Quote Details for quoteID: {quote_number} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
     

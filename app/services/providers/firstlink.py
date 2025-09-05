@@ -8,6 +8,7 @@ import html
 import re
 import base64
 import json
+import uuid
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from lxml import etree
@@ -47,6 +48,8 @@ from app.services.finance_application import FinanceApplicationService
 from app.services.providers.pbs_base import PBSBaseService
 from app.services.providers.provider_contract import ProviderContract
 
+from app.repository.policy_intermediaries_repository import PolicyIntermediariesRepository
+
 from app.utils.exceptions import InternalException
 from app.utils.slack import Slack
 
@@ -71,7 +74,7 @@ class FirstLinkService(PBSBaseService):
         self.endorsement_uid = None
         self.effective_date=None
     
-    async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None) -> FAQuoteDTO:
+    async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None ,down_payment_perc: int = 15,monthly_installments: int = 9) -> FAQuoteDTO:
         """
         Creates a quote for the given finance application.
 
@@ -86,14 +89,28 @@ class FirstLinkService(PBSBaseService):
             None.
         """
         
-        logger.info(f"Creating quote for FirstLink provider: {self.provider.short_name}")
+        # Generate unique request ID for tracking
+        request_id = str(uuid.uuid4())[:8]
+        request_start = datetime.now()
+        
+        logger.info(
+            f"[FIRSTLINK-TRACE-{request_id}] START create_quote",
+            extra={
+                "request_id": request_id,
+                "application_id": finance_application.application_id,
+                "provider": self.provider.short_name,
+                "timestamp": request_start.isoformat(),
+                "endorsement_uid": endorsement_uid
+            }
+        )
         
         self.finance_application = finance_application
+        self.endorsement_uid= endorsement_uid
 
         if self.endorsement_uid:
             return await self.import_ap_quote()
         
-        quote_request_body_data = await self.generate_body_data()
+        quote_request_body_data = await self.generate_body_data(down_payment_perc = down_payment_perc, monthly_installments = monthly_installments)
     
         logger.debug(f"Quote Request Body Data for {self.provider.short_name}: {quote_request_body_data}")
         
@@ -101,16 +118,34 @@ class FirstLinkService(PBSBaseService):
             "Content-Type": "text/plain",
         }
 
-        logger.info(f"Creating quote request for provider: {self.provider.short_name}")
-        logger.info(self.url)
-        logger.info(headers)
-        logger.info(quote_request_body_data)
+        # Log before API call
+        logger.info(
+            f"[FIRSTLINK-TRACE-{request_id}] PRE-API-CALL",
+            extra={
+                "request_id": request_id,
+                "application_id": finance_application.application_id,
+                "url": self.url,
+                "timestamp": datetime.now().isoformat()
+            }
+        )
 
         async with aiohttp.ClientSession() as session:
             async with session.post(self.url, data=quote_request_body_data, headers=headers) as response:
+                # Log after API response
+                logger.info(
+                    f"[FIRSTLINK-TRACE-{request_id}] POST-API-CALL",
+                    extra={
+                        "request_id": request_id,
+                        "application_id": finance_application.application_id,
+                        "response_status": response.status,
+                        "duration_ms": (datetime.now() - request_start).total_seconds() * 1000,
+                        "timestamp": datetime.now().isoformat()
+                    }
+                )
+                
                 if response.status == 200:
                     response_text = await response.text()
-                    logger.info("SUCCESS FIRST create quote", extra={"response_text": response_text})
+                    logger.info(f"[FIRSTLINK-TRACE-{request_id}] SUCCESS", extra={"response_text": response_text})
                     quote_data = await self.process_quote_response(response_text, session)        
                     
                     if quote_data is None:     
@@ -119,7 +154,7 @@ class FirstLinkService(PBSBaseService):
                     return FAQuoteDTO(**quote_data)
                 else:
                     response_text = await response.text()
-                    logger.error("FAIL FIRST create quote", extra={"response_text": response_text})
+                    logger.error(f"[FIRSTLINK-TRACE-{request_id}] FAIL", extra={"response_text": response_text})
                     
                     slack_message = f"Create Quote for provider: {self.provider.short_name} failed with status code {response.status}: {response_text}"
                     self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
@@ -721,7 +756,6 @@ class FirstLinkService(PBSBaseService):
         except Exception as e:
             print(f"Error: An unexpected error occurred - {e}")
             return None
-              
 
     async def create_endorsement_quote(self) -> dict:
         """
@@ -740,7 +774,7 @@ class FirstLinkService(PBSBaseService):
         Raises:
             Exception: If required data such as quote, endorsement, or identifiers is missing.
         """
-        
+
         # Retrieve the accepted quote for the given application
         accepted_quote = self.db.query(Quote).filter(
             Quote.application_id == self.finance_application.application_id,
@@ -784,9 +818,8 @@ class FirstLinkService(PBSBaseService):
             .all()
         )
 
-        # Prepare the quote_data dictionary
-        quote_data = {}
-
+        # Prepare the policies list 
+        policies_list = []
         for ep in endorsement_policies:
             policy = (
                 self.db.query(Policy)
@@ -829,7 +862,6 @@ class FirstLinkService(PBSBaseService):
                     logger.warning(f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid}) ")
                     slack_message = f"No Carrier found for provider {self.provider.short_name} ({self.provider.provider_uid})"
                     self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-                    # we may not have the carrier and the carrier_code in every case so use the adress,city,region,etc of carrier
                     carrier_obj = policy.carrier
                     if carrier_obj:
                         carrier_info["Carrier_Name"] = carrier_obj.name
@@ -840,10 +872,15 @@ class FirstLinkService(PBSBaseService):
                             carrier_info["Carrier_Postal_Code"] = carrier_obj.address.zip
                             carrier_info["Carrier_Country"] = "US"
 
-            # Get the premium from EndorsementPolicy
+            # GA information
+            policy_itermediary = PolicyIntermediariesRepository(self.db)
+            GA_info = policy_itermediary.get_policy_itermediary_data(policy.policy_uid)
+
+            # Premium and fees…
             premium = (
                 self.db.query(EndorsementPolicy)
-                .filter(EndorsementPolicy.endorsement_uid == endorsement.endorsement_uid)
+                .filter(EndorsementPolicy.endorsement_uid == endorsement.endorsement_uid,
+                        EndorsementPolicy.policy_uid == ep.policy_uid)
                 .first()
             )
             premium_amount = premium.premium if premium else 0
@@ -882,8 +919,8 @@ class FirstLinkService(PBSBaseService):
             effective_date_str = effective_date.strftime("%-m/%-d/%Y") if hasattr(effective_date, 'strftime') else str(effective_date)
             self.effective_date = effective_date_str
 
-            # Add policy information to the quote_data dictionary
-            quote_data = {
+            # Add policy information to the policies_list
+            policies_list.append({
                 "Policy_Number": policy_number,
                 "Policy_Term": str(policy_term),
                 "Days_To_Cancel": str(days_to_cancel),
@@ -893,14 +930,20 @@ class FirstLinkService(PBSBaseService):
                 "Earned_Taxes_Fees": str(earned_taxes_fees),
                 "Financed_Taxes_Fees": str(financed_taxes_fees),
                 "Earned_Broker_Fee": str(earned_broker_fee),
-                **carrier_info  # This will add Carrier_Code or Carrier_Name, etc.
-            }
+                **carrier_info,
+                **GA_info  
+            })
 
             if quote_number:
-                quote_data["Quote_Number"] = str(quote_number)
+                policies_list[-1]["Quote_Number"] = str(quote_number)
             elif account_number:
-                quote_data["Account_Number"] = str(account_number)
+                policies_list[-1]["Account_Number"] = str(account_number)
 
+        # Now update Policy_Count based on the policies under the endorsement
+        quote_data = {
+            "Policy_Count": len(policies_list),
+            "Policies": policies_list
+        }
         return quote_data
 
 
@@ -953,12 +996,7 @@ class FirstLinkService(PBSBaseService):
         """
         request_data = {
             "Request": {
-                "Authentication": {
-                    "UserName": auth.UserName,
-                    "Password": auth.Password,
-                    "PortfolioCode": str(auth.PortfolioCode),
-                    "UserType": auth.UserType
-                },
+                "Authentication": auth,  # Ensure to use .dict() for the AuthenticationDTO
                 "Action": "ImportAPQuote",
                 "Data": {
                     "ReturnQuoteInfo": "True",
@@ -966,8 +1004,8 @@ class FirstLinkService(PBSBaseService):
                     "APQuoteInfo": {
                         "CustomerInfo": {},
                         "PolicyInfo": {
-                            "Policy_Count": "1",
-                            "Policy": {}
+                            "Policy_Count": str(len(endorsement_data["Policies"])),
+                            "Policy": []  
                         },
                         "TermsInfo": {
                             "@Create_Quote": "True"
@@ -976,15 +1014,16 @@ class FirstLinkService(PBSBaseService):
                 }
             }
         }
-        
-        # Add the AccountNumber or QuoteNumber dynamically
-        if "Quote_Number" in endorsement_data:
-            request_data["Request"]["Data"]["APQuoteInfo"]["CustomerInfo"]["@Quote_Number"] = endorsement_data["Quote_Number"]
 
-        if "Account_Number" in endorsement_data:
+        # Add the Quote_Number dynamically (ensure it's included)
+        if endorsement_data['Policies'][0].get('Quote_Number'):
+            request_data["Request"]["Data"]["APQuoteInfo"]["CustomerInfo"]["@Quote_Number"] = endorsement_data['Policies'][0]['Quote_Number']
+
+        # Add the Account_Number dynamically (ensure it's included)
+        if endorsement_data['Policies'][0].get('Account_Number'):
             request_data["Request"]["Data"]["APQuoteInfo"]["CustomerInfo"]["@Account_Number"] = endorsement_data["Account_Number"]
 
-        # Map endorsement data to policy fields
+        # Map endorsement data to policy fields and append them to the "Policy" array
         policy_fields = {
             "Policy_Number": "@Policy_Number",
             "Effective_Date": "@Effective_Date",
@@ -1000,13 +1039,24 @@ class FirstLinkService(PBSBaseService):
             "Carrier_City": "@Carrier_City",
             "Carrier_Region": "@Carrier_Region",
             "Carrier_Postal_Code": "@Carrier_Postal_Code",
-            "Carrier_Country": "@Carrier_Country"
+            "Carrier_Country": "@Carrier_Country",
+            "GA_Name": "@GA_Name",
+            "GA_Address": "@GA_Address",
+            "GA_City": "@GA_City",
+            "GA_Region": "@GA_Region",
+            "GA_Country": "@GA_Country",
+            "GA_Postal_Code": "@GA_Postal_Code",
+            "GA_Phone": "@GA_Phone"
         }
-        
-        # Adding the policy fields to the JSON
-        for data_key, xml_key in policy_fields.items():
-            if data_key in endorsement_data and endorsement_data[data_key] is not None:
-                request_data["Request"]["Data"]["APQuoteInfo"]["PolicyInfo"]["Policy"][xml_key] = str(endorsement_data[data_key])
+
+        # Loop through each policy in the "Policies" array and map fields
+        for policy in endorsement_data.get("Policies", []):
+            policy_data = {}
+
+            for data_key, xml_key in policy_fields.items():
+                if data_key in policy and policy[data_key] is not None:
+                    policy_data[xml_key] = str(policy[data_key])
+            request_data["Request"]["Data"]["APQuoteInfo"]["PolicyInfo"]["Policy"].append(policy_data)
 
         if "Earned_Broker_Fee" in endorsement_data and endorsement_data["Earned_Broker_Fee"]:
             request_data["Request"]["Data"]["APQuoteInfo"]["TermsInfo"]["@Earned_Broker_Fee"] = str(endorsement_data["Earned_Broker_Fee"])

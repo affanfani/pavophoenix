@@ -72,6 +72,7 @@ class EndorsementService:
             endorsement_dto = self.convert_to_dto(endorsement.endorsement_policies).dict()
             endorsement_dto["uid"] = endorsement.endorsement_uid
             endorsement_dto["is_cancellation"] = endorsement.is_cancellation
+            endorsement_dto["lobUid"] = endorsement.line_of_business_uid
             quotes_list = []
             print("Quotes", endorsement.quotes)
             for quote in quote_service.to_dto(endorsement.quotes):
@@ -121,7 +122,7 @@ class EndorsementService:
             agency_uid=self.endorsement.agency_uid,
             is_cancellation=self.endorsement.is_cancellation,
             policies=self.endorsement.policies,
-            quote=new_endorsement.get("quote")
+            quotes=[new_endorsement.get("quote").dict()]
         ).dict()
     
     async def add_endorsement(self, application_id):
@@ -158,7 +159,8 @@ class EndorsementService:
             provider = self.db.query(Provider).filter(Provider.provider_uid == accepted_quote.provider_uid).first()
             
             quote_service = QuoteService(self.db, finance_application=finance_application, endorsement_uid=endorsement_uid)
-            quote = await quote_service.create_quote(provider)
+            
+        quote = await quote_service.create_quote(provider)
 
         self.db.commit()
 
@@ -168,7 +170,99 @@ class EndorsementService:
             "quote": quote
         }
 
+    async def update(self, application_uid: str, endorsement_uid: str):
+    
+        application = (
+            self.db.query(Application)
+            .filter(Application.application_uid == application_uid, Application.deleted_at.is_(None))
+            .first()
+        )
+        if application is None:
+            raise NotFoundException("Application not found")
 
+        # Find the endorsement
+        existing_endorsement = (
+            self.db.query(Endorsement)
+            .filter(
+                Endorsement.endorsement_uid == endorsement_uid,
+                Endorsement.application_id == application.id
+            )
+            .first()
+        )
+        if existing_endorsement is None:
+            raise NotFoundException("Endorsement not found")
+
+        # Update endorsement attributes
+        existing_endorsement.is_cancellation = self.endorsement.is_cancellation
+        self.db.commit()
+        self.db.refresh(existing_endorsement)
+
+        # Get all previous policy IDs
+        policy_service = PolicyService(self.db)
+        policies_id = policy_service.get_endorsement_policy_ids(endorsement_uid)
+
+        end_policies = []
+        # (update existing ones, delete extras, add new ones)
+        for idx, policy in enumerate(self.endorsement.policies):
+            policy_service = PolicyService(self.db, endorsement_policy=policy)
+
+            if idx < len(policies_id):  
+                # Update existing policy
+                updated_policy = policy_service.update_endorsement(endorsement_uid, policies_id[idx])
+                end_policies.append(updated_policy.dict())
+            else:
+                # Create new policy since no existing one is left
+                new_policy = policy_service.create_endorsement(application.id, endorsement_uid)
+                end_policies.append(new_policy.dict())
+
+        # If there are extra old policies, delete them
+        if len(policies_id) > len(self.endorsement.policies):
+            for idx in range(len(self.endorsement.policies), len(policies_id)):
+                policy_service.delete_endorsement(endorsement_uid, policies_id[idx])
+
+        # Recreate finance application
+        fa_service = FinanceApplicationService(self.db, application.id)
+        finance_application = fa_service.create()
+
+        existing_quote = (
+            self.db.query(Quote)
+            .filter(
+                Quote.endorsement_uid == endorsement_uid,
+                Quote.deleted_at.is_(None)
+            )
+            .first()
+        )
+        if existing_quote:
+            self.db.delete(existing_quote)
+            self.db.commit()
+
+        # re-generate new quote
+        accepted_quote = self.db.query(Quote).filter(
+            Quote.application_id == application.id,
+            Quote.status == "accepted",
+            Quote.deleted_at.is_(None)
+        ).first()
+
+        if not accepted_quote:
+            raise InternalException("No accepted quote found for this application")
+
+        provider = self.db.query(Provider).filter(
+            Provider.provider_uid == accepted_quote.provider_uid
+        ).first()
+
+        quote_service = QuoteService(self.db, finance_application=finance_application, endorsement_uid=endorsement_uid)
+        new_quote = await quote_service.create_quote(provider)
+
+        # Return updated DTO
+        return EndorsementResponseDTO(
+            uid=existing_endorsement.endorsement_uid,
+            agency_uid=self.endorsement.agency_uid,
+            is_cancellation=existing_endorsement.is_cancellation,
+            policies=end_policies,
+            quote=new_quote
+        ).dict()
+
+        
     def convert_to_dto(self, endorsement_policies) -> EndorsementDTO:
         endorsement_policies_dto = []
 
