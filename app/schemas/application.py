@@ -13,7 +13,6 @@ from app.utils.validators import validate_email
 class EndorsementDTO(BaseDTO):
     uid: Optional[str] = None
     is_cancellation: Optional[bool] = False
-    lobUid: Optional[str] = None
     policies: list[PolicyEndorsementDTO]
     quotes: list[dict] = []
 
@@ -51,7 +50,6 @@ class ApplicationListRequestDTO(BaseDTO):
 
 class EndorsementRequestDTO(EndorsementDTO, BaseDTO):
     agency_uid: str
-    lobUid: str
 
 class ApplicationFileRequestDTO(BaseDTO):
     application_uid: str
@@ -193,7 +191,6 @@ class AdminPolicyIdDTO(BaseDTO):
 
 class AdminEndorsementIdDTO(BaseDTO):
     endorsement_uid: str
-    line_of_business_uid: str
     policy_uid: Optional[str]  
     effective_date: Optional[datetime]
     premium: Optional[float]
