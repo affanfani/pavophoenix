@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import text
 from app.core.log import logger
+from app.models.application.policy_intermediary import PolicyIntermediary
 
 
 class PolicyIntermediariesRepository:
@@ -55,3 +56,39 @@ class PolicyIntermediariesRepository:
                 status_code=500,
                 detail={"message": "Database operation error", "error": str(err)}
             )
+
+    def get_policy_itermediary_data(self, policy_uid: str) -> dict:
+        """
+        Retrieves agent (intermediary) details linked to a policy via PolicyIntermediary.
+        """
+        policy_intermediary = (
+            self.db.query(PolicyIntermediary)
+            .filter(
+                PolicyIntermediary.policy_uid == policy_uid,
+                PolicyIntermediary.deleted_at.is_(None)
+            )
+            .order_by(PolicyIntermediary.placement.asc())  # get primary intermediary
+            .first()
+        )
+
+        if not policy_intermediary:
+            raise Exception(f"No intermediary found for policy {policy_uid}")
+
+        intermediary = policy_intermediary.intermediary
+        if not intermediary:
+            raise Exception(f"Intermediary record missing for policy {policy_uid}")
+
+        address = intermediary.address
+        contact = intermediary.contact
+
+        GA_info = {
+            "GA_Name": intermediary.name,
+            "GA_Address": address.address1 if address else None,
+            "GA_City": address.city if address else None,
+            "GA_Region": address.state if address else None,
+            "GA_Country": address.country if address else "US",
+            "GA_Postal_Code": address.zip if address else None,
+            "GA_Phone": contact.phone if contact else None
+        }
+
+        return GA_info
