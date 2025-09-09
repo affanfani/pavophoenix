@@ -236,7 +236,14 @@ class QuoteService:
             )
             
             # Create quotes for each provider still in the list
-            tasks = [self.create_quote(provider) for provider in providers]
+            if firstlink_provider:
+                tasks = [
+                    self.create_quote(provider, 15, 9),
+                    self.create_quote(provider, 20, 10)
+                ]
+            else:
+                tasks = [self.create_quote(provider) for provider in providers]
+
             new_quotes = await asyncio.gather(*tasks)
             quotes.extend(new_quotes)
             
@@ -288,7 +295,7 @@ class QuoteService:
             
             return []
 
-    async def create_quote(self, provider: Provider):
+    async def create_quote(self, provider: Provider, down_payment_perc: int = 15,monthly_installments: int = 9):
         """
         Creates a quote for a given provider.
 
@@ -308,7 +315,7 @@ class QuoteService:
         logger.info(f"Create Quote for Provider: {provider.short_name}")
         
         # create quote through the service for the provider
-        quote_dto = await provider_service.create_quote(self.finance_application, endorsement_uid=self.endorsement_uid)
+        quote_dto = await provider_service.create_quote(self.finance_application, endorsement_uid=self.endorsement_uid, down_payment_perc = down_payment_perc, monthly_installments = monthly_installments)
 
         if hasattr(quote_dto, "quote_id") and quote_dto.quote_id != "0":
             # New quote information
