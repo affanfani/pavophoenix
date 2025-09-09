@@ -237,14 +237,9 @@ class QuoteService:
             
             # Create quotes for each provider still in the list
             if firstlink_provider:
-                first_downpayment = 15
-                second_downpayment = 20
-                if (Minimum_earned_percentage > 20):
-                    first_downpayment = Minimum_earned_percentage - 5
-                    second_downpayment = first_downpayment + 5
                 tasks = [
-                    self.create_quote(provider, first_downpayment, 9),
-                    self.create_quote(provider, second_downpayment, 10)
+                    self.create_quote(provider, 15, 9),
+                    self.create_quote(provider, 20, 10)
                 ]
             else:
                 tasks = [self.create_quote(provider) for provider in providers]
