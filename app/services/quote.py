@@ -245,7 +245,8 @@ class QuoteService:
             if firstlink_provider:
                 tasks = [
                     self.create_quote(provider, 15, 9),
-                    self.create_quote(provider, 20, 10
+                    self.create_quote(provider, 20, 10)
+
                 ]
             else:
                 tasks = [self.create_quote(provider) for provider in providers]
