@@ -72,6 +72,7 @@ class EndorsementService:
             endorsement_dto = self.convert_to_dto(endorsement.endorsement_policies).dict()
             endorsement_dto["uid"] = endorsement.endorsement_uid
             endorsement_dto["is_cancellation"] = endorsement.is_cancellation
+            endorsement_dto["lobUid"] = endorsement.line_of_business_uid
             quotes_list = []
             print("Quotes", endorsement.quotes)
             for quote in quote_service.to_dto(endorsement.quotes):
