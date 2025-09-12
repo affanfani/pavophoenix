@@ -85,7 +85,7 @@ class FirstLinkPaymentService:
         Raises:
             None
         """
-        print("\n\n\n\n\n\n Function called successfully \n\n\n\n\n\n\n")
+        
         transaction_id = None
         
         # We only process ACH payments.  CC payments are handled on the Frontend through a widget.
@@ -127,7 +127,7 @@ class FirstLinkPaymentService:
         body_data = self.get_pbsapi_body_data(data, "CreateBankPayment")
 
         logger.debug("FirstLink get body data", extra={"body_data": body_data})
-        print("\n\n\n\n",data,"\n\n\n\n\n")
+
         response = self.make_api_request("POST", "Common/AccountServices.svc/REST/PBSAPI", body_data, headers=headers)
         
         logger.debug("FirstLink make payment response", extra={"response": response.json()})
