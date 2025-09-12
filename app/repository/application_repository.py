@@ -559,6 +559,7 @@ class ApplicationRepository:
             if uid not in endorsement_map:
                 endorsement = AdminEndorsementIdDTO(
                     endorsement_uid=uid,
+                    line_of_business_uid = row.line_of_business_uid,
                     policy_uid=row.policy_uid,
                     effective_date=row.effective_date,
                     premium=row.premium,

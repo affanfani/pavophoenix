@@ -138,6 +138,7 @@ class QuoteService:
         record_uids_to_check = set()
         record_uids_to_check.add(self.finance_application.agency.uid)
 
+
         for policy in self.finance_application.policies:
             if policy.carrier:
                 record_uids_to_check.add(policy.carrier.uid)
