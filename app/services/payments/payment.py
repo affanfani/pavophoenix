@@ -320,6 +320,8 @@ class PaymentService:
         # We retrieve the transaction fees from the Payment Provider.
         fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount)
         fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
+        if (self.provider_uid == Constants.PROVIDER_FIRSTLINK and fee < 15.00 and self.payment.payment_type != "down_payment"):
+            fee = float(15.00)
         
         total_amount = float(paid_amount) + float(fee)
         
