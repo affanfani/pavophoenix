@@ -141,7 +141,7 @@ class PBSBaseService(ProviderContract):
                 'Effective_Date': effective_date,
                 'Coverage_Code': self.get_coverage_name(policy),
                 'Policy_Term': str(policy.policy_term),
-                'Days_To_Cancel': str(policy.days_to_cancel),
+                'Days_To_Cancel': str(15),
                 'Premium': str(policy.premium),
                 'Earned_Taxes_Fees': str(earned_taxes_fees),
                 'Financed_Taxes_Fees': str(financed_taxes_fees),
