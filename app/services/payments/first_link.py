@@ -154,7 +154,7 @@ class FirstLinkPaymentService:
         headers = {
             'Content-Type': 'text/plain'
         }
-        print("\n\n\n\n\n\n",payment_values["payment"].bank_account.account_number,"\n\n\n\n\n\n")
+        
         timestamp = datetime.now().strftime("%m/%d/%Y %I:%M %p %Z")
         data = {
             "AccountNumber": payment_values["account_number"],
@@ -175,7 +175,6 @@ class FirstLinkPaymentService:
 
         response = self.make_api_request("POST", "Common/AccountServices.svc/REST/PBSAPI", body_data, headers=headers)
 
-        print("\n\n\n\n\n",response.json(),"\n\n\n\n\n")
         logger.debug("FirstLink make payment response", extra={"response": response.json()})
         
         return {
