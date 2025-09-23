@@ -318,7 +318,11 @@ class PaymentService:
         logger.debug("Payment Info", extra={"payment_info": payment_info})
 
         # We retrieve the transaction fees from the Payment Provider.
-        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount)
+        if self.provider_uid == Constants.PROVIDER_FIRSTLINK and self.payment.payment_type == "down_payment" or self.payment.payment_type == "down_payment_plus" or self.payment.payment_type == "endorsement_down_payment":
+            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount, is_quote= False)
+        else:
+            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount)
+            
         fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
         
         total_amount = float(paid_amount) + float(fee)
