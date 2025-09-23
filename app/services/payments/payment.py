@@ -461,6 +461,8 @@ class PaymentService:
 
             # In case of FIRST, we do not have to handle the actual processing of the autopay
             # This is done through a widget on the Frontend.  We only need the schedule_id to save the payment in the database.
+            if (self.provider_uid == Constants.PROVIDER_FIRSTLINK):
+                payment_values["payment"] = self.payment
             if payment.first_cc_recurring:
                 schedule_id = self.payment_service.setup_autopay(payment_values)
             else:
