@@ -216,9 +216,6 @@ class FirstLinkPaymentService:
         Raises:
             None
         """
-        
-        # We override the is_quote parameter to True for FirstLink, because we only do quote payments right now.
-        
         credentials = self.get_credential()
 
         if is_quote or not credentials:
