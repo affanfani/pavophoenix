@@ -532,7 +532,7 @@ class FirstLinkService(PBSBaseService):
         Raises:
             None.
         """
-        quote = self.db.query(Quote).filter(quote_id = self.quote_id).first()
+        quote = self.db.query(Quote).filter(Quote.quote_id == self.quote_id).first()
         agency_cred = self.get_credential_by_quote(quote)
         auth = {
                 'UserName': agency_cred.username,
@@ -543,7 +543,7 @@ class FirstLinkService(PBSBaseService):
 
         return {
             "Request": {
-                "Authentication": auth.dict(),
+                "Authentication": auth,
                 "Action": "ProcessQuote",
                 "Data": {
                     "QuoteNumber": self.quote_id,
