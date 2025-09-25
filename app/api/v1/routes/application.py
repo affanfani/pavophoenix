@@ -9,6 +9,8 @@ from app.schemas.insured import InsuredDTO
 from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
 from app.services.quote import QuoteService
+from app.core.log import logger
+
 
 router = APIRouter()
 
@@ -89,6 +91,24 @@ async def update_application(
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["put:application", "*:api"]))
 ):
+    application_service = ApplicationService(db, application)
+    
+    # Updating the application will create a new version of the application
+    return await application_service.create()
+
+
+@router.post("/requote")
+@router.post("/requote/")
+async def update_application_for_create_new_quote(
+    application: ApplicationRequestDTO,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["put:application", "*:api"]))
+):
+    
+    logger.info(
+        "Requoting application",    
+        extra={"application": application}) 
+    
     application_service = ApplicationService(db, application)
     
     # Updating the application will create a new version of the application
