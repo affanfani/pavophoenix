@@ -218,7 +218,7 @@ class FirstLinkPaymentService:
         """
         credentials = self.get_credential()
 
-        if is_quote and not credentials:
+        if is_quote or not credentials:
             return {
                 "achPayerFee": 0,
                 "creditCardPayerFee": round(float(amount) * float(0.03), 2)
