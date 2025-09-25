@@ -112,16 +112,22 @@ class ProviderContract(ABC):
         """
         Retrieves the coverage name for the given policy.
         """
-        coverage = self.db.query(ProviderLineOfBusiness).filter(
-            ProviderLineOfBusiness.line_of_business_uid == policy.line_of_business.uid,
-            ProviderLineOfBusiness.provider_uid == self.provider.provider_uid
-        ).first()
+        lob = policy.line_of_business
+        lob_uid = getattr(lob, "uid", None) or getattr(lob, "line_of_business_uid", None)
+        coverage = (
+            self.db.query(ProviderLineOfBusiness)
+            .filter(
+                ProviderLineOfBusiness.line_of_business_uid == lob_uid,
+                ProviderLineOfBusiness.provider_uid == self.provider.provider_uid,
+            )
+            .first()
+        )
 
         if not coverage:
             slack_message = (
                 f"No Line of Business found for provider "
                 f"{self.provider.short_name} ({self.provider.provider_uid}) "
-                f"and Line of business UID {policy.line_of_business.uid}"
+                f"and Line of business UID {lob_uid}"
             )
             
             Slack().send_message(

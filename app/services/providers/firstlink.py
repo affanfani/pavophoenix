@@ -532,12 +532,18 @@ class FirstLinkService(PBSBaseService):
         Raises:
             None.
         """
-        
-        auth = await self.get_auth_header()
+        quote = self.db.query(Quote).filter(Quote.quote_id == self.quote_id).first()
+        agency_cred = self.get_credential_by_quote(quote)
+        auth = {
+                'UserName': agency_cred.username,
+                'Password': agency_cred.password,
+                'PortfolioCode': os.environ.get(f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper()),
+                'UserType': 'Entity'
+            }
 
         return {
             "Request": {
-                "Authentication": auth.dict(),
+                "Authentication": auth,
                 "Action": "ProcessQuote",
                 "Data": {
                     "QuoteNumber": self.quote_id,
@@ -836,14 +842,7 @@ class FirstLinkService(PBSBaseService):
             days_to_cancel = policy.days_to_cancel if policy.days_to_cancel else 0
 
             coverage_code = "GL"  # Default fallback
-            if policy.line_of_business_uid:
-                lob = (
-                    self.db.query(LineOfBusiness)
-                    .filter(LineOfBusiness.line_of_business_uid == policy.line_of_business_uid)
-                    .first()
-                )
-                coverage_code = lob.name if lob else "GL"
-
+            coverage_code = self.get_coverage_name(policy)
             # Get carrier_code (reference)
             carrier_info = {}
 
