@@ -325,7 +325,7 @@ class PaymentService:
             
         fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
         
-        total_amount = float(paid_amount) + float(fee)
+        total_amount = round(float(paid_amount) + float(fee), 2)
         
         # schedule_id: This is used for recurring payments, such as autopay.
         # transaction_id: This is used for one-time payments, such as down payments or monthly payments.
