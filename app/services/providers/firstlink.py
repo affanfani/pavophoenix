@@ -532,8 +532,14 @@ class FirstLinkService(PBSBaseService):
         Raises:
             None.
         """
-        
-        auth = await self.get_auth_header()
+        quote = self.db.query(Quote).filter(quote_id = self.quote_id).first()
+        agency_cred = self.get_credential_by_quote(quote)
+        auth = {
+                'UserName': agency_cred.username,
+                'Password': agency_cred.password,
+                'PortfolioCode': os.environ.get(f"PROVIDERS_{self.sanitize_provider_short_name(self.provider.short_name)}_PORTFOLIO_CODE".upper()),
+                'UserType': 'Entity'
+            }
 
         return {
             "Request": {
