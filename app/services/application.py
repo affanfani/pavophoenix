@@ -151,7 +151,7 @@ class ApplicationService:
             }
         )
         
-        new_application = await self.add_application(self.application, update_id)
+        new_application = await self.add_application(self.application, update_id, self.application.firstlink_provider)
 
         return ApplicationResponseDTO(
             uid=new_application["uid"],
@@ -427,12 +427,13 @@ class ApplicationService:
     
         email_queue.send_message(email, "Your premium finance options", email_content)
     
-    async def add_application(self, application: ApplicationRequestDTO, update_id: str = None):
+    async def add_application(self, application: ApplicationRequestDTO, update_id: str = None, firstlink_provider: bool = None):
         logger.info(
             "[ADD-APPLICATION-ENTRY] Starting add_application",
             extra={
                 "update_id": update_id,
-                "app_uid": getattr(application, 'uid', 'NEW')
+                "app_uid": getattr(application, 'uid', 'NEW'),
+                "firstlink_provider": firstlink_provider
             }
         )
         """
@@ -568,8 +569,13 @@ class ApplicationService:
                     }
                 )
                 quote_service = QuoteService(self.db, finance_application)
-                quotes = await quote_service.create_quotes()
-        
+                
+                if firstlink_provider is not None:
+                    logger.info("Entro en el firstlin_provider", extra={"firstlink_provider": firstlink_provider})
+                    quotes = await quote_service.create_quotes_for_specific_provider(firstlink_provider)
+                else:
+                    quotes = await quote_service.create_quotes()
+
         # After create_quotes
         if update_id:
             logger.info(
@@ -1223,5 +1229,42 @@ class ApplicationService:
         application = await self.application_repo.get_application_uid(application_uid)
         return application
     
+
+    async def create_new_application_for_requote(self, firstlink_provider: bool) -> ApplicationResponseDTO:
+        """
+        Creates a new application for requote based on the existing application data.
+        This function generates a new application with a unique identifier,
+        and logs the creation process.
+        Args:
+            firstlink_provider (bool): A flag indicating whether to use the FirstLink provider for the requote.
+        Returns:            
+            ApplicationResponseDTO: A data transfer object containing the details of the newly created application.
+        Raises:
+            Exception: Propagates exceptions raised during the application creation process.
+        """
+        
+        update_id = str(uuid.uuid4())[:8]
+        
+        logger.info(
+            "Create new application for requote",
+            extra={
+                "update_id": update_id,
+                "application_uid": self.application.uid if hasattr(self.application, 'uid') else None,
+                "firstlink_provider": firstlink_provider
+            }
+        )
+        
+        new_application = await self.add_application(self.application, update_id, firstlink_provider)
+
+        return ApplicationResponseDTO(
+            uid=new_application["uid"],
+            type=self.application.type,
+            partner_uid=self.application.partner_uid,
+            agency_uid=self.application.agency_uid,
+            insured=self.application.insured,
+            policies=new_application["policies"],
+            quotes=new_application["quotes"],
+            insured_signature_email=self.application.insured_signature_email
+        ).dict()
     
     
