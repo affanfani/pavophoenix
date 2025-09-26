@@ -193,6 +193,7 @@ class QuoteService:
         quotes = []
 
         try:
+            
             if not self.endorsement_uid:
                 application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
                 application_uid = application.application_uid
@@ -972,3 +973,195 @@ class QuoteService:
             await application_service.update_status(application.application_uid, 'pendingApproval')
 
         return process_quote
+
+
+
+    async def create_quotes_for_specific_provider(self, firstlink_provider: bool) :
+        """
+        Creates quotes for the finance application. 
+        This method retrieves all active providers, 
+        checks if agency, carrier or intermediary is blacklisted by any provider, 
+        and then creates quotes for each provider that is not blacklisted.
+
+        If the finance application has existing quotes and the replace_existing_quotes flag is set to True,
+        it will remove existing quotes by setting their deleted_at field to the current datetime.
+
+        Args:
+            None.
+
+        Returns:
+            list: A list of QuoteDTO objects representing the created quotes.
+        
+        Raises:
+            None.
+        """
+        
+        batch_id = str(uuid.uuid4())[:8]
+        
+        logger.info(
+            "Create quote for a specific provider for requote",
+            extra={
+                "batch_id": batch_id,
+                "application_id": self.finance_application.application_id if self.finance_application else None,
+                "timestamp": datetime.now().isoformat(),
+                "firstlink_provider": firstlink_provider
+            }
+        )
+
+        if self.finance_application is None:
+            slack_message = f"Create Quotes: No finance application object found"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return False
+        
+        # Retrieve list with all active providers
+        providers = self.db.query(Provider).filter(Provider.active == True).all()
+
+        if not providers:
+            slack_message = f"Create Quotes: No active providers found for {self.finance_application}"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return False
+        
+        # Check the providder blacklist for the agency, carrier and intermediary
+        # And remove providers from the list if any of them is blacklisted
+        record_uids_to_check = set()
+        record_uids_to_check.add(self.finance_application.agency.uid)
+
+        for policy in self.finance_application.policies:
+            if policy.carrier:
+                record_uids_to_check.add(policy.carrier.uid)
+            if policy.intermediary:
+                record_uids_to_check.add(policy.intermediary.uid)
+
+        for provider in providers:
+            provider_blacklist = self.db.query(ProviderBlacklist).filter(
+                ProviderBlacklist.provider_uid == provider.provider_uid,
+                ProviderBlacklist.record_uid.in_(record_uids_to_check),
+                ProviderBlacklist.deleted_at.is_(None)
+            ).first()
+
+            if provider_blacklist:
+                logger.info(f"Provider {provider.provider_uid} is blacklisted for {provider_blacklist.base_table} {provider_blacklist.record_uid}")
+                providers.remove(provider)
+
+        
+
+        if firstlink_provider:
+            providers = [provider for provider in providers if provider.short_name == "FIRSTLink"]
+        else:
+            providers = [provider for provider in providers if provider.short_name != "FIRSTLink"]
+
+        logger.info(
+            f"[QUOTE-BATCH-{batch_id}] Providers after filtering: {len(providers)} active providers",
+            extra={
+                "batch_id": batch_id,
+                "providers": [p.short_name for p in providers],
+                "timestamp": datetime.now().isoformat()
+            }
+        )
+            
+        quotes = []
+
+        try:
+            
+            if not self.endorsement_uid:
+                application = self.db.query(Application).filter(Application.id == self.finance_application.application_id).first()
+                application_uid = application.application_uid
+                application_alias = aliased(Application)
+                
+                if self.finance_application.replace_existing_quotes:
+                    # Remove existing quotes by setting deleted_at to current datetime
+                    self.db.execute(
+                        update(Quote)
+                        .where(Quote.application_id == application_alias.id)
+                        .where(application_alias.application_uid == application_uid)
+                        .values(deleted_at=func.now())
+                        .execution_options(synchronize_session="fetch")
+                    )
+                    self.db.commit()
+                else:
+                    # Pull latest information from existing quotes
+                    existing_quotes = (
+                        self.db.query(Quote)
+                        .join(application_alias, Quote.application_id == application_alias.id)
+                        .filter(application_alias.application_uid == application_uid)
+                        .filter(Quote.deleted_at.is_(None))
+                        .all()
+                    )
+                    if existing_quotes:
+                        tasks = [self.refresh_quote(existing_quote) for existing_quote in existing_quotes]
+                        refreshed_quotes = await asyncio.gather(*tasks)
+                        quotes.extend(refreshed_quotes)
+                        
+                    # Remove provider from providers.
+                    # This is to ensure that we do not create a new quote for a provider that already has a quote
+                    providers = [provider for provider in self.providers if provider.uid not in [quote['provider_uid'] for quote in quotes]]
+
+            # Before asyncio.gather
+            logger.info(
+                f"[QUOTE-BATCH-{batch_id}] PRE-CONCURRENT - Creating quotes for {len(providers)} providers",
+                extra={
+                    "batch_id": batch_id,
+                    "providers": [p.short_name for p in providers],
+                    "timestamp": datetime.now().isoformat()
+                }
+            )
+            
+            # Create quotes for each provider still in the list
+            if firstlink_provider:
+                tasks = [
+                    self.create_quote(provider, 15, 9),
+                    self.create_quote(provider, 20, 10)
+                ]
+            else:
+                tasks = [self.create_quote(provider) for provider in providers]
+
+            new_quotes = await asyncio.gather(*tasks)
+            quotes.extend(new_quotes)
+            
+            # After asyncio.gather
+            logger.info(
+                f"[QUOTE-BATCH-{batch_id}] POST-CONCURRENT - Quotes created",
+                extra={
+                    "batch_id": batch_id,
+                    "quotes_created": len([q for q in new_quotes if q]),
+                    "timestamp": datetime.now().isoformat()
+                }
+            )
+
+            for quote in quotes:
+                # if quote is None, remove it from the list
+                # this means that the quote was not created successfully
+                if quote is None:
+                    quotes.remove(quote)
+
+            quotes = self.remove_quotes_without_fa(quotes)
+            
+            final_quotes = self.reduce_nbr_of_quotes(quotes, None) # we are currently not limiting the number of quotes, so we pass None
+            
+            logger.info(
+                f"COMPLETE create_quotes_for_specific_provider",
+                extra={
+                    "batch_id": batch_id,
+                    "application_id": self.finance_application.application_id,
+                    "quotes_count": len(final_quotes) if final_quotes else 0,
+                    "timestamp": datetime.now().isoformat()
+                }
+            )
+            
+            return final_quotes
+
+        except Exception as e:
+            logger.error(
+                f"ERROR creating quote for specific provider",
+                extra={
+                    "batch_id": batch_id,
+                    "application_id": self.finance_application.application_id if self.finance_application else None,
+                    "error": str(e),
+                    "timestamp": datetime.now().isoformat()
+                }
+            )
+            
+            slack_message = f"Create Quotes: Error creating quotes for {self.finance_application} - {e}"
+            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            
+            return []

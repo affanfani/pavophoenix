@@ -35,6 +35,7 @@ class ApplicationRequestDTO(BaseDTO):
     confirmation_date: Optional[datetime] = None
     custom_guid: Optional[str] = None
     created_by: Optional[int] = None
+    firstlink_provider: Optional[bool] = None
 
 class PatchApplicationStatusDTO(BaseDTO):
     uid: str
