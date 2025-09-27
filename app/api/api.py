@@ -17,7 +17,8 @@ from .v1.routes import (
     line_of_business,
     rpa_job_api,
     policy, 
-    notification
+    notification,
+    application_files
 )
 
 from .v1.routes.oauth import token
@@ -45,6 +46,7 @@ router_v1_secured.include_router(line_of_business.router, prefix="/lob", tags=["
 router_v1_secured.include_router(policy.router, prefix="/policy", tags=["policy"])
 router_v1_secured.include_router(rpa_job_api.router, prefix="/rpa/job", tags=[""])
 router_v1_secured.include_router(notification.router, prefix="/notification", tags=["notification"])
+router_v1_secured.include_router(application_files.router, prefix="/application-files", tags=["application-files"])
 
 # Below routes are publicly accessible witout OAuth Bearer Token authentication
 # =============================================================================

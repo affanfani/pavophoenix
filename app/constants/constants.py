@@ -7,3 +7,7 @@ EMAIL_RECIPIENT = "hello@pavoinsure.com"
 EMAIL_SUBJECT = "New carrier or wholesaler has been added"
 
 ROLE_ADMIN = "ADMIN"
+
+LOGGER_INFO_UPDATE_APPLICATION_FILE_SERVICE = "Service: update_application_file"
+LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE = "Service: delete_application_file"
+MSG_NO_UPDATE = "No changes to update"
