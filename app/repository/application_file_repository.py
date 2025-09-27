@@ -9,6 +9,7 @@ class ApplicationFileRepository:
     def __init__(self, db: Session):
         self.db = db
 
+
     def update_application_file(self, file_id: int, updated_data: dict):
         file = self.db.query(ApplicationFile).get(file_id)
         if not file:
