@@ -464,7 +464,10 @@ class PaymentService:
             if (self.provider_uid == Constants.PROVIDER_FIRSTLINK):
                 payment_values["payment"] = self.payment
             if payment.first_cc_recurring:
-                schedule_id = self.payment_service.setup_autopay(payment_values)
+                payment_data["payment_type"] = "recurring_scheduled"
+                payment_data["payment_amount"] = 0
+                payment_data["fees"] = 0
+                self.add_new_payment(payment_data)
             else:
                 token_response = self.payment_service.create_token(self.payment, payment_values)
                 if not token_response["success"]:
