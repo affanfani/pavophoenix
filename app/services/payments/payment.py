@@ -3,7 +3,7 @@ import json
 import os
 import math
 import json
-from fastapi import Request ,HTTPException
+from fastapi import Request
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import or_, and_, text, desc
 
