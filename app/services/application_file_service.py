@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 from app.schemas.application_file import AdminUpdateApplicationFileRequestDTO
 from app.services.application import ApplicationService
-from app.utils.constants import Constants
+from app.constants import constants
 from app.utils.aws import generate_presigned_url
 from app.repository.application_file_repository import ApplicationFileRepository        
 
@@ -18,7 +18,7 @@ class ApplicationFileService:
       
     async def update_application_file(self, file_id: int, payload: AdminUpdateApplicationFileRequestDTO):
         logger.info(
-            Constants.LOGGER_INFO_UPDATE_APPLICATION_FILE_SERVICE,
+            constants.LOGGER_INFO_UPDATE_APPLICATION_FILE_SERVICE,
             extra={
                 "file_id": file_id,
                 "payload": payload.dict(exclude_none=True)
@@ -54,13 +54,13 @@ class ApplicationFileService:
 
         if not updated_data:
             logger.info(f"No fields to update for file {file_id}")
-            return {"message": Constants.MSG_NO_UPDATE}        
+            return {"message": constants.MSG_NO_UPDATE}        
         
         return self.application_file_repo.update_application_file(file_id, updated_data)
     
     def delete_application_file(self, file_id: int):
         logger.info(
-            Constants.LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE,
+            constants.LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE,
             extra={"file_id": file_id}
         )
         return self.application_file_repo.delete_application_file(file_id)       
