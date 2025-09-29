@@ -455,6 +455,7 @@ class ApplicationRepository:
         query = """
         SELECT * FROM application_files
         WHERE application_id = :application_id
+        AND deleted_at is null
         """
         
         result = self.db.execute(text(query), {"application_id": application_id})
