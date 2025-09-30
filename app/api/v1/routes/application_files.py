@@ -1,20 +1,32 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from app.db.database import session_scope
-from app.schemas.application_file import AdminUpdateApplicationFileRequestDTO
 from app.services.application_file_service import ApplicationFileService
 
 router = APIRouter()
 
 
-@router.patch("/{file_id}")
-async def update_application_file(
+@router.patch("/replace-file/{file_id}/applicationUid/{application_uid}")
+async def replace_file(
     file_id: int,
-    request: AdminUpdateApplicationFileRequestDTO,
+    application_uid: str,
+    file: UploadFile | None = File(None),
+    name: str | None = Form(None),
+    type: str | None = Form(None),
     db: Session = Depends(session_scope),
 ):
     service = ApplicationFileService(db)
-    return service.update_application_file(file_id, request)
+    return await service.replace_file(file_id, application_uid, file, name, type)
+
+
+@router.put("/replace-file-pfa")
+async def replace_file_pfa(
+    filename: str,
+    files: UploadFile = File(...),
+    db: Session = Depends(session_scope),
+):
+    service = ApplicationFileService(db)
+    return service.replace_file_pfa(filename, files)
 
 
 @router.delete("/{file_id}")
