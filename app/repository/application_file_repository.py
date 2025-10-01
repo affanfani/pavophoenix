@@ -1,3 +1,4 @@
+import os
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
@@ -9,8 +10,7 @@ from app.core.log import logger
 class ApplicationFileRepository:
 
     def __init__(self, db: Session):
-        self.db = db
-
+        self.db = db        
     
     def get_application_file(self, file_id: int):
         file = self.db.query(ApplicationFile).get(file_id)
@@ -26,7 +26,10 @@ class ApplicationFileRepository:
                 "payload": payload.dict()
             }
         )
-
+        
+        AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
+        BUCKET_NAME = os.environ.get("AWS_ACCESS_S3_BUCKET")
+        
         file_record = self.db.query(ApplicationFile).filter(ApplicationFile.id == file_id).first()
         
         if not file_record:
@@ -38,7 +41,7 @@ class ApplicationFileRepository:
         if payload.type is not None:
             file_record.type = payload.type
         if payload.url is not None:
-            file_record.url = payload.url
+            file_record.url = f"https://{BUCKET_NAME}.s3.{AWS_REGION}.amazonaws.com/{payload.url}"
 
         self.db.commit()
         self.db.refresh(file_record)
