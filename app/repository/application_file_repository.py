@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 from app.models.application.application_file import ApplicationFile
+from app.schemas.application_file import AdminUpdateApplicationFileRequestDTO
 from app.utils.exceptions import NotFoundException
 from app.core.log import logger
 
@@ -16,19 +17,41 @@ class ApplicationFileRepository:
             return None
         return file
 
-    def update_application_file(self, file_id: int, updated_data: dict):
-        file = self.db.query(ApplicationFile).get(file_id)
-        if not file:
-            raise NotFoundException(f"ApplicationFile with id {file_id} not found")
+    def update_application_file(self, file_id: int, payload: AdminUpdateApplicationFileRequestDTO):
+        logger.info(
+            "Updating application file in DB", 
+            extra={
+                "file_id": file_id, 
+                "payload": payload.dict()
+            }
+        )
 
-        for key, value in updated_data.items():
-            if hasattr(file, key):
-                setattr(file, key, value)
+        file_record = self.db.query(ApplicationFile).filter(ApplicationFile.id == file_id).first()
+        
+        if not file_record:
+            logger.error(f"File with id {file_id} not found")
+            return {"error": "File not found"}
+        
+        if payload.name is not None:
+            file_record.name = payload.name
+        if payload.type is not None:
+            file_record.type = payload.type
+        if payload.url is not None:
+            file_record.url = payload.url
 
         self.db.commit()
-        self.db.refresh(file)
-        logger.info(f"ApplicationFile {file_id} updated successfully")
-        return file
+        self.db.refresh(file_record)
+
+        logger.info(f"File updated successfully", extra={"file_id": file_id})
+        return {
+            "message": "File updated successfully", 
+            "file": {
+                "id": file_record.id,
+                "name": file_record.name,
+                "type": file_record.type,
+                "url": file_record.url
+            }
+        }    
 
     def delete_application_file(self, file_id: int):
         file = self.db.query(ApplicationFile).get(file_id)
