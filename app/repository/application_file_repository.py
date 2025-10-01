@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 from app.models.application.application_file import ApplicationFile
@@ -30,7 +31,7 @@ class ApplicationFileRepository:
         
         if not file_record:
             logger.error(f"File with id {file_id} not found")
-            return {"error": "File not found"}
+            raise HTTPException(status_code=404, detail="File not found")
         
         if payload.name is not None:
             file_record.name = payload.name

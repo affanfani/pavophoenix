@@ -8,7 +8,7 @@ router = APIRouter()
 
 
 @router.patch("/update-file/{file_id}")
-async def replace_file(
+async def update_file(
     file_id: int,
     payload: AdminUpdateApplicationFileRequestDTO = Body(...),
     db: Session = Depends(session_scope),

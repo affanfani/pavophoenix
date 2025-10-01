@@ -1,4 +1,3 @@
-from fastapi import UploadFile, HTTPException
 from sqlalchemy.orm import Session
 from app.services.application import ApplicationService
 from app.schemas.application_file import AdminUpdateApplicationFileRequestDTO
