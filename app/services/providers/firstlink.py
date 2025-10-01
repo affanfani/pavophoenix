@@ -872,8 +872,12 @@ class FirstLinkService(PBSBaseService):
                             carrier_info["Carrier_Postal_Code"] = carrier_obj.address.zip
                             carrier_info["Carrier_Country"] = "US"
 
-            policy_itermediary = PolicyIntermediariesRepository(self.db)
-            GA_info = policy_itermediary.get_policy_itermediary_data(policy.policy_uid)
+            provider_intermediary = self.get_intermediary(policy.policy_intermediaries[0])
+            if "GA_Code" in provider_intermediary:
+                GA_info = provider_intermediary
+            else:
+                policy_itermediary = PolicyIntermediariesRepository(self.db)
+                GA_info = policy_itermediary.get_policy_itermediary_data(policy.policy_uid)
             # Get the premium from EndorsementPolicy
             premium = (
                 self.db.query(EndorsementPolicy)
