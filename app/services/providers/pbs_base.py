@@ -480,6 +480,12 @@ class PBSBaseService(ProviderContract):
                 root.set(tag, str(field_value))
         return root
     
+    def get_intermediary_code(self, policy):
+        Code = self.get_intermediary(policy)
+        return {
+            'GA_Code': Code['SearchCode']
+        }
+    
     def extract_xml_field_lxml(self, other_info_xml: str, field_name: str) -> Optional[str]:
         """
         Dynamically extracts the value of a specified field from the OtherInfo XML string.

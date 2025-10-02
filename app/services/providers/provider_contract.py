@@ -179,9 +179,13 @@ class ProviderContract(ABC):
         """
         Retrieves the intermediary details for the given policy.
         """
+        if hasattr(policy, "intermediary_uid"):
+            inter_uid = policy.intermediary_uid
+        else:
+            inter_uid = policy.intermediary.uid
 
         provider_intermediary = self.db.query(ProviderIntermediary).filter(
-            ProviderIntermediary.intermediary_uid == policy.intermediary.uid,
+            ProviderIntermediary.intermediary_uid == inter_uid,
             ProviderIntermediary.provider_uid == self.provider.provider_uid
         ).first()
 
