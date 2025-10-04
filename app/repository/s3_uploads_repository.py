@@ -16,7 +16,7 @@ class S3UploadsRepository:
         self.db = db
 
 
-    async def get_s3_uploads_by_applicationuid(self, application_uid: str) -> Optional[List[dict]]:
+    async def get_s3_uploads_by_applicationuid(self, application_uid: str) -> Optional[dict]:
         """
         Retrieves the latest version record for a given application UID.
 

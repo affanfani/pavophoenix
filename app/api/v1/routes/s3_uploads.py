@@ -9,7 +9,7 @@ router = APIRouter()
 
 
 @router.get("/{application_uid}")
-async def get_application(
+async def get_s3_uploads_by_applicationuid(
     application_uid: str,
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["get:application", "*:api"]))
