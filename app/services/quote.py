@@ -489,7 +489,7 @@ class QuoteService:
             logger.info(f"object_key", extra={"object_key": object_key})
             
             # Upload the document to S3
-            s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote.pfa_binary)
+            s3.put_object(Bucket=bucket_name, Key=object_key, Body=quote.pfa_binary, ContentDisposition='inline', ContentType= 'application/pdf' )
             
             return f'{os.environ.get("FINANCE_AGREEMENTS_URL")}/{object_key}'
         
