@@ -93,7 +93,7 @@ async def generate_presigned_url(object_name, expiration=604800, created_at=None
         logger.info(f"Decoded object name: {object_name}")
 
         # Check database first for the file's S3 path
-        from app.db.session import SessionLocal
+        from app.db.database import SessionLocal
         from app.models.application.application_file import ApplicationFile
 
         db = SessionLocal()

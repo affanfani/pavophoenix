@@ -71,7 +71,7 @@ class FileService:
                 file_type=app_file.type,
                 bucket=self.bucket_name,
                 metadata=FileMetadata(
-                    application_uid=application.uid if application else None,
+                    application_uid=application.application_uid if application else None,
                     created_at=app_file.created_at.isoformat() if app_file.created_at else None,
                     file_id=app_file.id
                 )
@@ -245,7 +245,7 @@ class FileService:
                         file_type=app_file.type,
                         bucket=self.bucket_name,
                         metadata=FileMetadata(
-                            application_uid=application.uid if application else None,
+                            application_uid=application.application_uid if application else None,
                             created_at=app_file.created_at.isoformat() if app_file.created_at else None,
                             file_id=app_file.id
                         )
