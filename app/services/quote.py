@@ -751,8 +751,8 @@ class QuoteService:
             if quote is None:
                 continue
             else:
-                # check if quote_url starts with http or https
-                if quote.agreements.unsigned and (quote.agreements.unsigned.url.startswith("http://") or quote.agreements.unsigned.url.startswith("https://")):
+                # check if quote_url starts with https (secure protocol only)
+                if quote.agreements.unsigned and quote.agreements.unsigned.url.startswith("https://"):
                     valid_quotes.append(quote)
 
         return valid_quotes
