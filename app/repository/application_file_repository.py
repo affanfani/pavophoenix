@@ -95,11 +95,12 @@ class ApplicationFileRepository:
         Raises:
             NotFoundException: If no file with the given ID exists.
         """
-        file = self.db.query(ApplicationFile).get(file_id)
+        file = self.db.get(ApplicationFile, file_id)
         if not file:
             raise NotFoundException(f"ApplicationFile with id {file_id} not found")
         
         file.deleted_at = datetime.now(timezone.utc)
+        self.db.add(file)
         self.db.commit()
         self.db.refresh(file)
 
