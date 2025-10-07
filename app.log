@@ -1,0 +1,22 @@
+Logger initialized with level LOCAL
+Logger initialized with level LOCAL
+Logger initialized with level LOCAL
+Logger initialized with level LOCAL
+Session in route: <sqlalchemy.orm.session.Session object at 0x109a96cc0>
+INFO:     127.0.0.1:56951 - "POST /api/v1/oauth/token/ HTTP/1.1" 500 Internal Server Error
+Session in route: <sqlalchemy.orm.session.Session object at 0x109b43110>
+INFO:     127.0.0.1:57111 - "POST /api/v1/oauth/token/ HTTP/1.1" 500 Internal Server Error
+Session in route: <sqlalchemy.orm.session.Session object at 0x10bc950a0>
+INFO:     127.0.0.1:57151 - "POST /api/v1/oauth/token/ HTTP/1.1" 500 Internal Server Error
+Logger initialized with level LOCAL
+Logger initialized with level LOCAL
+Logger initialized with level LOCAL
+Logger initialized with level LOCAL
+Logger initialized with level LOCAL
+Logger initialized with level LOCAL
+Logger initialized with level LOCAL
+Logger initialized with level LOCAL
+Session in route: <sqlalchemy.orm.session.Session object at 0x108fca660>
+INFO:     127.0.0.1:57389 - "POST /api/v1/oauth/token/ HTTP/1.1" 200 OK
+INFO - Getting all accounts.
+INFO:     127.0.0.1:57555 - "GET /api/v1/rpa/accounts HTTP/1.1" 200 OK
