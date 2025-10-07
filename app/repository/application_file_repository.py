@@ -13,12 +13,37 @@ class ApplicationFileRepository:
         self.db = db        
     
     def get_application_file(self, file_id: int):
+        """
+        Retrieves an application file record by its ID.
+
+        Args:
+            file_id (int): ID of the application file.
+
+        Returns:
+            ApplicationFile | None: The file record if found, otherwise None.
+        """
         file = self.db.query(ApplicationFile).get(file_id)
         if not file:
             return None
         return file
 
     def update_application_file(self, file_id: int, payload: AdminUpdateApplicationFileRequestDTO):
+        """
+        Updates an application file record in the database and constructs its S3 URL if provided.
+
+        Args:
+            file_id (int): ID of the application file to update.
+            payload (AdminUpdateApplicationFileRequestDTO): Object containing optional fields to update:
+                - name: New file name.
+                - type: File category/type.
+                - url: Relative S3 key for the file.
+
+        Returns:
+            dict: Confirmation message and updated file information.
+
+        Raises:
+            HTTPException: If the file with the given ID is not found.
+        """
         logger.info(
             "Updating application file in DB", 
             extra={
@@ -58,6 +83,18 @@ class ApplicationFileRepository:
         }    
 
     def delete_application_file(self, file_id: int):
+        """
+        Marks an application file as deleted by setting the `deleted_at` timestamp.
+
+        Args:
+            file_id (int): ID of the application file to mark as deleted.
+
+        Returns:
+            dict: Confirmation message indicating the file was deleted.
+
+        Raises:
+            NotFoundException: If no file with the given ID exists.
+        """
         file = self.db.query(ApplicationFile).get(file_id)
         if not file:
             raise NotFoundException(f"ApplicationFile with id {file_id} not found")

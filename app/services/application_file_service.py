@@ -5,8 +5,6 @@ from app.constants import constants
 from app.repository.application_file_repository import ApplicationFileRepository
 import base64
 from fastapi.responses import JSONResponse
-from fastapi.encoders import jsonable_encoder
-import json
 from app.core.log import logger
 
 
@@ -19,6 +17,16 @@ class ApplicationFileService:
     
         
     def update_application_file(self, file_id: int, payload: AdminUpdateApplicationFileRequestDTO):
+        """
+        Updates an application file record in the database.
+
+        Args:
+            file_id (int): ID of the file to update.
+            payload (AdminUpdateApplicationFileRequestDTO): Data to update the file.
+
+        Returns:
+            The result of the update operation from the repository.
+        """
         logger.info(
             constants.LOGGER_INFO_UPDATE_APPLICATION_FILE_SERVICE,
             extra={"file_id": file_id}
@@ -28,6 +36,15 @@ class ApplicationFileService:
        
         
     def delete_application_file(self, file_id: int):
+        """
+        Deletes an application file record from the database.
+
+        Args:
+            file_id (int): ID of the file to delete.
+
+        Returns:
+            The result of the delete operation from the repository.
+        """
         logger.info(
             constants.LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE,
             extra={"file_id": file_id}
