@@ -840,6 +840,7 @@ class PaymentService:
 
         # account-level fallback if needed
         if account_number and math.isclose(payment_details["current_amount_due"]["amount"], 0.0, abs_tol=1e-9):
+            logger.info("Account number for get account details", extra={"account_number": account_number})
             acct = await provider_service.get_account_details(account_number)
             if acct:
                 if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
