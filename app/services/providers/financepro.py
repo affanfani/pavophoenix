@@ -769,6 +769,7 @@ class FinanceProService(ProviderContract):
         
         try:
             account_details = self.api.get_account_details()
+            logger.info(f"Account Details Finance Pro Services", extra={"account_details": account_details})
         except Exception as e:
             slack_message = f"Get Account Details for provider: {self.provider.short_name} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
