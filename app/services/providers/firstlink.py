@@ -959,6 +959,7 @@ class FirstLinkService(PBSBaseService):
             raise InternalException("Endorsement UID is required for ImportAPQuote")
 
         endorsement_data = await self.create_endorsement_quote()
+        logger.info("Endorsement Data for ImportAPQuote", extra={"endorsement_data": endorsement_data})
         auth_header = await self.get_auth_header()
 
         # Convert data to XML
