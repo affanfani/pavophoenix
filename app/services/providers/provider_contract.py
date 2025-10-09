@@ -10,6 +10,8 @@ from app.schemas.finance_application import QuoteDTO
 
 from app.utils.slack import Slack
 from app.core.log import logger
+from sqlalchemy.orm import class_mapper
+
 
 
 class ProviderContract(ABC):
@@ -191,7 +193,7 @@ class ProviderContract(ABC):
             ProviderIntermediary.provider_uid == self.provider.provider_uid
         ).first()
 
-        logger.info("Provider Intermediary", extra={"provider_intermediary": provider_intermediary})
+        logger.info("Provider Intermediary", extra={"provider_intermediary": self.to_dict(provider_intermediary)})
 
         if not provider_intermediary:
             intermediary_data = policy.intermediary
@@ -213,3 +215,7 @@ class ProviderContract(ABC):
         return {
             'SearchCode': provider_intermediary.reference
         }
+
+
+    def to_dict(self, obj):
+        return {c.key: getattr(obj, c.key) for c in class_mapper(obj.__class__).columns}
