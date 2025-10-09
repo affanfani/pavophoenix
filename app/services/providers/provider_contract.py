@@ -9,6 +9,8 @@ from app.models.provider.provider_line_of_business import ProviderLineOfBusiness
 from app.schemas.finance_application import QuoteDTO
 
 from app.utils.slack import Slack
+from app.core.log import logger
+
 
 class ProviderContract(ABC):
 
@@ -189,6 +191,8 @@ class ProviderContract(ABC):
             ProviderIntermediary.provider_uid == self.provider.provider_uid
         ).first()
 
+        logger.info("Provider Intermediary", extra={"provider_intermediary"})
+
         if not provider_intermediary:
             intermediary_data = policy.intermediary
             intermediary = {
@@ -203,6 +207,7 @@ class ProviderContract(ABC):
                 intermediary['State'] = intermediary_data.address.state
                 intermediary['Zip'] = intermediary_data.address.zip
 
+            logger.info("Intermediary data", extra={"intermediary": intermediary})
             return intermediary
         
         return {
