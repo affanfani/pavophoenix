@@ -191,7 +191,7 @@ class ProviderContract(ABC):
             ProviderIntermediary.provider_uid == self.provider.provider_uid
         ).first()
 
-        logger.info("Provider Intermediary", extra={"provider_intermediary"})
+        logger.info("Provider Intermediary", extra={"provider_intermediary": provider_intermediary})
 
         if not provider_intermediary:
             intermediary_data = policy.intermediary
