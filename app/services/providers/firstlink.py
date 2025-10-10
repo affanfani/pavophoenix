@@ -869,7 +869,10 @@ class FirstLinkService(PBSBaseService):
                             carrier_info["Carrier_Address"] = carrier_obj.address.address1
                             carrier_info["Carrier_City"] = carrier_obj.address.city
                             carrier_info["Carrier_Region"] = carrier_obj.address.state
-                            carrier_info["Carrier_Postal_Code"] = carrier_obj.address.zip
+                            zip_code = str(carrier_obj.address.zip).zfill(5)
+                            if "-" not in zip_code:
+                                zip_code = f"{zip_code}-1234"
+                            carrier_info["Carrier_Postal_Code"] = zip_code
                             carrier_info["Carrier_Country"] = "US"
 
             provider_intermediary = self.get_intermediary_code(policy.policy_intermediaries[0])
@@ -1043,6 +1046,7 @@ class FirstLinkService(PBSBaseService):
             "Carrier_Region": "@Carrier_Region",
             "Carrier_Postal_Code": "@Carrier_Postal_Code",
             "Carrier_Country": "@Carrier_Country",
+            "GA_Code": "@GA_Code",
             "GA_Name": "@GA_Name",
             "GA_Address": "@GA_Address",
             "GA_City": "@GA_City",
