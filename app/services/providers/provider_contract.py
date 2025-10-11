@@ -193,29 +193,34 @@ class ProviderContract(ABC):
             ProviderIntermediary.provider_uid == self.provider.provider_uid
         ).first()
 
-        logger.info("Provider Intermediary", extra={"provider_intermediary": self.to_dict(provider_intermediary)})
-
-        if not provider_intermediary:
-            intermediary_data = policy.intermediary
-            intermediary = {
-                'Name': intermediary_data.name,
-                'ContactName': intermediary_data.name,
+        if provider_intermediary:
+            logger.info("Provider Intermediary", extra={"provider_intermediary": self.to_dict(provider_intermediary)})
+            return {
+                'SearchCode': provider_intermediary.reference
             }
 
-            if intermediary_data.address:
-                intermediary['Address1'] = intermediary_data.address.address1
-                intermediary['Address2'] = intermediary_data.address.address2
-                intermediary['City'] = intermediary_data.address.city
-                intermediary['State'] = intermediary_data.address.state
-                intermediary['Zip'] = intermediary_data.address.zip
-
-            logger.info("Intermediary data", extra={"intermediary": intermediary})
-            return intermediary
-        
-        return {
-            'SearchCode': provider_intermediary.reference
+        logger.warning(f"No intermediary found for UID: {inter_uid} from the supplier {self.provider.provider_uid}")
+    
+        intermediary_data = policy.intermediary
+        intermediary = {
+            'Name': intermediary_data.name,
+            'ContactName': intermediary_data.name,
         }
 
+        if intermediary_data.address:
+            intermediary['Address1'] = intermediary_data.address.address1
+            intermediary['Address2'] = intermediary_data.address.address2
+            intermediary['City'] = intermediary_data.address.city
+            intermediary['State'] = intermediary_data.address.state
+            intermediary['Zip'] = intermediary_data.address.zip
+
+        logger.info("Intermediary data", extra={"intermediary": intermediary})
+        return intermediary
+        
 
     def to_dict(self, obj):
+        if obj is None:
+            logger.error("The object passed to to_dict is None.")
+            return {}
+        
         return {c.key: getattr(obj, c.key) for c in class_mapper(obj.__class__).columns}

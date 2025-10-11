@@ -17,20 +17,33 @@ from app.utils.slack import Slack
 
 from app.core.log import logger
 
+
 class ProviderService:
     
     slack_util = Slack()
     
     def __init__(self, db: Session, provider: Provider = None):
         self.db = db
-        if not provider:
-            slack_message = f"Provider cannot be None when initializing ProviderService"
-            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            return None
         self.provider = provider
-        self.provider_service = self.initialize_provider_service() if provider else None
+        self.provider_service = None
         
-        logger.info("ProviderService initialized", extra={"provider_short_name": self.provider.short_name} )
+        if not provider:
+            self._notify_error("Provider cannot be None when initializing ProviderService")
+            return
+               
+        
+        self.provider_service = self.initialize_provider_service()
+
+        if not self.provider_service:
+            self._notify_error(f"No matching provider service found for UID: {provider.provider_uid}")
+        else:
+            logger.info("ProviderService initialized", extra={"provider_short_name": self.provider.short_name})
+
+
+    def _notify_error(self, message: str):
+        logger.error(message)
+        self.slack_util.send_message(message, os.environ.get("SLACK_ERROR_CHANNEL"))
+
 
     def initialize_provider_service(self):
         """
@@ -45,7 +58,7 @@ class ProviderService:
         Raises:
             None
         """
-        
+        uid = self.provider.provider_uid
         # EASY2QUOTE
         # ================================================
         #if self.provider.provider_uid == Constants.PROVIDER_CAPITAL:
@@ -54,22 +67,22 @@ class ProviderService:
         
         # FINANCE PRO
         # ================================================
-        if self.provider.provider_uid == Constants.PROVIDER_STETSON \
-        or self.provider.provider_uid == Constants.PROVIDER_AGILE \
-        or self.provider.provider_uid == Constants.PROVIDER_SIUPREM \
-        or self.provider.provider_uid == Constants.PROVIDER_CAPITAL:
-            
+        if uid in [Constants.PROVIDER_STETSON, Constants.PROVIDER_AGILE,
+                   Constants.PROVIDER_SIUPREM, Constants.PROVIDER_CAPITAL]:
             return FinanceProService(self.db, self.provider)
-        
+                
         # GO2
         # ================================================
-        if self.provider.provider_uid == Constants.PROVIDER_INPUT1:
+        if uid == Constants.PROVIDER_INPUT1:
             return PBSService(self.db, self.provider)
         
         # FIRST Insurance Funding
         # ================================================
-        if self.provider.provider_uid == Constants.PROVIDER_FIRSTLINK:
+        if uid == Constants.PROVIDER_FIRSTLINK:
             return FirstLinkService(self.db, self.provider)
+        
+        return None
+    
         
     async def create_quote(self, finance_application: FinanceApplicationDTO = None, endorsement_uid=None,down_payment_perc: int = 15,monthly_installments: int = 9):
         """
@@ -87,16 +100,22 @@ class ProviderService:
         """
 
         if not finance_application:
-            slack_message = f"Create Quote for provider {self.provider.short_name}: No Finance Application passed in"
-            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            return False
+            self._notify_error(f"Create Quote failed for provider {self.provider.short_name}: No Finance Application provided")
+            return None
 
-        if self.provider.short_name == "FIRSTLink":
-            response = await self.provider_service.create_quote(finance_application, endorsement_uid,down_payment_perc = down_payment_perc, monthly_installments = monthly_installments)
-        else:
-            response = await self.provider_service.create_quote(finance_application, endorsement_uid)
+        if not self.provider_service:
+            self._notify_error(f"Cannot create quote: provider_service is None for {self.provider.short_name}")
+            return None
+
+        try:
+            if self.provider.short_name == "FIRSTLink":
+                return await self.provider_service.create_quote(finance_application, endorsement_uid,down_payment_perc = down_payment_perc, monthly_installments = monthly_installments)
+            else:
+                return await self.provider_service.create_quote(finance_application, endorsement_uid)
         
-        return response
+        except Exception as e:
+            self._notify_error(f"Error creating quote for {self.provider.short_name}: {e}")
+            return None
     
     async def refresh_quote(self, quote_id: str = None):
         """
