@@ -176,9 +176,10 @@ class QuoteService:
                 ).first()
                 
                 if provider_intermediary is not None:
+                    provider_intermediary_dict = {column.name: getattr(provider_intermediary, column.name) for column in provider_intermediary.__table__.columns}
                     logger.info(
                         "Provider Intermediary found",
-                        extra={"provider_intermediary": self.to_dict(provider_intermediary)}
+                        extra={"provider_intermediary": provider_intermediary_dict}
                     )
                 else:
                     logger.info(
