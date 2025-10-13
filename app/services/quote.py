@@ -171,7 +171,18 @@ class QuoteService:
                     ProviderIntermediary.provider_uid == Constants.PROVIDER_FIRSTLINK,
                     ProviderIntermediary.deleted_at.is_(None)
                 ).first()
-
+                
+                if provider_intermediary is not None:
+                    provider_intermediary_dict = {column.name: getattr(provider_intermediary, column.name) for column in provider_intermediary.__table__.columns}
+                    logger.info(
+                        "Provider Intermediary found",
+                        extra={"provider_intermediary": provider_intermediary_dict}
+                    )
+                else:
+                    logger.info(
+                        f"No ProviderIntermediary found for policy {policy.uid} and provider FIRSTLink"
+                    )
+        
                 if provider_intermediary and provider_intermediary.username and provider_intermediary.password:
                     firstlink_provider = True
                     break
@@ -313,12 +324,20 @@ class QuoteService:
         
         # create provider service
         provider_service = ProviderService(self.db, provider=provider)
-
+    
         logger.info(f"Create Quote for Provider: {provider.short_name}")
         
-        # create quote through the service for the provider
-        quote_dto = await provider_service.create_quote(self.finance_application, endorsement_uid=self.endorsement_uid, down_payment_perc = down_payment_perc, monthly_installments = monthly_installments)
-
+        # create quote through the service for the provider    
+        try:
+            quote_dto = await provider_service.create_quote(self.finance_application, endorsement_uid=self.endorsement_uid, down_payment_perc = down_payment_perc, monthly_installments = monthly_installments)
+            
+            if not quote_dto or not hasattr(quote_dto, "quote_id") or quote_dto.quote_id == "0":
+                logger.warning(f"No quote returned for provider {provider.short_name}, skipping DB persist")
+                return None            
+            
+        except Exception as e:
+            logger.exception(f"[DEBUG] Error inside provider_service.create_quote: {e}")
+            raise    
         if hasattr(quote_dto, "quote_id") and quote_dto.quote_id != "0":
             # New quote information
             quote_uid = generate_uid("qt")
@@ -340,9 +359,6 @@ class QuoteService:
                 "endorsement_uid": self.endorsement_uid
             }
 
-            logger.info(f"[PAPI-696] Create quote", extra={"quote_data": quote_data})
-            
-
             quote_url = self.process_quote_url(quote_dto,quote_uid)
 
             quote_data["quote_url"] = quote_url
@@ -352,8 +368,17 @@ class QuoteService:
             else:
                 quote_data["first_payment_due"] = None
 
-            self.db.add(Quote(**quote_data))
-            self.db.commit()
+            logger.info(
+                "[DEBUG] QUOTE_DATA before DB.add",
+                extra={"quote_data": quote_data}
+            )
+            
+            if quote_data is None:
+                logger.warning(f"quote_data is None to {provider.short_name}, will not be added to the DB")
+            else:
+                logger.info(f"Persisting quote_data for {provider.short_name}", extra={"quote_data": quote_data})
+                self.db.add(Quote(**quote_data))
+                self.db.commit()
 
             quote_dto = QuoteDTO(
                 uid=quote_uid,

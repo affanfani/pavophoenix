@@ -193,8 +193,6 @@ class ProviderContract(ABC):
             ProviderIntermediary.provider_uid == self.provider.provider_uid
         ).first()
 
-        logger.info("Provider Intermediary", extra={"provider_intermediary": self.to_dict(provider_intermediary)})
-
         if not provider_intermediary:
             intermediary_data = policy.intermediary
             intermediary = {
@@ -209,13 +207,8 @@ class ProviderContract(ABC):
                 intermediary['State'] = intermediary_data.address.state
                 intermediary['Zip'] = intermediary_data.address.zip
 
-            logger.info("Intermediary data", extra={"intermediary": intermediary})
             return intermediary
         
         return {
             'SearchCode': provider_intermediary.reference
         }
-
-
-    def to_dict(self, obj):
-        return {c.key: getattr(obj, c.key) for c in class_mapper(obj.__class__).columns}
