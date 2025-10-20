@@ -848,27 +848,45 @@ class PaymentService:
                         fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"],acct["current_amount_due"])
                     else:
                         fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], acct["current_amount_due"],  is_quote = False)
-                payment_details.update({
-                    "quote_uid": payment_details["quote_uid"],
-                    "amount_due": {
-                        "amount": acct["payment_amount"],
-                        "ach_fee": fees["achPayerFee"],
-                        "credit_card_fee": fees["creditCardPayerFee"]
-                    },
-                    "current_amount_due": {
-                        "amount": acct["current_amount_due"],
-                        "ach_fee": fees["achPayerFee"],
-                        "credit_card_fee": fees["creditCardPayerFee"]
-                    },
-                    "late_fee": acct["late_fee"],
-                    "cancellation_fee": acct["cancellation_fee"],
-                    "next_payment_due_date": acct["next_payment_due_date"]
-                })
-                if acct["next_payment_due_date"] < datetime.today().date():
-                    current_amount_due_type = "late_payment"
                     
-        if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
-            payment_details["current_amount_due"]["credit_card_fee"] = round(float(payment_details["current_amount_due"]["amount"]) * float(0.03), 2)
+                    payment_details.update({
+                        "quote_uid": payment_details["quote_uid"],
+                        "amount_due": {
+                            "amount": acct["payment_amount"],
+                            "ach_fee": fees["achPayerFee"],
+                            "credit_card_fee": fees["creditCardPayerFee"]
+                        },
+                        "current_amount_due": {
+                            "amount": acct["current_amount_due"],
+                            "ach_fee": fees["achPayerFee"],
+                            "credit_card_fee": fees["creditCardPayerFee"]
+                        },
+                        "late_fee": acct["late_fee"],
+                        "cancellation_fee": acct["cancellation_fee"],
+                        "next_payment_due_date": acct["next_payment_due_date"]
+                    })
+                    if acct["next_payment_due_date"] < datetime.today().date():
+                        current_amount_due_type = "late_payment"
+
+                else:
+                    payment_details.update({
+                        "quote_uid": payment_details["quote_uid"],
+                        "amount_due": {
+                            "amount": acct["payment_amount"],
+                            "ach_fee": payment_details["amount_due"]["ach_fee"],
+                            "credit_card_fee": payment_details["amount_due"]["credit_card_fee"]
+                        },
+                        "current_amount_due": {
+                            "amount": acct["current_amount_due"],
+                            "ach_fee": payment_details["current_amount_due"]["ach_fee"],
+                            "credit_card_fee": payment_details["current_amount_due"]["credit_card_fee"]
+                        },
+                        "late_fee": acct["late_fee"],
+                        "cancellation_fee": acct["cancellation_fee"],
+                        "next_payment_due_date": acct["next_payment_due_date"]
+                    })
+                    if acct["next_payment_due_date"] < datetime.today().date():
+                        current_amount_due_type = "late_payment"
 
         return self.app_pay_info_assemble_response(
             account_number,
