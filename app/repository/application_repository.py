@@ -4,6 +4,8 @@ from typing import Optional
 from fastapi import HTTPException
 
 import pytz
+from urllib.parse import urlparse, unquote
+
 from sqlalchemy import update, text
 from sqlalchemy.orm import Session
 
@@ -280,12 +282,26 @@ class ApplicationRepository:
 
             # Append all files from the response to file_list
             for file in files_data["files"]:
+                print(f"[DEBUG] Generando presigned URL para ID {file.get('id')}:")
+                s3_key = file.get("url")
+                if not s3_key:
+                    continue
+
+                # If it is a complete URL (HTTPS only for security), we extract only the path
+                if s3_key.startswith("https://"):
+                    parsed_url = urlparse(s3_key)
+                    s3_key = parsed_url.path.lstrip("/")
+                     
+                # Decode special characters such as %20
+                s3_key = unquote(s3_key)
+                presigned_url = await generate_presigned_url(s3_key, created_at=file["createdAt"])
+                
                 file_dto = AdminFileIdDTO(
                     id=file["id"],
                     name=file["name"],
                     file_type=file["type"],
                     created_at=file["createdAt"],
-                    url=await generate_presigned_url(file["name"], created_at=file["createdAt"]),
+                    url=presigned_url,
                 )
                 file_list.append(file_dto)
         except Exception as e:
@@ -450,30 +466,32 @@ class ApplicationRepository:
             raise HTTPException(status_code=404, detail="Application not found")
         
         application_id = application[0]
-        
         # Get all files for the application
         query = """
         SELECT * FROM application_files
         WHERE application_id = :application_id
+        AND deleted_at is null
         """
         
         result = self.db.execute(text(query), {"application_id": application_id})
-        files = result.mappings().fetchall()
-        
+        files = result.mappings().fetchall()        
+                
         # Generate presigned URLs for each file
         file_list = []
         for file in files:
-            presigned_url = await generate_presigned_url(file.name, created_at=file.created_at)
-            
-            file_dto = {
-                "id": file.id,
-                "name": file.name,
-                "type": file.type,
-                "createdAt": file.created_at,
-                "url": presigned_url
-            }
-            
-            file_list.append(file_dto)
+            try:               
+                                                                        
+                file_dto = {
+                    "id": file.id,
+                    "name": file.name,
+                    "type": file.type,
+                    "createdAt": file.created_at,
+                    "url": file.url
+                }
+                
+                file_list.append(file_dto)
+            except Exception as e:
+                logger.error(f"Error generating presigned URL for {file.url}, : {e}")
         
         return {"files": file_list}
 
@@ -559,6 +577,7 @@ class ApplicationRepository:
             if uid not in endorsement_map:
                 endorsement = AdminEndorsementIdDTO(
                     endorsement_uid=uid,
+                    line_of_business_uid = row.line_of_business_uid,
                     policy_uid=row.policy_uid,
                     effective_date=row.effective_date,
                     premium=row.premium,

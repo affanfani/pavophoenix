@@ -85,7 +85,7 @@ class FirstLinkPaymentService:
         Raises:
             None
         """
-
+        
         transaction_id = None
         
         # We only process ACH payments.  CC payments are handled on the Frontend through a widget.
@@ -97,24 +97,37 @@ class FirstLinkPaymentService:
         }
 
         timestamp = datetime.now().strftime("%m/%d/%Y %I:%M %p %Z")
-        data = {
-            "QuoteNumber": payment_values["account_number"],
-            "PaymentAmount": payment_values["total_amount"],
-            "ProcessingFee": payment_values["payer_fee"],
-            "BankAccountNumber": payment_values["payment"].bank_account.account_number,
-            "RoutingNumber": payment_values["payment"].bank_account.routing_number,
-            "BankAccountType": "Checking",
-            "CustomerIPAddress": payment_values["ip_address"],
-            "CustomerAuthorizationAuditTrail": f"Timestamp: {timestamp}. IP Address: {payment_values['ip_address']}. User {payment_values['email_address']} submitted bank payment.",
-            "WebsiteSource": "sub2.portal.pavoinsure.com"
-        }
+        if payment_values["payment_type"] == "down" :
+            data = {
+                "QuoteNumber": payment_values["account_number"],
+                "PaymentAmount": payment_values["total_amount"],
+                "ProcessingFee": payment_values["payer_fee"],
+                "BankAccountNumber": payment_values["payment"].bank_account.account_number,
+                "RoutingNumber": payment_values["payment"].bank_account.routing_number,
+                "BankAccountType": "Checking",
+                "CustomerIPAddress": payment_values["ip_address"],
+                "CustomerAuthorizationAuditTrail": f"Timestamp: {timestamp}. IP Address: {payment_values['ip_address']}. User {payment_values['email_address']} submitted bank payment.",
+                "WebsiteSource": "sub2.portal.pavoinsure.com"
+            }
+        else:
+            data = {
+                "LoanNumber": payment_values["account_number"],
+                "PaymentAmount": payment_values["total_amount"],
+                "ProcessingFee": payment_values["payer_fee"],
+                "BankAccountNumber": payment_values["payment"].bank_account.account_number,
+                "RoutingNumber": payment_values["payment"].bank_account.routing_number,
+                "BankAccountType": "Checking",
+                "CustomerIPAddress": payment_values["ip_address"],
+                "CustomerAuthorizationAuditTrail": f"Timestamp: {timestamp}. IP Address: {payment_values['ip_address']}. User {payment_values['email_address']} submitted bank payment.",
+                "WebsiteSource": "sub2.portal.pavoinsure.com"
+            }
 
         logger.debug("FirstLink payment data", extra={"data": data})
         
         body_data = self.get_pbsapi_body_data(data, "CreateBankPayment")
 
         logger.debug("FirstLink get body data", extra={"body_data": body_data})
-        
+
         response = self.make_api_request("POST", "Common/AccountServices.svc/REST/PBSAPI", body_data, headers=headers)
         
         logger.debug("FirstLink make payment response", extra={"response": response.json()})
@@ -135,12 +148,39 @@ class FirstLinkPaymentService:
         }
     
     async def setup_autopay(self, payment_values):
-        """
-        Empty method.  
-        We do not have the implementation yet for setting up autopay with FirstLink.
-        """
         
-        return 0
+        # We only process ACH payments.  CC payments are handled on the Frontend through a widget.
+
+        headers = {
+            'Content-Type': 'text/plain'
+        }
+        
+        timestamp = datetime.now().strftime("%m/%d/%Y %I:%M %p %Z")
+        data = {
+            "AccountNumber": payment_values["account_number"],
+            "BillingMethod": payment_values["payment_method"],
+            "BankAccountNumber": payment_values["payment"].bank_account.account_number,
+            "RoutingCode": payment_values["payment"].bank_account.routing_number,
+            "AccountType": "Checking",
+            "CustomerIPAddress": payment_values["ip_address"],
+            "CustomerAuthorizationAuditTrail": f"Timestamp: {timestamp}. IP Address: {payment_values['ip_address']}. User {payment_values['email_address']} submitted bank payment.",
+            "WebsiteSource": "sub2.portal.pavoinsure.com"
+        }
+       
+        logger.debug("FirstLink payment data", extra={"data": data})
+        
+        body_data = self.get_pbsapi_body_data(data, "UpdateBillingMethod")
+
+        logger.debug("FirstLink get body data", extra={"body_data": body_data})
+
+        response = self.make_api_request("POST", "Common/AccountServices.svc/REST/PBSAPI", body_data, headers=headers)
+
+        logger.debug("FirstLink make payment response", extra={"response": response.json()})
+        
+        return {
+            "success": True,
+            "schedule_id": None
+        }
 
     def create_token(self, payment, payment_values = None):
         """
@@ -176,10 +216,6 @@ class FirstLinkPaymentService:
         Raises:
             None
         """
-        
-        # We override the is_quote parameter to True for FirstLink, because we only do quote payments right now.
-        is_quote = True
-        
         credentials = self.get_credential()
 
         if is_quote or not credentials:

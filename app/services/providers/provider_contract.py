@@ -9,6 +9,10 @@ from app.models.provider.provider_line_of_business import ProviderLineOfBusiness
 from app.schemas.finance_application import QuoteDTO
 
 from app.utils.slack import Slack
+from app.core.log import logger
+from sqlalchemy.orm import class_mapper
+
+
 
 class ProviderContract(ABC):
 
