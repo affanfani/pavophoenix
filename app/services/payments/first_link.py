@@ -221,7 +221,7 @@ class FirstLinkPaymentService:
         if is_quote or not credentials:
             return {
                 "achPayerFee": 0,
-                "creditCardPayerFee": round(float(amount) * float(0.03), 2)
+                "creditCardPayerFee": round(float(amount) * float(0.035), 2)
             }
         else:       
             endpoint = "First/FirstService.svc/CustomerAccountSearch"
@@ -245,7 +245,7 @@ class FirstLinkPaymentService:
             fee = response.json()["AccountInformation"]["EPaymentProcessingFee"]
             return {
                 "achPayerFee": fee,
-                "creditCardPayerFee": round(float(amount) * float(0.03), 2)
+                "creditCardPayerFee": round(float(amount) * float(0.035), 2)
             }
     
     def get_pbsapi_body_data(self, data, action):
