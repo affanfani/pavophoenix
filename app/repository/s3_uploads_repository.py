@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.s3_upload import S3Upload
+from app.models.s3_uploads import S3Uploads
 from app.schemas.application import (
     AdminAddressIdDTO    
 )
@@ -28,9 +28,9 @@ class S3UploadsRepository:
                                   to the given application_uid. If none found, returns None.
         """
         query = (
-            select(S3Upload)
-            .where(S3Upload.application_id == application_uid)
-            .order_by(S3Upload.uploaded_at.desc())
+            select(S3Uploads)
+            .where(S3Uploads.application_id == application_uid)
+            .order_by(S3Uploads.uploaded_at.desc())
         )
 
         result = self.db.execute(query)
