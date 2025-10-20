@@ -10,6 +10,8 @@ from app.services.application import ApplicationService
 from app.services.endorsement import EndorsementService
 from app.services.quote import QuoteService
 from app.core.log import logger
+from fastapi.responses import JSONResponse
+from fastapi.encoders import jsonable_encoder
 
 
 router = APIRouter()
@@ -51,8 +53,9 @@ async def get_application_uid(
                        the API call to Phoenix or database access.
     """
     application_service = ApplicationService(db)
-    
-    return await application_service.get_application_uid(application_uid)
+    data = await application_service.get_application_uid(application_uid)
+    return JSONResponse(content=jsonable_encoder(data))
+    #return await application_service.get_application_uid(application_uid)
 
 @router.get("/{application_uid}")
 @router.get("/{application_uid}/")
