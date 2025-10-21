@@ -4,7 +4,7 @@ import re
 from urllib.parse import urlparse, parse_qs, unquote
 import uuid
 
-from sqlalchemy.orm import aliased, contains_eager, joinedload, selectinload
+from sqlalchemy.orm import aliased, contains_eager, joinedload, selectinload, with_loader_criteria
 from sqlalchemy import func, or_, and_
 from sqlalchemy.dialects import mysql
 
@@ -22,6 +22,7 @@ from app.models.contact import Contact
 from app.models.insured import Insured
 from app.models.application.application_notes import ApplicationNote
 from app.models.application.application_disbursements import ApplicationDisbursement
+from app.models.application.application_file import ApplicationFile
 
 from app.services.endorsement import EndorsementService
 from app.services.insured import InsuredService
@@ -766,9 +767,13 @@ class ApplicationService:
         """
         
         application = (
-            self.db.query(Application).filter(Application.application_uid == application_uid).options(
-                joinedload(Application.application_files)
-            ).first()
+            self.db.query(Application)
+            .options(
+                joinedload(Application.application_files),
+                with_loader_criteria(ApplicationFile, ApplicationFile.deleted_at.is_(None))
+            )
+            .filter(Application.application_uid == application_uid)
+            .first()
         )
         files_response = []
         if application:
