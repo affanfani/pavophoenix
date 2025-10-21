@@ -887,6 +887,9 @@ class PaymentService:
                     })
                     if acct["next_payment_due_date"] < datetime.today().date():
                         current_amount_due_type = "late_payment"
+                        
+        if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
+            payment_details["current_amount_due"]["credit_card_fee"] = round(float(payment_details["current_amount_due"]["amount"]) * float(0.035), 2)
 
         return self.app_pay_info_assemble_response(
             account_number,
