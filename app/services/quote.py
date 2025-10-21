@@ -151,6 +151,8 @@ class QuoteService:
                 ProviderBlacklist.deleted_at.is_(None)
             ).first()
 
+            logger.info("Checking provider blacklist", extra={"provider_uid": provider.provider_uid, "record_uids_to_check": list(record_uids_to_check), "provider_blacklist": provider_blacklist})
+
             if provider_blacklist:
                 logger.info(f"Provider {provider.provider_uid} is blacklisted for {provider_blacklist.base_table} {provider_blacklist.record_uid}")
                 providers.remove(provider)
