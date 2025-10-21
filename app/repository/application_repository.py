@@ -287,8 +287,8 @@ class ApplicationRepository:
                 if not s3_key:
                     continue
 
-                # If it is a complete URL (HTTPS only for security), we extract only the path
-                if s3_key.startswith("https://"):
+                # If it is a complete URL, we extract only the path
+                if s3_key.startswith("http://") or s3_key.startswith("https://"): 
                     parsed_url = urlparse(s3_key)
                     s3_key = parsed_url.path.lstrip("/")
                      
