@@ -145,6 +145,8 @@ class QuoteService:
             if policy.intermediary:
                 record_uids_to_check.add(policy.intermediary.uid)
 
+        logger.info(f"Record UIDs to check for blacklist create quote", extra={"record_uids_to_check": list(record_uids_to_check), "providers":providers, "application_uid": self.finance_application.application_id})
+
         for provider in providers:
             provider_blacklist = self.db.query(ProviderBlacklist).filter(
                 ProviderBlacklist.provider_uid == provider.provider_uid,
@@ -1058,6 +1060,8 @@ class QuoteService:
                 record_uids_to_check.add(policy.carrier.uid)
             if policy.intermediary:
                 record_uids_to_check.add(policy.intermediary.uid)
+
+        logger.info(f"Record UIDs to check for blacklist", extra={"record_uids_to_check": list(record_uids_to_check), "providers":providers, "application_uid": self.finance_application.application_id})
 
         for provider in providers:
             provider_blacklist = self.db.query(ProviderBlacklist).filter(

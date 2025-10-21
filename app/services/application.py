@@ -571,6 +571,7 @@ class ApplicationService:
                 )
                 quote_service = QuoteService(self.db, finance_application)
                 
+                logger.info("Decide quote provider", extra={"application_uid": application_uid, "firstlink_provider": firstlink_provider})
                 if firstlink_provider is not None:
                     logger.info("Entro en el firstlin_provider", extra={"firstlink_provider": firstlink_provider})
                     quotes = await quote_service.create_quotes_for_specific_provider(firstlink_provider)
