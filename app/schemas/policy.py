@@ -1,6 +1,6 @@
 import decimal
 
-from pydantic import Field, model_validator
+from pydantic import Field, model_validator, BaseModel
 
 from .base import BaseDTO
 from typing import Optional, Literal
@@ -10,9 +10,6 @@ from enum import Enum
 from .fee import PolicyFeesDTO
 from .intermediary import IntermediaryDTO
 from .carrier import CarriersDTO
-
-
-
 
 
 class PolicyTermUnit(str, Enum):
@@ -83,6 +80,7 @@ class PolicyDTO(BaseDTO):
     carrier_same_as_application: Optional[bool] = False
     intermediaries: list[IntermediaryDTO] = []
     line_of_business_uid: str = Field(..., alias='lobUid')
+    lob_name: Optional[str] = None
     premium: decimal.Decimal
     fees: Optional[PolicyFeesDTO] = None
     minimum_earned_percent: Optional[decimal.Decimal] = None
@@ -121,3 +119,8 @@ class PolicyEndorsementDTO(BaseDTO):
     premium: Optional[float] = None
     description: Optional[str] = None
     fees: Optional[PolicyFeesDTO] = None
+    
+class GenericPolicyModel(BaseModel):    
+    class Config:
+        extra = "allow"
+

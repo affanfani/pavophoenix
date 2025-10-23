@@ -46,6 +46,8 @@ from app.utils.strings import generate_uid
 from app.core.log import logger
 from app.constants import constants
 from app.utils.request_deduplication import QuoteRequestContext
+import json
+
 
 class ApplicationService:
     
@@ -153,7 +155,8 @@ class ApplicationService:
         
         new_application = await self.add_application(self.application, update_id, self.application.firstlink_provider)
 
-        return ApplicationResponseDTO(
+        #return ApplicationResponseDTO(
+        response_dto = ApplicationResponseDTO(
             uid=new_application["uid"],
             type=self.application.type,
             partner_uid=self.application.partner_uid,
@@ -162,7 +165,9 @@ class ApplicationService:
             policies=new_application["policies"],
             quotes=new_application["quotes"],
             insured_signature_email=self.application.insured_signature_email
-        ).dict()
+        )#.dict()
+        logger.info(f"[LINA APP-RESPONSE] {response_dto.dict()}")
+        return response_dto
     
     async def update_status(self, application_uid: str, status: str):
         """
@@ -590,6 +595,10 @@ class ApplicationService:
             logger.warning("Quotes could not be created for application", extra={"application_id": application_id})
             quotes = []
 
+        logger.info(
+            f"[LINA NEW_POLICIES: ] {json.dumps(new_policies, indent=2, default=str)}"
+        )
+        
         return {
             "id": application_id,
             "uid": application_uid,
