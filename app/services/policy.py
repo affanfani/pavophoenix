@@ -19,13 +19,20 @@ from app.models.application.policy_intermediary import PolicyIntermediary
 from app.models.intermediary import Intermediary
 from app.models.carrier import Carrier
 from app.models.address import Address
+from app.models.line_of_business import LineOfBusiness
 from app.schemas.fee import PolicyFeesDTO, Fee as FeeDTO
-from app.schemas.policy import PolicyDTO, PolicyEndorsementDTO
+from app.schemas.policy import PolicyDTO, PolicyEndorsementDTO, GenericPolicyModel
+from app.repository.carrier_repository import CarrierRepository
+from app.repository.intermediary_repository import IntermediaryRepository
+from app.repository.line_of_business_repository import LineOfBusinessRepository
 
 from app.utils.constants import Constants
 from app.utils.strings import generate_uid, generate_client_secret, hash_string
 from app.utils.exceptions import InternalException, ExistsException
 from app.services.address import AddressService
+from app.core.log import logger
+import json
+
 
 class PolicyService:
     carrier_address_cache = {}
@@ -37,6 +44,9 @@ class PolicyService:
         # Initialize the service with database session
         self.policy = policy if policy else endorsement_policy
         self.db = db
+        self.carrier_repo = CarrierRepository(db)
+        self.intermediary_repo = IntermediaryRepository(db)
+        self.lob_repo = LineOfBusinessRepository(db)
 
     def get_policies_by_application_id(self, application_id: str) -> list:
         policies = (
@@ -51,7 +61,7 @@ class PolicyService:
         
         return policies
     
-    def create(self, application_id=0) -> Policy:
+    def create(self, application_id=0):
         policy_uid = generate_uid("pol")
         new_carrier = None
         carrier_uid = self.policy.carrier[0].uid
@@ -312,6 +322,57 @@ class PolicyService:
                     
         self.policy.uid = policy_uid
         
+        # Get carriers, intermediaries and LOB
+        policies = self.policy if isinstance(self.policy, list) else [self.policy]
+        
+        carrier_uids = set()
+        intermediary_uids = set()
+        lob_uids = set()
+        for policy in policies:            
+            p_dict = policy.model_dump() if hasattr(policy, "model_dump") else policy
+            # Extract carrier UIDs
+            for c in p_dict.get("carrier", []):
+                if c.get("uid") and c["uid"] not in carrier_uids:
+                    carrier_uids.add(c["uid"])
+            
+            # Extract intermediary UIDs
+            for i in p_dict.get("intermediaries", []):
+                if i.get("uid") and i["uid"] not in intermediary_uids:
+                    intermediary_uids.add(i["uid"])
+            # Extract LOB UIDs
+            lob_uid = p_dict.get("line_of_business_uid")
+            if lob_uid and lob_uid not in lob_uids:
+                lob_uids.add(lob_uid)
+             
+        carrier_data = self.carrier_repo.get_names_by_uid(carrier_uids)
+        intermediary_data = self.intermediary_repo.get_names_by_uid(list(intermediary_uids))
+        lob_data = self.lob_repo.get_names_by_uid(list(lob_uids))
+        
+        carrier_map = {c.carrier_uid: c.name for c in carrier_data}
+        intermediary_map = {i.intermediary_uid: i.name for i in intermediary_data}
+        lob_map = {l.line_of_business_uid: l.name for l in lob_data}
+        
+        policies_dicts = []
+        for policy in policies:   
+            policy_dict = policy.model_dump() if hasattr(policy, "model_dump") else policy
+            # Update carrier names
+            for i, carrier in enumerate(policy_dict.get("carrier", [])):
+                c_uid = carrier.get("uid")
+                if c_uid and c_uid in carrier_map:
+                    policy_dict["carrier"][i]["name"] = carrier_map[c_uid]
+            # Update intermediary names
+            for i, intermediary in enumerate(policy_dict.get("intermediaries", [])):
+                i_uid = intermediary.get("uid")
+                if i_uid and i_uid in intermediary_map:
+                    policy_dict["intermediaries"][i]["name"] = intermediary_map[i_uid]
+                
+            lob_uid = policy_dict.get("line_of_business_uid")
+            policy_dict["lob_name"] = lob_map.get(lob_uid, "")
+
+            policies_dicts.append(policy_dict)         
+              
+        self.policy = GenericPolicyModel(**policies_dicts[0])
+                
         return self.policy
     
     def create_endorsement(self, application_id: int, endorsement_uid: str) -> PolicyEndorsementDTO:
