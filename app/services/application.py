@@ -154,8 +154,7 @@ class ApplicationService:
         )
         
         new_application = await self.add_application(self.application, update_id, self.application.firstlink_provider)
-
-        #return ApplicationResponseDTO(
+        
         response_dto = ApplicationResponseDTO(
             uid=new_application["uid"],
             type=self.application.type,
@@ -165,8 +164,8 @@ class ApplicationService:
             policies=new_application["policies"],
             quotes=new_application["quotes"],
             insured_signature_email=self.application.insured_signature_email
-        )#.dict()
-        logger.info(f"[LINA APP-RESPONSE] {response_dto.dict()}")
+        )
+        
         return response_dto
     
     async def update_status(self, application_uid: str, status: str):

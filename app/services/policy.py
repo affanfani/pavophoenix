@@ -321,7 +321,7 @@ class PolicyService:
         self.db.commit()
                     
         self.policy.uid = policy_uid
-        logger.info(f"LINAA self.policy IS: {json.dumps(self.policy.model_dump(), indent=2, default=str)}")
+        
         # Get carriers, intermediaries and LOB
         policies = self.policy if isinstance(self.policy, list) else [self.policy]
         
@@ -343,22 +343,10 @@ class PolicyService:
             lob_uid = p_dict.get("line_of_business_uid")
             if lob_uid and lob_uid not in lob_uids:
                 lob_uids.add(lob_uid)
-        print("LINA Carriers:", carrier_uids)
-        print("LINA Intermediaries:", intermediary_uids)
-        print("LINA Lines of business:", lob_uids)        
+             
         carrier_data = self.carrier_repo.get_names_by_uid(carrier_uids)
         intermediary_data = self.intermediary_repo.get_names_by_uid(list(intermediary_uids))
         lob_data = self.lob_repo.get_names_by_uid(list(lob_uids))
-        
-        logger.info(
-            f"LINAA CARRIER DATA IS: {json.dumps([{'uid': c.carrier_uid, 'name': c.name} for c in carrier_data], indent=2, default=str)}"
-        )        
-        logger.info(
-            f"LINAA INTERMEDIARY DATA IS: {json.dumps([{'uid': i.intermediary_uid, 'name': i.name} for i in intermediary_data], indent=2, default=str)}"
-        )       
-        logger.info(
-            f"LINAA LOB DATA IS: {json.dumps([{'uid': l.line_of_business_uid, 'name': l.name} for l in lob_data], indent=2, default=str)}"
-        )
         
         carrier_map = {c.carrier_uid: c.name for c in carrier_data}
         intermediary_map = {i.intermediary_uid: i.name for i in intermediary_data}
@@ -382,15 +370,9 @@ class PolicyService:
             policy_dict["lob_name"] = lob_map.get(lob_uid, "")
 
             policies_dicts.append(policy_dict)         
-        
-        logger.info(
-            f"LINAA POLICIES_DICTS IS: {json.dumps(policies_dicts, indent=2, default=str)}"
-        )
-        
+              
         self.policy = GenericPolicyModel(**policies_dicts[0])
-        logger.info(
-            f"LINAA SELF POLICIES IS: {json.dumps(self.policy, indent=2, default=str)}"
-        )        
+                
         return self.policy
     
     def create_endorsement(self, application_id: int, endorsement_uid: str) -> PolicyEndorsementDTO:
