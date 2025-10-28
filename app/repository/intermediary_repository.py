@@ -104,3 +104,15 @@ class IntermediaryRepository:
         rows = result.fetchall()
         columns = result.keys()
         return [dict(zip(columns, row)) for row in rows]   
+
+    def get_names_by_uid(self, list_intermediary_uid: List[str])-> List[Intermediary]:
+        intermediary_data = (
+            self.db.query(Intermediary)
+            .filter(
+                Intermediary.intermediary_uid.in_(list_intermediary_uid),
+                Intermediary.deleted_at.is_(None)
+            )
+            .all()
+        )    
+        
+        return intermediary_data

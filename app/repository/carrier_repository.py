@@ -107,4 +107,15 @@ class CarrierRepository:
         rows = result.fetchall()
         columns = result.keys()
         return [dict(zip(columns, row)) for row in rows] 
+    
+    def get_names_by_uid(self, list_carrier_uid: List[str])-> List[Carrier]:
+        carrier_data = (
+            self.db.query(Carrier)
+            .filter(
+                Carrier.carrier_uid.in_(list_carrier_uid),
+                Carrier.deleted_at.is_(None)
+            )
+            .all()
+        )    
         
+        return carrier_data
