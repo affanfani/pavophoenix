@@ -26,11 +26,13 @@ from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO,
 
 from app.services.providers.provider import ProviderService
 from app.services.finance_application import FinanceApplicationService
+from app.repository.quote_repository import QuoteRepository
 
 from app.utils.constants import Constants
 from app.utils.exceptions import BadRequestException, GeneralException, InternalException, NotFoundException
 from app.utils.strings import generate_uid
 from app.utils.slack import Slack
+from app.constants import constants
 
 from app.core.log import logger
 
@@ -42,6 +44,7 @@ class QuoteService:
         self.db = db
         self.finance_application = finance_application
         self.endorsement_uid = endorsement_uid
+        self.quote_repo = QuoteRepository(db)
 
     def get_quotes_by_application_id(self, application_id: str) -> list:
         """
@@ -1172,3 +1175,15 @@ class QuoteService:
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             
             return []
+        
+    def admin_update_quote(self, quote_uid, request):
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_SERVICE,
+            extra={
+                "quote_uid": quote_uid,
+                "request": request.model_dump(exclude_none=True, exclude_unset=True)
+            }
+        ) 
+        
+        return self.quote_repo.admin_update_quote(quote_uid, request)        
+        
