@@ -1181,6 +1181,35 @@ class QuoteService:
             return []
         
     async def admin_update_quote(self, quote_uid, request: UpdateQuoteDTO):
+        """
+        Updates an existing quote record in the system, optionally uploading a new file 
+        and generating a new quote URL if a Base64-encoded file is provided.
+
+        This function handles the main business logic for updating a quote:
+        - Logs the request details for auditing.
+        - Decodes and uploads a Base64 file if present.
+        - Calls the repository method to update the quote record.
+        - Returns the updated quote as a JSON-serializable object.
+
+        Args:
+            quote_uid (str): 
+                The unique identifier (UUID) of the quote to be updated.
+            request (UpdateQuoteDTO): 
+                The data transfer object containing the quote fields to update. 
+                It may include fields such as quote_number, amount_financed, 
+                apr, finance_charge, due_at_signing, and an optional 
+                Base64-encoded file (`upload_file_base64`).
+
+        Raises:
+            ValueError: 
+                - If the Base64 file decoding or upload fails.  
+                - If no quote is found matching the given `quote_uid`.
+
+        Returns:
+            dict: 
+                A JSON-serializable dictionary representing the updated quote, 
+                including any new file URL if a document was uploaded.
+        """
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_SERVICE,
             extra={
@@ -1209,6 +1238,31 @@ class QuoteService:
         
     
     async def update_quote_file_from_bytes(self, quote_uid: str, file_obj: BytesIO):
+        """
+        Uploads a new quote PDF file to Amazon S3, replacing any existing version.
+
+        If a file with the same name already exists in the S3 bucket, the current file 
+        is renamed with an `_OLD` suffix before uploading the new one. The function 
+        ensures that the latest PDF is always available under a predictable key format.
+
+        Args:
+            quote_uid (str): 
+                The unique identifier (UUID) of the quote associated with the file.
+            file_obj (BytesIO): 
+                The in-memory file object containing the PDF data to upload.
+
+        Returns:
+            dict:
+                A dictionary containing the following fields:
+                - **quote_uid** (str): The unique identifier of the quote.
+                - **quote_url** (str): The public URL of the uploaded PDF in S3.
+                - **updated_at** (str): The ISO 8601 timestamp indicating when the upload occurred.
+
+        Raises:
+            botocore.exceptions.ClientError:
+                If there is an issue communicating with the S3 service (e.g., insufficient permissions, 
+                invalid bucket, or network errors).
+        """
         s3 = boto3.client("s3")
         bucket_name = os.environ["FINANCE_AGREEMENTS_BUCKET"]        
         base_url = f"https://{bucket_name}.s3.amazonaws.com"

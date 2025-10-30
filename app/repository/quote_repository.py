@@ -19,6 +19,44 @@ class QuoteRepository:
 
 
     async def admin_update_quote(self, quote_uid: str, request: UpdateQuoteDTO, new_quote_url: str = None) -> Optional[dict]:
+        """
+        Updates an existing quote record in the database, including its metadata and external identifiers.
+
+        This method retrieves a quote by its unique UID, merges any existing `external_identifiers`
+        with new values provided in the update request, and optionally updates the quote's file URL
+        if a new file has been uploaded to S3. The method ensures that existing identifiers are preserved
+        unless explicitly overwritten in the incoming payload.
+
+        Args:
+            quote_uid (str):
+                The unique identifier (UID) of the quote to be updated.
+            request (UpdateQuoteDTO):
+                The data transfer object containing updated fields for the quote.
+            new_quote_url (str, optional):
+                The new file URL associated with the quote, typically returned after uploading 
+                a replacement PDF to S3. Defaults to None.
+
+        Returns:
+            Optional[dict]:
+                A dictionary representing the updated quote record, including key fields such as:
+                - **quote_uid** (str): The unique identifier of the quote.
+                - **apr** (float): The annual percentage rate.
+                - **amount_financed** (float): The financed amount.
+                - **finance_charge** (float): The finance charge applied.
+                - **due_at_signing** (float): The amount due at signing.
+                - **first_payment_due** (str): The first payment due date.
+                - **number_of_payments** (int): The total number of payments.
+                - **external_identifiers** (str): A JSON-encoded string containing merged identifiers.
+                - **quote_url** (str): The public URL of the updated quote document.
+
+                Returns None if the quote record does not exist.
+
+        Raises:
+            SQLAlchemyError:
+                If a database error occurs while updating the quote.
+            json.JSONDecodeError:
+                If the `external_identifiers` field contains malformed JSON data.
+        """
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_REPO,
             extra={
