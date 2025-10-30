@@ -71,17 +71,7 @@ async def admin_update_quote(
     request: UpdateQuoteDTO,
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["post:refresh_quote_accepted", "*:api"]))
-):
-    logger.info(f"LINAA Campos recibidos: {request.model_dump(exclude_none=True)}")
-    
-    logger.info(
-        "LINAA ROUTER",
-        extra={
-            "quote_uid": quote_uid,
-            "request": request.model_dump(exclude_none=True, exclude_unset=True)
-        }
-    )
-    
+): 
     quote_service = QuoteService(db)
     
     return await quote_service.admin_update_quote(quote_uid, request)

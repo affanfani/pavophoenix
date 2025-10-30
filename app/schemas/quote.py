@@ -73,7 +73,7 @@ class ApplicationDTORefreshQuote(BaseDTO):
     quote_id: Optional[str] = None
     
 class UpdateQuoteDTO(BaseModel):
-    quote_id: Optional[str]
+    quote_id: Optional[str] = None
     quote_number: Optional[str]
     apr: Optional[Decimal]
     amount_financed: Optional[Decimal] 

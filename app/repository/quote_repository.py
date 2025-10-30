@@ -38,32 +38,34 @@ class QuoteRepository:
         if not quote:
             return None
         
-        if request.quote_number is not None:
-            try:
-                identifiers = json.loads(quote.external_identifiers) if quote.external_identifiers else {}
-            except (json.JSONDecodeError, TypeError):
-                identifiers = {}
+        identifiers = {}
         
+        if quote.external_identifiers:
+            raw_value = quote.external_identifiers.strip()
+            try:
+                identifiers = json.loads(raw_value)
+            except json.JSONDecodeError:
+                try:
+                    identifiers = json.loads(raw_value.replace("'", '"'))
+                except Exception:
+                    identifiers = {}
+                    
+
+        if request.quote_number is not None:
             identifiers["QuoteNumber"] = request.quote_number
-            quote.external_identifiers = json.dumps(identifiers)
+        
 
         if request.external_identifiers:
             try:
                 new_identifiers = json.loads(request.external_identifiers)
-                
-                identifiers = json.loads(quote.external_identifiers) if quote.external_identifiers else {}
-                identifiers.update(new_identifiers)
-                
-                quote.external_identifiers = json.dumps(identifiers)                
+                identifiers.update(new_identifiers)              
             except (json.JSONDecodeError, TypeError):
                 pass
-        
     
-        for key, value in request.model_dump(exclude_none=True).items():
+        quote.external_identifiers = json.dumps(identifiers)
+        
+        for key, value in request.model_dump(exclude_unset=True).items():
             if key not in ["quote_number", "external_identifiers"] and hasattr(quote, key):
-                if value == "" or value is None:
-                    continue
-                
                 setattr(quote, key, value)
                 
         if hasattr(quote, "updated_at"):
@@ -71,6 +73,8 @@ class QuoteRepository:
 
         if new_quote_url:
             quote.quote_url = new_quote_url
+        
+        #quote.quote_id = None
         # Save changes
         self.db.add(quote)
         self.db.commit()
