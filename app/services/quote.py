@@ -676,15 +676,27 @@ class QuoteService:
         # If dp_collected is True, we will add a payment record for the down payment,
         # as the Agent has indicated they already collected the down payment.
         if dp_collected:
-            payment_data = {
-                "payment_type": "down_payment",
-                "quote_uid": quote.quote_uid,
-                "application_id": quote.application_id,
-                "payment_method": "other",
-                "payment_status": "Agency collected",
-                "fees": float(0.0) if not quote.fee else quote.fee,
-                "payment_amount": quote.due_at_signing
-            }
+            if quote.endorsement_uid:
+                payment_data = {
+                    "payment_type": "down_payment",
+                    "quote_uid": quote.quote_uid,
+                    "application_id": quote.application_id,
+                    "payment_method": "other",
+                    "payment_status": "Agency collected",
+                    "fees": float(0.0) if not quote.fee else quote.fee,
+                    "payment_amount": quote.due_at_signing,
+                    "endorsement_uid": quote.endorsement_uid
+                }
+            else:
+                payment_data = {
+                    "payment_type": "down_payment",
+                    "quote_uid": quote.quote_uid,
+                    "application_id": quote.application_id,
+                    "payment_method": "other",
+                    "payment_status": "Agency collected",
+                    "fees": float(0.0) if not quote.fee else quote.fee,
+                    "payment_amount": quote.due_at_signing
+                }
             new_payment = ApplicationPayment(**payment_data)
             self.db.add(new_payment)
             self.db.commit()
