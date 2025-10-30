@@ -16,6 +16,8 @@ from app.models.application.endorsement_policy_fee import EndorsementPolicyFee
 from app.models.application.fee_type import FEE_TYPE_MAP
 from app.models.application.policy import Policy
 from app.models.application.quote import Quote
+from app.core.log import logger
+
 from app.models.contact import Contact
 from app.models.insured import Insured
 
@@ -174,8 +176,19 @@ class EndorsementService:
         application = (
             self.db.query(Application)
             .filter(Application.application_uid == application_uid, Application.deleted_at.is_(None))
+            .order_by(Application.id.desc())
             .first()
         )
+
+        logger.info(
+            "Updating endorsments", 
+            extra={
+                "application": application, 
+                "application_id": application.id, 
+                "endorsement_uid": endorsement_uid
+                }
+            )
+
         if application is None:
             raise NotFoundException("Application not found")
 
