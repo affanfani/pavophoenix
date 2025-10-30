@@ -17,6 +17,7 @@ from app.utils.slack import Slack
 
 from app.core.log import logger
 
+
 class ProviderService:
     
     slack_util = Slack()

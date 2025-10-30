@@ -318,10 +318,14 @@ class PaymentService:
         logger.debug("Payment Info", extra={"payment_info": payment_info})
 
         # We retrieve the transaction fees from the Payment Provider.
-        fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount)
+        if self.provider_uid == Constants.PROVIDER_FIRSTLINK and self.payment.payment_type == "down_payment" or self.payment.payment_type == "down_payment_plus" or self.payment.payment_type == "endorsement_down_payment":
+            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount)
+        else:
+            fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"], paid_amount, is_quote = False)
+            
         fee = float(fees["achPayerFee" if self.payment.payment_method == "ACH" else "creditCardPayerFee"])
         
-        total_amount = float(paid_amount) + float(fee)
+        total_amount = round(float(paid_amount) + float(fee), 2)
         
         # schedule_id: This is used for recurring payments, such as autopay.
         # transaction_id: This is used for one-time payments, such as down payments or monthly payments.
@@ -457,8 +461,13 @@ class PaymentService:
 
             # In case of FIRST, we do not have to handle the actual processing of the autopay
             # This is done through a widget on the Frontend.  We only need the schedule_id to save the payment in the database.
+            if (self.provider_uid == Constants.PROVIDER_FIRSTLINK):
+                payment_values["payment"] = self.payment
             if payment.first_cc_recurring:
-                schedule_id = self.payment_service.setup_autopay(payment_values)
+                payment_data["payment_type"] = "recurring_scheduled"
+                payment_data["payment_amount"] = 0
+                payment_data["fees"] = 0
+                self.add_new_payment(payment_data)
             else:
                 token_response = self.payment_service.create_token(self.payment, payment_values)
                 if not token_response["success"]:
@@ -790,10 +799,6 @@ class PaymentService:
         
         _, payment_history, quotes = await self.app_pay_info_fetch_payment_context()
 
-        # pending approval early return
-        if self.application["status"] == "pendingApproval":
-            return self.app_pay_info_pending_approval_response()
-
         financing_details, payment_details = self.app_pay_info_init_structures()
         
         account_number = None
@@ -838,7 +843,6 @@ class PaymentService:
             logger.info("Account number for get account details", extra={"account_number": account_number})
             acct = await provider_service.get_account_details(account_number)
             if acct:
-
                 if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
                     if current_amount_due_type == "down_payment" or current_amount_due_type == "down_payment_plus" or current_amount_due_type == "endorsement_down_payment":
                         fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"],acct["current_amount_due"])
@@ -883,6 +887,9 @@ class PaymentService:
                     })
                     if acct["next_payment_due_date"] < datetime.today().date():
                         current_amount_due_type = "late_payment"
+                        
+        if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
+            payment_details["current_amount_due"]["credit_card_fee"] = round(float(payment_details["current_amount_due"]["amount"]) * float(0.035), 2)
 
         return self.app_pay_info_assemble_response(
             account_number,
