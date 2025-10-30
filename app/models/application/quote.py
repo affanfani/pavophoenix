@@ -1,5 +1,5 @@
 import pytz
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import Column, String, Integer, DECIMAL, Enum, Date, DateTime, Boolean, Text, ForeignKey, func
 from sqlalchemy.orm import relationship
@@ -29,7 +29,7 @@ class Quote(Base):
     quote_url = Column(Text, nullable=True)
     verified = Column(Boolean, default=True)
     created_at = Column(DateTime, server_default=func.now())
-    updated_at = Column(DateTime,  nullable=True)
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc), nullable=True)
     deleted_at = Column(DateTime, nullable=True)
 
     # relationships with other models

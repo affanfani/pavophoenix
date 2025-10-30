@@ -1,9 +1,14 @@
-from fastapi import APIRouter, Depends, Response, status, Body
+from typing import Optional
+from decimal import Decimal
+from datetime import datetime
+from fastapi import APIRouter, Depends, Response, status, Body, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
 from app.schemas.quote import AcceptQuoteDTO, UpdateQuoteDTO, ApplicationDTORefreshQuote
 from app.services.quote import QuoteService
+from app.core.log import logger
+
 
 router = APIRouter()
 
@@ -67,7 +72,16 @@ async def admin_update_quote(
     db: Session = Depends(session_scope),
     _=Depends(require_scopes(["post:refresh_quote_accepted", "*:api"]))
 ):
-    """Update information of a quote"""
+    logger.info(f"LINAA Campos recibidos: {request.model_dump(exclude_none=True)}")
+    
+    logger.info(
+        "LINAA ROUTER",
+        extra={
+            "quote_uid": quote_uid,
+            "request": request.model_dump(exclude_none=True, exclude_unset=True)
+        }
+    )
+    
     quote_service = QuoteService(db)
     
     return await quote_service.admin_update_quote(quote_uid, request)

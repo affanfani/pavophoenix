@@ -1,11 +1,15 @@
 import ast
 import asyncio
-import time
 import os
 import boto3
 import random
 import json
 import uuid
+import base64
+from io import BytesIO
+from urllib.parse import urlparse
+from datetime import datetime, timezone
+from fastapi.encoders import jsonable_encoder
 
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import func, or_, and_, update
@@ -22,7 +26,7 @@ from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.models.application.application_payment import ApplicationPayment
 
 from app.schemas.finance_application import FinanceApplicationDTO
-from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO, QuoteDTORefresh
+from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO, QuoteDTORefresh, UpdateQuoteDTO
 
 from app.services.providers.provider import ProviderService
 from app.services.finance_application import FinanceApplicationService
@@ -1176,14 +1180,64 @@ class QuoteService:
             
             return []
         
-    def admin_update_quote(self, quote_uid, request):
+    async def admin_update_quote(self, quote_uid, request: UpdateQuoteDTO):
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_SERVICE,
             extra={
                 "quote_uid": quote_uid,
                 "request": request.model_dump(exclude_none=True, exclude_unset=True)
             }
-        ) 
+        )
         
-        return self.quote_repo.admin_update_quote(quote_uid, request)        
+        new_quote_url = None
         
+        if request.upload_file_base64:
+            try:
+                decoded_file = base64.b64decode(request.upload_file_base64)
+                file_obj = BytesIO(decoded_file)
+                result = await self.update_quote_file_from_bytes(quote_uid, file_obj)
+                new_quote_url = result["quote_url"]
+            except Exception as e:
+                raise ValueError(f"Base64 file upload failed: {e}")
+            
+        updated_quote = await self.quote_repo.admin_update_quote(quote_uid, request, new_quote_url)
+        
+        if not updated_quote:
+            raise ValueError(f"Quote with UID {quote_uid} not found")
+
+        return jsonable_encoder(updated_quote)
+        
+    
+    async def update_quote_file_from_bytes(self, quote_uid: str, file_obj: BytesIO):
+        s3 = boto3.client("s3")
+        bucket_name = os.environ["FINANCE_AGREEMENTS_BUCKET"]        
+        base_url = f"https://{bucket_name}.s3.amazonaws.com"
+        
+        current_key = f"pfa_{quote_uid}.pdf"
+        old_key = f"pfa_{quote_uid}_OLD.pdf"
+
+        
+        try:
+            s3.head_object(Bucket=bucket_name, Key=current_key)
+            s3.copy_object(
+                Bucket=bucket_name,
+                CopySource={"Bucket": bucket_name, "Key": current_key},
+                Key=old_key
+            )
+            s3.delete_object(Bucket=bucket_name, Key=current_key)
+        except s3.exceptions.ClientError:
+            pass
+        
+         
+        s3.upload_fileobj(
+            file_obj, 
+            bucket_name, 
+            current_key, 
+            ExtraArgs={"ContentType": "application/pdf"}
+        )        
+        
+        return {
+            "quote_uid": quote_uid,
+            "quote_url": f"{base_url}/{current_key}",
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }

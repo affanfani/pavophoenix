@@ -18,7 +18,7 @@ class QuoteRepository:
         self.db = db
 
 
-    def admin_update_quote(self, quote_uid: str, request: UpdateQuoteDTO) -> Optional[dict]:
+    async def admin_update_quote(self, quote_uid: str, request: UpdateQuoteDTO, new_quote_url: str = None) -> Optional[dict]:
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_REPO,
             extra={
@@ -38,25 +38,39 @@ class QuoteRepository:
         if not quote:
             return None
         
-        try:
-            identifiers = json.loads(quote.external_identifiers)
-        except (json.JSONDecodeError, TypeError):
-            identifiers = {}
-
-        # Actualizar solo el QuoteNumber
-        if request.quote_number:
+        if request.quote_number is not None:
+            try:
+                identifiers = json.loads(quote.external_identifiers) if quote.external_identifiers else {}
+            except (json.JSONDecodeError, TypeError):
+                identifiers = {}
+        
             identifiers["QuoteNumber"] = request.quote_number
+            quote.external_identifiers = json.dumps(identifiers)
 
-        # Guardar el JSON actualizado como texto
-        quote.external_identifiers = json.dumps(identifiers)
+        if request.external_identifiers:
+            try:
+                new_identifiers = json.loads(request.external_identifiers)
+                
+                identifiers = json.loads(quote.external_identifiers) if quote.external_identifiers else {}
+                identifiers.update(new_identifiers)
+                
+                quote.external_identifiers = json.dumps(identifiers)                
+            except (json.JSONDecodeError, TypeError):
+                pass
+        
     
         for key, value in request.model_dump(exclude_none=True).items():
-            if key != "quote_number" and hasattr(quote, key):
+            if key not in ["quote_number", "external_identifiers"] and hasattr(quote, key):
+                if value == "" or value is None:
+                    continue
+                
                 setattr(quote, key, value)
                 
         if hasattr(quote, "updated_at"):
             quote.updated_at = datetime.now(timezone.utc)
 
+        if new_quote_url:
+            quote.quote_url = new_quote_url
         # Save changes
         self.db.add(quote)
         self.db.commit()
