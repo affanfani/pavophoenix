@@ -1,11 +1,15 @@
 import ast
 import asyncio
-import time
 import os
 import boto3
 import random
 import json
 import uuid
+import base64
+from io import BytesIO
+from urllib.parse import urlparse
+from datetime import datetime, timezone
+from fastapi.encoders import jsonable_encoder
 
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import func, or_, and_, update
@@ -22,15 +26,17 @@ from app.models.provider.provider_intermediary import ProviderIntermediary
 from app.models.application.application_payment import ApplicationPayment
 
 from app.schemas.finance_application import FinanceApplicationDTO
-from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO, QuoteDTORefresh
+from app.schemas.quote import QuoteAgreementDTO, QuoteAgreementUrlDTO, QuoteDTO, QuoteTermsDTO, QuoteDTORefresh, UpdateQuoteDTO
 
 from app.services.providers.provider import ProviderService
 from app.services.finance_application import FinanceApplicationService
+from app.repository.quote_repository import QuoteRepository
 
 from app.utils.constants import Constants
 from app.utils.exceptions import BadRequestException, GeneralException, InternalException, NotFoundException
 from app.utils.strings import generate_uid
 from app.utils.slack import Slack
+from app.constants import constants
 
 from app.core.log import logger
 
@@ -42,6 +48,7 @@ class QuoteService:
         self.db = db
         self.finance_application = finance_application
         self.endorsement_uid = endorsement_uid
+        self.quote_repo = QuoteRepository(db)
 
     def get_quotes_by_application_id(self, application_id: str) -> list:
         """
@@ -1210,3 +1217,119 @@ class QuoteService:
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
             
             return []
+        
+    async def admin_update_quote(self, quote_uid, request: UpdateQuoteDTO):
+        """
+        Updates an existing quote record in the system, optionally uploading a new file 
+        and generating a new quote URL if a Base64-encoded file is provided.
+
+        This function handles the main business logic for updating a quote:
+        - Logs the request details for auditing.
+        - Decodes and uploads a Base64 file if present.
+        - Calls the repository method to update the quote record.
+        - Returns the updated quote as a JSON-serializable object.
+
+        Args:
+            quote_uid (str): 
+                The unique identifier (UUID) of the quote to be updated.
+            request (UpdateQuoteDTO): 
+                The data transfer object containing the quote fields to update. 
+                It may include fields such as quote_number, amount_financed, 
+                apr, finance_charge, due_at_signing, and an optional 
+                Base64-encoded file (`upload_file_base64`).
+
+        Raises:
+            ValueError: 
+                - If the Base64 file decoding or upload fails.  
+                - If no quote is found matching the given `quote_uid`.
+
+        Returns:
+            dict: 
+                A JSON-serializable dictionary representing the updated quote, 
+                including any new file URL if a document was uploaded.
+        """
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_SERVICE,
+            extra={
+                "quote_uid": quote_uid,
+                "request": request.model_dump(exclude_none=True, exclude_unset=True)
+            }
+        )
+        
+        new_quote_url = None
+        
+        if request.upload_file_base64:
+            try:
+                decoded_file = base64.b64decode(request.upload_file_base64)
+                file_obj = BytesIO(decoded_file)
+                result = await self.update_quote_file_from_bytes(quote_uid, file_obj)
+                new_quote_url = result["quote_url"]
+            except Exception as e:
+                raise ValueError(f"Base64 file upload failed: {e}")
+            
+        updated_quote = await self.quote_repo.admin_update_quote(quote_uid, request, new_quote_url)
+        
+        if not updated_quote:
+            raise ValueError(f"Quote with UID {quote_uid} not found")
+
+        return jsonable_encoder(updated_quote)
+        
+    
+    async def update_quote_file_from_bytes(self, quote_uid: str, file_obj: BytesIO):
+        """
+        Uploads a new quote PDF file to Amazon S3, replacing any existing version.
+
+        If a file with the same name already exists in the S3 bucket, the current file 
+        is renamed with an `_OLD` suffix before uploading the new one. The function 
+        ensures that the latest PDF is always available under a predictable key format.
+
+        Args:
+            quote_uid (str): 
+                The unique identifier (UUID) of the quote associated with the file.
+            file_obj (BytesIO): 
+                The in-memory file object containing the PDF data to upload.
+
+        Returns:
+            dict:
+                A dictionary containing the following fields:
+                - **quote_uid** (str): The unique identifier of the quote.
+                - **quote_url** (str): The public URL of the uploaded PDF in S3.
+                - **updated_at** (str): The ISO 8601 timestamp indicating when the upload occurred.
+
+        Raises:
+            botocore.exceptions.ClientError:
+                If there is an issue communicating with the S3 service (e.g., insufficient permissions, 
+                invalid bucket, or network errors).
+        """
+        s3 = boto3.client("s3")
+        bucket_name = os.environ["FINANCE_AGREEMENTS_BUCKET"]        
+        base_url = f"https://{bucket_name}.s3.amazonaws.com"
+        
+        current_key = f"pfa_{quote_uid}.pdf"
+        old_key = f"pfa_{quote_uid}_OLD.pdf"
+
+        
+        try:
+            s3.head_object(Bucket=bucket_name, Key=current_key)
+            s3.copy_object(
+                Bucket=bucket_name,
+                CopySource={"Bucket": bucket_name, "Key": current_key},
+                Key=old_key
+            )
+            s3.delete_object(Bucket=bucket_name, Key=current_key)
+        except s3.exceptions.ClientError:
+            pass
+        
+         
+        s3.upload_fileobj(
+            file_obj, 
+            bucket_name, 
+            current_key, 
+            ExtraArgs={"ContentType": "application/pdf"}
+        )        
+        
+        return {
+            "quote_uid": quote_uid,
+            "quote_url": f"{base_url}/{current_key}",
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
