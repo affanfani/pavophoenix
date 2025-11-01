@@ -233,6 +233,7 @@ class ApplicationRepository:
                 qt.first_payment_due,
                 qt.quote_url,
                 qt.status AS quote_status,
+                qt.endorsement_uid,
                 p.provider_uid,
                 p.name AS provider_name
             FROM
@@ -384,6 +385,7 @@ class ApplicationRepository:
                     first_payment_due=q.first_payment_due,
                     quote_url=q.quote_url,
                     status=q.quote_status,
+                    endorsement_uid=q.endorsement_uid,
                 )
                 quotes.append(quote)
 
