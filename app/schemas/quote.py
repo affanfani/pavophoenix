@@ -1,10 +1,11 @@
 import decimal
 
 from .base import BaseDTO
+from pydantic import BaseModel
 from typing import Optional, Literal
 from datetime import datetime, date
 from decimal import Decimal
-
+from fastapi import UploadFile
 
 
 class QuoteAgreementUrlDTO(BaseDTO):
@@ -70,3 +71,17 @@ class QuoteDTORefresh(BaseDTO):
 
 class ApplicationDTORefreshQuote(BaseDTO):
     quote_id: Optional[str] = None
+    
+class UpdateQuoteDTO(BaseModel):
+    quote_id: Optional[str] = None
+    quote_number: Optional[str]
+    apr: Optional[Decimal]
+    amount_financed: Optional[Decimal] 
+    finance_charge: Optional[Decimal]   
+    due_at_signing: Optional[Decimal]
+    first_payment_due: Optional[datetime]    
+    number_of_payments: Optional[int]
+    payment_amount: Optional[Decimal]
+    external_identifiers: Optional[str] = None
+    upload_file_base64: Optional[str]
+    

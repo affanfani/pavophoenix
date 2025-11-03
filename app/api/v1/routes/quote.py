@@ -1,9 +1,14 @@
-from fastapi import APIRouter, Depends, Response, status, Body
+from typing import Optional
+from decimal import Decimal
+from datetime import datetime
+from fastapi import APIRouter, Depends, Response, status, Body, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from app.core.middleware.oauth import require_scopes
 from app.db.database import session_scope
-from app.schemas.quote import AcceptQuoteDTO, SpecificQuoteData, ApplicationDTORefreshQuote
+from app.schemas.quote import AcceptQuoteDTO, UpdateQuoteDTO, ApplicationDTORefreshQuote
 from app.services.quote import QuoteService
+from app.core.log import logger
+
 
 router = APIRouter()
 
@@ -58,3 +63,16 @@ async def process_quote(
     await quote_service.process(quote_uid)
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/admin/{quote_uid}")
+async def admin_update_quote(
+    quote_uid: str,
+    request: UpdateQuoteDTO,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["post:refresh_quote_accepted", "*:api"]))
+): 
+    quote_service = QuoteService(db)
+    
+    return await quote_service.admin_update_quote(quote_uid, request)
+
