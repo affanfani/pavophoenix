@@ -91,6 +91,8 @@ class EndorsementService:
         return endorsements_list
     
     async def create(self, application_uid: str) -> ApplicationResponseDTO:
+
+        logger.info("Createing new endorsement", extra={"application_uid": application_uid})
         
         application = (
             self.db.query(Application)
@@ -100,6 +102,7 @@ class EndorsementService:
         )
 
         if application is None:
+            logger.warning("Application not found for create new endorsments", extra={"application_uid": application_uid})
             raise NotFoundException("Application not found")
         
         application_status = (
@@ -111,11 +114,12 @@ class EndorsementService:
             .first()
         )
 
+        logger.info("Application status fetched for create new endorsment", extra={"application_id": application.id, "status": application_status.status})
+
         if application_status.status not in ["activated", "latePayemnt", "intentToCancel"]:
+            logger.warning("Endorsement cannot be created for this application", extra={"application_id": application.id, "status": application_status.status})
             raise InternalException("Endorsement cannot be created for this application")
 
-        #TODO: Add validation for endorsement
-        # lobs in endorsement has to be the same as the lobs in the application
         new_endorsement = await self.add_endorsement(application.id)
 
         return EndorsementResponseDTO(
@@ -135,6 +139,11 @@ class EndorsementService:
             Quote.endorsement_uid.is_(None)
         ).first()
         
+
+        logger.info(
+            "Accepted quote fetched for create new endorsment", 
+            extra={"application_id": application_id, "quote_id": accepted_quote}
+        )
         # Create Endorsement
         endorsement_uid = generate_uid("end")
         endorsement_attributes = {
@@ -162,6 +171,8 @@ class EndorsementService:
             quote_service = QuoteService(self.db, finance_application=finance_application, endorsement_uid=endorsement_uid)
             
         quote = await quote_service.create_quote(provider)
+
+        logger.info("New quote created for endorsement", extra={"endorsement_uid": endorsement_uid, "quote": quote})
 
         self.db.commit()
 

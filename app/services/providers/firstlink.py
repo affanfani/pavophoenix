@@ -608,12 +608,31 @@ class FirstLinkService(PBSBaseService):
 
                         # The response data also contains payment history, which we can use to check for payments in our system
                         self.check_payments(response_json.get("PaymentsHistory"), quote)
-                        
+
+                        installments = response_json.get("InstallmentSchedules", [])
+                        payment_amount = float(account_info.get('InstallmentAmount', 0.0))
+                        current_due_date_str = account_info.get('NextDueDate')
+
+                        if current_due_date_str:
+                            current_due_date = datetime.strptime(current_due_date_str, "%m/%d/%Y").date()
+                            for installment in installments:
+                                inst_due_date_str = installment.get("DueDate")
+                                if not inst_due_date_str:
+                                    continue
+                                try:
+                                    inst_due_date = datetime.strptime(installment.get("DueDate"), "%m/%d/%Y").date()
+                                    if inst_due_date == current_due_date:
+                                        payment_amount = float(installment.get('Amount', 0.0))
+                                        break
+                                except Exception as e:
+                                    print("Date parse error:", e)
+                                    continue
+
                         return_data = {
                             'quote_id': None,
-                            'payment_amount': float(account_info.get('InstallmentAmount', 0.0)),
+                            'payment_amount': payment_amount,
                             'next_payment_due_date': datetime.strptime(account_info.get('NextDueDate', "1/1/1970"), "%m/%d/%Y").date(),
-                            'current_amount_due': current_amount_due,
+                            'current_amount_due': payment_amount,
                             'late_fee': float(0.0),
                             'cancellation_fee': float(0.0),
                         }
