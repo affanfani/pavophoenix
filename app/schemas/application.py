@@ -229,6 +229,7 @@ class AdminQuoteIdDTO(BaseDTO):
     first_payment_due: Optional[datetime]
     quote_url: Optional[str]
     status: Optional[str]
+    endorsement_uid: Optional[str]
    
 class AdminFileIdDTO(BaseDTO):
     id: Optional[int] = None
