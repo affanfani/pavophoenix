@@ -11,6 +11,7 @@ from app.core.log import logger
 router = APIRouter()
 
 @router.post("")
+@router.post("/")
 async def create_payment(
     payment: PaymentRequestDTO,
     request: Request,

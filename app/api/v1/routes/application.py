@@ -73,6 +73,7 @@ async def get_application(
     return await application_service.get(application_uid)
 
 @router.post("", response_model=ApplicationResponseDTO)
+@router.post("/", response_model=ApplicationResponseDTO)
 async def post_application(
     application: ApplicationRequestDTO,
     db: Session = Depends(session_scope),
@@ -84,6 +85,7 @@ async def post_application(
     return result
 
 @router.put("")
+@router.put("/")
 async def update_application(
     application: ApplicationRequestDTO,
     db: Session = Depends(session_scope),
