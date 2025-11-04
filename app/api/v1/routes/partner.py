@@ -10,6 +10,7 @@ from app.services.partner import PartnerService
 router = APIRouter()
 
 @router.post("")
+@router.post("/")
 async def post_partner(
     partner: PartnerRequestDTO,
     db: Session = Depends(session_scope),

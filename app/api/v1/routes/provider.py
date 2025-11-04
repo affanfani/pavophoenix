@@ -9,6 +9,7 @@ from app.services.provider import ProviderService
 router = APIRouter()
 
 @router.post("")
+@router.post("/")
 async def post_provider(
     provider: ProviderRequestDTO,
     db: Session = Depends(session_scope),
