@@ -368,7 +368,7 @@ class ApplicationRepository:
             if q.quote_uid and not any(qt.quote_uid == q.quote_uid for qt in quotes):
                 if not q.quote_id:
                     logger.warning("Missing quote_id for quote_uid:", extra={"quote_uid": q.quote_uid})
-                    q.quote_id = ""
+                    q["quote_id"] = ""
                 quote = AdminQuoteIdDTO(
                     quote_uid=q.quote_uid,
                     quote_id=q.quote_id,
