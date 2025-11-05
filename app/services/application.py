@@ -717,7 +717,7 @@ class ApplicationService:
             "payment_url": payment_url
         }
 
-        logger.debug("Converting application to DTO", extra={"application_response_data": application_response_data})
+        logger.info("Converting application to DTO", extra={"application_response_data": application_response_data})
 
         if with_id:
             application_response_data["id"] = application.id
