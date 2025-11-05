@@ -283,7 +283,6 @@ class ApplicationRepository:
 
             # Append all files from the response to file_list
             for file in files_data["files"]:
-                print(f"[DEBUG] Generando presigned URL para ID {file.get('id')}:")
                 s3_key = file.get("url")
                 if not s3_key:
                     continue
@@ -367,6 +366,9 @@ class ApplicationRepository:
         # Handling quotes
         for q in quotes_data:
             if q.quote_uid and not any(qt.quote_uid == q.quote_uid for qt in quotes):
+                if not q.quote_id:
+                    logger.warning("Missing quote_id for quote_uid:", extra={"quote_uid": q.quote_uid})
+                    q.quote_id = ""
                 quote = AdminQuoteIdDTO(
                     quote_uid=q.quote_uid,
                     quote_id=q.quote_id,
