@@ -996,8 +996,18 @@ class QuoteService:
 
             return None
 
+        process_payment = 0.0
+        application_payment = self.db.query(ApplicationPayment).filter(
+            ApplicationPayment.quote_uid == quote_uid,
+            ApplicationPayment.payment_type == 'down_payment',
+            ApplicationPayment.payment_status == 'Agency collected',
+        ).first()
+
+        if application_payment:
+            process_payment = quote.due_at_signing
+
         provider_service = ProviderService(self.db, quote.provider)
-        process_quote = await provider_service.process_quote(quote.quote_id, quote.due_at_signing)
+        process_quote = await provider_service.process_quote(quote.quote_id, process_payment)
         
         if process_quote['IsSuccessful'] == True:
             processed_time = datetime.now().strftime("%d/%m/%Y %H:%M")
