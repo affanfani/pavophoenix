@@ -1,6 +1,6 @@
 from .base import BaseDTO
 from typing import Optional
-
+from pydantic import BaseModel
 from .address import AddressDTO
 from .contact import ContactDTO
 
@@ -19,6 +19,13 @@ class AgencyDTO(BaseDTO):
 class AgencyRequestDTO(AgencyDTO, BaseDTO):
     referral: Optional[str] = None
 
+class UpdateAgencyDetailsDTO(BaseModel):
+    name: str
+    address: Optional[str]
+    city: Optional[str]
+    state: Optional[str]
+    zip: Optional[str]
+     
 # RESPONSE SCHEMAS
 # ===================================================================================================
     
