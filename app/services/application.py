@@ -690,7 +690,7 @@ class ApplicationService:
 
             # define the payment URL
             provider_service = ProviderService(self.db, accepted_quote.provider)
-            payment_url = await provider_service.get_payment_url(finance_application, accepted_quote.quote_id)
+            payment_url = await provider_service.get_payment_url(finance_application, accepted_quote.quote_id,accepted_quote.provider.short_name)
         
         if quotes is None:
             raise NotFoundException(f"No Quotes found for application ID {application.id}")
@@ -717,7 +717,7 @@ class ApplicationService:
             "payment_url": payment_url
         }
 
-        logger.debug("Converting application to DTO", extra={"application_response_data": application_response_data})
+        logger.info("Converting application to DTO", extra={"application_response_data": application_response_data})
 
         if with_id:
             application_response_data["id"] = application.id

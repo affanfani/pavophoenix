@@ -215,7 +215,7 @@ class AdminEndorsementIdDTO(BaseDTO):
     
 class AdminQuoteIdDTO(BaseDTO):
     quote_uid: str
-    quote_id: str
+    quote_id: Optional[str] = None
     provider: AdminProviderIdDTO
     external_identifiers: str
     apr: Optional[Union[Decimal, float, str]]

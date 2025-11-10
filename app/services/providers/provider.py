@@ -121,7 +121,7 @@ class ProviderService:
         response = await self.provider_service.refresh_quote(quote_id)
         return response
     
-    async def get_payment_url(self, finance_application: FinanceApplicationDTO, quote_id: str = None) -> str:
+    async def get_payment_url(self, finance_application: FinanceApplicationDTO, quote_id: str = None, provider_short_name: str = "") -> str:
         """
         Retrieves the payment URL for the given quote ID using the provider service.
         This URL is used for the insured to make payments related to their finance application.
@@ -139,10 +139,11 @@ class ProviderService:
             None
         """
 
-        if not quote_id:
-            slack_message = f"Get Payment URL: No QuoteID passed in"
-            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-            return False
+        if provider_short_name == "input1" or provider_short_name == "FIRSTLink":
+            if not quote_id:
+                slack_message = f"Get Payment URL: No QuoteID passed in"
+                self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                return False
         
         response = await self.provider_service.get_payment_url(finance_application, quote_id)
 

@@ -90,8 +90,12 @@ class QuoteRepository:
                     
 
         if request.quote_number is not None:
-            identifiers["QuoteNumber"] = request.quote_number
-        
+            identifiers["QuoteNumber"] = request.quote_number.strip()
+            
+        if request.account_number  is not None and request.account_number.strip() != '':
+            identifiers["AccountNumber"] = request.account_number.strip()
+        else:
+            identifiers.pop("AccountNumber", None)    
 
         if request.external_identifiers:
             try:
@@ -99,11 +103,11 @@ class QuoteRepository:
                 identifiers.update(new_identifiers)              
             except (json.JSONDecodeError, TypeError):
                 pass
-    
+                
         quote.external_identifiers = json.dumps(identifiers)
         
         for key, value in request.model_dump(exclude_unset=True).items():
-            if key not in ["quote_number", "external_identifiers"] and hasattr(quote, key):
+            if key not in ["quote_number", "account_number","external_identifiers"] and hasattr(quote, key):
                 setattr(quote, key, value)
                 
         if hasattr(quote, "updated_at"):

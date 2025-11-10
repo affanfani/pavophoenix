@@ -283,7 +283,6 @@ class ApplicationRepository:
 
             # Append all files from the response to file_list
             for file in files_data["files"]:
-                print(f"[DEBUG] Generando presigned URL para ID {file.get('id')}:")
                 s3_key = file.get("url")
                 if not s3_key:
                     continue
