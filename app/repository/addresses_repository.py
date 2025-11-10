@@ -19,12 +19,13 @@ class AddressesRepository:
 
 
     async def update_agency_details(self, address_uid: str, request) -> Optional[dict]:
+        request_data = request.model_dump(exclude_none=True, exclude_unset=True) if hasattr(request, "model_dump") else request
         
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
             extra={
                 "address_uid": address_uid,
-                "request": request.model_dump(exclude_none=True, exclude_unset=True)
+                "request_data": request_data
             }
         ) 
         
@@ -39,7 +40,7 @@ class AddressesRepository:
         if not address:
             return None
                 
-        for key, value in request.model_dump(exclude_unset=True).items():
+        for key, value in request.items():
             setattr(address, key, value)
                 
         if hasattr(address, "updated_at"):
@@ -49,8 +50,7 @@ class AddressesRepository:
         self.db.add(address)
         self.db.commit()
         self.db.refresh(address)
-
-        # Return the address. updated like dict
+        
         return {
             "address_uid": address.address_uid,
             "zip": address.zip,

@@ -12,6 +12,7 @@ from app.models.provider.provider_blacklist import ProviderBlacklist
 from app.services.contact import ContactService
 from app.services.address import AddressService
 from app.repository.agency_repository import AgencyRepository
+from app.repository.addresses_repository import AddressesRepository
 from app.schemas.agency import AgencyRequestDTO, AgencyResponseDTO, UpdateAgencyDetailsDTO
 
 from app.utils.constants import Constants
@@ -27,6 +28,7 @@ class AgencyService:
         self.db = db
         self.agency = agency
         self.agency_repo = AgencyRepository(db)
+        self.addresses_repo = AddressesRepository(db)
 
     def create(self) -> AgencyResponseDTO:
         """
@@ -141,22 +143,22 @@ class AgencyService:
             constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY_SERVICE,
             extra={
                 "agency_uid": agency_uid,
-                "request": request.model_dump(exclude_none=True, exclude_unset=True)
+                "request_data": request.model_dump(exclude_none=True, exclude_unset=True)
             }
         )
                
-        updated_agency = await self.agency_repo.update_agency_details(agency_uid, request["name"])
+        updated_agency = await self.agency_repo.update_agency_details(agency_uid, request.name)
         
         if not updated_agency:
             raise ValueError(f"Agency with UID {agency_uid} not found")
         
         data = {
-            "address1": request["address"],
-            "city": request["city"],
-            "state": request["state"],
-            "zip": request["zip"]
+            "address1": request.address,
+            "city": request.city,
+            "state": request.state,
+            "zip": request.zip
         }
         
-        await self.agency_repo.update_agency_details(updated_agency["mailing_address_uid"], data)
+        await self.addresses_repo.update_agency_details(updated_agency["mailing_address_uid"], data)
 
         return jsonable_encoder(updated_agency)

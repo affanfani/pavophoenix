@@ -18,13 +18,13 @@ class AgencyRepository:
         self.db = db
 
 
-    async def update_agency_details(self, agency_uid: str, request) -> Optional[dict]:
+    async def update_agency_details(self, agency_uid: str, name: str) -> Optional[dict]:
         
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
             extra={
                 "agency_uid": agency_uid,
-                "request": request.model_dump(exclude_none=True, exclude_unset=True)
+                "agency_name": name
             }
         ) 
         
@@ -39,8 +39,7 @@ class AgencyRepository:
         if not agency:
             return None
                 
-        for key, value in request.model_dump(exclude_unset=True).items():
-            setattr(agency, key, value)
+        agency.name = name
                 
         if hasattr(agency, "updated_at"):
             agency.updated_at = datetime.now(timezone.utc)
@@ -49,8 +48,7 @@ class AgencyRepository:
         self.db.add(agency)
         self.db.commit()
         self.db.refresh(agency)
-
-        # Return the agency updated like dict
+        
         return {
             "name": agency.name,
             "mailing_address_uid": agency.mailing_address_uid
