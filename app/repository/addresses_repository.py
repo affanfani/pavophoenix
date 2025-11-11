@@ -19,6 +19,25 @@ class AddressesRepository:
 
 
     async def update_agency_details(self, address_uid: str, request) -> Optional[dict]:
+        """
+        Updates an existing address record in the database for a given address UID.
+
+        This asynchronous method retrieves the address record by its unique identifier,
+        applies the provided updates, commits the changes to the database, and returns
+        the updated address details. If the address is not found, it returns None.
+
+        Args:
+            address_uid (str): The unique identifier (UID) of the address to update.
+            request (UpdateAddressDTO | dict): The data transfer object or dictionary
+                containing the updated address fields.
+
+        Returns:
+            Optional[dict]: A dictionary with the updated address details if successful,
+            or None if the address record was not found.
+
+        Raises:
+            None directly, but database-related exceptions may occur if the transaction fails.
+        """
         request_data = request.model_dump(exclude_none=True, exclude_unset=True) if hasattr(request, "model_dump") else request
         
         logger.info(

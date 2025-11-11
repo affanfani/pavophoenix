@@ -19,7 +19,25 @@ class AgencyRepository:
 
 
     async def update_agency_details(self, agency_uid: str, name: str) -> Optional[dict]:
-        
+        """
+        Updates an existing agency record in the database with the provided details.
+
+        This method retrieves the agency by its internal ID, updates only the provided
+        fields (excluding unset or None values), commits the changes to the database,
+        and returns the updated agency data as a dictionary.
+
+        Args:
+            agency_id (int): The internal database ID of the agency to update.
+            request (UpdateAgencyDetailsDTO): A data transfer object containing
+                the updated agency fields.
+
+        Returns:
+            dict | None: A dictionary with the updated agency details if the update
+                is successful, or None if the agency does not exist.
+
+        Raises:
+            None directly, but SQLAlchemy may raise exceptions if the transaction fails.
+        """
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY,
             extra={
@@ -52,4 +70,4 @@ class AgencyRepository:
         return {
             "name": agency.name,
             "mailing_address_uid": agency.mailing_address_uid
-        }        
+        } 
