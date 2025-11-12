@@ -600,6 +600,8 @@ class FirstLinkService(PBSBaseService):
 
                         response_json = await response.json()
 
+                        logger.info("First Link Account Details Response JSON", extra={"response_json": response_json})
+
                         account_info = response_json.get("AccountInformation")
 
                         current_amount_due = float(account_info.get('CurrentAmtDue', 0.0))
