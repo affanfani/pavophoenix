@@ -838,6 +838,7 @@ class PaymentService:
             logger.info("Account number for get account details", extra={"account_number": account_number})
             acct = await provider_service.get_account_details(account_number)
             if acct:
+                logger.info("Account details fetched", extra={"account_details": acct})
 
                 if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
                     if current_amount_due_type == "down_payment" or current_amount_due_type == "down_payment_plus" or current_amount_due_type == "endorsement_down_payment":
