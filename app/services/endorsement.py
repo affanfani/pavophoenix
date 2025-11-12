@@ -116,7 +116,7 @@ class EndorsementService:
 
         logger.info("Application status fetched for create new endorsment", extra={"application_id": application.id, "status": application_status.status})
 
-        if application_status.status not in ["activated", "latePayemnt", "intentToCancel"]:
+        if application_status.status not in ["activated", "latePayment", "intentToCancel"]:
             logger.warning("Endorsement cannot be created for this application", extra={"application_id": application.id, "status": application_status.status})
             raise InternalException("Endorsement cannot be created for this application")
 
