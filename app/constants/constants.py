@@ -10,8 +10,9 @@ ROLE_ADMIN = "ADMIN"
 
 LOGGER_INFO_UPDATE_APPLICATION_FILE_SERVICE = "Service: update_application_file"
 LOGGER_INFO_DELETE_APPLICATION_FILE_SERVICE = "Service: delete_application_file"
-
+LOGGER_INFO_ADMIN_UPDATE_AGENCY_SERVICE = "Service: update_agency_details"
 LOGGER_INFO_GET_S3_UPLOADS_SERVICE = "Service: get_s3_uploads_by_applicationuid"
 LOGGER_INFO_ADMIN_UPDATE_QUOTE_SERVICE = "Service: admin_update_quote"
 LOGGER_INFO_ADMIN_UPDATE_QUOTE_REPO = "Repository: admin_update_quote"
+LOGGER_INFO_ADMIN_UPDATE_AGENCY = "Repository: update_agency_details"
 MSG_NO_UPDATE = "No changes to update"
