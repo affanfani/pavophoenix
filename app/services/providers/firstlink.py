@@ -624,10 +624,13 @@ class FirstLinkService(PBSBaseService):
                                 try:
                                     inst_due_date = datetime.strptime(installment.get("DueDate"), "%m/%d/%Y").date()
                                     if inst_due_date == current_due_date:
-                                        payment_amount = float(installment.get('Amount', 0.0))
+                                        raw_amount = installment.get("Amount", "0.0")
+                                        clean_amount = re.sub(r"[^\d.]", "", str(raw_amount))  
+                                        amount = float(clean_amount)
+                                        payment_amount = amount
                                         break
                                 except Exception as e:
-                                    print("Date parse error:", e)
+                                    logger.error("Date parse error", extra={"error": e})
                                     continue
 
                         return_data = {
