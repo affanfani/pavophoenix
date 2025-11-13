@@ -257,7 +257,9 @@ class PBSBaseService(ProviderContract):
             for payment in payments:
                 date = payment.get('DateEntered', '1/1/1970')
                 payment_type = payment.get('Type', 'Unknown')
-                amount = float(payment.get('Amount', 0.0))
+                raw_amount = payment.get("Amount", "0.0")
+                clean_amount = re.sub(r"[^\d.]", "", str(raw_amount))  
+                amount = float(clean_amount)
                 source = payment.get('Source', 'Unknown')
 
                 if payment_type == 'Payment' and source == 'Borrower':
