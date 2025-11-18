@@ -6,19 +6,19 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.provider.provider_agency import ProviderAgency
-from app.schemas.provider.provider_agency import ProviderAgencyCreateRequestDTO, ProviderAgencyRequestDTO
+from app.models.provider.provider_blacklist import ProviderBlacklist
+from app.schemas.provider.provider_blacklist import ProviderBlacklistCreateRequestDTO, ProviderBlacklistRequestDTO
 import json
 from app.constants import constants
 from app.core.log import logger       
 
 
-class ProviderAgencyRepository:
+class ProviderBlacklistRepository:
     def __init__(self, db: Session):
         self.db = db
 
     
-    async def create_provider_agency(self, request: ProviderAgencyCreateRequestDTO) -> dict:
+    async def create_provider_blacklist(self, request: ProviderBlacklistCreateRequestDTO) -> dict:
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_SERVICE,
             extra={
@@ -29,39 +29,34 @@ class ProviderAgencyRepository:
         try:            
             data = request.model_dump(exclude_unset=True, exclude_none=True)
             
-            new_provider_agency = ProviderAgency(**data)
+            new_provider_blacklist = ProviderBlacklist(**data)
            
-            if hasattr(new_provider_agency, "created_at"):
-                new_provider_agency.created_at = datetime.now(timezone.utc)
-            if hasattr(new_provider_agency, "updated_at"):
-                new_provider_agency.updated_at = datetime.now(timezone.utc)
+            if hasattr(new_provider_blacklist, "created_at"):
+                new_provider_blacklist.created_at = datetime.now(timezone.utc)
+            if hasattr(new_provider_blacklist, "updated_at"):
+                new_provider_blacklist.updated_at = datetime.now(timezone.utc)
 
-            self.db.add(new_provider_agency)
+            self.db.add(new_provider_blacklist)
             self.db.commit()
-            self.db.refresh(new_provider_agency)
+            self.db.refresh(new_provider_blacklist)
             
             return {
-                "id": new_provider_agency.id,
-                "provider_uid": new_provider_agency.provider_uid,
-                "agency_uid": new_provider_agency.agency_uid,
-                "reference": new_provider_agency.reference,
-                "username": new_provider_agency.username,
-                "password": new_provider_agency.password,
-                "finance_broker_fee_approval": new_provider_agency.finance_broker_fee_approval,
-                "deleted_at": new_provider_agency.deleted_at,
+                "id": new_provider_blacklist.id,
+                "provider_uid": new_provider_blacklist.provider_uid,
+                "record_uid": new_provider_blacklist.record_uid,
+               
             }
 
         except Exception as e:
             logger.error(
-                "Error creating provider_agency",
+                "Error creating provider_blacklist",
                 extra={"error": str(e)}
             )
             self.db.rollback()
             raise e
 
 
-
-    async def update_provider_agency_by_uids(self, id: int, request: ProviderAgencyRequestDTO) -> Optional[dict]:
+    async def update_provider_blacklist_by_id(self, id: int, request: ProviderBlacklistRequestDTO) -> Optional[dict]:
         
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_REPO,
@@ -73,43 +68,42 @@ class ProviderAgencyRepository:
         
         try:
             query = (
-                select(ProviderAgency)
+                select(ProviderBlacklist)
                 .where(
-                    ProviderAgency.id == id,
+                    ProviderBlacklist.id == id,
                 )    
             )
 
             result = self.db.execute(query)
-            provider_agency = result.scalar_one_or_none()
+            provider_blacklist = result.scalar_one_or_none()
 
-            if not provider_agency:
+            if not provider_blacklist:
                 return None
             
             data = request.model_dump(exclude_none=True, exclude_unset=True)
             
             for field, value in data.items():
-                if hasattr(provider_agency, field):
-                    setattr(provider_agency, field, value)
+                if hasattr(provider_blacklist, field):
+                    setattr(provider_blacklist, field, value)
                                         
                     
-            provider_agency.updated_at = datetime.now(timezone.utc)
+            provider_blacklist.updated_at = datetime.now(timezone.utc)
     
             # Save changes
-            self.db.add(provider_agency)
+            self.db.add(provider_blacklist)
             self.db.commit()
-            self.db.refresh(provider_agency)
+            self.db.refresh(provider_blacklist)
                     
-            # Return the provider_agency updated like dict
+            # Return the provider_blacklist updated like dict
             return {
-                "reference": provider_agency.reference,
-                "username": provider_agency.username,
-                "password": provider_agency.password,
-                "finance_broker_fee_approval": provider_agency.finance_broker_fee_approval,
+                "provider_uid": provider_blacklist.provider_uid,
+                "record_uid": provider_blacklist.record_uid,
+                "deleted_at": provider_blacklist.deleted_at
             }        
                 
         except Exception as e:
             logger.error(
-                "Error updating provider_agency",
+                "Error updating provider_blacklist",
                 extra={"id": id, "error": str(e)},
             )
             self.db.rollback()
