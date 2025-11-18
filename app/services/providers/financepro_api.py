@@ -64,7 +64,6 @@ class FinanceProAPI:
         
         try:
             headers = self.generate_auth_headers()
-            print("\n\n\n\n\n\nThis is a an account url : \n",f"{self.base_url_v1}","\n\n\n\n\n\n")
             url = f"{self.base_url_v1}{self.account_number}"
             
             response = requests.get(url=url, headers=headers)
