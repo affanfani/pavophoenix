@@ -484,6 +484,7 @@ class PBSBaseService(ProviderContract):
     
     def get_intermediary_code(self, policy):
         Code = self.get_intermediary(policy)
+        logger.info("Get intermediary code", extra={"Intermediary_code": Code})
         return {
             'GA_Code': Code['SearchCode']
         }
