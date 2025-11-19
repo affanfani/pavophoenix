@@ -37,10 +37,10 @@ class ProviderBlacklistService:
             }
         )        
             
-        provider_agency = await self.provider_blacklist_repo.update_provider_agency_by_uids(id, request)
+        provider_blacklist = await self.provider_blacklist_repo.update_provider_blacklist_by_id(id, request)
         
-        if not provider_agency:
+        if not provider_blacklist:
             raise ValueError(f"Provider agency with ID {id} not found")
 
-        return jsonable_encoder(provider_agency)
+        return jsonable_encoder(provider_blacklist)
         

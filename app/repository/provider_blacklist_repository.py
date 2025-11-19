@@ -66,37 +66,27 @@ class ProviderBlacklistRepository:
         ) 
         
         try:
-            query = (
-                select(ProviderBlacklist)
-                .where(
-                    ProviderBlacklist.id == id,
-                )    
-            )
-
-            result = self.db.execute(query)
-            provider_blacklist = result.scalar_one_or_none()
+            provider_blacklist = self.db.query(ProviderBlacklist).filter(ProviderBlacklist.id == id).one_or_none()
 
             if not provider_blacklist:
                 return None
             
-            data = request.model_dump(exclude_none=True, exclude_unset=True)
-            
-            for field, value in data.items():
-                if hasattr(provider_blacklist, field):
-                    setattr(provider_blacklist, field, value)
-                                        
+            if 'deleted_at' in request.model_dump(exclude_unset=False):
+                provider_blacklist.deleted_at = request.deleted_at
+                
                     
             provider_blacklist.updated_at = datetime.now(timezone.utc)
     
             # Save changes
-            self.db.add(provider_blacklist)
             self.db.commit()
             self.db.refresh(provider_blacklist)
                     
             # Return the provider_blacklist updated like dict
             return {
+                "id": provider_blacklist.id,
                 "provider_uid": provider_blacklist.provider_uid,
                 "record_uid": provider_blacklist.record_uid,
+                "deleted_at": provider_blacklist.deleted_at,
             }        
                 
         except Exception as e:
