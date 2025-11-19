@@ -43,4 +43,22 @@ class ProviderBlacklistService:
             raise ValueError(f"Provider agency with ID {id} not found")
 
         return jsonable_encoder(provider_blacklist)
+    
+    
+    async def delete_provider_blacklist_by_provider_uid(self, provider_uid: str, record_uid: str):
+
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_SERVICE,
+            extra={
+                "provider_uid": provider_uid,
+                "record_uid": record_uid
+            }
+        )        
+            
+        provider_blacklist = await self.provider_blacklist_repo.delete_provider_blacklist_by_provider_uid(provider_uid, record_uid)
+        
+        if not provider_blacklist:
+            raise ValueError(f"Provider with ID {provider_uid} and record with UID {record_uid} not found")
+
+        return jsonable_encoder(provider_blacklist)
         

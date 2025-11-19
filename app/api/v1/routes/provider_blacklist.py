@@ -31,3 +31,14 @@ async def update_provider_blacklist_by_id(
     
     return await provider_blacklist_service.update_provider_blacklist_by_id(id, request)
 
+
+@router.delete("/admin/provider_uid/{provider_uid}/record_uid/{record_uid}")
+async def delete_provider_blacklist_by_provider_uid(
+    provider_uid: str, 
+    record_uid: str,
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["post:refresh_quote_accepted", "*:api"]))   
+):
+    provider_blacklist_service = ProviderBlacklistService(db)
+    
+    return await provider_blacklist_service.delete_provider_blacklist_by_provider_uid(provider_uid, record_uid)

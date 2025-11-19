@@ -96,3 +96,27 @@ class ProviderBlacklistRepository:
             )
             self.db.rollback()
             raise e   
+        
+    async def delete_provider_blacklist_by_provider_uid(self, provider_uid: str, record_uid: str):
+        try:
+            record = (
+                self.db.query(ProviderBlacklist)
+                .filter(
+                    ProviderBlacklist.provider_uid == provider_uid,
+                    ProviderBlacklist.record_uid == record_uid,
+                )
+                .one_or_none()
+            )
+
+            if not record:
+                return None
+
+            self.db.delete(record)
+            self.db.commit()
+
+            return {"deleted": True}
+
+        except Exception as e:
+            self.db.rollback()
+            raise e
+    
