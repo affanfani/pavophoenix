@@ -28,7 +28,6 @@ class ProviderBlacklistRepository:
         
         try:            
             data = request.model_dump(exclude_unset=True, exclude_none=True)
-            
             new_provider_blacklist = ProviderBlacklist(**data)
            
             if hasattr(new_provider_blacklist, "created_at"):
@@ -44,7 +43,7 @@ class ProviderBlacklistRepository:
                 "id": new_provider_blacklist.id,
                 "provider_uid": new_provider_blacklist.provider_uid,
                 "record_uid": new_provider_blacklist.record_uid,
-               
+                "deleted_at": new_provider_blacklist.deleted_at,
             }
 
         except Exception as e:
@@ -98,7 +97,6 @@ class ProviderBlacklistRepository:
             return {
                 "provider_uid": provider_blacklist.provider_uid,
                 "record_uid": provider_blacklist.record_uid,
-                "deleted_at": provider_blacklist.deleted_at
             }        
                 
         except Exception as e:
