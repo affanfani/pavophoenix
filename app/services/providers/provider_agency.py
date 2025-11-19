@@ -34,7 +34,7 @@ class ProviderAgencyService:
         return await self.provider_agency_repo.create_provider_agency(request)
 
         
-    async def update_provider_agency_by_uids(self, id: int, request: ProviderAgencyRequestDTO):
+    async def update_provider_agency_by_id(self, id: int, request: ProviderAgencyRequestDTO):
 
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_SERVICE,
@@ -44,7 +44,7 @@ class ProviderAgencyService:
             }
         )        
             
-        provider_agency = await self.provider_agency_repo.update_provider_agency_by_uids(id, request)
+        provider_agency = await self.provider_agency_repo.update_provider_agency_by_id(id, request)
         
         if not provider_agency:
             raise ValueError(f"Provider agency with ID {id} not found")

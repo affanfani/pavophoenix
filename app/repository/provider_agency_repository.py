@@ -76,7 +76,7 @@ class ProviderAgencyRepository:
             )
 
 
-    async def update_provider_agency_by_uids(self, id: int, request: ProviderAgencyRequestDTO) -> Optional[dict]:
+    async def update_provider_agency_by_id(self, id: int, request: ProviderAgencyRequestDTO) -> Optional[dict]:
         
         logger.info(
             constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_REPO,
