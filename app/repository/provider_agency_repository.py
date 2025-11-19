@@ -1,7 +1,7 @@
 
 from datetime import datetime, timezone
 from typing import Optional
-from fastapi import HTTPException
+from fastapi import HTTPException, status
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,9 +26,20 @@ class ProviderAgencyRepository:
             }
         )
         
-        try:            
+        try:
+            existing_provider_agency = self.db.query(ProviderAgency).filter(
+                ProviderAgency.provider_uid == request.provider_uid,
+                ProviderAgency.agency_uid == request.agency_uid
+            ).first()
+
+            if existing_provider_agency:
+                logger.warning("Provider agency assignment already exists.")
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="There is already an assignment for that supplier. If you wish, you can edit their details from the edit link."
+                )
+                     
             data = request.model_dump(exclude_unset=True, exclude_none=True)
-            
             new_provider_agency = ProviderAgency(**data)
            
             if hasattr(new_provider_agency, "created_at"):
@@ -51,14 +62,18 @@ class ProviderAgencyRepository:
                 "deleted_at": new_provider_agency.deleted_at,
             }
 
-        except Exception as e:
-            logger.error(
-                "Error creating provider_agency",
-                extra={"error": str(e)}
-            )
-            self.db.rollback()
+        except HTTPException as e:
+            logger.error(f"Conflict error: {str(e)}")
             raise e
-
+        
+        except Exception as e:
+            logger.error(f"Error creating provider_agency: {str(e)}", exc_info=True)
+            self.db.rollback()
+            
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="An unexpected error occurred while processing your request. Please check the PavoAPI connection."
+            )
 
 
     async def update_provider_agency_by_uids(self, id: int, request: ProviderAgencyRequestDTO) -> Optional[dict]:

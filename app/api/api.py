@@ -20,8 +20,8 @@ from .v1.routes import (
     notification,
     application_files,
     s3_uploads,
-    #provider_agency,
-    #provider_blacklist
+    provider_agency,
+    provider_blacklist
 )
 
 from .v1.routes.oauth import token
@@ -51,8 +51,8 @@ router_v1_secured.include_router(rpa_job_api.router, prefix="/rpa/job", tags=[""
 router_v1_secured.include_router(notification.router, prefix="/notification", tags=["notification"])
 router_v1_secured.include_router(application_files.router, prefix="/application-files", tags=["application-files"])
 router_v1_secured.include_router(s3_uploads.router, prefix="/s3-uploads", tags=["s3-uploads"])
-#router_v1_secured.include_router(provider_agency.router, prefix="/provider-agency", tags=["provider-agency"])
-#router_v1_secured.include_router(provider_blacklist, prefix="/provider-blacklist", tags=["provider-blacklist"])
+router_v1_secured.include_router(provider_agency.router, prefix="/provider-agency", tags=["provider-agency"])
+router_v1_secured.include_router(provider_blacklist.router, prefix="/provider-blacklist", tags=["provider-blacklist"])
 
 # Below routes are publicly accessible witout OAuth Bearer Token authentication
 # =============================================================================
