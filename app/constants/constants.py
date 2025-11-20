@@ -18,11 +18,9 @@ LOGGER_INFO_ADMIN_UPDATE_PROVIDER_AGENCY_SERVICE = "Service: update_provider_age
 LOGGER_INFO_ADMIN_CREATE_PROVIDER_BLACKLIST_SERVICE = "Service: create_provider_blacklist"
 LOGGER_INFO_ADMIN_UPDATE_PROVIDER_BLACKLIST_SERVICE = "Service: update_provider_blacklist_by_id"
 LOGGER_INFO_ADMIN_DELETE_PROVIDER_BLACKLIST_SERVICE = "Service: delete_provider_blacklist_by_provider_uid"
-
 LOGGER_INFO_ADMIN_CREATE_PROVIDER_AGENCY = "create_provider_agency"
 LOGGER_INFO_ADMIN_UPDATE_PROVIDER_AGENCY = "update_provider_agency_by_id"
-
-LOGGER_INFO_ADMIN_CREATE_PROVIDER_BLACKLIST = "update_provider_agency_by_id"
+LOGGER_INFO_ADMIN_CREATE_PROVIDER_BLACKLIST = "create_provider_blacklist"
 LOGGER_INFO_ADMIN_UPDATE_PROVIDER_BLACKLIST = "update_provider_blacklist_by_id"
 LOGGER_INFO_ADMIN_DELETE_PROVIDER_BLACKLIST = "delete_provider_blacklist_by_provider_uid"
 
