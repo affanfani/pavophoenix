@@ -19,8 +19,25 @@ class ProviderBlacklistRepository:
 
     
     async def create_provider_blacklist(self, request: ProviderBlacklistCreateRequestDTO) -> dict:
+        """
+        Creates a new provider-blacklist record in the database.
+
+        Logs the creation request details and attempts to create a new provider-blacklist record
+        in the database. If successful, returns the details of the newly created record.
+        If an error occurs during the creation process, an exception is raised and logged.
+
+        Args:
+            request (ProviderBlacklistCreateRequestDTO): The data transfer object containing the information
+                                                        to create a new provider-blacklist record.
+
+        Returns:
+            dict: The details of the newly created provider-blacklist record.
+
+        Raises:
+            Exception: If an error occurs during the creation of the provider-blacklist record.
+        """
         logger.info(
-            constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_SERVICE,
+            constants.LOGGER_INFO_ADMIN_CREATE_PROVIDER_BLACKLIST,
             extra={
                 "request": request.model_dump(exclude_none=True, exclude_unset=True)
             }
@@ -56,9 +73,26 @@ class ProviderBlacklistRepository:
 
 
     async def update_provider_blacklist_by_id(self, id: int, request: ProviderBlacklistRequestDTO) -> Optional[dict]:
-        
+        """
+        Updates an existing provider-blacklist record by its ID.
+
+        This function attempts to update the provider-blacklist record identified by the given `id`.
+        If the record is found, it applies the changes from the provided `request` object, including updating the
+        `deleted_at` and `updated_at` fields, and saves the changes to the database.
+
+        Args:
+            id (int): The ID of the provider-blacklist record to update.
+            request (ProviderBlacklistRequestDTO): The data transfer object containing the fields to update.
+
+        Returns:
+            Optional[dict]: A dictionary containing the updated provider-blacklist record if successful,
+                            or `None` if the record was not found.
+
+        Raises:
+            Exception: If an error occurs while updating the provider-blacklist record.
+        """
         logger.info(
-            constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_REPO,
+            constants.LOGGER_INFO_ADMIN_UPDATE_PROVIDER_BLACKLIST,
             extra={
                 "id": id,
                 "request": request.model_dump(exclude_none=True, exclude_unset=True)
@@ -98,6 +132,28 @@ class ProviderBlacklistRepository:
             raise e   
         
     async def delete_provider_blacklist_by_provider_uid(self, provider_uid: str, record_uid: str):
+        """
+        Deletes a provider blacklist record by matching `provider_uid` and `record_uid`.
+
+        This function attempts to delete a provider blacklist record from the database using the provided 
+        `provider_uid` and `record_uid`. If the record is found, it will be deleted, and the changes will be 
+        committed to the database. If no matching record is found, the function returns `None`.
+
+        Args:
+            provider_uid (str): The unique identifier of the provider.
+            record_uid (str): The unique record identifier for the blacklist entry.
+
+        Returns:
+            dict: A dictionary indicating that the record was deleted, with a key `"deleted"` set to `True`.
+                Returns `None` if no matching record was found.
+        """
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_DELETE_PROVIDER_BLACKLIST,
+            extra={
+                "provider_uid": provider_uid,
+                "record_uid": record_uid
+            }
+        ) 
         try:
             record = (
                 self.db.query(ProviderBlacklist)

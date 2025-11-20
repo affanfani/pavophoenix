@@ -16,7 +16,7 @@ router = APIRouter()
 async def create_provider_agency(
     request: ProviderAgencyCreateRequestDTO,
     db: Session = Depends(session_scope),
-    _=Depends(require_scopes(["post:refresh_quote_accepted", "*:api"]))
+    _=Depends(require_scopes(["post:create_provider_agency", "*:api"]))
 ):
 
     provider_agency_service = ProviderAgencyService(db)
@@ -29,7 +29,7 @@ async def update_provider_agency_by_id(
     id: int, 
     request: ProviderAgencyRequestDTO,
     db: Session = Depends(session_scope),
-    _=Depends(require_scopes(["post:refresh_quote_accepted", "*:api"]))
+    _=Depends(require_scopes(["put:update_provider_agency_by_id", "*:api"]))
 ): 
     provider_agency_service = ProviderAgencyService(db)
     

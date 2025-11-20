@@ -19,10 +19,28 @@ class ProviderAgencyRepository:
 
     
     async def create_provider_agency(self, request: ProviderAgencyCreateRequestDTO) -> dict:
+        """
+        Creates a new provider-agency assignment.
+
+        Logs the request details, checks for an existing provider-agency assignment with the same `provider_uid` 
+        and `agency_uid`, and raises a conflict error if one already exists. If no conflict, creates a new provider-agency 
+        assignment in the database and returns the created details.
+
+        Args:
+            request (ProviderAgencyCreateRequestDTO): The data required to create a new provider-agency assignment.
+
+        Returns:
+            dict: The details of the newly created provider-agency assignment.
+
+        Raises:
+            HTTPException: 
+                - 409 Conflict if a provider-agency assignment already exists.
+                - 500 Internal Server Error for unexpected errors.
+        """
         logger.info(
-            constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_SERVICE,
+            constants.LOGGER_INFO_ADMIN_CREATE_PROVIDER_AGENCY,
             extra={
-                "request": request.model_dump(exclude_none=True, exclude_unset=True)
+                "payload": request.model_dump(exclude_none=True, exclude_unset=True)
             }
         )
         
@@ -77,12 +95,28 @@ class ProviderAgencyRepository:
 
 
     async def update_provider_agency_by_id(self, id: int, request: ProviderAgencyRequestDTO) -> Optional[dict]:
-        
+        """
+        Updates the provider-agency assignment by its ID.
+
+        Logs the request details, fetches the provider-agency record from the database, and updates the relevant fields 
+        based on the provided data. Returns the updated provider-agency details.
+
+        Args:
+            id (int): The ID of the provider-agency assignment to update.
+            request (ProviderAgencyRequestDTO): The data to update the provider-agency assignment with.
+
+        Returns:
+            dict: The updated provider-agency details (e.g., reference, username, password, finance_broker_fee_approval),
+                or None if the provider-agency with the given ID was not found.
+
+        Raises:
+            Exception: If an unexpected error occurs while updating the provider-agency.
+        """
         logger.info(
-            constants.LOGGER_INFO_ADMIN_UPDATE_QUOTE_REPO,
+            constants.LOGGER_INFO_ADMIN_UPDATE_PROVIDER_AGENCY,
             extra={
                 "id": id,
-                "request": request.model_dump(exclude_none=True, exclude_unset=True)
+                "payload": request.model_dump(exclude_none=True, exclude_unset=True)
             }
         ) 
         

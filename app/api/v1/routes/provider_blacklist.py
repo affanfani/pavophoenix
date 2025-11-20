@@ -12,7 +12,7 @@ router = APIRouter()
 async def create_provider_blacklist(
     request: ProviderBlacklistCreateRequestDTO,
     db: Session = Depends(session_scope),
-    _=Depends(require_scopes(["post:refresh_quote_accepted", "*:api"]))
+    _=Depends(require_scopes(["post:create_provider_blacklist", "*:api"]))
 ):
 
     provider_blacklist_service = ProviderBlacklistService(db)
@@ -25,7 +25,7 @@ async def update_provider_blacklist_by_id(
     id: int, 
     request: ProviderBlacklistRequestDTO,
     db: Session = Depends(session_scope),
-    _=Depends(require_scopes(["post:refresh_quote_accepted", "*:api"]))
+    _=Depends(require_scopes(["put:update_provider_blacklist_by_id", "*:api"]))
 ): 
     provider_blacklist_service = ProviderBlacklistService(db)
     
@@ -37,7 +37,7 @@ async def delete_provider_blacklist_by_provider_uid(
     provider_uid: str, 
     record_uid: str,
     db: Session = Depends(session_scope),
-    _=Depends(require_scopes(["post:refresh_quote_accepted", "*:api"]))   
+    _=Depends(require_scopes(["delete:delete_provider_blacklist_by_provider_uid", "*:api"]))   
 ):
     provider_blacklist_service = ProviderBlacklistService(db)
     
