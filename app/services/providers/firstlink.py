@@ -74,7 +74,7 @@ class FirstLinkService(PBSBaseService):
         self.endorsement_uid = None
         self.effective_date=None
     
-    async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None ,down_payment_perc: int = 20,monthly_installments: int = 10) -> FAQuoteDTO:
+    async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None ,down_payment_perc: int = 20,monthly_installments: int = 9) -> FAQuoteDTO:
         """
         Creates a quote for the given finance application.
 
@@ -600,6 +600,8 @@ class FirstLinkService(PBSBaseService):
 
                         response_json = await response.json()
 
+                        logger.info("First Link Account Details Response JSON", extra={"response_json": response_json})
+
                         account_info = response_json.get("AccountInformation")
 
                         current_amount_due = float(account_info.get('CurrentAmtDue', 0.0))
@@ -622,10 +624,13 @@ class FirstLinkService(PBSBaseService):
                                 try:
                                     inst_due_date = datetime.strptime(installment.get("DueDate"), "%m/%d/%Y").date()
                                     if inst_due_date == current_due_date:
-                                        payment_amount = float(installment.get('Amount', 0.0))
+                                        raw_amount = installment.get("Amount", "0.0")
+                                        clean_amount = re.sub(r"[^\d.]", "", str(raw_amount))  
+                                        amount = float(clean_amount)
+                                        payment_amount = amount
                                         break
                                 except Exception as e:
-                                    print("Date parse error:", e)
+                                    logger.error("Date parse error", extra={"error": e})
                                     continue
 
                         return_data = {

@@ -102,8 +102,11 @@ class PaymentService:
         
         quote_service = QuoteService(db)
         quotes = quote_service.get_quotes_by_application_id(application_id)
+        logger.info("Quotes Found", extra={"quotes": quotes})
 
         accepted_quote = next((q for q in quotes if q.status == "accepted"), None)
+
+        logger.info("Accepted Quote", extra={"accepted_quote": accepted_quote})
         
         valid_providers = [
             Constants.PROVIDER_STETSON,
@@ -843,6 +846,8 @@ class PaymentService:
             logger.info("Account number for get account details", extra={"account_number": account_number})
             acct = await provider_service.get_account_details(account_number)
             if acct:
+                logger.info("Account details fetched", extra={"account_details": acct})
+
                 if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
                     if current_amount_due_type == "down_payment" or current_amount_due_type == "down_payment_plus" or current_amount_due_type == "endorsement_down_payment":
                         fees = await self.payment_service.get_transaction_fees(self.application["quotes"][0]["providerShortName"],acct["current_amount_due"])

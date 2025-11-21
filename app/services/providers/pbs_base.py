@@ -57,7 +57,7 @@ class PBSBaseService(ProviderContract):
             
         return auth_header_data
     
-    async def generate_body_data(self, method: str = 'SubmitQuote',down_payment_perc: int = 20,monthly_installments: int = 10):
+    async def generate_body_data(self, method: str = 'SubmitQuote',down_payment_perc: int = 20,monthly_installments: int = 9):
         """
         Generates the XML body data for the request to the FirstLink API.
 
@@ -80,7 +80,7 @@ class PBSBaseService(ProviderContract):
 
         return xml_body_data
     
-    async def generate_quote_data(self,down_payment_perc: int = 20,monthly_installments: int = 10):
+    async def generate_quote_data(self,down_payment_perc: int = 20,monthly_installments: int = 9):
         """
         Collect the necessary data to create a quote in PBS format.
 
@@ -257,7 +257,9 @@ class PBSBaseService(ProviderContract):
             for payment in payments:
                 date = payment.get('DateEntered', '1/1/1970')
                 payment_type = payment.get('Type', 'Unknown')
-                amount = float(payment.get('Amount', 0.0))
+                raw_amount = payment.get("Amount", "0.0")
+                clean_amount = re.sub(r"[^\d.]", "", str(raw_amount))  
+                amount = float(clean_amount)
                 source = payment.get('Source', 'Unknown')
 
                 if payment_type == 'Payment' and source == 'Borrower':
