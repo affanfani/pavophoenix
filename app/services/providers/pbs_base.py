@@ -57,7 +57,7 @@ class PBSBaseService(ProviderContract):
             
         return auth_header_data
     
-    async def generate_body_data(self, method: str = 'SubmitQuote',down_payment_perc: int = 20,monthly_installments: int = 9):
+    async def generate_body_data(self, method: str = 'SubmitQuote',down_payment_perc: int = 20,monthly_installments: int = 10):
         """
         Generates the XML body data for the request to the FirstLink API.
 
@@ -80,7 +80,7 @@ class PBSBaseService(ProviderContract):
 
         return xml_body_data
     
-    async def generate_quote_data(self,down_payment_perc: int = 20,monthly_installments: int = 9):
+    async def generate_quote_data(self,down_payment_perc: int = 20,monthly_installments: int = 10):
         """
         Collect the necessary data to create a quote in PBS format.
 
