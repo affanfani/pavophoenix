@@ -74,7 +74,7 @@ class FirstLinkService(PBSBaseService):
         self.endorsement_uid = None
         self.effective_date=None
     
-    async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None ,down_payment_perc: int = 20,monthly_installments: int = 10) -> FAQuoteDTO:
+    async def create_quote(self, finance_application: FinanceApplicationDTO, endorsement_uid=None ,down_payment_perc: int = 20,monthly_installments: int = 9) -> FAQuoteDTO:
         """
         Creates a quote for the given finance application.
 
