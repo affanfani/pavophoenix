@@ -250,7 +250,7 @@ class QuoteService:
             # Create quotes for each provider still in the list
             if firstlink_provider:
                 tasks = [
-                    self.create_quote(provider, 15, 9),
+                   # self.create_quote(provider, 15, 9),
                     self.create_quote(provider, 20, 10)
                 ]
             else:
@@ -307,7 +307,7 @@ class QuoteService:
             
             return []
 
-    async def create_quote(self, provider: Provider, down_payment_perc: int = 15,monthly_installments: int = 9):
+    async def create_quote(self, provider: Provider, down_payment_perc: int = 20,monthly_installments: int = 10):
         """
         Creates a quote for a given provider.
 
