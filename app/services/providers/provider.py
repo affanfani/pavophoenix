@@ -71,7 +71,7 @@ class ProviderService:
         if self.provider.provider_uid == Constants.PROVIDER_FIRSTLINK:
             return FirstLinkService(self.db, self.provider)
         
-    async def create_quote(self, finance_application: FinanceApplicationDTO = None, endorsement_uid=None,down_payment_perc: int = 20,monthly_installments: int = 10):
+    async def create_quote(self, finance_application: FinanceApplicationDTO = None, endorsement_uid=None,down_payment_perc: int = 20,monthly_installments: int = 9):
         """
         Creates a quote for the given finance application using the provider service.
 
