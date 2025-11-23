@@ -134,7 +134,8 @@ class FirstLinkPaymentService:
         
         return {
             "success": True,
-            "transaction_id": response.json()["Data"]["ReferenceNumber"]
+            "transaction_id": response.json()["Data"]["ReferenceNumber"],
+            "post_date": response.json()["Data"]["ScheduledPostDate"]
         }
     
     async def push_invoice_receipt(self, data):

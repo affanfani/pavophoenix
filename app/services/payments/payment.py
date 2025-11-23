@@ -523,11 +523,17 @@ class PaymentService:
         }
 
         await self.send_payment_details(sender_details, payment.mails_flag, payment.unsubscribe_link)
-        
-        return {
-            "success": True,
-            "message": "Payment Processed Successfully"
-        }
+        if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
+            return {
+                "success": True,
+                "post_date": payment_response["post_date"],
+                "message": "Payment Processed Successfully."
+                }
+        else:
+            return {
+                "success": True,
+                "message": "Payment Processed Successfully"
+            }
     
     def add_new_payment(self, payment_data):
         """
@@ -607,13 +613,21 @@ class PaymentService:
                 logger.error(f"Error pushing invoice receipt: {e}", extra={"transaction_id": response["transaction_id"]})
                 slack_message = f"Push Invoice Receipt for transaction_id {response["transaction_id"]} Error: {e}"
                 slack_util.send_message(slack_message, "#phoenix-prod-errors")
-            
-            return {
-                "success": True,
-                "transaction_id": response["transaction_id"],
-                "token": token,
-                "message": "Payment Processed Successfully."
-            }
+            if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
+                return {
+                    "success": True,
+                    "transaction_id": response["transaction_id"],
+                    "token": token,
+                    "post_date": response["post_date"],
+                    "message": "Payment Processed Successfully."
+                }
+            else:
+                return {
+                    "success": True,
+                    "transaction_id": response["transaction_id"],
+                    "token": token,
+                    "message": "Payment Processed Successfully."
+                }
         else:
             await self.notify_payment_failure(response["message"])
             return {
