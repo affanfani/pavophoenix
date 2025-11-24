@@ -160,6 +160,7 @@ class ProviderBlacklistRepository:
                 .filter(
                     ProviderBlacklist.provider_uid == provider_uid,
                     ProviderBlacklist.record_uid == record_uid,
+                    ProviderBlacklist.base_table == 'agencies'
                 )
                 .one_or_none()
             )
