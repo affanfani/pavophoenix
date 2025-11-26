@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from typing import Optional
 from fastapi import HTTPException
+import ast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -84,7 +85,7 @@ class QuoteRepository:
                 identifiers = json.loads(raw_value)
             except json.JSONDecodeError:
                 try:
-                    identifiers = json.loads(raw_value.replace("'", '"'))
+                    identifiers = ast.literal_eval(raw_value)
                 except Exception:
                     identifiers = {}
                     
@@ -104,7 +105,7 @@ class QuoteRepository:
             except (json.JSONDecodeError, TypeError):
                 pass
                 
-        quote.external_identifiers = json.dumps(identifiers)
+        quote.external_identifiers = str(identifiers).replace('"', "'")
         
         for key, value in request.model_dump(exclude_unset=True).items():
             if key not in ["quote_number", "account_number","external_identifiers"] and hasattr(quote, key):
