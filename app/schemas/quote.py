@@ -84,4 +84,5 @@ class UpdateQuoteDTO(BaseModel):
     payment_amount: Optional[Decimal]
     external_identifiers: Optional[str] = None
     upload_file_base64: Optional[str]
+    account_number: Optional[str] = None
     
