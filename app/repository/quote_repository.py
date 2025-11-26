@@ -112,6 +112,9 @@ class QuoteRepository:
         if new_quote_url:
             quote.quote_url = new_quote_url
         
+        if quote.provider_uid in ["prov_2iSLb4MAyRpPBOHVDaOk1aBKSPa", "prov_2oCrYhrD7UEqKb5DfYWFwXpchqJ"]:
+            quote.quote_id = request.quote_number
+            
         #quote.quote_id = None
         # Save changes
         self.db.add(quote)
@@ -130,4 +133,4 @@ class QuoteRepository:
             "first_payment_due": quote.first_payment_due,
             "external_identifiers": quote.external_identifiers,
             "quote_url": quote.quote_url
-        }        
+        } 
