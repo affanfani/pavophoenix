@@ -523,7 +523,7 @@ class PaymentService:
         }
 
         await self.send_payment_details(sender_details, payment.mails_flag, payment.unsubscribe_link)
-        if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
+        if self.provider_uid == Constants.PROVIDER_FIRSTLINK and self.payment.payment_method == "ACH":
             return {
                 "success": True,
                 "post_date": payment_response["post_date"],
