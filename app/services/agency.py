@@ -1,5 +1,6 @@
 from sqlalchemy.orm import aliased, contains_eager
 from sqlalchemy import or_, and_
+from fastapi.encoders import jsonable_encoder
 
 from app.db.database import session_scope
 from sqlalchemy.orm import Session
@@ -10,18 +11,24 @@ from app.models.address import Address
 from app.models.provider.provider_blacklist import ProviderBlacklist
 from app.services.contact import ContactService
 from app.services.address import AddressService
-
-from app.schemas.agency import AgencyRequestDTO, AgencyResponseDTO
+from app.repository.agency_repository import AgencyRepository
+from app.repository.addresses_repository import AddressesRepository
+from app.schemas.agency import AgencyRequestDTO, AgencyResponseDTO, UpdateAgencyDetailsDTO
 
 from app.utils.constants import Constants
 from app.utils.strings import generate_uid
 from app.utils.exceptions import ExistsException
+from app.constants import constants
+from app.core.log import logger
+
 
 class AgencyService:
     
     def __init__(self, db: Session, agency: AgencyRequestDTO = None):
         self.db = db
         self.agency = agency
+        self.agency_repo = AgencyRepository(db)
+        self.addresses_repo = AddressesRepository(db)
 
     def create(self) -> AgencyResponseDTO:
         """
@@ -128,3 +135,47 @@ class AgencyService:
         agency = self.db.query(Agency).filter(Agency.agency_uid == agency_uid).first()
         
         return agency.can_finance_broker_fee if self.agency else False
+    
+    
+    async def update_agency_details(self, agency_uid: str, request: UpdateAgencyDetailsDTO):
+        """
+        Updates the details of an existing agency and its related address record.
+
+        This method performs two coordinated updates:
+        1. Updates the agency’s basic information (e.g., name) in the main agency repository.
+        2. Updates the agency’s mailing address information in the address repository.
+
+        Args:
+            agency_uid (str): The unique identifier (UID) of the agency to be updated.
+            request (UpdateAgencyDetailsDTO): The data transfer object containing the
+                updated agency and address details.
+
+        Returns:
+            dict: A JSON-serializable dictionary containing the updated agency details.
+
+        Raises:
+            ValueError: If no agency is found with the given UID.
+        """
+        logger.info(
+            constants.LOGGER_INFO_ADMIN_UPDATE_AGENCY_SERVICE,
+            extra={
+                "agency_uid": agency_uid,
+                "request_data": request.model_dump(exclude_none=True, exclude_unset=True)
+            }
+        )
+               
+        updated_agency = await self.agency_repo.update_agency_details(agency_uid, request.name)
+        
+        if not updated_agency:
+            raise ValueError(f"Agency with UID {agency_uid} not found")
+        
+        data = {
+            "address1": request.address,
+            "city": request.city,
+            "state": request.state,
+            "zip": request.zip
+        }
+        
+        await self.addresses_repo.update_agency_details(updated_agency["mailing_address_uid"], data)
+
+        return jsonable_encoder(updated_agency)
