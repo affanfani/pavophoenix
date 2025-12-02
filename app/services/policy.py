@@ -61,6 +61,29 @@ class PolicyService:
         
         return policies
     
+    def get_policies_by_application_id_without_new_endorsement_policies(self, application_id: str) -> list:
+        """
+        Retrieve original policies for a given application ID, excluding newly created
+        endorsement policies.
+
+        In the new endorsement flow of FirstLink, creating an endorsement may generate
+        new policies because the user can change the coverage type. These newly created
+        policies should not be shown as the "original" policies on the UI. Instead, we
+        need to fetch only the original policies (non-endorsement and not deleted) so
+        they can be displayed correctly in the interface.
+        """
+        policies = (
+            self.db.query(Policy)
+            .filter(Policy.application_id == application_id, Policy.deleted_at == None, Policy.is_endorsement != 1)
+            .options(
+                joinedload(Policy.policy_fees).joinedload(PolicyFee.fee),
+                joinedload(Policy.policy_intermediaries).joinedload(PolicyIntermediary.intermediary)
+            )
+            .all()
+        )
+        
+        return policies
+    
     def create(self, application_id=0):
         policy_uid = generate_uid("pol")
         new_carrier = None
