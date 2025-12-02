@@ -664,7 +664,7 @@ class ApplicationService:
         insuredDTO = insured_service.to_dto(insured)
 
         policy_service = PolicyService(self.db)
-        policies = policy_service.get_policies_by_application_id(application.id)
+        policies = policy_service.get_policies_by_application_id_without_new_endorsement_policies(application.id)
         if policies is None:
             raise NotFoundException(f"No policies not found for application ID {application.id}")
         policiesDTO = policy_service.to_dto(policies)
