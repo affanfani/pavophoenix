@@ -102,8 +102,11 @@ class PaymentService:
         
         quote_service = QuoteService(db)
         quotes = quote_service.get_quotes_by_application_id(application_id)
+        logger.info("Quotes Found", extra={"quotes": quotes})
 
         accepted_quote = next((q for q in quotes if q.status == "accepted"), None)
+
+        logger.info("Accepted Quote", extra={"accepted_quote": accepted_quote})
         
         valid_providers = [
             Constants.PROVIDER_STETSON,
