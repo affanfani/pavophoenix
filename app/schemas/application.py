@@ -192,7 +192,8 @@ class AdminPolicyIdDTO(BaseDTO):
 
 class AdminEndorsementIdDTO(BaseDTO):
     endorsement_uid: str
-    policy_uid: Optional[str]  
+    policies: List[AdminPolicyIdDTO] = []
+    policy_uid: Optional[str]     
     effective_date: Optional[datetime]
     premium: Optional[float]
     created_at: Optional[datetime]
@@ -212,6 +213,51 @@ class AdminEndorsementIdDTO(BaseDTO):
     line_of_business_name: Optional[str]
     intermediary_name: Optional[str]
     down_payment: Optional[float] = None
+    
+    external_identifiers: Optional[dict] = None
+    quote_number: Optional[str] = None
+    
+    
+    
+class AdminPolicyDTO(BaseDTO):
+    policy_uid: str
+    effective_date: Optional[datetime] = None
+    expiration_date: Optional[datetime] = None
+    premium: Optional[float] = None
+    minimum_earned_percent: Optional[float] = None
+    days_to_cancel: Optional[int] = None
+    auditable_policy: Optional[bool] = None
+    has_filings: Optional[bool] = None
+    has_short_rate_terms: Optional[bool] = None
+    carrier_name: Optional[str] = None
+    line_of_business_name: Optional[str] = None
+    intermediary_name: Optional[str] = None
+    fees: List[AdminFeeDTO] = []
+    
+
+class AdminEndorsementIdsDTO(BaseDTO):
+    endorsement_uid: str
+    policies: List[AdminPolicyDTO] = []
+    effective_date: Optional[datetime]
+    premium: Optional[float]
+    created_at: Optional[datetime]
+    updated_at: Optional[datetime]
+    fees: List[AdminFeeDTO]
+
+
+    expiration_date: Optional[datetime]
+    minimum_earned_percent: Optional[float]
+    days_to_cancel: Optional[int]
+    auditable_policy: Optional[bool]
+    has_filings: Optional[bool]
+    has_short_rate_terms: Optional[bool]
+
+
+    carrier_name: Optional[str]
+    line_of_business_name: Optional[str]
+    intermediary_name: Optional[str]
+    down_payment: Optional[float] = None    
+    
     
 class AdminQuoteIdDTO(BaseDTO):
     quote_uid: str
@@ -264,6 +310,33 @@ class AdminApplicationDTO(BaseDTO):
     insured: AdminInsuredIdDTO
     policies: List[AdminPolicyIdDTO]
     endorsements: List[AdminEndorsementIdDTO]
+    quotes: List[AdminQuoteIdDTO]
+    file: Optional[list[AdminFileIdDTO]]
+    payments: Optional[AdminPaymentIdDTO] = None
+
+
+class AdminApplicationsDTO(BaseDTO):
+    id: int
+    application_uid: str
+    version_id: int
+    custom_guid: Optional[str]
+    application_type: str
+    agency_uid: str
+    agency_name: str
+    insured_uid: str
+    abandoned: bool
+    broker_signature_email: Optional[str] = None
+    insured_signature_email: Optional[str] = None
+    broker_email: Optional[str]
+    created_at: datetime
+    updated_at: Optional[datetime]
+    deleted_at: Optional[datetime]
+    application_status: str
+    status_created_at: datetime
+    status_updated_at: Optional[datetime]
+    insured: AdminInsuredIdDTO
+    policies: List[AdminPolicyIdDTO]
+    endorsements: List[AdminEndorsementIdsDTO]
     quotes: List[AdminQuoteIdDTO]
     file: Optional[list[AdminFileIdDTO]]
     payments: Optional[AdminPaymentIdDTO] = None
