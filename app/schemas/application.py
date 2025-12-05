@@ -83,7 +83,7 @@ class ApplicationListResponseDTO(BaseDTO):
     applications: list[ApplicationResponseDTO]
 
 class ApplicationFileResponseDTO(BaseDTO):
-    id: int
+    id: Optional[int] = None
     application_id: int
     name: str
     type: str

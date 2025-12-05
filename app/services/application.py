@@ -23,6 +23,7 @@ from app.models.insured import Insured
 from app.models.application.application_notes import ApplicationNote
 from app.models.application.application_disbursements import ApplicationDisbursement
 from app.models.application.application_file import ApplicationFile
+from app.models.accepted_quotes import AcceptedQuote
 
 from app.services.endorsement import EndorsementService
 from app.services.insured import InsuredService
@@ -31,7 +32,17 @@ from app.services.providers.provider import ProviderService
 from app.services.quote import QuoteService
 from app.services.finance_application import FinanceApplicationService
 
-from app.schemas.application import ApplicationRequestDTO, EndorsementRequestDTO, ApplicationResponseDTO, ApplicationListResponseDTO, ApplicationFilesListResponseDTO, ApplicationFileRequestDTO, ApplicationFileResponseDTO,ApplicationNoteCreateDTO,ApplicationDisbursementDTO
+from app.schemas.application import (
+    ApplicationRequestDTO, 
+    EndorsementRequestDTO, 
+    ApplicationResponseDTO, 
+    ApplicationListResponseDTO, 
+    ApplicationFilesListResponseDTO, 
+    ApplicationFileRequestDTO, 
+    ApplicationFileResponseDTO,
+    ApplicationNoteCreateDTO,
+    ApplicationDisbursementDTO, 
+    AdminFileIdDTO)
 from app.schemas.insured import InsuredDTO
 from app.templates.send_quotes import body_data, finance_option_card
 from app.templates.application_notes_notification import new_note_email_body
@@ -653,7 +664,7 @@ class ApplicationService:
         insuredDTO = insured_service.to_dto(insured)
 
         policy_service = PolicyService(self.db)
-        policies = policy_service.get_policies_by_application_id(application.id)
+        policies = policy_service.get_policies_by_application_id_without_new_endorsement_policies(application.id)
         if policies is None:
             raise NotFoundException(f"No policies not found for application ID {application.id}")
         policiesDTO = policy_service.to_dto(policies)
@@ -784,20 +795,48 @@ class ApplicationService:
             .filter(Application.application_uid == application_uid)
             .first()
         )
-        files_response = []
+        files_response: list[ApplicationFileResponseDTO] = []
         if application:
-            files = application.application_files
-            for file in files:
+            for file in application.application_files:
                 # Generate fresh presigned URL from stored S3 object key
                 fresh_url = await generate_presigned_url(file.url) if file.url else None
-                files_response.append({
-                    "id": file.id,
-                    "application_id": file.application_id,
-                    "name": file.name,
-                    "type": file.type,
-                    "url": fresh_url,  # Return freshly generated presigned URL
-                    "created_at": file.created_at.isoformat()
-                })
+                
+                files_response.append(
+                    ApplicationFileResponseDTO(
+                        id=file.id,
+                        application_id=file.application_id,
+                        name=file.name,
+                        type=file.type,
+                        url=fresh_url, # Return freshly generated presigned URL
+                        created_at=file.created_at.isoformat()
+                    )
+                )
+                               
+                
+        # fetching the files of quote accepted
+        accepted_quotes = (
+            self.db.query(AcceptedQuote)
+            .filter(AcceptedQuote.application_uid == application_uid)
+            .all()
+        )
+
+        # Initialize file list
+        for accepted_quote in accepted_quotes:
+            filename = f"FinanceAgreement_{accepted_quote.quote_uid}_signed.pdf"
+            presigned_url = await generate_presigned_url(filename)
+
+            files_response.append(
+                ApplicationFileResponseDTO( 
+                    id=None,
+                    application_id=application.id if application else None,        
+                    name=filename,
+                    type="Signed PFA",
+                    url=presigned_url,
+                    created_at=accepted_quote.created_at.isoformat(),                    
+                )
+            )
+
+                       
         return ApplicationFilesListResponseDTO(
             count=len(files_response),
             files=files_response

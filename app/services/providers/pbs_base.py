@@ -80,7 +80,7 @@ class PBSBaseService(ProviderContract):
 
         return xml_body_data
     
-    async def generate_quote_data(self,down_payment_perc: int = 20,monthly_installments: int = 10):
+    async def generate_quote_data(self,down_payment_perc: int = 20,monthly_installments: int = 9):
         """
         Collect the necessary data to create a quote in PBS format.
 
@@ -484,6 +484,7 @@ class PBSBaseService(ProviderContract):
     
     def get_intermediary_code(self, policy):
         Code = self.get_intermediary(policy)
+        logger.info("Get intermediary code", extra={"Intermediary_code": Code})
         return {
             'GA_Code': Code['SearchCode']
         }

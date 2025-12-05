@@ -17,7 +17,7 @@ class FinanceProAPI:
         self.account_number = account_number
         self.provider_short_name = provider_short_name
         self.username = os.getenv(f"PROVIDERS_{self.provider_short_name}_login_name".upper())
-        self.password = os.getenv(f"PROVIDERS_{self.provider_short_name}_password".upper())
+        self.password = os.getenv(f"PROVIDERS_{self.provider_short_name}_login_password".upper())
         self.importer_key = os.getenv(f"PROVIDERS_{self.provider_short_name}_key".upper())
 
     def generate_auth_headers(self):
