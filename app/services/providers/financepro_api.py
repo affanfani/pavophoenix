@@ -15,9 +15,14 @@ class FinanceProAPI:
         self.base_url_v1 = "https://secure.financepro.net/financepro/api/v1/accounts/"
         self.base_url_v2 = "https://secure.financepro.net/financepro/api/v2/quotes"
         self.account_number = account_number
-        self.provider_short_name = provider_short_name
+        self.provider_short_name = provider_short_name.upper()
         self.username = os.getenv(f"PROVIDERS_{self.provider_short_name}_login_name".upper())
-        self.password = os.getenv(f"PROVIDERS_{self.provider_short_name}_password".upper())
+        # line is being changed : Previous = _password
+        # _login_password should be used for the stetson,siuprem
+        if self.provider_short_name in ["STETSON", "SIUPREM"]:
+            self.password = os.getenv(f"PROVIDERS_{self.provider_short_name}_login_password".upper())
+        else:
+            self.password = os.getenv(f"PROVIDERS_{self.provider_short_name}_password".upper())
         self.importer_key = os.getenv(f"PROVIDERS_{self.provider_short_name}_key".upper())
 
     def generate_auth_headers(self):
