@@ -1320,4 +1320,7 @@ class ApplicationService:
             insured_signature_email=self.application.insured_signature_email
         ).dict()
     
-    
+    async def delete_application_endorsement(self, endorsement_uid: str):
+        
+        endorsement = await self.application_repo.delete_application_endorsement(endorsement_uid)
+        return endorsement

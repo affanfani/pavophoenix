@@ -1,5 +1,5 @@
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from fastapi import HTTPException
 
@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session
 
 from ..models.application.application import Application
 from app.models.accepted_quotes import AcceptedQuote
+from app.models.application.endorsement import Endorsement
+from app.models.application.quote import Quote
 from app.schemas.application import (
     AdminAddressIdDTO,
     AdminInsuredIdDTO,   
@@ -606,3 +608,31 @@ class ApplicationRepository:
                 endorsement_map[uid].fees.append(fee_dto)
 
         return endorsements
+    
+    async def delete_application_endorsement(self, endorsement_uid):
+        
+        now = datetime.now(timezone.utc)
+               
+        endorsement = (
+            self.db.query(Endorsement)
+            .filter(Endorsement.uid == endorsement_uid)
+            .first()
+        )
+
+        if not endorsement:
+            return None
+        
+        endorsement.deleted_at = now
+
+        quotes = (
+            self.db.query(Quote)
+            .filter(Quote.endorsement_uid == endorsement_uid)
+            .all()
+        )
+
+        for q in quotes:
+            q.deleted_at = now
+
+        self.db.commit()
+
+        return endorsement
