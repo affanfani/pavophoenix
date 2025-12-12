@@ -1321,6 +1321,23 @@ class ApplicationService:
         ).dict()
     
     async def delete_application_endorsement(self, endorsement_uid: str):
+        """
+        Delete an endorsement and its associated quotes.
+
+        This service method logs the deletion request and delegates
+        the deletion operation to the repository layer.
+
+        Args:
+            endorsement_uid (str): The unique identifier of the endorsement to delete.
+
+        Returns:
+            The deleted endorsement object returned by the repository.
+        """
+        logger.info(
+            "Service: delete_application_endorsement", 
+            extra={"endorsement_uid": endorsement_uid}
+        )
         
         endorsement = await self.application_repo.delete_application_endorsement(endorsement_uid)
+        
         return endorsement
