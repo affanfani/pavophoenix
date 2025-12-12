@@ -238,7 +238,7 @@ class ApplicationRepository:
                 p.name AS provider_name
             FROM
                 quotes qt
-            LEFT JOIN 
+            JOIN 
                 providers p ON qt.provider_uid = p.provider_uid AND p.deleted_at IS NULL
             WHERE 
                 qt.application_id = :application_id
