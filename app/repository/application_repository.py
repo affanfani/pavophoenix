@@ -1,4 +1,5 @@
 import os
+import ast
 from datetime import datetime
 from typing import Optional
 from fastapi import HTTPException
@@ -27,12 +28,17 @@ from app.schemas.application import (
     AdminApplicationDTO, 
 )
 from app.utils.aws import generate_presigned_url
-from app.core.log import logger       
+from app.services.providers.firstlink import FirstLinkService
+import app.services.providers.firstlink as fl
+print(fl.FirstLinkService)
+from app.core.log import logger
+from app.constants import constants
 
 
 class ApplicationRepository:
     def __init__(self, db: Session):
         self.db = db
+        self.firstlink_service = FirstLinkService(db)
 
 
     async def get_last_version_application_id(self, application_uid: str) -> Optional[dict]:
@@ -387,6 +393,47 @@ class ApplicationRepository:
                     endorsement_uid=q.endorsement_uid,
                 )
                 quotes.append(quote)
+                # If the provider is FirstLink, check whether you need 
+                # to insert the new status in application_statuses
+                if (
+                    q.provider_uid  == constants.FIRSTLINK_PROVIDER_UID 
+                    and q.quote_status == constants.ACEPTED_QUOTE_STATUS
+                ):
+                    external_ids = {}
+                    try:
+                        external_ids = ast.literal_eval(q.external_identifiers)
+                    except (ValueError, SyntaxError):
+                        logger.warning(
+                            "Invalid external_identifiers format",
+                            extra={"external_identifiers": q.external_identifiers}
+                        )
+                    
+                    account_number = external_ids.get("AccountNumber")
+                    
+                    if account_number: 
+                        logger.info(
+                            constants.LOGGER_INFO_FIRSTLINK_SERVICE,
+                            extra={"account_number": account_number}
+                        ) 
+                        
+                        try:                
+                            account_details = await self.firstlink_service.get_account_details(
+                                account_number=account_number
+                            )
+                        
+                            logger.info(
+                                constants.LOGGER_INFO_FIRSTLINK,
+                                extra={"account_details": account_details}
+                            )
+                        except Exception as e:
+                            logger.error(
+                                "Error calling FirstLink service",
+                                extra={
+                                    "account_number": account_number,
+                                    "error": str(e)
+                                }
+                            )
+                             
 
         endorsements = self.get_endorsements_by_application_id(application_id)
 

@@ -27,3 +27,8 @@ LOGGER_INFO_ADMIN_DELETE_PROVIDER_BLACKLIST = "delete_provider_blacklist_by_prov
 LOGGER_INFO_ADMIN_UPDATE_QUOTE_REPO = "Repository: admin_update_quote"
 LOGGER_INFO_ADMIN_UPDATE_AGENCY = "Repository: update_agency_details"
 MSG_NO_UPDATE = "No changes to update"
+
+LOGGER_INFO_FIRSTLINK_SERVICE = "Calling FirstLink service"
+LOGGER_INFO_FIRSTLINK = "FirstLink account_details response"
+FIRSTLINK_PROVIDER_UID = "prov_2oCrYhrD7UEqKb5DfYWFwXpchqJ"
+ACEPTED_QUOTE_STATUS = "accepted"
