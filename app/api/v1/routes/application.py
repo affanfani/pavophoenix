@@ -466,3 +466,16 @@ async def get_file_presigned_url(
         )
     
     return {"url": presigned_url}
+
+@router.delete("/endorsement/{endorsement_uid}")
+async def delete_application_endorsement(
+    endorsement_uid: str,  
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["delete:application_notes", "*:api"]))
+):
+    
+    application_service = ApplicationService(db)
+    
+    await application_service.delete_application_endorsement(endorsement_uid)
+    
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
