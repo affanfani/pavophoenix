@@ -1,6 +1,6 @@
 import os
 import ast
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from fastapi import HTTPException
 import ast
@@ -8,10 +8,11 @@ import ast
 import pytz
 from urllib.parse import urlparse, unquote
 
-from sqlalchemy import update, text
+from sqlalchemy import update, text, desc
 from sqlalchemy.orm import Session
 
 from ..models.application.application import Application
+from app.models.application.application_status import ApplicationStatus
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.application.endorsement import Endorsement
 from app.models.application.quote import Quote
@@ -419,11 +420,9 @@ class ApplicationRepository:
                             extra={"account_number": account_number}
                         ) 
                         
-                        try:                
-                            account_details = await self.firstlink_service.get_account_details(
-                                account_number=account_number
-                            )
-                        
+                        try:   
+                            account_details = await self.update_application_status_from_firstlink(application_id, account_number)             
+                            
                             logger.info(
                                 constants.LOGGER_INFO_FIRSTLINK,
                                 extra={"account_details": account_details}
@@ -708,45 +707,49 @@ class ApplicationRepository:
 
         return endorsements
     
-    async def delete_application_endorsement(self, endorsement_uid):
+    
+    def get_last_application_status(self, application_id: int):
         """
-        Delete an endorsement and its associated quotes.
-
-        This service method logs the deletion request and delegates
-        the deletion operation to the repository layer.
-
-        Args:
-            endorsement_uid (str): The unique identifier of the endorsement to delete.
-
-        Returns:
-            The deleted endorsement object returned by the repository.
+        Obtiene el último estado de la aplicación según created_at.
         """
-        logger.info(
-            "delete_application_endorsement", 
-            extra={"endorsement_uid": endorsement_uid}
+        last_status = (
+            self.db.query(ApplicationStatus)
+            .filter(ApplicationStatus.application_id == application_id)
+            .order_by(desc(ApplicationStatus.created_at))
+            .first()
         )
-        now = datetime.now(timezone.utc)
-               
-        endorsement = self.db.query(Endorsement).filter(
-            Endorsement.endorsement_uid == endorsement_uid,
-            Endorsement.deleted_at.is_(None)
-        ).first()
-        
+        return last_status
 
-        if not endorsement:
-            raise HTTPException(status_code=404, detail="Endorsement not found")
+    async def update_application_status_from_firstlink(self, application_id: int, account_number):
+        """
+        Obtiene el estado de FirstLink y lo inserta como un nuevo registro en application_statuses.
+        """
         
-        endorsement.deleted_at = now
+        last_status = self.get_last_application_status(application_id)
+        logger.info(f"Lastest application status {application_id}: {last_status}")
 
-        quotes = (
-            self.db.query(Quote)
-            .filter(Quote.endorsement_uid == endorsement_uid)
-            .all()
+        # Get new status from FirstLinkService
+        account_details = await self.firstlink_service.get_account_details(account_number=account_number)
+        if not account_details:
+            logger.error(f"No se pudieron obtener los detalles de la cuenta {account_number}")
+            return None
+
+        
+        new_status = account_details.get("status") 
+        if not new_status:
+            logger.error(f"No hay status en account_details para la cuenta {account_number}")
+            return None
+
+        logger.info(f"Nuevo estado desde FirstLink: {new_status}")
+
+        new_status_record = ApplicationStatus(
+            application_id=application_id,
+            status=new_status,
+            created_at=datetime.now(timezone.utc)
         )
-
-        for q in quotes:
-            q.deleted_at = now
-
+        self.db.add(new_status_record)
         self.db.commit()
+        self.db.refresh(new_status_record)
 
-        return endorsement
+        logger.info(f"Estado actualizado en DB: {new_status_record}")
+        return new_status_record

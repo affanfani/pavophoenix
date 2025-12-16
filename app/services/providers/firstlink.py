@@ -640,6 +640,7 @@ class FirstLinkService(PBSBaseService):
                             'current_amount_due': payment_amount,
                             'late_fee': float(0.0),
                             'cancellation_fee': float(0.0),
+                            #'status': account_info.get("Status", "unknown"),
                         }
                         
                         return return_data
