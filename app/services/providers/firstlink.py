@@ -620,44 +620,39 @@ class FirstLinkService(PBSBaseService):
                             payment_amount = float(account_info.get('InstallmentAmount', 0.0))
                             current_due_date_str = account_info.get('NextDueDate')
 
-                            if current_due_date_str:
-                                current_due_date = datetime.strptime(current_due_date_str, "%m/%d/%Y").date()
-                                for installment in installments:
-                                    inst_due_date_str = installment.get("DueDate")
-                                    if not inst_due_date_str:
-                                        continue
-                                    try:
-                                        inst_due_date = datetime.strptime(installment.get("DueDate"), "%m/%d/%Y").date()
-                                        if inst_due_date == current_due_date:
-                                            raw_amount = installment.get("Amount", "0.0")
-                                            clean_amount = re.sub(r"[^\d.]", "", str(raw_amount))  
-                                            amount = float(clean_amount)
-                                            payment_amount = amount
-                                            break
-                                    except Exception as e:
-                                        logger.error("Date parse error", extra={"error": e})
-                                        continue
-                            
-                            next_due_date = None
-                            next_due_str = account_info.get('NextDueDate', "").strip()
-                            if next_due_str:
-                                next_due_date = datetime.strptime(next_due_str, "%m/%d/%Y").date()
-                            
-                            return_data = {
-                                'quote_id': None,
-                                'payment_amount': payment_amount,
-                                'next_payment_due_date': next_due_date, #datetime.strptime(account_info.get('NextDueDate', "1/1/1970"), "%m/%d/%Y").date(),
-                                'current_amount_due': payment_amount,
-                                'late_fee': float(0.0),
-                                'cancellation_fee': float(0.0),
-                                'primary_status': account_info.get("AccountStatus", "unknown"),
-                                'secondary_status': account_info.get("SecondaryAccountStatus", "unknown"),
-                            }
-                            
-                            return return_data
-                        else:
-                            response_text = await response.text()
-                            logger.error("FAIL First Link Account Details", extra={"response_text": response_text})
+                        if current_due_date_str:
+                            current_due_date = datetime.strptime(current_due_date_str, "%m/%d/%Y").date()
+                            for installment in installments:
+                                inst_due_date_str = installment.get("DueDate")
+                                if not inst_due_date_str:
+                                    continue
+                                try:
+                                    inst_due_date = datetime.strptime(installment.get("DueDate"), "%m/%d/%Y").date()
+                                    if inst_due_date == current_due_date:
+                                        raw_amount = installment.get("Amount", "0.0")
+                                        clean_amount = re.sub(r"[^\d.]", "", str(raw_amount))  
+                                        amount = float(clean_amount)
+                                        payment_amount = amount
+                                        break
+                                except Exception as e:
+                                    logger.error("Date parse error", extra={"error": e})
+                                    continue
+
+                        return_data = {
+                            'quote_id': None,
+                            'payment_amount': payment_amount,
+                            'next_payment_due_date': datetime.strptime(account_info.get('NextDueDate', "1/1/1970"), "%m/%d/%Y").date(),
+                            'current_amount_due': payment_amount,
+                            'late_fee': float(0.0),
+                            'cancellation_fee': float(0.0),
+                            'primary_status': account_info.get("AccountStatus", "unknown"),
+                            'secondary_status': account_info.get("SecondaryAccountStatus", "unknown"),
+                        }
+                        
+                        return return_data
+                    else:
+                        response_text = await response.text()
+                        logger.error("FAIL First Link Account Details", extra={"response_text": response_text})
 
                             slack_message = f"Get Account Summary for AccountNumber: {account_number} failed with status code {response.status}: {response_text}"
                             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
