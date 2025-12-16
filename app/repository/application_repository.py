@@ -1,5 +1,6 @@
 import os
-from datetime import datetime, timezone
+import ast
+from datetime import datetime, timezone, timedelta
 from typing import Optional
 from fastapi import HTTPException
 import ast
@@ -784,6 +785,7 @@ class ApplicationRepository:
         if not account_details:
             logger.error(f"Account details could not be obtained. {account_number}")
             return None
+
         
         primary_status = account_details.get("primary_status") 
         secondary_status = account_details.get("secondary_status") 
@@ -799,42 +801,35 @@ class ApplicationRepository:
         new_status = None 
         yesterday = datetime.now(timezone.utc).date() - timedelta(days=1) 
 
-        if (
-            primary_status in { 
-                constants.CURRENT_PRIMARY_STATUS,
-                constants.CANCELLED_PRIMARY_STATUS,
-                constants.NOITC_PRIMARY_STATUS,
-            }    
-            and secondary_status == constants.FLATTED_SECONDARY_STATUS
-        ):
+        if primary_status == constants.FLATTED_PRIMARY_STATUS:
             new_status = "flat_cancelled"
 
         # 2. NOITC / Active
         elif (
             primary_status == constants.NOITC_PRIMARY_STATUS
             and secondary_status == constants.ACTIVE_SECONDARY_STATUS
-        ):              
+        ):
             new_status = "intentToCancel"
 
         # 3. Cancelled / Active
         elif (
             primary_status == constants.CANCELLED_PRIMARY_STATUS
             and secondary_status == constants.ACTIVE_SECONDARY_STATUS
-        ):            
+        ):
             new_status = "canceledForNonPayment"
 
         # 4. Cancelled / Closed
         elif (
             primary_status == constants.CANCELLED_PRIMARY_STATUS
             and secondary_status == constants.CLOSED_SECONDARY_STATUS
-        ):            
+        ):
             new_status = "canceledForNonPayment"
 
         # 5. Current / Closed
         elif (
             primary_status == constants.CURRENT_PRIMARY_STATUS
             and secondary_status == constants.CLOSED_SECONDARY_STATUS
-        ):            
+        ):
             new_status = "completed"
 
         # 6. Current / Active + overdue
