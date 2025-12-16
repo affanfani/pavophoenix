@@ -8,10 +8,11 @@ import ast
 import pytz
 from urllib.parse import urlparse, unquote
 
-from sqlalchemy import update, text
+from sqlalchemy import update, text, desc
 from sqlalchemy.orm import Session
 
 from ..models.application.application import Application
+from app.models.application.application_status import ApplicationStatus
 from app.models.accepted_quotes import AcceptedQuote
 from app.models.provider.provider import Provider
 from app.schemas.application import (
