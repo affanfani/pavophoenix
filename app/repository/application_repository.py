@@ -806,7 +806,7 @@ class ApplicationRepository:
                 constants.NOITC_PRIMARY_STATUS,
             }    
             and secondary_status == constants.FLATTED_SECONDARY_STATUS
-        ):            
+        ):
             new_status = "flat_cancelled"
 
         # 2. NOITC / Active
