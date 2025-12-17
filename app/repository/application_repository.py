@@ -696,7 +696,14 @@ class ApplicationRepository:
         new_status = None 
         yesterday = datetime.now(timezone.utc).date() - timedelta(days=1) 
 
-        if primary_status == constants.FLATTED_PRIMARY_STATUS:
+        if (
+            primary_status in { 
+                constants.CURRENT_PRIMARY_STATUS,
+                constants.CANCELLED_PRIMARY_STATUS,
+                constants.NOITC_PRIMARY_STATUS,
+            }    
+            and secondary_status == constants.FLATTED_SECONDARY_STATUS
+        ):
             new_status = "flat_cancelled"
 
         # 2. NOITC / Active
