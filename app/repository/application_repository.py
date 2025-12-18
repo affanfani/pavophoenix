@@ -1,5 +1,6 @@
 import os
-from datetime import datetime, timezone
+import ast
+from datetime import datetime, timezone, timedelta
 from typing import Optional
 from fastapi import HTTPException
 import ast
@@ -7,11 +8,13 @@ import ast
 import pytz
 from urllib.parse import urlparse, unquote
 
-from sqlalchemy import update, text
+from sqlalchemy import update, text, desc
 from sqlalchemy.orm import Session
 
 from ..models.application.application import Application
+from app.models.application.application_status import ApplicationStatus
 from app.models.accepted_quotes import AcceptedQuote
+from app.models.provider.provider import Provider
 from app.models.application.endorsement import Endorsement
 from app.models.application.quote import Quote
 from app.schemas.application import (
@@ -30,12 +33,21 @@ from app.schemas.application import (
     AdminApplicationDTO, 
 )
 from app.utils.aws import generate_presigned_url
-from app.core.log import logger       
+from app.services.providers.firstlink import FirstLinkService
+import app.services.providers.firstlink as fl
+from app.core.log import logger
+from app.constants import constants
 
 
 class ApplicationRepository:
     def __init__(self, db: Session):
         self.db = db
+        
+        provider_obj = self.db.query(Provider).filter(
+            Provider.provider_uid == constants.FIRSTLINK_PROVIDER_UID
+        ).first()
+
+        self.firstlink_service = FirstLinkService(db, provider_obj)
 
 
     async def get_last_version_application_id(self, application_uid: str) -> Optional[dict]:
@@ -368,6 +380,10 @@ class ApplicationRepository:
 
         # Handling quotes
         for q in quotes_data:
+            if not q or not q.provider_uid:
+                logger.warning(f"Skipping quote because provider_uid is missing: {q}")
+                continue
+            
             if q.quote_uid and not any(qt.quote_uid == q.quote_uid for qt in quotes):
                 quote = AdminQuoteIdDTO(
                     quote_uid=q.quote_uid,
@@ -390,6 +406,48 @@ class ApplicationRepository:
                     endorsement_uid=q.endorsement_uid,
                 )
                 quotes.append(quote)
+                
+            # If the provider is FirstLink, check whether you need 
+            # to insert the new status in application_statuses
+            provider_uid = getattr(q, "provider_uid", None)
+            if not provider_uid:
+                logger.error(f"Quote has no provider_uid: {q}")
+                continue
+            
+            if provider_uid == constants.FIRSTLINK_PROVIDER_UID and q.quote_status == constants.ACCEPTED_QUOTE_STATUS:
+                    
+                external_ids = {}
+                try:
+                    external_ids = ast.literal_eval(q.external_identifiers)
+                except (ValueError, SyntaxError):
+                    logger.warning(
+                        "Invalid external_identifiers format",
+                        extra={"external_identifiers": q.external_identifiers}
+                    )
+                
+                account_number = external_ids.get("AccountNumber")
+                
+                if account_number: 
+                    logger.info(
+                        constants.LOGGER_INFO_FIRSTLINK_SERVICE,
+                        extra={"Account_number": account_number}
+                    ) 
+                    
+                    try:
+                        account_details = await self.update_application_status_from_firstlink(application_id, account_number)             
+                        
+                        logger.info(
+                            constants.LOGGER_INFO_FIRSTLINK
+                        )
+                    except Exception as e:
+                        logger.error(
+                            "Error calling FirstLink service",
+                            extra={
+                                "account_number": account_number,
+                                "error": str(e)
+                            }
+                        )
+                             
 
         endorsements = self.get_endorsements_by_application_id(application_id)
 
@@ -703,3 +761,117 @@ class ApplicationRepository:
         self.db.commit()
 
         return endorsement
+    
+    
+    def get_last_application_status(self, application_id: int):
+        """
+        Get the latest status of the application according to created_at..
+        """
+        last_status = (
+            self.db.query(ApplicationStatus)
+            .filter(ApplicationStatus.application_id == application_id)
+            .order_by(desc(ApplicationStatus.created_at))
+            .first()
+        )
+        return last_status
+
+    async def update_application_status_from_firstlink(self, application_id: int, account_number):
+        """
+        Get the FirstLink status and insert it as a new record in application_statuses.
+        """
+        
+        last_status = self.get_last_application_status(application_id)
+
+        # Get new status from FirstLinkService
+        account_details = await self.firstlink_service.get_account_details(account_number=account_number)
+        
+        if not account_details:
+            logger.error(f"Account details could not be obtained. {account_number}")
+            return None
+        
+        primary_status = account_details.get("primary_status") 
+        secondary_status = account_details.get("secondary_status") 
+        loan_next_due_date = account_details.get("next_payment_due_date") 
+        
+        if not primary_status:
+            logger.error(f"There is no status in account_details for the account. {account_number}")
+            return None
+        
+        if isinstance(loan_next_due_date, datetime):
+            loan_next_due_date = loan_next_due_date.date()
+            
+        new_status = None 
+        yesterday = datetime.now(timezone.utc).date() - timedelta(days=1) 
+
+        if (
+            primary_status in { 
+                constants.CURRENT_PRIMARY_STATUS,
+                constants.CANCELLED_PRIMARY_STATUS,
+                constants.NOITC_PRIMARY_STATUS,
+            }    
+            and secondary_status == constants.FLATTED_SECONDARY_STATUS
+        ):            
+            new_status = "flat_cancelled"
+
+        # 2. NOITC / Active
+        elif (
+            primary_status == constants.NOITC_PRIMARY_STATUS
+            and secondary_status == constants.ACTIVE_SECONDARY_STATUS
+        ):              
+            new_status = "intentToCancel"
+
+        # 3. Cancelled / Active
+        elif (
+            primary_status == constants.CANCELLED_PRIMARY_STATUS
+            and secondary_status == constants.ACTIVE_SECONDARY_STATUS
+        ):            
+            new_status = "canceledForNonPayment"
+
+        # 4. Cancelled / Closed
+        elif (
+            primary_status == constants.CANCELLED_PRIMARY_STATUS
+            and secondary_status == constants.CLOSED_SECONDARY_STATUS
+        ):            
+            new_status = "canceledForNonPayment"
+
+        # 5. Current / Closed
+        elif (
+            primary_status == constants.CURRENT_PRIMARY_STATUS
+            and secondary_status == constants.CLOSED_SECONDARY_STATUS
+        ):            
+            new_status = "completed"
+
+        # 6. Current / Active + overdue
+        elif (
+            primary_status == constants.CURRENT_PRIMARY_STATUS
+            and secondary_status == constants.ACTIVE_SECONDARY_STATUS
+            and loan_next_due_date
+            and loan_next_due_date <= yesterday
+        ):
+            new_status = "latePayment"
+        
+            
+        if not new_status:
+            logger.info(
+                f"No status change required. Primary={primary_status}, Secondary={secondary_status}"
+            )
+            return None
+        
+        if last_status and last_status.status == new_status:
+            logger.info(f"Status '{new_status}' already exists. Skipping insert.")
+            return None
+
+        logger.info(f"New status from FirstLink resolved: {new_status}")
+
+        new_status_record = ApplicationStatus(
+            application_id=application_id,
+            status=new_status,
+            created_at=datetime.now(timezone.utc)
+        )
+        self.db.add(new_status_record)
+        self.db.commit()
+        self.db.refresh(new_status_record)
+
+        logger.info(f"Status updated in DB: {new_status_record}")
+        return new_status_record
+

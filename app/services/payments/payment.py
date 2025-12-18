@@ -884,7 +884,7 @@ class PaymentService:
                         "cancellation_fee": acct["cancellation_fee"],
                         "next_payment_due_date": acct["next_payment_due_date"]
                     })
-                    if acct["next_payment_due_date"] < datetime.today().date():
+                    if acct["next_payment_due_date"] and acct["next_payment_due_date"] < datetime.today().date():
                         current_amount_due_type = "late_payment"
 
                 else:
@@ -904,7 +904,7 @@ class PaymentService:
                         "cancellation_fee": acct["cancellation_fee"],
                         "next_payment_due_date": acct["next_payment_due_date"]
                     })
-                    if acct["next_payment_due_date"] < datetime.today().date():
+                    if acct["next_payment_due_date"] and acct["next_payment_due_date"] < datetime.today().date():
                         current_amount_due_type = "late_payment"
                         
         if self.provider_uid == Constants.PROVIDER_FIRSTLINK:
