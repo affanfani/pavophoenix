@@ -32,7 +32,6 @@ from app.schemas.application import (
 from app.utils.aws import generate_presigned_url
 from app.services.providers.firstlink import FirstLinkService
 import app.services.providers.firstlink as fl
-print(fl.FirstLinkService)
 from app.core.log import logger
 from app.constants import constants
 
@@ -669,7 +668,7 @@ class ApplicationRepository:
     
     def get_last_application_status(self, application_id: int):
         """
-        Obtiene el último estado de la aplicación según created_at.
+        Get the latest status of the application according to created_at.
         """
         last_status = (
             self.db.query(ApplicationStatus)
