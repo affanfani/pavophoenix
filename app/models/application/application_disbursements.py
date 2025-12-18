@@ -9,6 +9,7 @@ class ApplicationDisbursement(Base):
     application_id = Column(Integer, ForeignKey("applications.id"), nullable=False, index=True)
 
     amount = Column(DECIMAL(10,2), nullable=False)
+    fees = Column(DECIMAL(10,2), nullable=True)
     payment_date = Column(DateTime, server_default=func.now())
 
     pay_to = Column(String(255), nullable=True)

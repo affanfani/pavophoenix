@@ -9,6 +9,10 @@ from app.models.provider.provider_line_of_business import ProviderLineOfBusiness
 from app.schemas.finance_application import QuoteDTO
 
 from app.utils.slack import Slack
+from app.core.log import logger
+from sqlalchemy.orm import class_mapper
+
+
 
 class ProviderContract(ABC):
 
@@ -183,6 +187,13 @@ class ProviderContract(ABC):
             inter_uid = policy.intermediary_uid
         else:
             inter_uid = policy.intermediary.uid
+
+        """
+         For FirstLink endorsements: When user selects a new coverage type with a different
+         intermediary UID (non-diesel), ensure the correct intermediary UID is sent in the request
+        """ 
+        if  self.provider.provider_uid == "prov_2oCrYhrD7UEqKb5DfYWFwXpchqJ":
+            inter_uid = "int_2fVgty4djPMz4shYkQhzJSZwmbN"
 
         provider_intermediary = self.db.query(ProviderIntermediary).filter(
             ProviderIntermediary.intermediary_uid == inter_uid,
