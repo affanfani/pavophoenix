@@ -2,6 +2,7 @@ import os
 from datetime import datetime
 from typing import Optional
 from fastapi import HTTPException
+import ast
 
 import pytz
 from urllib.parse import urlparse, unquote
@@ -531,7 +532,9 @@ class ApplicationRepository:
                 ep.updated_at AS endorsement_updated_at,
                 f.amount AS fee_amount,
                 ft.name AS fee_type_name,
+                q.external_identifiers,
                 -- From policies
+                p.policy_number,
                 p.expiration_date,
                 p.minimum_earned_percent,
                 p.days_to_cancel,
@@ -541,10 +544,13 @@ class ApplicationRepository:
                 p.carrier_uid,
                 p.line_of_business_uid,
                 -- From carriers
+                c.carrier_uid AS carrier_uid,
                 c.name AS carrier_name,
                 -- From lines_of_business
+                lob.line_of_business_uid AS line_of_business_uid,
                 lob.name AS line_of_business_name,
                 -- From intermediaries via policy_intermediaries
+                i.intermediary_uid AS intermediary_uid,
                 i.name AS intermediary_name,
                 ap.payment_amount AS down_payment
             FROM endorsements e
@@ -562,6 +568,7 @@ class ApplicationRepository:
             LEFT JOIN policy_intermediaries pi ON p.policy_uid = pi.policy_uid AND pi.deleted_at IS NULL
             LEFT JOIN application_payments ap ON e.endorsement_uid = ap.endorsement_uid AND ap.deleted_at IS NULL
             LEFT JOIN intermediaries i ON pi.intermediary_uid = i.intermediary_uid AND i.deleted_at IS NULL
+            LEFT JOIN phoenix.quotes q ON q.endorsement_uid = e.endorsement_uid  AND q.deleted_at IS NULL
             WHERE
                 e.application_id = :application_id
                 AND e.deleted_at IS NULL
@@ -575,9 +582,25 @@ class ApplicationRepository:
 
         for row in rows:
             uid = row.endorsement_uid
+            
+            raw_ext = row.external_identifiers
+
+            if raw_ext:
+                try:
+                    ext_dict = ast.literal_eval(raw_ext)
+                    quote_number = ext_dict.get("QuoteNumber")
+                except Exception:
+                    ext_dict = None
+                    quote_number = None
+            else:
+                ext_dict = None
+                quote_number = None
+
+            
             if uid not in endorsement_map:
                 endorsement = AdminEndorsementIdDTO(
                     endorsement_uid=uid,
+                    policies=[],
                     policy_uid=row.policy_uid,
                     effective_date=row.effective_date,
                     premium=row.premium,
@@ -594,15 +617,44 @@ class ApplicationRepository:
                     intermediary_name=row.intermediary_name,
                     fees=[],
                     down_payment=row.down_payment,
+                    external_identifiers=ext_dict,
+                    quote_number=quote_number,
                 )
                 endorsement_map[uid] = endorsement
                 endorsements.append(endorsement)
-
+            else:
+                endorsement = endorsement_map[uid]    
+                
+            fees = []
             if row.fee_amount is not None and row.fee_type_name is not None:
-                fee_dto = AdminFeeDTO(
-                    fee_type_name=row.fee_type_name,
-                    fee_amount=row.fee_amount,
+                fees.append(AdminFeeDTO(fee_type_name=row.fee_type_name, fee_amount=row.fee_amount))
+
+        
+            policy = next((p for p in endorsement.policies if p.policy_uid == row.policy_uid), None)
+            if not policy and row.policy_uid:
+                policy = AdminPolicyIdDTO(
+                    policy_uid=row.policy_uid,
+                    policy_number=row.policy_number,
+                    effective_date=row.effective_date,
+                    expiration_date=row.expiration_date,
+                    premium=row.premium,
+                    minimum_earned_percent=row.minimum_earned_percent,
+                    days_to_cancel=row.days_to_cancel,
+                    auditable_policy=row.auditable_policy,
+                    has_filings=row.has_filings,
+                    has_short_rate_terms=row.has_short_rate_terms,
+                    carrier=AdminCarrierIdDTO(uid=row.carrier_uid, name=row.carrier_name) if row.carrier_uid else None,
+                    line_of_business=AdminLineOfBusinessIdDTO(uid=row.line_of_business_uid, name=row.line_of_business_name) if row.line_of_business_uid else None,
+                    intermediary=AdminIntermediaryIdDTO(uid=row.intermediary_uid, name=row.intermediary_name) if row.intermediary_uid else None,
+                    fees=fees,
+                    policy_term=0,
+                    policy_term_unit="",
+                    created_at=row.endorsement_created_at,
+                    updated_at=row.endorsement_updated_at,
                 )
-                endorsement_map[uid].fees.append(fee_dto)
+                endorsement.policies.append(policy)
+            elif policy:
+                policy.fees.extend(fees)
+
 
         return endorsements
