@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from lxml import etree
 from typing import Optional
+import traceback
 
 
 from app.models.application.application import Application
@@ -566,94 +567,116 @@ class FirstLinkService(PBSBaseService):
         Raises:
             None.
         """
-        
-        quote = self.db.query(Quote).filter(Quote.external_identifiers.contains(f"'{account_number}'")).first()
-        
-        if not quote:
-            logger.error(f"No Quote found for Account Number: {account_number}")
-            return None
-
-        agency_cred = self.get_credential_by_quote(quote)
-        
-        headers = {
-            "Content-Type": "application/json",
-        }
-        
-        request_data = {
-            "authInfo": {
-                "UserName": agency_cred.username,
-                "Password": agency_cred.password,
-                "PortfolioCode": "900",
-                "UserType": "Entity"
-            },
-            "accountNumber": account_number,
-        }
-        
         try:
-            url = os.environ.get("PROVIDERS_FIRSTLINK_API_BASE_URL") + "/ExternalServices/WS/First/FirstService.svc/GetCustomerAccountInfo"
+            quote = self.db.query(Quote).filter(Quote.external_identifiers.contains(f"'{account_number}'")).first()
             
-            async with aiohttp.ClientSession() as session:
-                async with session.post(url, json=request_data, headers=headers) as response:
-                    if response.status == 200:
-                        response_text = await response.text()
-                        logger.info("SUCCESS First Link Account Details", extra={"response_text": response_text})
+            if not quote:
+                logger.error(f"No Quote found for Account Number: {account_number}")
+                return None
 
-                        response_json = await response.json()
+            if not self.provider:
+                logger.error(f"Provider not set for this FirstLinkService instance. AccountNumber={account_number}")
+                return None
 
-                        logger.info("First Link Account Details Response JSON", extra={"response_json": response_json})
+            agency_cred = self.get_credential_by_quote(quote)
+            
+            headers = {
+                "Content-Type": "application/json",
+            }
+            
+            request_data = {
+                "authInfo": {
+                    "UserName": agency_cred.username,
+                    "Password": agency_cred.password,
+                    "PortfolioCode": "900",
+                    "UserType": "Entity"
+                },
+                "accountNumber": account_number,
+            }
+            
+            try:
+                url = os.environ.get("PROVIDERS_FIRSTLINK_API_BASE_URL") + "/ExternalServices/WS/First/FirstService.svc/GetCustomerAccountInfo"
+                
+                async with aiohttp.ClientSession() as session:
+                    async with session.post(url, json=request_data, headers=headers) as response:
+                        if response.status == 200:
+                            response_text = await response.text()
+                            logger.info("SUCCESS First Link Account Details", extra={"response_text": response_text})
 
-                        account_info = response_json.get("AccountInformation")
+                            response_json = await response.json()
 
-                        current_amount_due = float(account_info.get('CurrentAmtDue', 0.0))
-                        if current_amount_due == 0:
-                            current_amount_due = float(account_info.get('InstallmentAmount', 0.0))
+                            logger.info("First Link Account Details Response JSON", extra={"response_json": response_json})
 
-                        # The response data also contains payment history, which we can use to check for payments in our system
-                        self.check_payments(response_json.get("PaymentsHistory"), quote)
+                            account_info = response_json.get("AccountInformation")
 
-                        installments = response_json.get("InstallmentSchedules", [])
-                        payment_amount = float(account_info.get('InstallmentAmount', 0.0))
-                        current_due_date_str = account_info.get('NextDueDate')
+                            current_amount_due = float(account_info.get('CurrentAmtDue', 0.0))
+                            if current_amount_due == 0:
+                                current_amount_due = float(account_info.get('InstallmentAmount', 0.0))
 
-                        if current_due_date_str:
-                            current_due_date = datetime.strptime(current_due_date_str, "%m/%d/%Y").date()
-                            for installment in installments:
-                                inst_due_date_str = installment.get("DueDate")
-                                if not inst_due_date_str:
-                                    continue
-                                try:
-                                    inst_due_date = datetime.strptime(installment.get("DueDate"), "%m/%d/%Y").date()
-                                    if inst_due_date == current_due_date:
-                                        raw_amount = installment.get("Amount", "0.0")
-                                        clean_amount = re.sub(r"[^\d.]", "", str(raw_amount))  
-                                        amount = float(clean_amount)
-                                        payment_amount = amount
-                                        break
-                                except Exception as e:
-                                    logger.error("Date parse error", extra={"error": e})
-                                    continue
+                            # The response data also contains payment history, which we can use to check for payments in our system
+                            self.check_payments(response_json.get("PaymentsHistory"), quote)
 
-                        return_data = {
-                            'quote_id': None,
-                            'payment_amount': payment_amount,
-                            'next_payment_due_date': datetime.strptime(account_info.get('NextDueDate', "1/1/1970"), "%m/%d/%Y").date(),
-                            'current_amount_due': payment_amount,
-                            'late_fee': float(0.0),
-                            'cancellation_fee': float(0.0),
-                        }
+                            installments = response_json.get("InstallmentSchedules", [])
+                            payment_amount = float(account_info.get('InstallmentAmount', 0.0))
+                            current_due_date_str = account_info.get('NextDueDate')
+
+                            if current_due_date_str:
+                                current_due_date = datetime.strptime(current_due_date_str, "%m/%d/%Y").date()
+                                for installment in installments:
+                                    inst_due_date_str = installment.get("DueDate")
+                                    if not inst_due_date_str:
+                                        continue
+                                    try:
+                                        inst_due_date = datetime.strptime(installment.get("DueDate"), "%m/%d/%Y").date()
+                                        if inst_due_date == current_due_date:
+                                            raw_amount = installment.get("Amount", "0.0")
+                                            clean_amount = re.sub(r"[^\d.]", "", str(raw_amount))  
+                                            amount = float(clean_amount)
+                                            payment_amount = amount
+                                            break
+                                    except Exception as e:
+                                        logger.error("Date parse error", extra={"error": e})
+                                        continue
+                            
+                            next_due_date = None
+                            next_due_str = account_info.get('NextDueDate', "").strip()
+                            if next_due_str:
+                                next_due_date = datetime.strptime(next_due_str, "%m/%d/%Y").date()
+                            
+                            return_data = {
+                                'quote_id': None,
+                                'payment_amount': payment_amount,
+                                'next_payment_due_date': next_due_date, #datetime.strptime(account_info.get('NextDueDate', "1/1/1970"), "%m/%d/%Y").date(),
+                                'current_amount_due': payment_amount,
+                                'late_fee': float(0.0),
+                                'cancellation_fee': float(0.0),
+                                'primary_status': account_info.get("AccountStatus", "unknown"),
+                                'secondary_status': account_info.get("SecondaryAccountStatus", "unknown"),
+                            }
+                            
+                            return return_data
+                        else:
+                            response_text = await response.text()
+                            logger.error("FAIL First Link Account Details", extra={"response_text": response_text})
+
+                            slack_message = f"Get Account Summary for AccountNumber: {account_number} failed with status code {response.status}: {response_text}"
+                            self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                            return None
                         
-                        return return_data
-                    else:
-                        response_text = await response.text()
-                        logger.error("FAIL First Link Account Details", extra={"response_text": response_text})
-
-                        slack_message = f"Get Account Summary for AccountNumber: {account_number} failed with status code {response.status}: {response_text}"
-                        self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
-                        return None
-                    
-        except Exception as e:
+            except Exception as e:
+                logger.error("FAIL First Link Account Details", extra={"error": e})
+                slack_message = f"Get Account Summary for AccountNumber: {account_number} failed with exception: {e}"
+                self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+                
+        except Exception as e:        
+            tb = traceback.format_exc()
+            logger.error(
+                f"ERROR FAIL First Link Account Details for account_number={account_number}.\n"
+                f"Exception: {e}\nTraceback:\n{tb}"
+            )
             slack_message = f"Get Account Summary for AccountNumber: {account_number} failed with exception: {e}"
             self.slack_util.send_message(slack_message, os.environ.get("SLACK_ERROR_CHANNEL"))
+            return None        
     
     # Methods to create the XML data
     # ========================================
@@ -986,6 +1009,7 @@ class FirstLinkService(PBSBaseService):
             raise InternalException("Endorsement UID is required for ImportAPQuote")
 
         endorsement_data = await self.create_endorsement_quote()
+        logger.info("Endorsement Data for ImportAPQuote", extra={"endorsement_data": endorsement_data})
         auth_header = await self.get_auth_header()
 
         # Convert data to XML
@@ -1102,10 +1126,13 @@ class FirstLinkService(PBSBaseService):
         :param response_text: The raw JSON string response from the API
         :return: A dictionary containing quote data and decoded PFA content
         """
+        logger.info("[PAPI-696] Starting process_endorsement_quote_response", extra={"initial_quote_id": self.quote_id})
+        
         try:
             response_dict = json.loads(response_text)
         except json.JSONDecodeError as e:
             # Handle error if response is not a valid JSON string
+            logger.info("[PAPI-696] Failed to parse JSON response", extra={"error": str(e), "quote_id": self.quote_id})
             raise ValueError(f"Invalid JSON response: {e}")
 
         # Now safely access the dictionary contents
@@ -1117,7 +1144,16 @@ class FirstLinkService(PBSBaseService):
         if result_text.startswith("New AP Quote Number:"):
             try:
                 quote_id = result_text.split(":")[1].strip()
+                logger.info("[PAPI-696] Extracted new quote ID from result text", extra={
+                    "old_quote_id": self.quote_id,
+                    "new_quote_id": quote_id,
+                    "result_text": result_text
+                })
             except (IndexError, ValueError):
+                logger.info("[PAPI-696] Failed to extract quote ID from result text", extra={
+                    "result_text": result_text,
+                    "current_quote_id": self.quote_id
+                })
                 quote_id = None
 
         first_payment_due_str = self.effective_date
@@ -1129,6 +1165,11 @@ class FirstLinkService(PBSBaseService):
                 # Reformat it to YYYY-MM-DD
                 first_payment_due_formatted = parsed_date.strftime("%Y-%m-%d")
             except ValueError as ve:
+                logger.info("[PAPI-696] Failed to parse first payment due date", extra={
+                    "error": str(ve),
+                    "date_string": first_payment_due_str,
+                    "quote_id": quote_id
+                })
                 first_payment_due_formatted = None
         else:
             first_payment_due_formatted = None
@@ -1148,7 +1189,12 @@ class FirstLinkService(PBSBaseService):
         if pfa_base64:
             try:
                 pfa_binary = base64.b64decode(pfa_base64)
+                logger.info("[PAPI-696] Successfully decoded PFA binary", extra={"quote_id": quote_id})
             except Exception as e:
+                logger.info("[PAPI-696] Failed to decode PFA base64", extra={
+                    "error": str(e),
+                    "quote_id": quote_id
+                })
                 pfa_binary = None
 
         quote_data = {
@@ -1165,5 +1211,19 @@ class FirstLinkService(PBSBaseService):
 
         if pfa_binary:
             quote_data['pfa_binary'] = pfa_binary
+
+        # Log the final state without nested dictionaries
+        logger.info("[PAPI-696] Completed process_endorsement_quote_response", extra={
+            "initial_quote_id": self.quote_id,
+            "final_quote_id": quote_id,
+            "provider_uid": self.provider.provider_uid,
+            "due_at_signing": quote_terms.get("due_at_signing"),
+            "amount_financed": quote_terms.get("amount_financed"),
+            "number_of_payments": quote_terms.get("number_of_payments"),
+            "payment_amount": quote_terms.get("payment_amount"),
+            "first_payment_due": quote_terms.get("first_payment_due"),
+            "effective_apr": quote_terms.get("effective_apr"),
+            "finance_charge": quote_terms.get("finance_charge")
+        })
 
         return quote_data

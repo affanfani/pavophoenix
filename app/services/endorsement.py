@@ -298,7 +298,7 @@ class EndorsementService:
                     fees_dict[fee_type_key] = fee.amount
             
             policy_endorsement = {
-                "lob_uid": end_policy.policy.line_of_business_uid,
+                "line_of_business_uid": end_policy.policy.line_of_business_uid,
                 "effective_date": end_policy.effective_date.strftime("%Y-%m-%d") if end_policy.effective_date else None,
                 "premium": end_policy.premium,
                 "description": end_policy.description,

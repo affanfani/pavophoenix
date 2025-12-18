@@ -61,6 +61,29 @@ class PolicyService:
         
         return policies
     
+    def get_policies_by_application_id_without_new_endorsement_policies(self, application_id: str) -> list:
+        """
+        Retrieve original policies for a given application ID, excluding newly created
+        endorsement policies.
+
+        In the new endorsement flow of FirstLink, creating an endorsement may generate
+        new policies because the user can change the coverage type. These newly created
+        policies should not be shown as the "original" policies on the UI. Instead, we
+        need to fetch only the original policies (non-endorsement and not deleted) so
+        they can be displayed correctly in the interface.
+        """
+        policies = (
+            self.db.query(Policy)
+            .filter(Policy.application_id == application_id, Policy.deleted_at == None, Policy.is_endorsement != 1)
+            .options(
+                joinedload(Policy.policy_fees).joinedload(PolicyFee.fee),
+                joinedload(Policy.policy_intermediaries).joinedload(PolicyIntermediary.intermediary)
+            )
+            .all()
+        )
+        
+        return policies
+    
     def create(self, application_id=0):
         policy_uid = generate_uid("pol")
         new_carrier = None
@@ -379,7 +402,7 @@ class PolicyService:
         policy = (
             self.db.query(Policy)
             .filter(
-                Policy.line_of_business_uid == self.policy.lob_uid,
+                Policy.line_of_business_uid == self.policy.line_of_business_uid,
                 Policy.application_id == application_id,
                 Policy.deleted_at.is_(None),
                 Policy.is_endorsement == 0
@@ -388,45 +411,85 @@ class PolicyService:
         )
 
         if policy is None:
-            raise InternalException("Policy not found")
-        
-        end_pol_data = {
+            policy = self.create(application_id)
+            end_pol_data = {
             "endorsement_uid": endorsement_uid,
-            "policy_uid": policy.policy_uid,
+            "policy_uid": policy.uid,
             "effective_date": self.policy.effective_date,
             "premium": self.policy.premium,
-        }
+            }
+            if self.policy.description:
+                end_pol_data["description"] = self.policy.description
 
-        if self.policy.description:
-            end_pol_data["description"] = self.policy.description
+            endorsement_policy = EndorsementPolicy(**end_pol_data)
+            self.db.add(endorsement_policy)
+            self.db.flush()
+            endorsement_policy_id = endorsement_policy.id
+            self.db.commit()
+            fees = self.policy.fees
+            if fees:
+                policy_fee = fees.get("policy_fee")
+                if policy_fee:
+                    self.add_policy_fee(
+                        policy_id=endorsement_policy_id, 
+                        fee_type_id=Constants.FEETYPE_POLICY, 
+                        amount=policy_fee.get("amount"), 
+                        is_endorsement=True
+                    )
+                broker_fee = fees.get("broker_fee")
+                if broker_fee:
+                    self.add_policy_fee(
+                        policy_id=endorsement_policy_id, 
+                        fee_type_id=Constants.FEETYPE_BROKER, 
+                        amount=broker_fee.get("amount"), 
+                        is_endorsement=True
+                    )
+                tax_stamp_fee = fees.get("tax_stamp_fee")
+                if tax_stamp_fee:
+                    self.add_policy_fee(
+                        policy_id=endorsement_policy_id, 
+                        fee_type_id=Constants.FEETYPE_TAXSTAMP, 
+                        amount=tax_stamp_fee.get("amount"), 
+                        is_endorsement=True
+                    )
+        else:
+            end_pol_data = {
+                "endorsement_uid": endorsement_uid,
+                "policy_uid": policy.policy_uid,
+                "effective_date": self.policy.effective_date,
+                "premium": self.policy.premium,
+            }
 
-        endorsement_policy = EndorsementPolicy(**end_pol_data)
-        self.db.add(endorsement_policy)
-        self.db.flush()
-        endorsement_policy_id = endorsement_policy.id
-        self.db.commit()
+            if self.policy.description:
+                end_pol_data["description"] = self.policy.description
 
-        if self.policy.fees is not None:
-            if self.policy.fees.policy_fee is not None:
-                self.add_policy_fee(
-                    policy_id=endorsement_policy_id, 
-                    fee_type_id=Constants.FEETYPE_POLICY, 
-                    amount=self.policy.fees.policy_fee.amount, 
-                    is_endorsement=True)
-            
-            if self.policy.fees.broker_fee is not None:
-                self.add_policy_fee(
-                    policy_id=endorsement_policy_id, 
-                    fee_type_id=Constants.FEETYPE_BROKER, 
-                    amount=self.policy.fees.broker_fee.amount, 
-                    is_endorsement=True)
-            
-            if self.policy.fees.tax_stamp_fee is not None:
-                self.add_policy_fee(
-                    policy_id=endorsement_policy_id, 
-                    fee_type_id=Constants.FEETYPE_TAXSTAMP, 
-                    amount=self.policy.fees.tax_stamp_fee.amount, 
-                    is_endorsement=True)
+            endorsement_policy = EndorsementPolicy(**end_pol_data)
+            self.db.add(endorsement_policy)
+            self.db.flush()
+            endorsement_policy_id = endorsement_policy.id
+            self.db.commit()
+
+            if self.policy.fees is not None:
+                if self.policy.fees.policy_fee is not None:
+                    self.add_policy_fee(
+                        policy_id=endorsement_policy_id, 
+                        fee_type_id=Constants.FEETYPE_POLICY, 
+                        amount=self.policy.fees.policy_fee.amount, 
+                        is_endorsement=True)
+                
+                if self.policy.fees.broker_fee is not None:
+                    self.add_policy_fee(
+                        policy_id=endorsement_policy_id, 
+                        fee_type_id=Constants.FEETYPE_BROKER, 
+                        amount=self.policy.fees.broker_fee.amount, 
+                        is_endorsement=True)
+                
+                if self.policy.fees.tax_stamp_fee is not None:
+                    self.add_policy_fee(
+                        policy_id=endorsement_policy_id, 
+                        fee_type_id=Constants.FEETYPE_TAXSTAMP, 
+                        amount=self.policy.fees.tax_stamp_fee.amount, 
+                        is_endorsement=True)
         
         self.db.commit()
 

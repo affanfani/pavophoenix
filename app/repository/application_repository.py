@@ -1,16 +1,22 @@
 import os
-from datetime import datetime
+import ast
+from datetime import datetime, timezone, timedelta
 from typing import Optional
 from fastapi import HTTPException
+import ast
 
 import pytz
 from urllib.parse import urlparse, unquote
 
-from sqlalchemy import update, text
+from sqlalchemy import update, text, desc
 from sqlalchemy.orm import Session
 
 from ..models.application.application import Application
+from app.models.application.application_status import ApplicationStatus
 from app.models.accepted_quotes import AcceptedQuote
+from app.models.provider.provider import Provider
+from app.models.application.endorsement import Endorsement
+from app.models.application.quote import Quote
 from app.schemas.application import (
     AdminAddressIdDTO,
     AdminInsuredIdDTO,   
@@ -27,12 +33,21 @@ from app.schemas.application import (
     AdminApplicationDTO, 
 )
 from app.utils.aws import generate_presigned_url
-from app.core.log import logger       
+from app.services.providers.firstlink import FirstLinkService
+import app.services.providers.firstlink as fl
+from app.core.log import logger
+from app.constants import constants
 
 
 class ApplicationRepository:
     def __init__(self, db: Session):
         self.db = db
+        
+        provider_obj = self.db.query(Provider).filter(
+            Provider.provider_uid == constants.FIRSTLINK_PROVIDER_UID
+        ).first()
+
+        self.firstlink_service = FirstLinkService(db, provider_obj)
 
 
     async def get_last_version_application_id(self, application_uid: str) -> Optional[dict]:
@@ -365,6 +380,10 @@ class ApplicationRepository:
 
         # Handling quotes
         for q in quotes_data:
+            if not q or not q.provider_uid:
+                logger.warning(f"Skipping quote because provider_uid is missing: {q}")
+                continue
+            
             if q.quote_uid and not any(qt.quote_uid == q.quote_uid for qt in quotes):
                 quote = AdminQuoteIdDTO(
                     quote_uid=q.quote_uid,
@@ -387,6 +406,48 @@ class ApplicationRepository:
                     endorsement_uid=q.endorsement_uid,
                 )
                 quotes.append(quote)
+                
+            # If the provider is FirstLink, check whether you need 
+            # to insert the new status in application_statuses
+            provider_uid = getattr(q, "provider_uid", None)
+            if not provider_uid:
+                logger.error(f"Quote has no provider_uid: {q}")
+                continue
+            
+            if provider_uid == constants.FIRSTLINK_PROVIDER_UID and q.quote_status == constants.ACCEPTED_QUOTE_STATUS:
+                    
+                external_ids = {}
+                try:
+                    external_ids = ast.literal_eval(q.external_identifiers)
+                except (ValueError, SyntaxError):
+                    logger.warning(
+                        "Invalid external_identifiers format",
+                        extra={"external_identifiers": q.external_identifiers}
+                    )
+                
+                account_number = external_ids.get("AccountNumber")
+                
+                if account_number: 
+                    logger.info(
+                        constants.LOGGER_INFO_FIRSTLINK_SERVICE,
+                        extra={"Account_number": account_number}
+                    ) 
+                    
+                    try:
+                        account_details = await self.update_application_status_from_firstlink(application_id, account_number)             
+                        
+                        logger.info(
+                            constants.LOGGER_INFO_FIRSTLINK
+                        )
+                    except Exception as e:
+                        logger.error(
+                            "Error calling FirstLink service",
+                            extra={
+                                "account_number": account_number,
+                                "error": str(e)
+                            }
+                        )
+                             
 
         endorsements = self.get_endorsements_by_application_id(application_id)
 
@@ -531,7 +592,9 @@ class ApplicationRepository:
                 ep.updated_at AS endorsement_updated_at,
                 f.amount AS fee_amount,
                 ft.name AS fee_type_name,
+                q.external_identifiers,
                 -- From policies
+                p.policy_number,
                 p.expiration_date,
                 p.minimum_earned_percent,
                 p.days_to_cancel,
@@ -541,10 +604,13 @@ class ApplicationRepository:
                 p.carrier_uid,
                 p.line_of_business_uid,
                 -- From carriers
+                c.carrier_uid AS carrier_uid,
                 c.name AS carrier_name,
                 -- From lines_of_business
+                lob.line_of_business_uid AS line_of_business_uid,
                 lob.name AS line_of_business_name,
                 -- From intermediaries via policy_intermediaries
+                i.intermediary_uid AS intermediary_uid,
                 i.name AS intermediary_name,
                 ap.payment_amount AS down_payment
             FROM endorsements e
@@ -562,6 +628,7 @@ class ApplicationRepository:
             LEFT JOIN policy_intermediaries pi ON p.policy_uid = pi.policy_uid AND pi.deleted_at IS NULL
             LEFT JOIN application_payments ap ON e.endorsement_uid = ap.endorsement_uid AND ap.deleted_at IS NULL
             LEFT JOIN intermediaries i ON pi.intermediary_uid = i.intermediary_uid AND i.deleted_at IS NULL
+            LEFT JOIN phoenix.quotes q ON q.endorsement_uid = e.endorsement_uid  AND q.deleted_at IS NULL
             WHERE
                 e.application_id = :application_id
                 AND e.deleted_at IS NULL
@@ -575,9 +642,25 @@ class ApplicationRepository:
 
         for row in rows:
             uid = row.endorsement_uid
+            
+            raw_ext = row.external_identifiers
+
+            if raw_ext:
+                try:
+                    ext_dict = ast.literal_eval(raw_ext)
+                    quote_number = ext_dict.get("QuoteNumber")
+                except Exception:
+                    ext_dict = None
+                    quote_number = None
+            else:
+                ext_dict = None
+                quote_number = None
+
+            
             if uid not in endorsement_map:
                 endorsement = AdminEndorsementIdDTO(
                     endorsement_uid=uid,
+                    policies=[],
                     policy_uid=row.policy_uid,
                     effective_date=row.effective_date,
                     premium=row.premium,
@@ -594,15 +677,201 @@ class ApplicationRepository:
                     intermediary_name=row.intermediary_name,
                     fees=[],
                     down_payment=row.down_payment,
+                    external_identifiers=ext_dict,
+                    quote_number=quote_number,
                 )
                 endorsement_map[uid] = endorsement
                 endorsements.append(endorsement)
-
+            else:
+                endorsement = endorsement_map[uid]    
+                
+            fees = []
             if row.fee_amount is not None and row.fee_type_name is not None:
-                fee_dto = AdminFeeDTO(
-                    fee_type_name=row.fee_type_name,
-                    fee_amount=row.fee_amount,
+                fees.append(AdminFeeDTO(fee_type_name=row.fee_type_name, fee_amount=row.fee_amount))
+
+        
+            policy = next((p for p in endorsement.policies if p.policy_uid == row.policy_uid), None)
+            if not policy and row.policy_uid:
+                policy = AdminPolicyIdDTO(
+                    policy_uid=row.policy_uid,
+                    policy_number=row.policy_number,
+                    effective_date=row.effective_date,
+                    expiration_date=row.expiration_date,
+                    premium=row.premium,
+                    minimum_earned_percent=row.minimum_earned_percent,
+                    days_to_cancel=row.days_to_cancel,
+                    auditable_policy=row.auditable_policy,
+                    has_filings=row.has_filings,
+                    has_short_rate_terms=row.has_short_rate_terms,
+                    carrier=AdminCarrierIdDTO(uid=row.carrier_uid, name=row.carrier_name) if row.carrier_uid else None,
+                    line_of_business=AdminLineOfBusinessIdDTO(uid=row.line_of_business_uid, name=row.line_of_business_name) if row.line_of_business_uid else None,
+                    intermediary=AdminIntermediaryIdDTO(uid=row.intermediary_uid, name=row.intermediary_name) if row.intermediary_uid else None,
+                    fees=fees,
+                    policy_term=0,
+                    policy_term_unit="",
+                    created_at=row.endorsement_created_at,
+                    updated_at=row.endorsement_updated_at,
                 )
-                endorsement_map[uid].fees.append(fee_dto)
+                endorsement.policies.append(policy)
+            elif policy:
+                policy.fees.extend(fees)
+
 
         return endorsements
+    
+    async def delete_application_endorsement(self, endorsement_uid):
+        """
+        Delete an endorsement and its associated quotes.
+
+        This service method logs the deletion request and delegates
+        the deletion operation to the repository layer.
+
+        Args:
+            endorsement_uid (str): The unique identifier of the endorsement to delete.
+
+        Returns:
+            The deleted endorsement object returned by the repository.
+        """
+        logger.info(
+            "delete_application_endorsement", 
+            extra={"endorsement_uid": endorsement_uid}
+        )
+        now = datetime.now(timezone.utc)
+               
+        endorsement = self.db.query(Endorsement).filter(
+            Endorsement.endorsement_uid == endorsement_uid,
+            Endorsement.deleted_at.is_(None)
+        ).first()
+        
+
+        if not endorsement:
+            raise HTTPException(status_code=404, detail="Endorsement not found")
+        
+        endorsement.deleted_at = now
+
+        quotes = (
+            self.db.query(Quote)
+            .filter(Quote.endorsement_uid == endorsement_uid)
+            .all()
+        )
+
+        for q in quotes:
+            q.deleted_at = now
+
+        self.db.commit()
+
+        return endorsement
+    
+    
+    def get_last_application_status(self, application_id: int):
+        """
+        Get the latest status of the application according to created_at..
+        """
+        last_status = (
+            self.db.query(ApplicationStatus)
+            .filter(ApplicationStatus.application_id == application_id)
+            .order_by(desc(ApplicationStatus.created_at))
+            .first()
+        )
+        return last_status
+
+    async def update_application_status_from_firstlink(self, application_id: int, account_number):
+        """
+        Get the FirstLink status and insert it as a new record in application_statuses.
+        """
+        
+        last_status = self.get_last_application_status(application_id)
+
+        # Get new status from FirstLinkService
+        account_details = await self.firstlink_service.get_account_details(account_number=account_number)
+        
+        if not account_details:
+            logger.error(f"Account details could not be obtained. {account_number}")
+            return None
+        
+        primary_status = account_details.get("primary_status") 
+        secondary_status = account_details.get("secondary_status") 
+        loan_next_due_date = account_details.get("next_payment_due_date") 
+        
+        if not primary_status:
+            logger.error(f"There is no status in account_details for the account. {account_number}")
+            return None
+        
+        if isinstance(loan_next_due_date, datetime):
+            loan_next_due_date = loan_next_due_date.date()
+            
+        new_status = None 
+        yesterday = datetime.now(timezone.utc).date() - timedelta(days=1) 
+
+        if (
+            primary_status in { 
+                constants.CURRENT_PRIMARY_STATUS,
+                constants.CANCELLED_PRIMARY_STATUS,
+                constants.NOITC_PRIMARY_STATUS,
+            }    
+            and secondary_status == constants.FLATTED_SECONDARY_STATUS
+        ):            
+            new_status = "flat_cancelled"
+
+        # 2. NOITC / Active
+        elif (
+            primary_status == constants.NOITC_PRIMARY_STATUS
+            and secondary_status == constants.ACTIVE_SECONDARY_STATUS
+        ):              
+            new_status = "intentToCancel"
+
+        # 3. Cancelled / Active
+        elif (
+            primary_status == constants.CANCELLED_PRIMARY_STATUS
+            and secondary_status == constants.ACTIVE_SECONDARY_STATUS
+        ):            
+            new_status = "canceledForNonPayment"
+
+        # 4. Cancelled / Closed
+        elif (
+            primary_status == constants.CANCELLED_PRIMARY_STATUS
+            and secondary_status == constants.CLOSED_SECONDARY_STATUS
+        ):            
+            new_status = "canceledForNonPayment"
+
+        # 5. Current / Closed
+        elif (
+            primary_status == constants.CURRENT_PRIMARY_STATUS
+            and secondary_status == constants.CLOSED_SECONDARY_STATUS
+        ):            
+            new_status = "completed"
+
+        # 6. Current / Active + overdue
+        elif (
+            primary_status == constants.CURRENT_PRIMARY_STATUS
+            and secondary_status == constants.ACTIVE_SECONDARY_STATUS
+            and loan_next_due_date
+            and loan_next_due_date <= yesterday
+        ):
+            new_status = "latePayment"
+        
+            
+        if not new_status:
+            logger.info(
+                f"No status change required. Primary={primary_status}, Secondary={secondary_status}"
+            )
+            return None
+        
+        if last_status and last_status.status == new_status:
+            logger.info(f"Status '{new_status}' already exists. Skipping insert.")
+            return None
+
+        logger.info(f"New status from FirstLink resolved: {new_status}")
+
+        new_status_record = ApplicationStatus(
+            application_id=application_id,
+            status=new_status,
+            created_at=datetime.now(timezone.utc)
+        )
+        self.db.add(new_status_record)
+        self.db.commit()
+        self.db.refresh(new_status_record)
+
+        logger.info(f"Status updated in DB: {new_status_record}")
+        return new_status_record
+
