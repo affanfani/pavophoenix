@@ -12,8 +12,7 @@ from sqlalchemy.orm import Session
 
 from ..models.application.application import Application
 from app.models.accepted_quotes import AcceptedQuote
-from app.models.application.endorsement import Endorsement
-from app.models.application.quote import Quote
+from app.models.provider.provider import Provider
 from app.schemas.application import (
     AdminAddressIdDTO,
     AdminInsuredIdDTO,   
@@ -39,6 +38,12 @@ from app.constants import constants
 class ApplicationRepository:
     def __init__(self, db: Session):
         self.db = db
+        
+        provider_obj = self.db.query(Provider).filter(
+            Provider.provider_uid == constants.FIRSTLINK_PROVIDER_UID
+        ).first()
+
+        self.firstlink_service = FirstLinkService(db, provider_obj)
 
 
     async def get_last_version_application_id(self, application_uid: str) -> Optional[dict]:
@@ -371,6 +376,10 @@ class ApplicationRepository:
 
         # Handling quotes
         for q in quotes_data:
+            if not q or not q.provider_uid:
+                logger.warning(f"Skipping quote because provider_uid is missing: {q}")
+                continue
+            
             if q.quote_uid and not any(qt.quote_uid == q.quote_uid for qt in quotes):
                 quote = AdminQuoteIdDTO(
                     quote_uid=q.quote_uid,
@@ -393,6 +402,48 @@ class ApplicationRepository:
                     endorsement_uid=q.endorsement_uid,
                 )
                 quotes.append(quote)
+                
+            # If the provider is FirstLink, check whether you need 
+            # to insert the new status in application_statuses
+            provider_uid = getattr(q, "provider_uid", None)
+            if not provider_uid:
+                logger.error(f"Quote has no provider_uid: {q}")
+                continue
+            
+            if provider_uid == constants.FIRSTLINK_PROVIDER_UID and q.quote_status == constants.ACCEPTED_QUOTE_STATUS:
+                    
+                external_ids = {}
+                try:
+                    external_ids = ast.literal_eval(q.external_identifiers)
+                except (ValueError, SyntaxError):
+                    logger.warning(
+                        "Invalid external_identifiers format",
+                        extra={"external_identifiers": q.external_identifiers}
+                    )
+                
+                account_number = external_ids.get("AccountNumber")
+                
+                if account_number: 
+                    logger.info(
+                        constants.LOGGER_INFO_FIRSTLINK_SERVICE,
+                        extra={"Account_number": account_number}
+                    ) 
+                    
+                    try:
+                        account_details = await self.update_application_status_from_firstlink(application_id, account_number)             
+                        
+                        logger.info(
+                            constants.LOGGER_INFO_FIRSTLINK
+                        )
+                    except Exception as e:
+                        logger.error(
+                            "Error calling FirstLink service",
+                            extra={
+                                "account_number": account_number,
+                                "error": str(e)
+                            }
+                        )
+                             
 
         endorsements = self.get_endorsements_by_application_id(application_id)
 
@@ -770,14 +821,14 @@ class ApplicationRepository:
             primary_status == constants.CANCELLED_PRIMARY_STATUS
             and secondary_status == constants.ACTIVE_SECONDARY_STATUS
         ):            
-            new_status = "canceled"
+            new_status = "canceledForNonPayment"
 
         # 4. Cancelled / Closed
         elif (
             primary_status == constants.CANCELLED_PRIMARY_STATUS
             and secondary_status == constants.CLOSED_SECONDARY_STATUS
         ):            
-            new_status = "canceled"
+            new_status = "canceledForNonPayment"
 
         # 5. Current / Closed
         elif (
