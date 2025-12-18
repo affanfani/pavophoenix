@@ -664,7 +664,7 @@ class ApplicationService:
         insuredDTO = insured_service.to_dto(insured)
 
         policy_service = PolicyService(self.db)
-        policies = policy_service.get_policies_by_application_id(application.id)
+        policies = policy_service.get_policies_by_application_id_without_new_endorsement_policies(application.id)
         if policies is None:
             raise NotFoundException(f"No policies not found for application ID {application.id}")
         policiesDTO = policy_service.to_dto(policies)
@@ -1081,6 +1081,7 @@ class ApplicationService:
         new_disbursement = ApplicationDisbursement(
             application_id=disbursement_data.application_uid,
             amount=disbursement_data.amount,
+            fees=disbursement_data.fees,
             pay_to=disbursement_data.pay_to,
             payment_date=disbursement_data.payment_sent_on,
             policy_uid=disbursement_data.policy_uid,
@@ -1181,6 +1182,7 @@ class ApplicationService:
         # Update fields
         disbursement.application_id = application.id
         disbursement.amount = disbursement_data.amount
+        disbursement.fees = disbursement_data.fees
         disbursement.pay_to = disbursement_data.pay_to
         disbursement.payment_date = disbursement_data.payment_sent_on
         disbursement.policy_uid = disbursement_data.policy_uid
@@ -1320,4 +1322,24 @@ class ApplicationService:
             insured_signature_email=self.application.insured_signature_email
         ).dict()
     
-    
+    async def delete_application_endorsement(self, endorsement_uid: str):
+        """
+        Delete an endorsement and its associated quotes.
+
+        This service method logs the deletion request and delegates
+        the deletion operation to the repository layer.
+
+        Args:
+            endorsement_uid (str): The unique identifier of the endorsement to delete.
+
+        Returns:
+            The deleted endorsement object returned by the repository.
+        """
+        logger.info(
+            "Service: delete_application_endorsement", 
+            extra={"endorsement_uid": endorsement_uid}
+        )
+        
+        endorsement = await self.application_repo.delete_application_endorsement(endorsement_uid)
+        
+        return endorsement
