@@ -1,5 +1,5 @@
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from fastapi import HTTPException
 import ast
@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from ..models.application.application import Application
 from app.models.accepted_quotes import AcceptedQuote
+from app.models.application.endorsement import Endorsement
+from app.models.application.quote import Quote
 from app.schemas.application import (
     AdminAddressIdDTO,
     AdminInsuredIdDTO,   
@@ -658,3 +660,46 @@ class ApplicationRepository:
 
 
         return endorsements
+    
+    async def delete_application_endorsement(self, endorsement_uid):
+        """
+        Delete an endorsement and its associated quotes.
+
+        This service method logs the deletion request and delegates
+        the deletion operation to the repository layer.
+
+        Args:
+            endorsement_uid (str): The unique identifier of the endorsement to delete.
+
+        Returns:
+            The deleted endorsement object returned by the repository.
+        """
+        logger.info(
+            "delete_application_endorsement", 
+            extra={"endorsement_uid": endorsement_uid}
+        )
+        now = datetime.now(timezone.utc)
+               
+        endorsement = self.db.query(Endorsement).filter(
+            Endorsement.endorsement_uid == endorsement_uid,
+            Endorsement.deleted_at.is_(None)
+        ).first()
+        
+
+        if not endorsement:
+            raise HTTPException(status_code=404, detail="Endorsement not found")
+        
+        endorsement.deleted_at = now
+
+        quotes = (
+            self.db.query(Quote)
+            .filter(Quote.endorsement_uid == endorsement_uid)
+            .all()
+        )
+
+        for q in quotes:
+            q.deleted_at = now
+
+        self.db.commit()
+
+        return endorsement
