@@ -27,3 +27,13 @@ LOGGER_INFO_ADMIN_DELETE_PROVIDER_BLACKLIST = "delete_provider_blacklist_by_prov
 LOGGER_INFO_ADMIN_UPDATE_QUOTE_REPO = "Repository: admin_update_quote"
 LOGGER_INFO_ADMIN_UPDATE_AGENCY = "Repository: update_agency_details"
 MSG_NO_UPDATE = "No changes to update"
+
+LOGGER_INFO_FIRSTLINK_SERVICE = "Calling FirstLink service"
+LOGGER_INFO_FIRSTLINK = "FirstLink account_details response"
+ACCEPTED_QUOTE_STATUS = "accepted"
+CURRENT_PRIMARY_STATUS = "Current"
+ACTIVE_SECONDARY_STATUS = "Active"
+FLATTED_SECONDARY_STATUS = "Flatted"
+NOITC_PRIMARY_STATUS = "Under Notice of Intent to Cancel"
+CANCELLED_PRIMARY_STATUS = "Cancelled"
+CLOSED_SECONDARY_STATUS = "Closed"

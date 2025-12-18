@@ -1,4 +1,5 @@
 import locale
+import ast
 from datetime import datetime
 import re
 from urllib.parse import urlparse, parse_qs, unquote
@@ -693,6 +694,33 @@ class ApplicationService:
             await quote_service.refresh(quote_uid)
 
         if accepted_quote:
+            # Verify if is FirstLink is the provider
+            if accepted_quote.provider.provider_uid == Constants.PROVIDER_FIRSTLINK:
+                external_ids = self.get_external_identifiers(accepted_quote)
+                account_number = external_ids.get("AccountNumber")
+
+                if account_number: 
+                    logger.info(
+                        constants.LOGGER_INFO_FIRSTLINK_SERVICE,
+                        extra={"Account_number": account_number}
+                    ) 
+                    
+                    try:
+                        account_details = await self.application_repo.update_application_status_from_firstlink(application.id, account_number)  
+                        
+                        logger.info(
+                            constants.LOGGER_INFO_FIRSTLINK
+                        )
+                    except Exception as e:
+                        logger.error(
+                            "Error calling FirstLink service",
+                            extra={
+                                "account_number": account_number,
+                                "error": str(e)
+                            }
+                        )
+                            
+            
             # Create Finance Application Object
             fa_service = FinanceApplicationService(self.db, application.id)
             finance_application = fa_service.create()
@@ -1320,4 +1348,12 @@ class ApplicationService:
             insured_signature_email=self.application.insured_signature_email
         ).dict()
     
-    
+    def get_external_identifiers(self, quote: Quote) -> dict:
+        """
+        Returns the external_identifiers as a dictionary.
+        If the text is invalid or null, returns an empty dictionary.
+        """
+        try:
+            return ast.literal_eval(quote.external_identifiers or "{}")
+        except (ValueError, SyntaxError):
+            return {}
