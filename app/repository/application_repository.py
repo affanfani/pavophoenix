@@ -780,14 +780,14 @@ class ApplicationRepository:
             primary_status == constants.CANCELLED_PRIMARY_STATUS
             and secondary_status == constants.ACTIVE_SECONDARY_STATUS
         ):            
-            new_status = "canceledForNonPayment"
+            new_status = "canceled"
 
         # 4. Cancelled / Closed
         elif (
             primary_status == constants.CANCELLED_PRIMARY_STATUS
             and secondary_status == constants.CLOSED_SECONDARY_STATUS
         ):            
-            new_status = "canceledForNonPayment"
+            new_status = "canceled"
 
         # 5. Current / Closed
         elif (
