@@ -703,3 +703,117 @@ class ApplicationRepository:
         self.db.commit()
 
         return endorsement
+    
+    
+    def get_last_application_status(self, application_id: int):
+        """
+        Get the latest status of the application according to created_at.
+        """
+        last_status = (
+            self.db.query(ApplicationStatus)
+            .filter(ApplicationStatus.application_id == application_id)
+            .order_by(desc(ApplicationStatus.created_at))
+            .first()
+        )
+        return last_status
+
+    async def update_application_status_from_firstlink(self, application_id: int, account_number):
+        """
+        Get the FirstLink status and insert it as a new record in application_statuses.
+        """
+        
+        last_status = self.get_last_application_status(application_id)
+
+        # Get new status from FirstLinkService
+        account_details = await self.firstlink_service.get_account_details(account_number=account_number)
+        
+        if not account_details:
+            logger.error(f"Account details could not be obtained. {account_number}")
+            return None
+        
+        primary_status = account_details.get("primary_status") 
+        secondary_status = account_details.get("secondary_status") 
+        loan_next_due_date = account_details.get("next_payment_due_date") 
+        
+        if not primary_status:
+            logger.error(f"There is no status in account_details for the account. {account_number}")
+            return None
+        
+        if isinstance(loan_next_due_date, datetime):
+            loan_next_due_date = loan_next_due_date.date()
+            
+        new_status = None 
+        yesterday = datetime.now(timezone.utc).date() - timedelta(days=1) 
+
+        if (
+            primary_status in { 
+                constants.CURRENT_PRIMARY_STATUS,
+                constants.CANCELLED_PRIMARY_STATUS,
+                constants.NOITC_PRIMARY_STATUS,
+            }    
+            and secondary_status == constants.FLATTED_SECONDARY_STATUS
+        ):            
+            new_status = "flat_cancelled"
+
+        # 2. NOITC / Active
+        elif (
+            primary_status == constants.NOITC_PRIMARY_STATUS
+            and secondary_status == constants.ACTIVE_SECONDARY_STATUS
+        ):              
+            new_status = "intentToCancel"
+
+        # 3. Cancelled / Active
+        elif (
+            primary_status == constants.CANCELLED_PRIMARY_STATUS
+            and secondary_status == constants.ACTIVE_SECONDARY_STATUS
+        ):            
+            new_status = "canceled"
+
+        # 4. Cancelled / Closed
+        elif (
+            primary_status == constants.CANCELLED_PRIMARY_STATUS
+            and secondary_status == constants.CLOSED_SECONDARY_STATUS
+        ):            
+            new_status = "canceled"
+
+        # 5. Current / Closed
+        elif (
+            primary_status == constants.CURRENT_PRIMARY_STATUS
+            and secondary_status == constants.CLOSED_SECONDARY_STATUS
+        ):            
+            new_status = "completed"
+
+        # 6. Current / Active + overdue
+        elif (
+            primary_status == constants.CURRENT_PRIMARY_STATUS
+            and secondary_status == constants.ACTIVE_SECONDARY_STATUS
+            and loan_next_due_date
+            and loan_next_due_date <= yesterday
+        ):
+            new_status = "latePayment"
+        
+            
+        if not new_status:
+            logger.info(
+                f"No status change required. Primary={primary_status}, Secondary={secondary_status}"
+            )
+            return None
+        
+        if last_status and last_status.status == new_status:
+            logger.info(f"Status '{new_status}' already exists. Skipping insert.")
+            return None
+
+        logger.info(f"New status from FirstLink resolved: {new_status}")
+
+        new_status_record = ApplicationStatus(
+            application_id=application_id,
+            status=new_status,
+            created_at=datetime.now(timezone.utc)
+        )
+        self.db.add(new_status_record)
+        self.db.commit()
+        self.db.refresh(new_status_record)
+
+        logger.info(f"Status updated in DB: {new_status_record}")
+        return new_status_record
+
