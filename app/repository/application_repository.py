@@ -765,7 +765,7 @@ class ApplicationRepository:
     
     def get_last_application_status(self, application_id: int):
         """
-        Get the latest status of the application according to created_at..
+        Get the latest status of the application according to created_at.
         """
         last_status = (
             self.db.query(ApplicationStatus)
@@ -825,14 +825,14 @@ class ApplicationRepository:
             primary_status == constants.CANCELLED_PRIMARY_STATUS
             and secondary_status == constants.ACTIVE_SECONDARY_STATUS
         ):            
-            new_status = "canceledForNonPayment"
+            new_status = "canceled"
 
         # 4. Cancelled / Closed
         elif (
             primary_status == constants.CANCELLED_PRIMARY_STATUS
             and secondary_status == constants.CLOSED_SECONDARY_STATUS
         ):            
-            new_status = "canceledForNonPayment"
+            new_status = "canceled"
 
         # 5. Current / Closed
         elif (
