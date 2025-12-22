@@ -8,10 +8,13 @@ from app.models.application.application_payment_fees import ApplicationPaymentFe
 from app.models.application.application_payment import ApplicationPayment
 from app.models.application.policy import Policy
 from app.models.provider.provider import Provider
+from app.repository.rpa_job_repository import RpaJobRepository
+from app.repository.application_repository import ApplicationRepository
 from app.schemas.rpa.application_payment import PaymentRequestDTO
 from app.utils.slack import Slack
 from app.utils import logging
 from app.utils.constants import Constants
+from app.constants import constants
 
 from datetime import datetime, date, timezone
 from sqlalchemy import and_, func
@@ -22,6 +25,8 @@ logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 class RPAJOBS():
     def __init__(self, db: Session):
         self.db = db
+        self.repo_rpa = RpaJobRepository(db)
+        self.application_repo = ApplicationRepository(db)
     
     def _get_latest_version_subquery(self):
         """Get subquery for latest application versions"""
@@ -584,3 +589,66 @@ class RPAJOBS():
     async def set_applications_completed(self):
         """Actually update eligible applications to completed status"""
         return await self.analyze_applications_for_completion(dry_run=False)
+
+    
+    async def sync_firstlink_application_statuses(self):
+        """
+        Synchronizes the application statuses with FirstLink.
+
+        This method retrieves a list of active FirstLink applications and processes each account.
+        It fetches the `AccountNumber` from the external identifiers and updates the application status 
+        using the `account_number`. If any error occurs during the status update process, an error message 
+        is logged, and the error is appended to the logs.
+
+        The method logs important events, such as the start of the service and the completion of updates.
+
+        Args:
+            None
+
+        Returns:
+            None
+
+        Raises:
+            Exception: If there is an issue calling the FirstLink service, the error will be logged and added to the logs.
+        """    
+        firstlink_applications = self.repo_rpa.get_active_firstlink_applications()
+        logs = []
+        
+        for account in firstlink_applications:
+            external_ids = self.get_external_identifiers(account)            
+            account_number = external_ids.get("AccountNumber")
+
+            if account_number: 
+                logger.info(
+                    constants.LOGGER_INFO_FIRSTLINK_SERVICE,
+                    extra={"Account_number": account_number}
+                ) 
+                
+                try:
+                    account_details = await self.application_repo.update_application_status_from_firstlink(account.application_id, account_number)  
+                    
+                    logger.info(
+                        constants.LOGGER_INFO_FIRSTLINK
+                    )
+                
+                except Exception as e:
+                    logger.error(
+                        "Error calling FirstLink service",
+                        extra={
+                            "account_number": account_number,
+                            "error": str(e)
+                        }
+                    )
+                    logs.append(f"Error with account number {account_number}: {str(e)}")
+                    
+        return {"message": "Sync job completed", "logs": logs}    
+                        
+    def get_external_identifiers(self, account) -> dict:
+        """
+        Returns the external_identifiers as a dictionary.
+        If the text is invalid or null, returns an empty dictionary.
+        """
+        try:
+            return ast.literal_eval(account.external_identifiers or "{}")
+        except (ValueError, SyntaxError):
+            return {}
