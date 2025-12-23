@@ -102,3 +102,16 @@ async def set_applications_completed(
     
     rpa_application_completion = RPAJOBS(db)
     return await rpa_application_completion.set_applications_completed()
+
+
+@router.post("/application/status/firstlink")
+async def sync_firstlink_application_statuses(
+    db: Session = Depends(session_scope),
+    _=Depends(require_scopes(["*:api"]))
+):
+    logger.info("Starting FIRSTLink application status sync job")
+
+    rpa_application_completion = RPAJOBS(db)
+    await rpa_application_completion.sync_firstlink_application_statuses()
+    
+    return {"message": "FirstLink application status sync completed successfully."}
