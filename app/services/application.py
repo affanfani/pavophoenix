@@ -1081,6 +1081,7 @@ class ApplicationService:
         new_disbursement = ApplicationDisbursement(
             application_id=disbursement_data.application_uid,
             amount=disbursement_data.amount,
+            fees=disbursement_data.fees,
             pay_to=disbursement_data.pay_to,
             payment_date=disbursement_data.payment_sent_on,
             policy_uid=disbursement_data.policy_uid,
@@ -1181,6 +1182,7 @@ class ApplicationService:
         # Update fields
         disbursement.application_id = application.id
         disbursement.amount = disbursement_data.amount
+        disbursement.fees = disbursement_data.fees
         disbursement.pay_to = disbursement_data.pay_to
         disbursement.payment_date = disbursement_data.payment_sent_on
         disbursement.policy_uid = disbursement_data.policy_uid

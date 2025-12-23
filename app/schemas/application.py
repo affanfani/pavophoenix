@@ -123,6 +123,7 @@ class DeleteDisbursementRequest(BaseDTO):
 class ApplicationDisbursementDTO(BaseDTO):
     application_uid: str
     amount: float
+    fees: float
     user_id: int
     pay_to: str
     payment_sent_on: datetime
