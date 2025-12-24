@@ -1,6 +1,8 @@
 import os
 import ast
 from datetime import datetime, timezone, timedelta
+import ast
+from datetime import datetime, timezone, timedelta
 from typing import Optional
 from fastapi import HTTPException
 import ast
@@ -719,49 +721,6 @@ class ApplicationRepository:
 
         return endorsements
     
-    async def delete_application_endorsement(self, endorsement_uid):
-        """
-        Delete an endorsement and its associated quotes.
-
-        This service method logs the deletion request and delegates
-        the deletion operation to the repository layer.
-
-        Args:
-            endorsement_uid (str): The unique identifier of the endorsement to delete.
-
-        Returns:
-            The deleted endorsement object returned by the repository.
-        """
-        logger.info(
-            "delete_application_endorsement", 
-            extra={"endorsement_uid": endorsement_uid}
-        )
-        now = datetime.now(timezone.utc)
-               
-        endorsement = self.db.query(Endorsement).filter(
-            Endorsement.endorsement_uid == endorsement_uid,
-            Endorsement.deleted_at.is_(None)
-        ).first()
-        
-
-        if not endorsement:
-            raise HTTPException(status_code=404, detail="Endorsement not found")
-        
-        endorsement.deleted_at = now
-
-        quotes = (
-            self.db.query(Quote)
-            .filter(Quote.endorsement_uid == endorsement_uid)
-            .all()
-        )
-
-        for q in quotes:
-            q.deleted_at = now
-
-        self.db.commit()
-
-        return endorsement
-    
     
     def get_last_application_status(self, application_id: int):
         """
@@ -845,11 +804,14 @@ class ApplicationRepository:
         elif (
             primary_status == constants.CURRENT_PRIMARY_STATUS
             and secondary_status == constants.ACTIVE_SECONDARY_STATUS
-            and loan_next_due_date
-            and loan_next_due_date <= yesterday
         ):
-            new_status = "latePayment"
-        
+            ## Handle the activated quote and if activated then check if it is late or not.
+            new_status = "activated"
+            if(
+                loan_next_due_date
+                and loan_next_due_date <= yesterday
+            ):
+                new_status = "latePayment"
             
         if not new_status:
             logger.info(
@@ -874,4 +836,3 @@ class ApplicationRepository:
 
         logger.info(f"Status updated in DB: {new_status_record}")
         return new_status_record
-
