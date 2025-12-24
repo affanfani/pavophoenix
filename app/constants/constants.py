@@ -30,6 +30,7 @@ MSG_NO_UPDATE = "No changes to update"
 
 LOGGER_INFO_FIRSTLINK_SERVICE = "Calling FirstLink service"
 LOGGER_INFO_FIRSTLINK = "FirstLink account_details response"
+FIRSTLINK_PROVIDER_UID = "prov_2oCrYhrD7UEqKb5DfYWFwXpchqJ"
 ACCEPTED_QUOTE_STATUS = "accepted"
 CURRENT_PRIMARY_STATUS = "Current"
 ACTIVE_SECONDARY_STATUS = "Active"
