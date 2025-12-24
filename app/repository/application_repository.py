@@ -800,11 +800,14 @@ class ApplicationRepository:
         elif (
             primary_status == constants.CURRENT_PRIMARY_STATUS
             and secondary_status == constants.ACTIVE_SECONDARY_STATUS
-            and loan_next_due_date
-            and loan_next_due_date <= yesterday
         ):
-            new_status = "latePayment"
-        
+            ## Handle the activated quote and if activated then check if it is late or not.
+            new_status = "activated"
+            if(
+                loan_next_due_date
+                and loan_next_due_date <= yesterday
+            ):
+                new_status = "latePayment"
             
         if not new_status:
             logger.info(
