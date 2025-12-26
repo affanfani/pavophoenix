@@ -665,7 +665,7 @@ class RPAJOBS():
         """
         try:
             logger.info(
-                "LINAAAA is in the try GET_ EXTERNAL_IDENTIFIERS",
+                "Service: get_external_identifiers",
                 extra={
                     "external_identifiers-": account.external_identifiers 
                 }
