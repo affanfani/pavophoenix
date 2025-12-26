@@ -1350,6 +1350,15 @@ class ApplicationService:
             insured_signature_email=self.application.insured_signature_email
         ).dict()
     
+    def get_external_identifiers(self, quote: Quote) -> dict:
+        """
+        Returns the external_identifiers as a dictionary.
+        If the text is invalid or null, returns an empty dictionary.
+        """
+        try:
+            return ast.literal_eval(quote.external_identifiers or "{}")
+        except (ValueError, SyntaxError):
+            return {}
     async def delete_application_endorsement(self, endorsement_uid: str):
         """
         Delete an endorsement and its associated quotes.

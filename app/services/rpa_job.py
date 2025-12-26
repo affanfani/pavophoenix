@@ -615,6 +615,14 @@ class RPAJOBS():
         logs = []
         
         for account in firstlink_applications:
+            logger.info(
+                "Processing application",
+                extra={
+                    "application_id": account.application_id,
+                    "external_identifiers": account.external_identifiers
+                }
+            )
+
             external_ids = self.get_external_identifiers(account)            
             account_number = external_ids.get("AccountNumber")
 
@@ -625,6 +633,13 @@ class RPAJOBS():
                 ) 
                 
                 try:
+                    logger.info(
+                        "LINAAAA is in the try",
+                        extra={
+                            "application_id": account.application_id, 
+                            "account_number": account_number
+                        }
+                    ) 
                     account_details = await self.application_repo.update_application_status_from_firstlink(account.application_id, account_number)  
                     
                     logger.info(
@@ -649,6 +664,12 @@ class RPAJOBS():
         If the text is invalid or null, returns an empty dictionary.
         """
         try:
+            logger.info(
+                "LINAAAA is in the try GET_ EXTERNAL_IDENTIFIERS",
+                extra={
+                    "external_identifiers-": account.external_identifiers 
+                }
+            ) 
             return ast.literal_eval(account.external_identifiers or "{}")
         except (ValueError, SyntaxError):
             return {}
