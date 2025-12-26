@@ -19,6 +19,7 @@ from app.constants import constants
 from datetime import datetime, date, timezone
 from sqlalchemy import and_, func
 import os
+from app.core.log import logger
 
 logger = logging.Logger(level=os.environ.get("ENV", "LOCAL"))
 
@@ -615,18 +616,15 @@ class RPAJOBS():
         
         firstlink_applications = self.repo_rpa.get_active_firstlink_applications()
         logger.info(
-            "FirstLink applications fetched",
-            extra={"count": len(firstlink_applications)}
+            f"FirstLink applications fetched | count={len(firstlink_applications)}"
         )
+
         logs = []
         
         for account in firstlink_applications:
             logger.info(
-                "Processing application",
-                extra={
-                    "application_id": account.application_id,
-                    "external_identifiers": account.external_identifiers
-                }
+                f"Processing application | application_id={account.application_id} "
+                f"| external_identifiers={account.external_identifiers}"
             )
 
             external_ids = self.get_external_identifiers(account)            
@@ -640,12 +638,9 @@ class RPAJOBS():
                 
                 try:
                     logger.info(
-                        "LINAAAA is in the try",
-                        extra={
-                            "application_id": account.application_id, 
-                            "account_number": account_number
-                        }
-                    ) 
+                        f"Calling FirstLink update | application_id={account.application_id} | account_number={account_number}"
+                    )
+
                     account_details = await self.application_repo.update_application_status_from_firstlink(account.application_id, account_number)  
                     
                     logger.info(
@@ -654,12 +649,9 @@ class RPAJOBS():
                 
                 except Exception as e:
                     logger.error(
-                        "Error calling FirstLink service",
-                        extra={
-                            "account_number": account_number,
-                            "error": str(e)
-                        }
+                        f"Error calling FirstLink service | account_number={account_number} | error={e}"
                     )
+
                     logs.append(f"Error with account number {account_number}: {str(e)}")
                     
         return {"message": "Sync job completed", "logs": logs}    
@@ -671,11 +663,9 @@ class RPAJOBS():
         """
         try:
             logger.info(
-                "Service: get_external_identifiers",
-                extra={
-                    "external_identifiers": account.external_identifiers 
-                }
-            ) 
+                f"Service: get_external_identifiers | external_identifiers={account.external_identifiers}"
+            )
+
             return ast.literal_eval(account.external_identifiers or "{}")
         except (ValueError, SyntaxError):
             return {}
