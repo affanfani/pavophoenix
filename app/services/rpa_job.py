@@ -611,7 +611,13 @@ class RPAJOBS():
         Raises:
             Exception: If there is an issue calling the FirstLink service, the error will be logged and added to the logs.
         """    
+        logger.info("Service: sync_firstlink_application_statuses")
+        
         firstlink_applications = self.repo_rpa.get_active_firstlink_applications()
+        logger.info(
+            "FirstLink applications fetched",
+            extra={"count": len(firstlink_applications)}
+        )
         logs = []
         
         for account in firstlink_applications:
@@ -667,7 +673,7 @@ class RPAJOBS():
             logger.info(
                 "Service: get_external_identifiers",
                 extra={
-                    "external_identifiers-": account.external_identifiers 
+                    "external_identifiers": account.external_identifiers 
                 }
             ) 
             return ast.literal_eval(account.external_identifiers or "{}")
