@@ -44,7 +44,7 @@ class RpaJobRepository:
             .filter(Application.deleted_at.is_(None))
             .filter(Quote.provider_uid == Constants.PROVIDER_FIRSTLINK)
             .filter(Quote.status == "accepted")
-            .filter(Quote.external_identifiers.like('%"AccountNumber"%'))
+            .filter(Quote.external_identifiers.like('%AccountNumber%'))
             .all()
         )
 
