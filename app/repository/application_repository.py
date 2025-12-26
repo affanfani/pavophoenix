@@ -740,9 +740,7 @@ class ApplicationRepository:
         """
         
         last_status = self.get_last_application_status(application_id)
-        logger.info(
-            f"LAST STATUS IS {last_status}"
-        )
+        logger.info(f"LAST STATUS IS {last_status}")
         # Get new status from FirstLinkService
         account_details = await self.firstlink_service.get_account_details(account_number=account_number)
         
