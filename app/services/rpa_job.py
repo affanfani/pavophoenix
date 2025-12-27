@@ -632,9 +632,8 @@ class RPAJOBS():
 
             if account_number: 
                 logger.info(
-                    constants.LOGGER_INFO_FIRSTLINK_SERVICE,
-                    extra={"Account_number": account_number}
-                ) 
+                    f"{constants.LOGGER_INFO_FIRSTLINK_SERVICE} | account_number={account_number}"
+                )
                 
                 try:
                     logger.info(
