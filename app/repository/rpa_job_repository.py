@@ -36,13 +36,9 @@ class RpaJobRepository:
             list: A list of tuples containing application IDs and their external identifiers.
         """
         logger.info(
-            f"DB connection info | bind={self.db.bind.url}"
+            f"Service: get_active_firstlink_applications"
         )
-
-        logger.info(
-            f"Provider UID used | provider_uid={Constants.PROVIDER_FIRSTLINK}"
-        )
-
+        
         query = (
             self.db.query(
                 Application.id.label("application_id"),
@@ -55,17 +51,8 @@ class RpaJobRepository:
             .filter(Quote.external_identifiers.like('%AccountNumber%'))
         )
         
-        logger.info(
-            "Compiled SQL => "
-            + str(query.statement.compile(compile_kwargs={"literal_binds": True}))
-        )
-
         firstlink_applications = query.all()
-
-        logger.info(
-            f"FirstLink applications fetched | count={len(firstlink_applications)}"
-        )
-
+        
         return firstlink_applications    
         
     

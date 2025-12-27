@@ -615,10 +615,6 @@ class RPAJOBS():
         logger.info("Service: sync_firstlink_application_statuses")
         
         firstlink_applications = self.repo_rpa.get_active_firstlink_applications()
-        logger.info(
-            f"FirstLink applications fetched | count={len(firstlink_applications)}"
-        )
-
         logs = []
         
         for account in firstlink_applications:
@@ -631,10 +627,7 @@ class RPAJOBS():
             account_number = external_ids.get("AccountNumber")
 
             if account_number: 
-                logger.info(
-                    f"{constants.LOGGER_INFO_FIRSTLINK_SERVICE} | account_number={account_number}"
-                )
-                
+                                
                 try:
                     logger.info(
                         f"Calling FirstLink update | application_id={account.application_id} | account_number={account_number}"
