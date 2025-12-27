@@ -35,7 +35,15 @@ class RpaJobRepository:
         Returns:
             list: A list of tuples containing application IDs and their external identifiers.
         """
-        firstlink_applications = (
+        logger.info(
+            f"DB connection info | bind={self.db.bind.url}"
+        )
+
+        logger.info(
+            f"Provider UID used | provider_uid={Constants.PROVIDER_FIRSTLINK}"
+        )
+
+        query = (
             self.db.query(
                 Application.id.label("application_id"),
                 Quote.external_identifiers
@@ -43,9 +51,19 @@ class RpaJobRepository:
             .join(Quote, Quote.application_id == Application.id)
             .filter(Application.deleted_at.is_(None))
             .filter(Quote.provider_uid == Constants.PROVIDER_FIRSTLINK)
-            .filter(Quote.status == "accepted")
+            .filter(Quote.status.ilike('%accepted%'))
             .filter(Quote.external_identifiers.like('%AccountNumber%'))
-            .all()
+        )
+        
+        logger.info(
+            "Compiled SQL => "
+            + str(query.statement.compile(compile_kwargs={"literal_binds": True}))
+        )
+
+        firstlink_applications = query.all()
+
+        logger.info(
+            f"FirstLink applications fetched | count={len(firstlink_applications)}"
         )
 
         return firstlink_applications    
