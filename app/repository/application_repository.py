@@ -737,10 +737,9 @@ class ApplicationRepository:
     async def update_application_status_from_firstlink(self, application_id: int, account_number):
         """
         Get the FirstLink status and insert it as a new record in application_statuses.
-        """
-        
+        """        
         last_status = self.get_last_application_status(application_id)
-        logger.info(f"LAST STATUS IS {last_status}")
+        
         # Get new status from FirstLinkService
         account_details = await self.firstlink_service.get_account_details(account_number=account_number)
         
@@ -824,14 +823,7 @@ class ApplicationRepository:
             return None
 
         logger.info(f"New status from FirstLink resolved: {new_status}")
-        logger.info(
-            "About to insert new status",
-            extra={
-                "application_id": application_id,
-                "new_status": new_status
-            }
-        )
-
+        
         new_status_record = ApplicationStatus(
             application_id=application_id,
             status=new_status,
@@ -840,6 +832,5 @@ class ApplicationRepository:
         self.db.add(new_status_record)
         self.db.commit()
         self.db.refresh(new_status_record)
-
-        logger.info(f"Status updated in DB: {new_status_record}")
+                
         return new_status_record
