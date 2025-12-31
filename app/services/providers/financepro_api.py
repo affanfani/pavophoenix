@@ -69,7 +69,11 @@ class FinanceProAPI:
         
         try:
             headers = self.generate_auth_headers()
-            url = f"{self.base_url_v1}{self.account_number}"
+            if self.provider_short_name in ["SIUPREM"]:
+                url = f"{self.base_url_v1}{self.account_number}{'?identifier=AccountNumber'}"
+            else:
+                url = f"{self.base_url_v1}{self.account_number}"
+
             
             response = requests.get(url=url, headers=headers)
             response.raise_for_status()
@@ -132,7 +136,10 @@ class FinanceProAPI:
 
         try:
             headers = self.generate_auth_headers()
-            url = f"{self.base_url_v1}{self.account_number}"
+            if self.provider_short_name in ["SIUPREM"]:
+                url = f"{self.base_url_v1}{self.account_number}{'?identifier=AccountNumber'}"
+            else:
+                url = f"{self.base_url_v1}{self.account_number}"
             
             logger.info("Fetching account details from FinancePro API")
             logger.info(url)
