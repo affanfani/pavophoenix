@@ -503,23 +503,56 @@ class PolicyService:
         )
         return [row[0] for row in ids]
     
-    def update_endorsement(self, endorsement_uid: str, id :int) -> PolicyEndorsementDTO:
-    # Find existing endorsement
+    def update_endorsement(self, endorsement_uid: str, id: int) -> PolicyEndorsementDTO:
+        print("\n\n\n\n\n",self.policy,"\n\n\n\n\n\n")
         endorsement_policy = (
             self.db.query(EndorsementPolicy)
-            .filter(EndorsementPolicy.endorsement_uid == endorsement_uid, EndorsementPolicy.id == id)
+            .filter(
+                EndorsementPolicy.endorsement_uid == endorsement_uid,
+                EndorsementPolicy.id == id
+            )
             .first()
         )
-        
+
         if endorsement_policy is None:
             raise InternalException("Endorsement policy not found")
 
-        # Update fields
-        endorsement_policy.effective_date = self.policy.effective_date
-        endorsement_policy.premium = self.policy.premium
-        if self.policy.description:
+        old_policy_uid = endorsement_policy.policy_uid
+
+        policy = (
+            self.db.query(Policy)
+            .filter(
+                Policy.line_of_business_uid == self.policy.line_of_business_uid,
+                Policy.application_id == endorsement_policy.endorsement.application_id,
+                Policy.deleted_at.is_(None),
+                Policy.is_endorsement == 0
+            )
+            .first()
+        )
+
+        if policy is None:
+            policy = self.create(endorsement_policy.endorsement.application_id)
+        if old_policy_uid != policy.uid:
+            old_policy = (
+                self.db.query(Policy)
+                .filter(Policy.policy_uid == old_policy_uid)
+                .first()
+            )
+
+            endorsement_policy.policy_uid = policy.uid
+            endorsement_policy.effective_date = self.policy.effective_date
+            endorsement_policy.premium = self.policy.premium
             endorsement_policy.description = self.policy.description
-        
+
+            self.db.commit()
+
+            if old_policy and old_policy.is_endorsement == 1:
+                self.delete_policy(old_policy.policy_uid)
+        else:
+            endorsement_policy.effective_date = self.policy.effective_date
+            endorsement_policy.premium = self.policy.premium
+            endorsement_policy.description = self.policy.description
+
         self.db.commit()
 
         # Delete old fees (optional, if replacing)
@@ -528,6 +561,9 @@ class PolicyService:
         ).delete()
         self.db.commit()
 
+        if isinstance(self.policy.fees, dict):
+            self.policy.fees = PolicyFeesDTO(**self.policy.fees)
+            
         # Add updated fees
         if self.policy.fees is not None:
             if self.policy.fees.policy_fee is not None:
@@ -554,6 +590,29 @@ class PolicyService:
 
         self.db.commit()
         return self.policy
+
+    def delete_policy(self, policy_uid: str) -> None:
+        policy = (
+            self.db.query(Policy)
+            .filter(Policy.policy_uid == policy_uid)
+            .first()
+        )
+
+        if not policy:
+            return
+
+        # 1. Delete policy fees
+        self.db.query(PolicyFee).filter(
+            PolicyFee.policy_uid == policy_uid
+        ).delete(synchronize_session=False)
+
+        self.db.query(PolicyIntermediary).filter(
+            PolicyIntermediary.policy_uid == policy_uid
+        ).delete(synchronize_session=False)
+
+        self.db.delete(policy)
+
+        self.db.flush()
     
     def delete_endorsement(self, endorsement_uid: str, endorsement_policy_id: int) -> None:
         """
